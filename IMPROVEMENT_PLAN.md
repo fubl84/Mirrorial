@@ -362,6 +362,22 @@ Gaps to close:
     Found while pinning it down: **a hand-edited `config.json` with `"services": null` makes `normalizeConfig` throw a TypeError**
     (and is the one case that is not idempotent). Not fixed, because this step must not change behaviour; the snapshot records it
     so the fix will show up as a deliberate snapshot change.
+  - **Follow-up 3: secret handling moved out of `index.js`** (415 backend tests, same branch). The code that keeps API keys out of
+    `config.json` and out of every API answer is the most dangerous code to touch, so it got the strongest net.
+    `test/secretsCharacterization.test.js` pins `extractSecretsFromConfig` (12 cases: typed keys, empty / blank / non-string fields keeping
+    the stored key, "configured" flags, the travel-page keys, missing sections, an un-normalized config), `sanitizeConfigForClient`
+    (5 cases incl. the Home Assistant token) and the calendar-source helpers (normalize, client view, sync status), against a
+    snapshot recorded from the old code. It ALSO asserts the security properties directly on the live results (no secret value in
+    anything sent to the browser; none and no UI flag in what is written to `config.json`), so a regenerated snapshot cannot quietly
+    accept a leak. Proof that the test can fail: 8 deliberate breakages (leak the LLM key, an empty field wipes the stored key, key
+    or Google secret stays in `config.json`, "configured" flag saved, routing key wrongly reported as stored, calendar password sent
+    to the browser, HA token not stripped) were each applied and each was caught, on the old code AND again on the moved code; the
+    file was restored byte for byte after every one. Then 5 functions (134 lines) moved to `src/config/secrets.js`; `index.js`
+    7301 -> 7170 lines. The HTTP tests for config, routes and brief (19) still pass.
+    Honest limits: the test pins the functions, not the file reading/writing around them (`readSecrets`, `writeSecrets`, `saveConfig`
+    stay in `index.js`; the HTTP tests cover those end to end). Quirks recorded, not fixed: the travel-page keys write into the same
+    `secrets.transport`/`secrets.routing` slots as the transport/routing pages (last one saved wins); without the secret sections the
+    function throws (`readSecrets()` always fills them, so the app never hits it).
   Not done:
   - **Deleting the legacy brief pipeline.** Deliberately NOT done. The plan promised `pipeline: "legacy"` stays selectable for one
     release, and the new pipeline has never run against a real provider on the Pi; removing the fallback before that has been seen

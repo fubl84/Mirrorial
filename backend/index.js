@@ -30,7 +30,6 @@ const {
 const {
   extractHomeAssistantToken,
   restoreHomeAssistantToken,
-  stripHomeAssistantToken,
 } = require('./src/security/haToken');
 const { classifyBriefEvent, isLowValueRoutineEvent, DISTINCTIVE_EVENT_PATTERN } = require('./src/brief/selection');
 const { selectEventsByHorizon } = require('./src/brief/horizon');
@@ -60,7 +59,6 @@ const {
   testConnection,
 } = require('./src/llm');
 const { describeFetchError } = require('./src/calendar/subscription');
-const { parseOwnerEmails } = require('./src/calendar/icsMeta');
 const {
   fetchCalDavEvents,
   fetchCalendarSourceBundle,
@@ -81,6 +79,13 @@ const {
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
 } = require('./src/config/normalize');
+const {
+  attachCalendarSourceStatuses,
+  extractSecretsFromConfig,
+  normalizeCalendarSource,
+  sanitizeCalendarSourcesForClient,
+  sanitizeConfigForClient,
+} = require('./src/config/secrets');
 const { applyRuleAction, hasMedicalSignal, normalizeContextRules } = require('./src/brief/rules');
 const { explainEvents } = require('./src/brief/explain');
 const { buildLeaveByStatements } = require('./src/brief/leaveBy');
@@ -520,100 +525,6 @@ const writeSecrets = async (secrets) => {
   await fs.chmod(SECRETS_PATH, 0o600).catch(() => {});
 };
 
-const sanitizeConfigForClient = (config, secrets) => {
-  const safeConfig = clone(config);
-  safeConfig.services.google.clientSecret = '';
-  safeConfig.services.google.clientSecretConfigured = Boolean(secrets.google?.clientSecret);
-  safeConfig.services.llm.apiKey = '';
-  safeConfig.services.llm.apiKeyConfigured = Boolean(secrets.llm?.apiKey);
-  safeConfig.services.transport.apiKey = '';
-  safeConfig.services.transport.apiKeyConfigured = Boolean(secrets.transport?.apiKey);
-  safeConfig.services.routing.apiKey = '';
-  safeConfig.services.routing.apiKeyConfigured = Boolean(secrets.routing?.apiKey);
-  safeConfig.services.travel.transportApiKey = '';
-  safeConfig.services.travel.transportApiKeyConfigured = Boolean(secrets.transport?.apiKey);
-  safeConfig.services.travel.routingApiKey = '';
-  safeConfig.services.travel.routingApiKeyConfigured = Boolean(secrets.routing?.apiKey);
-  safeConfig.services.travel.googleRoutesApiKey = '';
-  safeConfig.services.travel.googleRoutesApiKeyConfigured = Boolean(secrets.routing?.googleRoutesApiKey);
-  stripHomeAssistantToken(safeConfig);
-  return safeConfig;
-};
-
-const extractSecretsFromConfig = (config, currentSecrets) => {
-  const nextConfig = clone(config);
-  const nextSecrets = clone(currentSecrets);
-
-  const incomingClientSecret = nextConfig.services?.google?.clientSecret;
-  if (typeof incomingClientSecret === 'string') {
-    if (incomingClientSecret.trim()) {
-      nextSecrets.google.clientSecret = incomingClientSecret.trim();
-    }
-    delete nextConfig.services.google.clientSecret;
-  }
-
-  const incomingApiKey = nextConfig.services?.llm?.apiKey;
-  if (typeof incomingApiKey === 'string') {
-    if (incomingApiKey.trim()) {
-      nextSecrets.llm.apiKey = incomingApiKey.trim();
-    }
-    delete nextConfig.services.llm.apiKey;
-  }
-
-  const incomingTransportApiKey = nextConfig.services?.transport?.apiKey;
-  if (typeof incomingTransportApiKey === 'string') {
-    if (incomingTransportApiKey.trim()) {
-      nextSecrets.transport.apiKey = incomingTransportApiKey.trim();
-    }
-    delete nextConfig.services.transport.apiKey;
-  }
-
-  const incomingRoutingApiKey = nextConfig.services?.routing?.apiKey;
-  if (typeof incomingRoutingApiKey === 'string') {
-    if (incomingRoutingApiKey.trim()) {
-      nextSecrets.routing.apiKey = incomingRoutingApiKey.trim();
-    }
-    delete nextConfig.services.routing.apiKey;
-  }
-
-  const incomingTravelTransportApiKey = nextConfig.services?.travel?.transportApiKey;
-  if (typeof incomingTravelTransportApiKey === 'string') {
-    if (incomingTravelTransportApiKey.trim()) {
-      nextSecrets.transport.apiKey = incomingTravelTransportApiKey.trim();
-    }
-    delete nextConfig.services.travel.transportApiKey;
-  }
-
-  const incomingTravelRoutingApiKey = nextConfig.services?.travel?.routingApiKey;
-  if (typeof incomingTravelRoutingApiKey === 'string') {
-    if (incomingTravelRoutingApiKey.trim()) {
-      nextSecrets.routing.apiKey = incomingTravelRoutingApiKey.trim();
-    }
-    delete nextConfig.services.travel.routingApiKey;
-  }
-
-  const incomingGoogleRoutesApiKey = nextConfig.services?.travel?.googleRoutesApiKey;
-  if (typeof incomingGoogleRoutesApiKey === 'string') {
-    if (incomingGoogleRoutesApiKey.trim()) {
-      nextSecrets.routing.googleRoutesApiKey = incomingGoogleRoutesApiKey.trim();
-    }
-    delete nextConfig.services.travel.googleRoutesApiKey;
-  }
-
-  delete nextConfig.services?.google?.clientSecretConfigured;
-  delete nextConfig.services?.llm?.apiKeyConfigured;
-  delete nextConfig.services?.transport?.apiKeyConfigured;
-  delete nextConfig.services?.routing?.apiKeyConfigured;
-  delete nextConfig.services?.travel?.transportApiKeyConfigured;
-  delete nextConfig.services?.travel?.routingApiKeyConfigured;
-  delete nextConfig.services?.travel?.googleRoutesApiKeyConfigured;
-
-  return {
-    config: normalizeConfig(nextConfig),
-    secrets: nextSecrets,
-  };
-};
-
 const saveConfig = async (rawConfig) => {
   const [storedSecrets, previousConfig] = await Promise.all([readSecrets(), readConfig()]);
   const nextConfig = validateConfigForSave(normalizeConfig(rawConfig));
@@ -627,52 +538,11 @@ const saveConfig = async (rawConfig) => {
   return sanitizeConfigForClient(config, secrets);
 };
 
-const normalizeCalendarSource = (source = {}, index = 0) => {
-  const type = source.type === 'caldav' ? 'caldav' : 'ics';
-  return {
-    id: source.id || `calendar_source_${index + 1}`,
-    type,
-    name: source.name || '',
-    enabled: source.enabled !== false,
-    url: typeof source.url === 'string' ? source.url.trim() : '',
-    username: typeof source.username === 'string' ? source.username.trim() : '',
-    color: typeof source.color === 'string' ? source.color : '',
-    ownerEmails: parseOwnerEmails(source.ownerEmails),
-  };
-};
-
 const readCalendarSources = async () => {
   const raw = await readJsonIfExists(CALENDAR_SOURCES_PATH, DEFAULT_CALENDAR_SOURCE_STORE);
   const sources = Array.isArray(raw.sources) ? raw.sources : [];
   return {
     sources: sources.map((source, index) => normalizeCalendarSource(source, index)),
-  };
-};
-
-const sanitizeCalendarSourcesForClient = (sources, secrets) => ({
-  sources: (sources?.sources || []).map((source) => ({
-    ...source,
-    password: '',
-    passwordConfigured: Boolean(secrets?.calendarSources?.[source.id]?.password),
-  })),
-});
-
-const attachCalendarSourceStatuses = (safeSources, calendarCache) => {
-  const sourceStatusById = new Map((calendarCache?.sources || []).map((source) => [source.id, source]));
-  return {
-    ...safeSources,
-    sources: (safeSources.sources || []).map((source) => {
-      const status = sourceStatusById.get(source.id);
-      return {
-        ...source,
-        syncStatus: status?.status || null,
-        syncError: status?.error || '',
-        syncEventCount: status?.eventCount ?? null,
-        // true = the last sync failed and the events shown are the ones from the last successful sync
-        syncStale: status?.stale === true,
-        syncLastSuccessAt: status?.lastSuccessAt || null,
-      };
-    }),
   };
 };
 
@@ -7287,6 +7157,11 @@ module.exports = {
   selectContextBrief,
   buildBriefItemsFromBrief,
   normalizeConfig,
+  attachCalendarSourceStatuses,
+  extractSecretsFromConfig,
+  normalizeCalendarSource,
+  sanitizeCalendarSourcesForClient,
+  sanitizeConfigForClient,
   parseIcsEvents,
   readRuntimeJsonIfExists,
   resolveContextRefreshMinutes,
