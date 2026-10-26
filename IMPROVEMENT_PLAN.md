@@ -350,6 +350,18 @@ Gaps to close:
     `index.js` into `src/calendar/fetchers.js` (280 lines): the tests passed before and after. `index.js` 8143 -> 7944 lines.
     Same method as before (marker-based script that refuses to cut when a marker is not unique, ESLint `no-undef` caught the
     three call sites that still needed the import).
+  - **Follow-up 2: config code moved out of `index.js`** (402 backend tests, branch `refactor/config-module`). This time the safety net
+    came first: `test/configCharacterization.test.js` runs `normalizeConfig` and `validateConfigForSave` over 16 inputs (empty,
+    the shipped example, legacy `refreshHours`, layout-only modules, a rotator with a bad child, odd LLM/routing values, context
+    rules and event hint rules with junk, Home Assistant entity cards, two layouts, hand-edited garbage) and compares with a
+    snapshot recorded from the OLD code before anything moved (checked: the snapshot file is byte-identical to that recording).
+    It also pins that normalizing twice gives the same result and that the input is never modified. Then 39 declarations
+    (defaults, module/layout normalization, event hint rules, save-time checks; 671 lines) moved to `src/config/normalize.js`
+    with a script that finds each declaration's end by bracket balance and exports exactly the names `index.js` still uses
+    (13; the undefined-name check then listed exactly those 13). `index.js` 7945 -> 7295 lines. Nothing was regenerated.
+    Found while pinning it down: **a hand-edited `config.json` with `"services": null` makes `normalizeConfig` throw a TypeError**
+    (and is the one case that is not idempotent). Not fixed, because this step must not change behaviour; the snapshot records it
+    so the fix will show up as a deliberate snapshot change.
   Not done:
   - **Deleting the legacy brief pipeline.** Deliberately NOT done. The plan promised `pipeline: "legacy"` stays selectable for one
     release, and the new pipeline has never run against a real provider on the Pi; removing the fallback before that has been seen
