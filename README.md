@@ -332,7 +332,8 @@ No AI takes part in this. The card is built after every calendar sync and answer
 | Question | Asked at | With the privacy mode |
 |---|---|---|
 | Weather, official warnings, holidays | Open-Meteo, Bright Sky (DWD), OpenHolidays. The position of the home is rounded to about a kilometre | every mode |
-| Where an address is that you typed for the home or a saved place, and the way there | Transitous, or Google Routes and openrouteservice with your key | all but *local only* |
+| Roughly where an address is, when you save it for the home, a member or a place | Open-Meteo, with the address as you typed it | every mode |
+| The door of the home or of a saved place, and the way there | Transitous, or Google Routes and openrouteservice with your key | all but *local only* |
 | Trains and flights by their number, and their stations | Transitous, or aviationstack with your key | *Cloud redacted*, *Full context* |
 | Addresses in calendar entries, and the way there | as above | *Full context* |
 
