@@ -45,12 +45,24 @@ test('models that are already gone are replaced today, also with their date suff
 
 test('every model goes on the day OpenAI announced', () => {
   const lastDays = {
+    'gpt-4.1-nano': '2026-10-23',
+    'gpt-4.1-nano-2025-04-14': '2026-10-23',
+    'o4-mini': '2026-10-23',
+    'o4-mini-2025-04-16': '2026-10-23',
+    'gpt-5': '2026-12-11',
+    'gpt-5-2025-08-07': '2026-12-11',
     'gpt-5-mini': '2026-12-11',
     'gpt-5-nano': '2026-12-11',
+    'o3': '2026-12-11',
+    'o3-2025-04-16': '2026-12-11',
+    'gpt-4.1': '2027-01-14',
+    'gpt-4.1-2025-04-14': '2027-01-14',
     'gpt-4.1-mini': '2027-01-14',
     'gpt-4o': '2027-01-14',
     'gpt-4o-mini': '2027-01-14',
     'gpt-4o-mini-2024-07-18': '2027-01-14',
+    'gpt-5.1': '2027-04-01',
+    'gpt-5.1-2025-11-13': '2027-04-01',
     'gpt-5.4-nano': '2027-04-01',
   };
   for (const [model, lastDay] of Object.entries(lastDays)) {
