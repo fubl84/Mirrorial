@@ -156,6 +156,21 @@ test('every entry of today and tomorrow that is not shown says why', () => {
   assert.deepEqual(left.map(({ title, why }) => `${title}: ${why}`), ['Yoga: part of the weekly routine', 'Friseur: speaks from 17:00 the evening before']);
 });
 
+test('a booking code is never shown, however it is written', () => {
+  ['Hotel Buchungsnr. QX7RT2', 'Hotel Buchungs-Nr. QX7RT2', 'Hotel Buchung: QX7RT2', 'Hotel Buchungscode ist QX7RT2', 'Hotel, Bestätigungs-Code QX7RT2', 'Hotel Bestätigung QXKRTB',
+    'Hotel Reservierungsnummer: AB12CD', 'Hotel Booking ref. QX7RT2', 'Hotel booking id QX7RT2', 'Hotel confirmation no. QX7RT2', 'Hotel Confirmation code is QX7RT2',
+    'Hotel Reservation QX7RT2', 'Hotel PNR: QX7RT2'].forEach((title) => (
+    assert.deepEqual(textAt([timed(THURSDAY, '18:00', '19:00', title, 'lena')], THURSDAY, '09:00'), ['18:00 Lena: Hotel'], title)));
+  ['Buchung Ferienhaus', 'Reservierung Pizzeria Roma', 'Bestätigung AOK', 'Booking dinner'].forEach((title) => (
+    assert.deepEqual(textAt([timed(THURSDAY, '18:00', '19:00', title, 'lena')], THURSDAY, '09:00'), [`18:00 Lena: ${title}`])));
+});
+
+test('a title that is nothing but a code is no empty line', () => {
+  const text = (title) => textAt([timed(THURSDAY, '18:00', '19:00', title, 'lena'), timed(THURSDAY, '18:30', '19:30', 'Kino', 'lena')], THURSDAY, '09:00');
+  assert.deepEqual(text('99112233'), ['18:30 Lena: Kino']);
+  assert.deepEqual(text('Buchungsnummer 99112233'), ['18:30 Lena: Kino']);
+});
+
 test('a broken text never reaches the mirror', () => {
   const event = timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description: 'Mitbringen: {{item}}' });
   const { text, left } = cardAt([event], THURSDAY, '09:00');

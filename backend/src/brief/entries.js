@@ -24,10 +24,10 @@ const wallTime = (day, time, timeZone) => {
 // ---- the title ----
 
 // Anybody in the hall could change a booking with its code.
-const CODE_AFTER_WORD = new RegExp('[\\s,;-]*\\b(?:best[aä]tigungs(?:code|nummer)|buchungs(?:nummer|code|nr\\.?)|booking(?: (?:code|no\\.?|number|ref(?:erence)?))?'
-  + '|confirmation(?: (?:code|number))?|pnr)\\b\\s*[:#]?\\s*([A-Z0-9-]{4,})', 'gi');
+const CODE_AFTER_WORD = new RegExp('[\\s,;-]*\\b(?:(?:best[aä]tigung|buchung|reservierung)(?:s?[ -]?(?:code|nummer|nr))?|(?:booking|confirmation|reservation)(?: (?:code|no|number|id|ref(?:erence)?))?|pnr)\\b'
+  + '\\.?(?: (?:ist|lautet|is)\\b)?\\s*[:#]?\\s*([A-Z0-9-]{4,})', 'gi');
 const LONG_NUMBER = /[\s,;-]*\b\d{6,}\b/g;
-const isCode = (text) => /\d/.test(text) || text === text.toUpperCase();
+const isCode = (text) => /\d/.test(text) || /^[A-Z]{5,}$/.test(text);
 const withoutCodes = (title) => title.replace(/\s+/g, ' ')
   .replace(CODE_AFTER_WORD, (match, code) => (isCode(code) ? '' : match))
   .replace(LONG_NUMBER, '')
@@ -249,7 +249,8 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
   const read = events.filter((event) => !event.declined && event.status !== 'cancelled').flatMap((event) => {
     const calendar = calendarOf(event.calendarId, household, event.calendarSummary);
     const entry = calendar.owners.some(isPrivate) || namesPrivate(event, calendar) ? null : readEvent(event, calendar);
-    return entry && !entry.about.some((person) => isPrivate(person.id))
+    // A title that was nothing but a booking code leaves nothing to say.
+    return entry?.label && !entry.about.some((person) => isPrivate(person.id))
       ? [{ ...entry, busy: entry.busy.filter((person) => !isPrivate(person.id)) }]
       : [];
   });
