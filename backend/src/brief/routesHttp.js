@@ -9,10 +9,12 @@ const MAX_TEXT = 500;
 
 const textOf = (value) => (typeof value === 'string' ? value.trim().slice(0, MAX_TEXT) : '');
 
+// The calendars are read for some weeks only, and the last date that a computer knows has no next day.
+const FURTHEST_LOOK = 366 * 24 * 3600000;
 const readTime = (at) => {
   if (at === undefined) return undefined;
   const time = Date.parse(at);
-  if (Number.isNaN(time)) throw new PublicError('"at" has to be a date with a time.');
+  if (!(Math.abs(time - Date.now()) <= FURTHEST_LOOK)) throw new PublicError('"at" has to be a date with a time, within a year from now.');
   return time;
 };
 

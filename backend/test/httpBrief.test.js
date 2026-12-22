@@ -87,7 +87,9 @@ test('explain: what each line rests on, and why the rest is not there', async ()
 
   const tomorrow = await mirror.get('/api/brief/explain?at=2026-03-18T07:00:00%2B01:00');
   assert.deepEqual(textOf(tomorrow.card), ['12:00 Jonas: Mittagessen mit Karl', '19:00 Elternabend 3b']);
-  assert.equal((await mirror.request('GET', '/api/brief/explain?at=soon', { token: mirror.token })).status, 400);
+  for (const at of ['soon', '%2B275760-09-13T00:00:00Z', '-271821-04-20T00:00:00Z', '2030-03-17T07:00:00Z']) {
+    assert.equal((await mirror.request('GET', `/api/brief/explain?at=${at}`, { token: mirror.token })).status, 400, at);
+  }
 });
 
 test('an answer to a question changes the next card, survives an old settings page, and can be taken back', async () => {
