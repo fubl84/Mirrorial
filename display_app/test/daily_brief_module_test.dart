@@ -102,7 +102,7 @@ void main() {
     expect(textsOn(tester).last, 'Wer übernimmt?', reason: 'the font of the tests is wider');
 
     await tester.runAsync(() async {
-      final font = File('test/fonts/Roboto-Regular.ttf').readAsBytesSync().buffer.asByteData();
+      final font = File('fonts/Roboto-Regular.ttf').readAsBytesSync().buffer.asByteData();
       await (FontLoader('Late')..addFont(Future.value(font))).load();
     });
     await tester.pump();

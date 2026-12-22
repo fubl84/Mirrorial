@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -15,19 +14,12 @@ import 'package:mirrorial_display/services/config_service.dart';
 import 'package:mirrorial_display/services/context_service.dart';
 import 'package:mirrorial_display/widgets/flex_grid.dart';
 
-/// What main() does at the start. google_fonts finds the files of test/fonts as if they were part of the app: the same
-/// files that it downloads on the mirror.
+/// What main() does at the start, and the fonts that come with the app.
 Future<void> prepareDisplay() async {
   await initializeDateFormatting('en');
   await initializeDateFormatting('de');
-  final files = {for (final weight in ['Regular', 'Medium', 'Bold']) 'test/fonts/Roboto-$weight.ttf'};
-  TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMessageHandler('flutter/assets', (message) async {
-    final key = Uri.decodeFull(utf8.decode(message!.buffer.asUint8List()));
-    if (key == 'AssetManifest.bin') {
-      return const StandardMessageCodec().encodeMessage({for (final file in files) file: <Object>[]});
-    }
-    return files.contains(key) ? File(key).readAsBytesSync().buffer.asByteData() : null;
-  });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
   buildDisplayTheme({});
   await GoogleFonts.pendingFonts();
 }

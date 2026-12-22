@@ -36,7 +36,8 @@ ThemeData buildDisplayTheme(Map theme) {
   return ThemeData(
     brightness: Brightness.dark,
     scaffoldBackgroundColor: Colors.black,
-    // Google Fonts loads one file per weight, so a module can only use the weights that are named here.
+    // Google Fonts loads one file per weight, so a module can only use the weights that are named here. Those of Roboto are in
+    // fonts/ and come with the app. Another font is downloaded once.
     textTheme: GoogleFonts.getTextTheme(
       fontFamily,
       TextTheme(
