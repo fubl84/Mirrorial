@@ -19,10 +19,10 @@ const startServer = async (t, answer) => {
   return { url: `http://127.0.0.1:${server.address().port}/`, requests };
 };
 
-test('a request says which app asks and where its project lives, and nothing about the user', async (t) => {
+test('a request says which app asks, and nothing that leads to the user', async (t) => {
   const { url, requests } = await startServer(t, { body: '{"ok":true}' });
   assert.deepEqual(await createHttp().getJson(url, { params: { a: 1 } }), { ok: true });
-  assert.match(requests[0].headers['user-agent'], /^Mirrorial\/\d+\.\d+\.\d+ \(\+https:\/\/\S+\/Mirrorial\)$/);
+  assert.match(requests[0].headers['user-agent'], /^smart-mirror\/\d+\.\d+\.\d+$/);
   assert.equal(requests[0].url, '/?a=1');
 });
 

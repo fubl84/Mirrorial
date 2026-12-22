@@ -27,8 +27,8 @@ const PROVIDERS = [
   require('./openHolidays'),
 ];
 
-// Transitous asks every client for a name, a version and a way of contact. It is the project's page, never the user's.
-const USER_AGENT = `Mirrorial/${version} (+https://github.com/fubl84/Mirrorial)`;
+// Transitous also asks for a way of contact. The project's address names its owner, who has not agreed to that.
+const USER_AGENT = `smart-mirror/${version}`;
 
 const MAX_ANSWER_BYTES = 600 * 1024;
 
