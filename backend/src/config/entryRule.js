@@ -10,6 +10,7 @@ const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
 const textsIn = (value) => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
 
 const matchOf = (match) => {
+  if (!match || typeof match !== 'object') return null;
   const title = textOf(match.title);
   switch (match.scope) {
     case 'entry': return textOf(match.id) && textOf(match.start) ? { scope: 'entry', id: textOf(match.id), title, start: textOf(match.start) } : null;

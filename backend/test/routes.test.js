@@ -111,8 +111,9 @@ test('a clause that finds no room is left out: the first three stay', () => {
 
 const HOME = { lat: 53.57, lon: 9.95 };
 const EXACT_HOME = { lat: 53.571234, lon: 9.951234 };
-const exact = { ...household, home: { ...household.home, location: { ...household.home.location, latitude: EXACT_HOME.lat, longitude: EXACT_HOME.lon } } };
-const PLACES = new Map([[PRACTICE, { lat: 53.58, lon: 9.96 }], ['Hamburg Hbf', { lat: 53.553, lon: 10.007 }], ['Oma', { lat: 53.2, lon: 10.4 }], [HALL, { lat: 53.6, lon: 9.9 }]]);
+const HOME_ADDRESS = 'Lindenallee 7, Hamburg';
+const exact = { ...household, home: { ...household.home, address: HOME_ADDRESS, location: { ...household.home.location, latitude: EXACT_HOME.lat, longitude: EXACT_HOME.lon } } };
+const PLACES = new Map([[HOME_ADDRESS, EXACT_HOME], [PRACTICE, { lat: 53.58, lon: 9.96 }], ['Hamburg Hbf', { lat: 53.553, lon: 10.007 }], ['Oma', { lat: 53.2, lon: 10.4 }], [HALL, { lat: 53.6, lon: 9.9 }]]);
 const plan = (events, { privacyMode = 'full', time = '08:00', answers = [], house = exact } = {}) => {
   const now = at(DAY, time);
   const { entries } = look({ events, household: house, now, answers });
@@ -132,6 +133,10 @@ test('weather, warnings and holidays are asked in every privacy mode, with home 
 
 test('nothing is asked while nobody knows where home is', () => {
   assert.deepEqual(plan([dentist], { house: { ...household, home: { label: 'Zuhause' } } }), []);
+});
+
+test('a home that is only a town is enough for the weather, not for a way', () => {
+  assert.deepEqual(keysOf([dentist], { house: { ...exact, home: { ...exact.home, address: 'Hamburg' } } }), STANDING);
 });
 
 test('a way is asked for with its goal, the time to be there and the mode', () => {
@@ -154,6 +159,14 @@ test('the privacy mode decides what leaves the house', () => {
   assert.deepEqual(asked('cloud-redacted'), [number, station, typed].sort());
   assert.deepEqual(asked('off'), [typed]);
   assert.deepEqual(asked('local-only'), []);
+});
+
+test('the name of a saved place in the calendar is as good as its address: the family typed both', () => {
+  const music = timed(DAY, '15:00', '16:00', 'Vorspiel', 'lena', { location: 'musikschule' });
+  const house = { ...exact, savedPlaces: [{ id: 'p1', name: 'Musikschule', address: 'Mittelweg 42, Hamburg' }] };
+  PLACES.set('musikschule', { lat: 53.57, lon: 9.99 });
+  assert.equal(keysOf([music], { privacyMode: 'cloud-redacted', house }).includes(`route:${music.id}`), true);
+  assert.equal(keysOf([music], { privacyMode: 'cloud-redacted' }).includes(`route:${music.id}`), false);
 });
 
 test('only what can become a line within two days is asked for', () => {

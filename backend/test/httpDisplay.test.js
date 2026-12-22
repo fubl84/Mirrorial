@@ -4,8 +4,8 @@ const fs = require('fs');
 
 const { startServer } = require('./helpers/server');
 
-// What the Flutter display reads, through the real routes. Calendar and context caches are written the way the
-// sync writes them, so the routes are tested on realistic files.
+// What the Flutter display reads besides the brief, through the real routes. The calendar cache is written the way the
+// sync writes it.
 
 let server;
 test.before(async () => { server = await startServer({ trustLocal: true }); });
@@ -31,34 +31,6 @@ test('display calendar events: declined events are left out and calendar colours
   assert.equal(res.status, 200);
   assert.deepEqual(res.json.events.map((event) => event.id), ['a']);
   assert.equal(res.json.events[0].calendarColor, '#111111');
-});
-
-test('display context: the cached context is served at once, localized, with the notes of the brief', async () => {
-  writeCache('context.json', {
-    updatedAt: new Date().toISOString(),
-    calendarFingerprint: 'whatever',
-    brief: {
-      headline: 'Daily brief',
-      bullets: ['Eins'],
-      householdView: 'Zwei',
-      items: [],
-      notes: [{ text: 'Zwei', urgency: 'high', time: '11:00' }],
-      source: 'llm',
-    },
-    llm: { status: 'ready' },
-  });
-  const started = Date.now();
-  const res = await server.request('GET', '/api/display/context?locale=de');
-  assert.equal(res.status, 200);
-  assert.ok(Date.now() - started < 2000, 'a cached context must not wait for a rebuild');
-  assert.equal(res.json.brief.headline, 'Tagesüberblick');
-  assert.deepEqual(res.json.brief.notes, [{ text: 'Zwei', urgency: 'high', time: '11:00' }]);
-});
-
-test('display context: an unknown locale falls back instead of failing', async () => {
-  const res = await server.request('GET', '/api/display/context?locale=xx');
-  assert.equal(res.status, 200);
-  assert.equal(res.json.brief.headline, 'Daily brief');
 });
 
 test('display travel-time: bad input is answered, not crashed on', async () => {

@@ -2,6 +2,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const axios = require('axios');
 
 // Starts the real Express app on a random port with its OWN data directory and config file, so a test can never
 // touch the owner's config.json or ~/.config/mirrorial.
@@ -12,7 +13,24 @@ const path = require('path');
 //   const server = await startServer({ trustLocal: false });
 //   const res = await server.request('GET', '/api/config', { token: server.token });
 //   await server.close();
+//
+// No test reaches the internet. What the app asks another host is answered by server.network:
+//   server.network.answer = (url, params) => object      -> an Error or nothing is a host that cannot be reached
+//   server.network.requests                              -> what was asked: [{ url, params }]
 const TOKEN = 'test-token-0123456789abcdef';
+
+const replaceNetwork = () => {
+  const network = { answer: () => null, requests: [] };
+  const overHttp = axios.getAdapter('http');
+  axios.defaults.adapter = async (config) => {
+    if (new URL(config.url).hostname === '127.0.0.1') return overHttp(config);
+    network.requests.push({ url: config.url, params: config.params });
+    const data = await network.answer(config.url, config.params);
+    if (!data || data instanceof Error) throw new axios.AxiosError('no network', 'ENOTFOUND', config);
+    return { data, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  return network;
+};
 
 const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-http-'));
@@ -22,11 +40,15 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
   process.env.MIRRORIAL_TRUST_LOCAL = trustLocal ? 'true' : 'false';
   process.env.MIRRORIAL_ALLOWED_ORIGINS = allowedOrigins;
 
-  // eslint-disable-next-line global-require
-  const { app } = require('../../index');
-  const server = http.createServer(app);
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
+  const network = replaceNetwork();
+  let server;
+  const listen = async () => {
+    // eslint-disable-next-line global-require
+    server = http.createServer(require('../../index').app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  };
+  await listen();
+  const stop = () => new Promise((resolve) => server.close(resolve));
 
   // http.request instead of fetch: fetch does not let a test choose the Host header, which is exactly what the
   // DNS-rebinding checks need to vary.
@@ -34,7 +56,7 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
     const payload = body === undefined ? null : (typeof body === 'string' ? body : JSON.stringify(body));
     const req = http.request({
       host: '127.0.0.1',
-      port,
+      port: server.address().port,
       method,
       path: urlPath,
       headers: {
@@ -60,15 +82,24 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
   });
 
   const close = async () => {
-    await new Promise((resolve) => server.close(resolve));
-    fs.rmSync(dir, { recursive: true, force: true });
+    await stop();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  };
+
+  // The app starts anew with the files it has written.
+  const restart = async () => {
+    await stop();
+    delete require.cache[require.resolve('../../index')];
+    await listen();
   };
 
   return {
-    port,
+    port: server.address().port,
     token: TOKEN,
     dir,
+    network,
     request,
+    restart,
     close,
     readFile: (relative) => fs.readFileSync(path.join(dir, relative), 'utf8'),
     dataFile: (relative) => path.join(dir, 'data', relative),

@@ -34,13 +34,15 @@ const fromOldRule = (old, members) => {
   };
 };
 
+const keywordRuleId = (memberId, keyword) => `profile:${memberId}:${fold(keyword).trim()}`;
+
 // A keyword that two members share says nothing.
 const fromProfiles = (members) => {
   const tags = members.flatMap((member) => (member.tags || []).map((tag) => ({ id: member.id, tag: tag.trim(), key: fold(tag).trim() })));
   return tags
     .filter(({ id, key }) => key.length > 1 && !PLACEHOLDER.includes(key) && tags.every((other) => other.key !== key || other.id === id))
-    .map(({ id, tag, key }) => ({
-      id: `profile:${id}:${key}`, origin: 'profile', createdAt: '', enabled: true, match: { scope: 'words', words: [tag] }, people: [id],
+    .map(({ id, tag }) => ({
+      id: keywordRuleId(id, tag), origin: 'profile', createdAt: '', enabled: true, match: { scope: 'words', words: [tag] }, people: [id],
     }));
 };
 
@@ -122,7 +124,7 @@ const upsertRule = (list, rule) => (list.some((own) => own.id === rule.id)
   ? list.map((own) => (own.id === rule.id ? rule : own))
   : [...list, rule]);
 
-// Takes a rule out of config.json. A keyword belongs to a profile and is changed there.
+// Takes a rule out of config.json. A keyword belongs to a profile: removeKeyword().
 const removeRule = (config, id) => {
   const context = config.services?.context || {};
   const lists = Object.fromEntries(Object.keys(LISTS)
@@ -141,4 +143,9 @@ const removeRule = (config, id) => {
   };
 };
 
-module.exports = { applyRules, collectRules, parseAnswer, removeRule, seriesIdOf, upsertRule };
+const removeKeyword = (household, id) => ({
+  ...household,
+  members: household.members.map((member) => ({ ...member, tags: member.tags.filter((tag) => keywordRuleId(member.id, tag) !== id) })),
+});
+
+module.exports = { applyRules, collectRules, parseAnswer, removeKeyword, removeRule, seriesIdOf, upsertRule };

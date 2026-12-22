@@ -6,7 +6,6 @@ const path = require('path');
 
 const {
   buildBirthdayContext,
-  buildCalendarCacheFingerprint,
   buildContextCandidates,
   buildDailyBrief,
   buildEnrichedBriefInsights,
@@ -269,22 +268,6 @@ test('parseIcsEvents keeps recent indefinite recurring events', () => {
   });
 
   assert.deepEqual(events.map((event) => event.start), ['2026-04-17T13:00:00']);
-});
-
-test('buildCalendarCacheFingerprint changes when calendar events change', () => {
-  const baseCache = {
-    selectedCalendarIds: ['work'],
-    events: [
-      { id: 'evt_1', title: 'Trip', start: isoDateOffset(2), end: isoDateOffset(5), isAllDay: true, isRecurring: false, location: '', calendarId: 'work', calendarSummary: 'Work' },
-    ],
-  };
-
-  const changedCache = {
-    ...baseCache,
-    events: [],
-  };
-
-  assert.notEqual(buildCalendarCacheFingerprint(baseCache), buildCalendarCacheFingerprint(changedCache));
 });
 
 test('buildGoogleTokenStatus marks time-limited refresh tokens as reconnect required after expiry', () => {

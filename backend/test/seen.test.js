@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { updateSeen } = require('../src/brief/seen');
+const { updateJourneys, updateSeen } = require('../src/brief/seen');
 const { workDays } = require('../src/brief/spans');
 const { HOUR, at, createCalendar, look } = require('./briefCorpus/helper');
 const { day, household: teacherHousehold, lessons, moment } = require('./briefCorpus/patterns');
@@ -77,4 +77,21 @@ test('the end of a working day is kept for the week after', () => {
   const shorter = nextWeek.slice(0, 4);
   const { text } = look({ events: shorter, household: teacherHousehold, now: Date.parse(moment(7, '07:00')), lastWeek: evening.workDayEnds });
   assert.deepEqual(text, ['09:15 Jonas: Arbeit bis 13:45 / Letzte Woche bis 16:00']);
+});
+
+test('what a source said about a journey is kept until the trip is over', () => {
+  const train = timed(DAY, '14:00', '16:00', 'ICE 905 Hamburg - Berlin', 'mia');
+  const { entries } = look({ events: [train], household: households.assigned, now: NOON });
+  const key = `train:ICE 905:${DAY}`;
+  const say = (known, value, now = NOON, status = 'live') => updateJourneys(known, entries, value ? { [key]: { status, value } } : {}, now);
+  const kept = (known) => Object.entries(known).map(([id, { cancelled, late }]) => [id, cancelled, late]);
+
+  const late = say({}, { delayMinutes: 25 });
+  assert.deepEqual(kept(late), [[train.id, false, 25]]);
+  assert.deepEqual(kept(say(late, null)), [[train.id, false, 25]], 'the source is silent');
+  assert.deepEqual(kept(say(late, { delayMinutes: 25, arriveDelayMinutes: 5 })), [[train.id, false, 5]], 'it made up for it');
+  const cancelled = say(late, { cancelled: true });
+  assert.deepEqual(kept(say(cancelled, { delayMinutes: 0 })), [[train.id, true, 0]], 'two answers that do not agree');
+  assert.deepEqual(kept(say(cancelled, {}, NOON, 'scheduled')), [[train.id, true, 25]]);
+  assert.deepEqual(say(cancelled, null, NOON + 32 * 24 * HOUR), {});
 });

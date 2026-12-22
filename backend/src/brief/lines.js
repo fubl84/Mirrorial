@@ -33,9 +33,10 @@ const isFor = (entry, id) => entry.busy.some((person) => person.id === id);
 const overlap = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 const isKnownAdult = (person) => !person.child;
 
-// A clause: `until` is set when it is only true for a while, because it holds a live value or a countdown.
+// A clause: `until` is set when it is only true for a while, because it holds a live value or a countdown. `from` is the
+// lookup whose answer it rests on.
 const plain = (text) => ({ text, until: null });
-const fromLive = (text, value) => ({ text, until: value.status === 'live' ? value.validUntil : null });
+const fromLive = (text, value) => ({ text, until: value.status === 'live' ? value.validUntil : null, from: value.key });
 
 const namesOf = (people, { say }) => people.map((person) => person.name).join(say.and);
 
@@ -91,7 +92,8 @@ const lineFor = (entry, reason, ctx, fields) => ({
   detail: [],
   actAt: entry.start,
   until: entry.start,
-  named: [],
+  ids: [entry.id], // the entries it is about
+  named: [], // the others it names
   ...fields,
 });
 
@@ -153,7 +155,7 @@ const readWay = (entry, ctx) => {
     at,
     minutes: route.value.minutes,
     clauses: [
-      { text, until: Number.isFinite(valid) ? valid : null },
+      { text, until: Number.isFinite(valid) ? valid : null, from: route.key },
       leave.exact && line && lineAt > now && fromLive(say.connection(line, clock(lineAt)), route),
     ].filter(Boolean),
   };
@@ -332,13 +334,14 @@ const clash = (entry, ctx) => {
 
 const notEnoughTime = (entry, ctx) => {
   const previous = entry.often ? null : previousOf(entry, ctx.entries);
-  const minutes = ctx.live[`route:${entry.id}`]?.value.minutes;
+  const route = ctx.live[`route:${entry.id}`];
+  const minutes = route?.value.minutes;
   if (!previous || !Number.isFinite(minutes)) return null;
   const gap = Math.floor((entry.start - previous.end) / MIN);
   if (minutes <= gap) return null;
   return {
     line: lineFor(entry, 'not_enough_time', ctx, {
-      rank: 0, detail: [plain(ctx.say.tooTight(mention(previous, ctx).what, gap, minutes))], named: [previous.id],
+      rank: 0, detail: [{ ...plain(ctx.say.tooTight(mention(previous, ctx).what, gap, minutes)), from: route.key }], named: [previous.id],
     }),
   };
 };
@@ -463,6 +466,7 @@ const workingDayLines = (ctx, ownLines) => {
       return lineFor({ ...day, id: `${day.person.id}:${day.day}`, title: say.work, about: [day.person] }, 'working_day', ctx, {
         rank: (items.length && (isSoon ? 1 : 2)) || (isUnusual ? 3 : 4),
         main: `${day.person.name}: ${say.workDay(clockOver(day, day.end, ctx))}`,
+        ids: day.ids,
         detail: [
           special && plain((day.day === today ? say.todayWith : say.with)(special.label)),
           items.length > 0 && plain(say.bring([...new Set(items)].slice(0, 3))),

@@ -111,8 +111,10 @@ const awaySpans = (entries, { members, ...known }) => members.flatMap(({ id }) =
   const personIn = (entry) => entry.about.find((person) => person.id === id);
   const isConfirmed = (entry) => entry.journey.evidence === 'user';
   const legs = own.filter((entry) => !isConfirmed(entry)).sort((a, b) => a.start - b.start);
+  // Without a known home every way home looks like a trip to there.
+  const isHomeKnown = known.homeCities.town.length > 0;
   return [
-    ...(legs.length ? tripsOf(personIn(legs[0]), legs, known) : []),
+    ...(legs.length && isHomeKnown ? tripsOf(personIn(legs[0]), legs, known) : []),
     ...own.filter((entry) => isConfirmed(entry) && !entry.cancelled).map((entry) => confirmedTrip(entry, personIn(entry))),
   ];
 });

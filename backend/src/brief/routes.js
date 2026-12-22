@@ -88,11 +88,16 @@ const present = (object) => Object.fromEntries(Object.entries(object).filter(isD
 const canBecomeLine = (entry, now) => entry.label && takesTime(entry) && entry.start - now <= LOOK_AHEAD
   && (entry.journey ? entry.end + LATE_AT_MOST > now : entry.start > now && (entry.pin || !entry.often));
 
-//   places  Map: text of a place -> { lat, lon }, already looked up. What is not in it is unknown.
+//   places  Map: text of a place -> { lat, lon }, already looked up. What is not in it is unknown. The town of the home is
+//           enough for the weather, but a way starts at its door.
 const planLookups = ({ entries, household, places = new Map(), privacyMode, now }) => {
   const { latitude, longitude, admin1 } = household.home?.location || {};
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
-  const home = { lat: latitude, lon: longitude };
+  const spotOf = (text) => {
+    const { lat, lon } = places.get(text) || {};
+    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+  };
+  const door = spotOf(household.home.address);
   const nearHome = { lat: Number(latitude.toFixed(2)), lon: Number(longitude.toFixed(2)) };
   const state = GERMAN_STATES[fold(admin1)];
   const homeCities = homeCitiesOf(household.home);
@@ -101,14 +106,14 @@ const planLookups = ({ entries, household, places = new Map(), privacyMode, now 
   const pointOf = ({ value, evidence }) => {
     if (!value || !maySend(evidence)) return null;
     const airport = evidence === 'route' && airportOf(value);
-    return airport ? { lat: airport.lat, lon: airport.lon } : places.get(value) || null;
+    return airport ? { lat: airport.lat, lon: airport.lon } : spotOf(value);
   };
 
   const wayTo = (entry) => {
     if (entry.journey && isHomeward(entry.journey, homeCities)) return [];
     const previous = previousOf(entry, entries);
     if (!previous && !startsAtHome(entry, entries, homeCities)) return [];
-    const from = previous ? pointOf(previous.place) : home;
+    const from = previous ? pointOf(previous.place) : door;
     const to = pointOf(entry.place);
     if (!from || !to || (from.lat === to.lat && from.lon === to.lon)) return [];
     const arriveBy = goalOf(entry) - bufferOf(entry) * MIN;
@@ -120,7 +125,7 @@ const planLookups = ({ entries, household, places = new Map(), privacyMode, now 
   const stateOfJourney = ({ id, day, start, end, journey, place }) => {
     if (!journey?.number || !maySend('number')) return [];
     const params = journey.mode === 'train'
-      ? { number: journey.number, from: pointOf(place), to: places.get(journey.to), arriveBy: end }
+      ? { number: journey.number, from: pointOf(place), to: spotOf(journey.to), arriveBy: end }
       : { number: journey.number, arriveBy: end };
     return [{ key: lookupKeyOf({ journey, day }), entryId: id, kind: journey.mode, eventAt: start, params: present(params) }];
   };

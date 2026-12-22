@@ -79,11 +79,12 @@ const nextEntry = (ctx) => {
   });
 };
 
-const KINDS = [['stale', staleCalendar], ['warning', cutWarning], ['birthday', birthdays], ['away', away], ['holiday', holidays], ['next', nextEntry]];
+// The third one is the switch in services.context.signals.
+const KINDS = [['stale', staleCalendar], ['warning', cutWarning], ['birthday', birthdays, 'birthdays'], ['away', away, 'travel'], ['holiday', holidays], ['next', nextEntry, 'nextEvent']];
 
-//   lines  what is shown, cut: the lines that found no room
-const chooseNote = (context, { lines, cut }) => {
-  for (const [kind, read] of KINDS) {
+//   lines  what is shown, cut: the lines that found no room, isOff: see composeCard()
+const chooseNote = (context, { lines, cut, isOff }) => {
+  for (const [kind, read] of KINDS.filter(([, , signal]) => !isOff(signal))) {
     const [text] = read({ ...context, lines, cut });
     if (text) return { kind, text };
   }

@@ -36,7 +36,7 @@ test('every protected route refuses a request without a token', async () => {
     ['GET', '/api/config'], ['POST', '/api/config'], ['GET', '/api/household'], ['POST', '/api/household'],
     ['GET', '/api/calendars'], ['GET', '/api/calendar-sources'], ['POST', '/api/calendar-sources'],
     ['POST', '/api/calendar-sources/test'], ['GET', '/api/display/context'], ['GET', '/api/display/calendar/events'],
-    ['POST', '/api/display/travel-time'], ['GET', '/api/debug/daily-brief'], ['POST', '/api/debug/daily-brief/rebuild'],
+    ['POST', '/api/display/travel-time'], ['GET', '/api/debug/travel-time'],
     ['GET', '/api/llm/providers'], ['POST', '/api/llm/test'], ['POST', '/api/system/reboot'], ['GET', '/api/system/capabilities'],
     ['POST', '/api/auth/google/init'], ['POST', '/api/auth/google/disconnect'], ['GET', '/api/google/calendars'],
   ];

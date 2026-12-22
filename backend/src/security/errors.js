@@ -10,6 +10,10 @@ class PublicError extends Error {
   }
 }
 
+// Only deliberate, user-facing errors keep their status. Upstream errors (axios etc.) always become 500,
+// so e.g. a provider's 401 is never mistaken for a failed Mirrorial login.
+const statusFor = (error) => (error?.expose === true && Number.isInteger(error.status) ? error.status : 500);
+
 const GENERIC_DETAILS = 'The request failed. See the backend log for details.';
 
 const safeDetails = (error, { log = console.error } = {}) => {
@@ -24,4 +28,5 @@ module.exports = {
   GENERIC_DETAILS,
   PublicError,
   safeDetails,
+  statusFor,
 };

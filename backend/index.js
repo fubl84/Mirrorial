@@ -26,6 +26,7 @@ const {
   sameUrlOrigin,
   securityHeaders,
   shouldDropStoredSecret,
+  statusFor,
 } = require('./src/security');
 const {
   extractHomeAssistantToken,
@@ -93,6 +94,9 @@ const { explainEvents } = require('./src/brief/explain');
 const { buildLeaveByStatements } = require('./src/brief/leaveBy');
 const { HOUSEHOLD_EVENT_PATTERNS, RECURRING_ALWAYS_KEEP_PATTERNS } = require('./src/brief/householdPatterns');
 
+const { createBriefService } = require('./src/brief/service');
+const { registerBriefRoutes } = require('./src/brief/routesHttp');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 // MIRRORIAL_CONFIG_PATH lets tests (and unusual installs) keep config.json somewhere else.
@@ -104,7 +108,9 @@ const HOUSEHOLD_PATH = path.join(DATA_ROOT, 'household.json');
 const GOOGLE_ACCOUNT_PATH = path.join(DATA_ROOT, 'accounts', 'google-account.json');
 const CALENDAR_SOURCES_PATH = path.join(DATA_ROOT, 'calendar-sources.json');
 const CALENDAR_CACHE_PATH = path.join(DATA_ROOT, 'cache', 'calendar-events.json');
-const CONTEXT_CACHE_PATH = path.join(DATA_ROOT, 'cache', 'context.json');
+const BRIEF_SEEN_PATH = path.join(DATA_ROOT, 'cache', 'brief-seen.json');
+const BRIEF_LIVE_PATH = path.join(DATA_ROOT, 'cache', 'brief-live.json');
+const PLACES_PATH = path.join(DATA_ROOT, 'cache', 'places.json');
 const DAILY_BRIEF_DEBUG_PATH = path.join(DATA_ROOT, 'cache', 'daily-brief-debug.json');
 const TRAVEL_TIME_DEBUG_PATH = path.join(DATA_ROOT, 'cache', 'travel-time-debug.json');
 const TRANSPORT_CACHE_PATH = path.join(DATA_ROOT, 'cache', 'transport-live.json');
@@ -139,10 +145,6 @@ let runtimeTimeZone = getSystemTimeZone();
 const DEFAULT_CALENDAR_SOURCE_STORE = {
   sources: [],
 };
-
-// Only deliberate, user-facing errors keep their status. Upstream errors (axios etc.) always become 500,
-// so e.g. a provider's 401 is never mistaken for a failed Mirrorial login.
-const statusFor = (error) => (error?.expose === true && Number.isInteger(error.status) ? error.status : 500);
 
 const PUBLIC_API_PATHS = [
   '/auth/google/callback', // protected by the one-time OAuth `state`
@@ -219,7 +221,6 @@ const ensureRuntimePaths = async () => {
   await fs.ensureDir(path.dirname(GOOGLE_ACCOUNT_PATH));
   await fs.ensureDir(path.dirname(CALENDAR_SOURCES_PATH));
   await fs.ensureDir(path.dirname(CALENDAR_CACHE_PATH));
-  await fs.ensureDir(path.dirname(CONTEXT_CACHE_PATH));
   await fs.ensureDir(path.dirname(DAILY_BRIEF_DEBUG_PATH));
   await fs.ensureDir(path.dirname(TRANSPORT_CACHE_PATH));
   await fs.ensureDir(path.dirname(GEOCODE_CACHE_PATH));
@@ -466,18 +467,34 @@ const writeSecrets = async (secrets) => {
   await fs.chmod(SECRETS_PATH, 0o600).catch(() => {});
 };
 
-const saveConfig = async (rawConfig) => {
-  const [storedSecrets, previousConfig] = await Promise.all([readSecrets(), readConfig()]);
-  const nextConfig = validateConfigForSave(normalizeConfig(rawConfig));
-  // Stored keys/tokens only stay valid for the endpoint they were entered for.
-  const currentSecrets = bindSecretsToEndpoints({ previousConfig, nextConfig, secrets: storedSecrets });
-  restoreHomeAssistantToken(nextConfig, previousConfig, sameUrlOrigin);
-  const { config, secrets } = extractSecretsFromConfig(nextConfig, currentSecrets);
-  await writeSecrets(secrets);
-  await writeJsonFileAtomic(CONFIG_PATH, config, { spaces: 2, mode: 0o600 });
-  await fs.chmod(CONFIG_PATH, 0o600).catch(() => {});
-  return sanitizeConfigForClient(config, secrets);
+// One change of config.json at a time: a settings page that is being saved must not undo an answer that is being saved.
+//   change  (stored config) -> the new one
+let lastConfigSave = Promise.resolve();
+const saveConfig = (change) => {
+  const save = lastConfigSave.then(async () => {
+    const [storedSecrets, previousConfig] = await Promise.all([readSecrets(), readConfig()]);
+    const nextConfig = validateConfigForSave(normalizeConfig(change(clone(previousConfig))));
+    // Stored keys/tokens only stay valid for the endpoint they were entered for.
+    const currentSecrets = bindSecretsToEndpoints({ previousConfig, nextConfig, secrets: storedSecrets });
+    restoreHomeAssistantToken(nextConfig, previousConfig, sameUrlOrigin);
+    const { config, secrets } = extractSecretsFromConfig(nextConfig, currentSecrets);
+    await writeSecrets(secrets);
+    await writeJsonFileAtomic(CONFIG_PATH, config, { spaces: 2, mode: 0o600 });
+    await fs.chmod(CONFIG_PATH, 0o600).catch(() => {});
+    return sanitizeConfigForClient(config, secrets);
+  });
+  lastConfigSave = save.catch(() => {});
+  return save;
 };
+
+const withSelectedCalendars = (config, selectedCalendarIds) => ({
+  ...config, services: { ...config.services, google: { ...config.services.google, selectedCalendarIds } },
+});
+
+// The rules of the brief have their own routes. A settings page that was opened before an answer was given does not know it.
+const withStoredRules = (config, { services: { context: { eventHintRules, rules } } }) => ({
+  ...config, services: { ...config?.services, context: { ...config?.services?.context, eventHintRules, rules } },
+});
 
 const readCalendarSources = async () => {
   const raw = await readJsonIfExists(CALENDAR_SOURCES_PATH, DEFAULT_CALENDAR_SOURCE_STORE);
@@ -713,6 +730,11 @@ const resolveStoredPlace = async (place, geocodeCache, options = {}) => {
     return nextPlace;
   }
 
+  // The first hit is not better than the one that the user picked from a list.
+  if (nextPlace.location?.picked && nextPlace.location.address === nextPlace.address) {
+    return nextPlace;
+  }
+
   const resolvedLocation = await geocodeAddress(nextPlace.address, geocodeCache, options);
   nextPlace.location = resolvedLocation
     ? {
@@ -722,6 +744,12 @@ const resolveStoredPlace = async (place, geocodeCache, options = {}) => {
     : (nextPlace.location && nextPlace.location.address === nextPlace.address ? nextPlace.location : null);
 
   return nextPlace;
+};
+
+const writeHousehold = async (household) => {
+  await writeJsonFileAtomic(HOUSEHOLD_PATH, household, { spaces: 2, mode: 0o600 });
+  await fs.chmod(HOUSEHOLD_PATH, 0o600).catch(() => {});
+  return household;
 };
 
 const saveHousehold = async (rawHousehold) => {
@@ -753,10 +781,7 @@ const saveHousehold = async (rawHousehold) => {
 
   await ensureRuntimePaths();
   await writeGeocodeCache(geocodeCache);
-  await writeJsonFileAtomic(HOUSEHOLD_PATH, household, { spaces: 2, mode: 0o600 });
-  await fs.chmod(HOUSEHOLD_PATH, 0o600).catch(() => {});
-
-  return household;
+  return writeHousehold(household);
 };
 
 const getGoogleSettings = async (req = null) => {
@@ -905,7 +930,7 @@ const buildGoogleCalendarErrorSource = (error) => ({
     || error?.response?.data?.error === 'invalid_grant',
 });
 
-const fetchGoogleCalendarBundle = async ({ forceContext = false } = {}) => {
+const fetchGoogleCalendarBundle = async () => {
   const [clientInfo, config] = await Promise.all([withGoogleClient(), readConfig()]);
   if (!clientInfo) {
     return null;
@@ -922,8 +947,7 @@ const fetchGoogleCalendarBundle = async ({ forceContext = false } = {}) => {
   if (selectedCalendarIds.length === 0) {
     const primaryCalendar = calendars.find((calendar) => calendar.primary) || calendars[0];
     selectedCalendarIds = primaryCalendar ? [primaryCalendar.id] : [];
-    config.services.google.selectedCalendarIds = selectedCalendarIds;
-    await saveConfig(config);
+    await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds));
   }
 
   const now = new Date();
@@ -948,7 +972,6 @@ const fetchGoogleCalendarBundle = async ({ forceContext = false } = {}) => {
       name: 'Google Calendar',
       status: 'ready',
     },
-    forceContext,
     timeMin,
     timeMax,
   };
@@ -6110,132 +6133,8 @@ const buildContext = async (calendarCache, config, secrets, household, existingC
   return contextPayload;
 };
 
-const buildCalendarCacheFingerprint = (calendarCache = {}) => crypto
-  .createHash('sha1')
-  .update(JSON.stringify({
-    selectedCalendarIds: Array.isArray(calendarCache.selectedCalendarIds)
-      ? [...calendarCache.selectedCalendarIds].sort()
-      : [],
-    events: Array.isArray(calendarCache.events)
-      ? calendarCache.events.map((event) => ({
-        id: event.id || '',
-        title: event.title || '',
-        start: event.start || '',
-        end: event.end || '',
-        isAllDay: Boolean(event.isAllDay),
-        isRecurring: Boolean(event.isRecurring),
-        location: event.location || '',
-        calendarId: event.calendarId || '',
-        calendarSummary: event.calendarSummary || '',
-      }))
-      : [],
-  }))
-  .digest('hex');
-
-const writeContextBuildFailureDebug = async ({ error, calendarCache, config, existingContext }) => {
-  await writeDailyBriefDebug({
-    updatedAt: new Date().toISOString(),
-    status: 'error',
-    stageSource: 'context_failed',
-    error: error?.message || 'Context rebuild failed.',
-    config: {
-      displayLocale: config.system?.displayLocale || 'en',
-      contextRefreshMinutes: resolveContextRefreshMinutes(config.services.context),
-      llmEnabled: Boolean(config.services.llm?.enabled),
-      llmProvider: config.services.llm?.provider || 'openai',
-      llmModel: config.services.llm?.model || 'gpt-6-luna',
-      llmPrivacyMode: config.services.llm?.privacyMode || 'cloud-redacted',
-    },
-    stages: {
-      calendarInput: {
-        syncedAt: calendarCache?.syncedAt || null,
-        selectedCalendarIds: calendarCache?.selectedCalendarIds || [],
-        totalEvents: Array.isArray(calendarCache?.events) ? calendarCache.events.length : 0,
-        sources: calendarCache?.sources || [],
-      },
-      finalContext: {
-        brief: existingContext?.brief || { headline: 'Daily brief', bullets: [] },
-        activeTrip: existingContext?.activeTrip || null,
-      },
-    },
-  }).catch((writeError) => {
-    console.error('Failed to write context failure debug:', writeError.message);
-  });
-};
-
-// ---- Context refresh ------------------------------------------------------------------------------------
-// One runner builds the context. Display polls, calendar syncs, household saves and the debug rebuild all go
-// through it, so two builds never run at once (they used to: each could call the model and overwrite the
-// other's result), and a request that arrives during a build is served by exactly one follow-up build.
-const CONTEXT_BUILD_RETRY_MS = 120000;
-let lastContextBuildFailureAt = 0;
-
-const rebuildContext = async ({ forceLlm = false } = {}) => {
-  const [calendarCache, config, existingContext] = await Promise.all([
-    loadCalendarCache(),
-    readConfig(),
-    loadContextCache(),
-  ]);
-  const [secrets, household] = await Promise.all([readSecrets(), readHousehold()]);
-  try {
-    const built = await buildContext(calendarCache, config, secrets, household, existingContext, forceLlm);
-    // Remembers which calendar this context was built from. Without it "the calendar was synced after the
-    // context" stayed true forever once a sync found nothing new, and every display poll rebuilt the context.
-    const context = { ...built, calendarFingerprint: buildCalendarCacheFingerprint(calendarCache) };
-    await writeJsonAtomic(CONTEXT_CACHE_PATH, context, { spaces: 2 });
-    lastContextBuildFailureAt = 0;
-    return context;
-  } catch (error) {
-    lastContextBuildFailureAt = Date.now();
-    console.error('Context rebuild failed:', error.message);
-    await writeContextBuildFailureDebug({ error, calendarCache, config, existingContext });
-    return existingContext;
-  }
-};
-
-const contextRunner = createCoalescedRunner(rebuildContext, {
-  onError: (error) => console.error('Context refresh failed:', error.message),
-});
-
-const isContextStale = ({ context, calendarCache, config, now = Date.now() }) => {
-  const updatedAt = context?.updatedAt ? Date.parse(context.updatedAt) : 0;
-  if (!updatedAt) {
-    return true;
-  }
-  const refreshMinutes = resolveContextRefreshMinutes(config.services.context);
-  return context.calendarFingerprint !== buildCalendarCacheFingerprint(calendarCache)
-    || (now - updatedAt) >= (refreshMinutes * 60000);
-};
-
-// What the display asks for. It never waits for a rebuild (and so never for the model) when there is
-// something to show: it gets the cached context at once and a refresh runs in the background.
-const ensureFreshContextCache = async () => {
-  const [context, calendarCache, config] = await Promise.all([
-    loadContextCache(),
-    loadCalendarCache(),
-    readConfig(),
-  ]);
-
-  if (!isContextStale({ context, calendarCache, config })) {
-    return { context, config };
-  }
-  if (!context?.updatedAt) {
-    // First start: there is nothing to show yet, so this one request has to wait for the first build.
-    const built = await contextRunner.request();
-    return { context: built || context, config };
-  }
-  // A build that is already running will deliver; a build that just failed is not retried on every poll.
-  const recentlyFailed = (Date.now() - lastContextBuildFailureAt) < CONTEXT_BUILD_RETRY_MS;
-  if (!contextRunner.isRunning() && !recentlyFailed) {
-    contextRunner.trigger();
-  }
-  return { context, config };
-};
-
 // ---- Calendar sync ------------------------------------------------------------------------------------------
-// Fetching calendars is cheap and must not wait for the (slow, paid) model. The sync writes the calendar cache
-// and then only STARTS a context refresh, unless the caller needs the result (awaitContext).
-const runCalendarSync = async ({ forceContext = false, forceLlm = false, awaitContext = false } = {}) => {
+const runCalendarSync = async () => {
   const [config, secrets, sourceStore] = await Promise.all([
     readConfig(),
     readSecrets(),
@@ -6245,7 +6144,7 @@ const runCalendarSync = async ({ forceContext = false, forceLlm = false, awaitCo
   let googleBundle = null;
   let googleSource = null;
   try {
-    googleBundle = await fetchGoogleCalendarBundle({ forceContext });
+    googleBundle = await fetchGoogleCalendarBundle();
     googleSource = googleBundle?.source || null;
   } catch (error) {
     googleSource = buildGoogleCalendarErrorSource(error);
@@ -6287,17 +6186,9 @@ const runCalendarSync = async ({ forceContext = false, forceLlm = false, awaitCo
     ],
   };
 
-  const calendarChanged = buildCalendarCacheFingerprint(previousCalendarCache) !== buildCalendarCacheFingerprint(calendarCache);
   await writeJsonAtomic(CALENDAR_CACHE_PATH, calendarCache, { spaces: 2 });
-
-  const existingContext = await readRuntimeJsonIfExists(CONTEXT_CACHE_PATH, null);
-  if (forceContext || forceLlm || calendarChanged || isContextStale({ context: existingContext, calendarCache, config })) {
-    if (awaitContext) {
-      await contextRunner.request({ forceLlm });
-    } else {
-      contextRunner.trigger({ forceLlm });
-    }
-  }
+  // Also when nothing changed: an entry has moved when two reads agree.
+  await briefService.build('sync');
 
   return calendarCache;
 };
@@ -6306,23 +6197,18 @@ const runCalendarSync = async ({ forceContext = false, forceLlm = false, awaitCo
 const calendarSyncRunner = createCoalescedRunner(runCalendarSync, {
   onError: (error) => console.error('Calendar sync failed:', error.message),
 });
-const syncCalendarData = (options = {}) => calendarSyncRunner.request(options);
-
-const syncGoogleCalendarData = async (options = {}) => syncCalendarData(options);
+const syncCalendarData = () => calendarSyncRunner.request();
 
 const loadCalendarCache = async () => readRuntimeJsonIfExists(CALENDAR_CACHE_PATH, DEFAULT_CALENDAR_CACHE);
 
-const loadContextCache = async () => readRuntimeJsonIfExists(CONTEXT_CACHE_PATH, {
-  updatedAt: null,
-  refreshMinutes: DEFAULT_CONTEXT_REFRESH_MINUTES,
-  activeTrip: null,
-  recentTrip: null,
-  visitorContext: null,
-  birthdayContext: null,
-  commuteContext: null,
-  householdEventContext: null,
-  trips: [],
-  brief: { headline: 'Daily brief', bullets: [] },
+const briefService = createBriefService({
+  paths: { seen: BRIEF_SEEN_PATH, live: BRIEF_LIVE_PATH, places: PLACES_PATH },
+  loadCalendar: loadCalendarCache,
+  loadConfig: readConfig,
+  loadHousehold: readHousehold,
+  loadSecrets: readSecrets,
+  changeConfig: saveConfig,
+  changeHousehold: async (change) => writeHousehold(normalizeHousehold(change(await readHousehold()))),
 });
 
 const escapeHtml = (value) => `${value ?? ''}`
@@ -6415,8 +6301,7 @@ const startPowerManager = () => {
   }, 60000);
 };
 
-// Calendars are fetched on their own schedule (default 15 minutes, 5-180 allowed). The much slower context
-// refresh (default 180 minutes, with the model call) is decided separately, in runCalendarSync/isContextStale.
+// Calendars are fetched on their own schedule (default 15 minutes, 5-180 allowed).
 const DEFAULT_CALENDAR_SYNC_MINUTES = 15;
 const resolveCalendarSyncMinutes = (contextConfig = {}) => {
   const minutes = Number(contextConfig?.calendarSyncMinutes);
@@ -6456,7 +6341,8 @@ app.get('/api/config', async (req, res) => {
 
 app.post('/api/config', async (req, res) => {
   try {
-    const publicConfig = await saveConfig(req.body);
+    const publicConfig = await saveConfig((stored) => withStoredRules(req.body, stored));
+    await briefService.build('settings');
     res.json({ success: true, config: publicConfig });
   } catch (error) {
     res.status(statusFor(error)).json({ error: 'Failed to save config', details: safeDetails(error) });
@@ -6475,9 +6361,7 @@ app.get('/api/household', async (req, res) => {
 app.post('/api/household', async (req, res) => {
   try {
     const household = await saveHousehold(req.body);
-    // Members and their calendars decide which overlaps count as conflicts, so the brief is rebuilt now.
-    await contextRunner.request();
-
+    await briefService.build('household');
     res.json({ success: true, household });
   } catch (error) {
     res.status(statusFor(error)).json({ error: 'Failed to save household settings', details: safeDetails(error) });
@@ -6618,7 +6502,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
       tokens: mergedTokens,
     });
 
-    const calendarCache = await syncGoogleCalendarData({ forceContext: true });
+    const calendarCache = await syncCalendarData();
     const email = initialEmail || inferGoogleEmailFromCalendars(calendarCache?.calendars || []);
 
     if (email && email !== initialEmail) {
@@ -6672,7 +6556,7 @@ app.get('/api/auth/google/status', async (req, res) => {
 app.post('/api/auth/google/disconnect', async (req, res) => {
   try {
     await deleteGoogleAccount();
-    await syncCalendarData({ forceContext: true });
+    await syncCalendarData();
     res.json({ success: true });
   } catch (error) {
     res.status(statusFor(error)).json({ error: 'Failed to disconnect Google account', details: safeDetails(error) });
@@ -6681,7 +6565,7 @@ app.post('/api/auth/google/disconnect', async (req, res) => {
 
 app.get('/api/google/calendars', async (req, res) => {
   try {
-    const cache = await syncGoogleCalendarData();
+    const cache = await syncCalendarData();
     if (!cache) {
       return res.status(404).json({ error: 'Google account is not connected.' });
     }
@@ -6772,7 +6656,7 @@ app.get('/api/calendar-sources', async (req, res) => {
 app.post('/api/calendar-sources', async (req, res) => {
   try {
     const saved = await saveCalendarSources(req.body);
-    const cache = await syncCalendarData({ forceContext: true });
+    const cache = await syncCalendarData();
     res.json({
       success: true,
       ...attachCalendarSourceStatuses(saved, cache),
@@ -6791,10 +6675,8 @@ app.post('/api/google/calendars/select', async (req, res) => {
       return res.status(400).json({ error: 'selectedCalendarIds must be an array.' });
     }
 
-    const config = await readConfig();
-    config.services.google.selectedCalendarIds = selectedCalendarIds.filter(Boolean);
-    await saveConfig(config);
-    const cache = await syncGoogleCalendarData({ forceContext: true });
+    await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds.filter(Boolean)));
+    const cache = await syncCalendarData();
     return res.json({
       success: true,
       calendars: cache?.calendars || [],
@@ -6838,24 +6720,7 @@ app.post('/api/display/travel-time', limitExpensive, async (req, res) => {
   }
 });
 
-app.get('/api/display/context', async (req, res) => {
-  try {
-    const { context, config } = await ensureFreshContextCache();
-    const locale = req.query.locale?.toString() || config.system?.displayLocale || 'en';
-    res.json(localizeContextPayload(context, locale));
-  } catch (error) {
-    res.status(statusFor(error)).json({ error: 'Failed to read context cache', details: safeDetails(error) });
-  }
-});
-
-app.get('/api/debug/daily-brief', async (req, res) => {
-  try {
-    const debug = await readDailyBriefDebug();
-    res.json(debug);
-  } catch (error) {
-    res.status(statusFor(error)).json({ error: 'Failed to read Daily Brief debug log', details: safeDetails(error) });
-  }
-});
+registerBriefRoutes(app, { service: briefService, limitExpensive });
 
 app.get('/api/debug/travel-time', async (req, res) => {
   try {
@@ -6912,71 +6777,6 @@ app.post('/api/llm/test', rateLimitMiddleware(testLlmLimiter), async (req, res) 
     }
     console.error('[llm-test] failed:', error?.message || error);
     return res.json({ ok: false, message: 'The connection test failed. See the backend log for details.' });
-  }
-});
-
-app.post('/api/debug/daily-brief/rebuild', limitExpensive, async (req, res) => {
-  try {
-    await syncCalendarData({ forceContext: true, forceLlm: true, awaitContext: true });
-
-    const debug = await readDailyBriefDebug();
-    res.json({ success: true, debug });
-  } catch (error) {
-    res.status(statusFor(error)).json({ error: 'Failed to rebuild Daily Brief debug log', details: safeDetails(error) });
-  }
-});
-
-// "Why is this shown?": every upcoming event of the next days with the rule that decided it. Read-only, no model call.
-app.get('/api/brief/explain', async (req, res) => {
-  try {
-    const [config, calendarCache] = await Promise.all([readConfig(), loadCalendarCache()]);
-    const now = Date.now();
-    const events = explainEvents({
-      events: calendarCache.events,
-      now,
-      timeZone: getConfigTimeZone(config),
-      isInScope: (event) => isEventIncludedInDailyBrief(event, config),
-      classify: (event) => explainBriefEventSelection(event, config, now),
-    });
-    res.json({
-      events,
-      rules: getContextRules(config),
-      calendarSyncedAt: calendarCache.syncedAt || null,
-      timeZone: getConfigTimeZone(config),
-    });
-  } catch (error) {
-    res.status(statusFor(error)).json({ error: 'Failed to explain the brief selection', details: safeDetails(error) });
-  }
-});
-
-// Pin / mute / clear for one event. Only services.context.rules changes, through the same save as the settings
-// page, then the brief is rebuilt so the result is visible at once. The model is NOT asked again unless the
-// dossier changed (a muted event leaves the dossier, so it usually is).
-app.post('/api/brief/rules', limitExpensive, async (req, res) => {
-  try {
-    const action = typeof req.body?.action === 'string' ? req.body.action : '';
-    const keyword = typeof req.body?.keyword === 'string' ? req.body.keyword : '';
-    const eventId = typeof req.body?.eventId === 'string' ? req.body.eventId : '';
-    if (!['pin', 'mute', 'clear'].includes(action)) {
-      throw new PublicError('action must be "pin", "mute" or "clear".');
-    }
-
-    const [config, calendarCache] = await Promise.all([readConfig(), loadCalendarCache()]);
-    const event = eventId ? (calendarCache.events || []).find((entry) => entry.id === eventId) : null;
-    let result;
-    try {
-      result = applyRuleAction(config.services.context.rules, action, keyword, event);
-    } catch (error) {
-      throw new PublicError(error.message);
-    }
-
-    config.services.context.rules = result.rules;
-    await saveConfig(config);
-    // saveConfig() runs the settings page through the secret handling; the full config read above has no secrets in it.
-    contextRunner.trigger();
-    res.json({ success: true, rules: result.rules, removed: result.removed });
-  } catch (error) {
-    res.status(statusFor(error)).json({ error: 'Failed to change the rule', details: safeDetails(error) });
   }
 });
 
@@ -7081,6 +6881,7 @@ if (require.main === module) {
     console.log(`Remote access token file: ${path.join(DATA_ROOT, 'access-token')}`);
     startPowerManager();
     startCalendarSyncLoop();
+    briefService.start();
     console.log(`Mirrorial backend running on port ${PORT}`);
     console.log(`Managing config at ${CONFIG_PATH}`);
     console.log(`Persisting runtime data in ${DATA_ROOT}`);
@@ -7090,7 +6891,6 @@ if (require.main === module) {
 module.exports = {
   app,
   buildBirthdayContext,
-  buildCalendarCacheFingerprint,
   buildContextCandidates,
   buildDailyBrief,
   buildEnrichedBriefInsights,

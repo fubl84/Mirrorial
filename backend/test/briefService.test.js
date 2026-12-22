@@ -1,0 +1,194 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { createBriefService } = require('../src/brief/service');
+const { normalizeHousehold } = require('../src/config/household');
+const { normalizeConfig } = require('../src/config/normalize');
+const { ProviderError } = require('../src/live/errors');
+const { at, createCalendar, textOf } = require('./briefCorpus/helper');
+const { households } = require('./briefCorpus/scenarios');
+const { cases } = require('./helpers/configCases');
+const { fakeHttp, sample } = require('./helpers/live');
+const { eventually } = require('./helpers/weekMirror');
+
+// The brief over days: what it remembers, and what happens when something under it fails.
+
+const MIN = 60000;
+const TODAY = '2026-03-17';
+const { timed } = createCalendar({ jonas: 'Jonas', lena: 'Lena' });
+const HOME = { label: 'Zuhause', address: 'Hamburg', location: households.assigned.home.location };
+const NO_NETWORK = new ProviderError('network', 'ENOTFOUND');
+
+const setup = ({ events = [], household = { ...households.assigned, home: HOME }, answer = NO_NETWORK, config = {} } = {}) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-brief-'));
+  const world = {
+    now: at(TODAY, '07:00'), events, household, http: fakeHttp((...asked) => (typeof world.answer === 'function' ? world.answer(...asked) : world.answer)), answer, log: [], sources: [],
+  };
+  const load = (value) => async () => {
+    const loaded = value();
+    if (loaded instanceof Error) throw loaded;
+    return loaded;
+  };
+  const start = () => createBriefService({
+    paths: { seen: path.join(dir, 'seen.json'), live: path.join(dir, 'live.json'), places: path.join(dir, 'places.json') },
+    now: () => world.now,
+    http: world.http,
+    loadCalendar: load(() => ({ syncedAt: world.syncedAt, events: world.events, calendars: [], sources: world.sources })),
+    loadConfig: load(() => normalizeConfig({ system: { displayLocale: 'de', timezone: 'Europe/Berlin' }, ...config })),
+    loadHousehold: load(() => (world.household instanceof Error ? world.household : normalizeHousehold(world.household))),
+    loadSecrets: load(() => ({})),
+    log: (text) => world.log.push(text),
+  });
+  let service = start();
+  return {
+    world,
+    service: () => service,
+    text: async () => textOf((await service.card()).card),
+    goTo: (time, day = TODAY) => { world.now = at(day, time); },
+    sync: async (synced) => {
+      world.events = synced;
+      world.now += MIN;
+      world.syncedAt = new Date(world.now).toISOString();
+      await service.build('test');
+    },
+    restart: () => { service = start(); },
+    memory: () => fs.readFileSync(path.join(dir, 'seen.json'), 'utf8'),
+  };
+};
+
+const cinema = (time) => ({ ...timed(TODAY, time, '22:30', 'Kino', 'lena'), id: 'cinema' });
+
+test('an entry has moved when two reads of the calendar say so, also over a restart', async () => {
+  const { sync, text, service, restart } = setup();
+  await sync([cinema('20:00')]);
+  await sync([cinema('20:30')]);
+  await service().build('settings');
+  assert.deepEqual(await text(), ['20:30 Lena: Kino'], 'building again is not reading again');
+  restart();
+  assert.deepEqual(await text(), ['20:30 Lena: Kino'], 'neither is starting again');
+  await sync([cinema('20:30')]);
+  const moved = ['20:30 Lena: Kino / Neu: 20:30 statt 20:00'];
+  assert.deepEqual(await text(), moved);
+  restart();
+  assert.deepEqual(await text(), moved);
+});
+
+test('what a broken source delivered earlier is no second read', async () => {
+  const { sync, text, world } = setup();
+  const inFeed = (time) => [{ ...cinema(time), sourceId: 'feed' }];
+  await sync(inFeed('20:00'));
+  await sync(inFeed('20:30'));
+  world.sources = [{ id: 'feed', stale: true }];
+  await sync(inFeed('20:30'));
+  assert.deepEqual(await text(), ['20:30 Lena: Kino']);
+  world.sources = [{ id: 'feed', stale: false }];
+  await sync(inFeed('20:30'));
+  world.sources = [{ id: 'feed', stale: true }];
+  await sync(inFeed('20:30'));
+  assert.deepEqual(await text(), ['20:30 Lena: Kino / Neu: 20:30 statt 20:00'], 'and what was known stays');
+});
+
+// ---- trains ----
+
+const TRAIN = timed(TODAY, '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas', { location: 'Hamburg Hbf' });
+const BACK = timed('2026-03-19', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas');
+const board = (row) => (url) => {
+  if (url.endsWith('/geocode')) return sample('geocoderStation');
+  if (!url.endsWith('/stoptimes')) return NO_NETWORK;
+  const scheduledDeparture = new Date(at(TODAY, '08:36')).toISOString();
+  return { stopTimes: [{ displayName: 'ICE 905', tripShortName: '905', realTime: true, place: { scheduledDeparture, departure: scheduledDeparture }, ...row }] };
+};
+
+test('a cancelled train took nobody to Berlin, also when the source is silent later', async () => {
+  const { sync, text, goTo, world, restart, memory } = setup({ answer: board({ cancelled: true }) });
+  await sync([TRAIN, BACK]);
+  await eventually(async () => assert.match((await text()).join(), /ICE 905 nach Berlin.*Fällt aus/));
+  await eventually(() => assert.match(memory(), /"cancelled":true/));
+  world.answer = NO_NETWORK;
+  restart();
+  goTo('12:00');
+  assert.doesNotMatch((await text()).join(), /ist in Berlin/);
+});
+
+test('a train that was not cancelled did take him there', async () => {
+  const { sync, text, goTo } = setup({ answer: board({}) });
+  await sync([TRAIN, BACK]);
+  goTo('12:00');
+  assert.deepEqual(await text(), ['~ Jonas ist in Berlin, zurück Donnerstag 19:26']);
+});
+
+// ---- places ----
+
+test('coordinates of an old first hit are not taken for the door of a saved place', async () => {
+  const school = { id: 'p1', name: 'Musikschule', address: 'Rathausmarkt 1, Hamburg', location: { latitude: 60, longitude: 10 } };
+  const household = { ...households.assigned, home: { ...HOME, address: 'Rathausmarkt 19, Hamburg' }, savedPlaces: [school] };
+  const lesson = timed(TODAY, '15:00', '16:00', 'Vorspiel', 'lena', { location: 'Musikschule' });
+  const { sync, world } = setup({ household, answer: (url) => (url.endsWith('/geocode') ? sample('geocoderAddress') : NO_NETWORK) });
+  await sync([lesson]);
+  await eventually(() => assert.ok(world.http.requests.some(({ url }) => url.endsWith('/plan'))));
+  const { params: { fromPlace, toPlace } } = world.http.requests.find(({ url }) => url.endsWith('/plan'));
+  assert.deepEqual([fromPlace, toPlace], ['53.549891,9.9932559', '53.5502503,9.992872']);
+});
+
+test('no place is asked for in the mode that keeps everything in the house', async () => {
+  const { sync, service, world } = setup({
+    household: { ...households.assigned, home: { ...HOME, address: 'Rathausmarkt 19, Hamburg' } }, config: { services: { llm: { privacyMode: 'local-only' } } },
+  });
+  await sync([TRAIN]);
+  assert.deepEqual(await service().findPlaces('Rathausmarkt 1, Hamburg'), []);
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
+  assert.deepEqual(world.http.requests.filter(({ url }) => /geocod|stoptimes|plan/.test(url)), []);
+});
+
+// ---- when something fails ----
+
+test('a household that cannot be read does not turn a private calendar into a public one', async () => {
+  const household = { ...households.assigned, calendarRoles: { lena: { role: 'ignore' } } };
+  const { sync, text, world, service } = setup({ household: new Error('Unexpected end of JSON input') });
+  world.events = [cinema('20:00')];
+  await assert.rejects(service().card(), { status: 503 });
+  world.household = household;
+  assert.deepEqual(await text(), [], 'readable again');
+  world.household = new Error('Unexpected end of JSON input');
+  await sync([cinema('20:00')]);
+  assert.deepEqual(await text(), []);
+  assert.match(world.log.join('\n'), /could not build \(test\): Unexpected end/);
+});
+
+test('every config that was ever stored builds a card', async () => {
+  for (const [name, config] of Object.entries(cases)) {
+    const { sync, service } = setup({ config });
+    await sync([cinema('20:00')]);
+    const { card: { lines } } = await service().card();
+    assert.equal(lines.length, 1, name);
+  }
+});
+
+test('while it runs it asks the sources every minute, reads the files every 15 minutes, and survives a disk that is full', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  t.mock.method(fs.promises, 'open', async () => { throw new Error('ENOSPC'); });
+  const { world, service, text, goTo } = setup({ events: [cinema('20:00')], answer: (url) => (url.includes('open-meteo') ? sample('openMeteo') : NO_NETWORK) });
+  const asked = () => world.http.requests.filter(({ url }) => url.includes('open-meteo')).length;
+  const passes = async (minutes) => {
+    world.now += minutes * MIN;
+    t.mock.timers.tick(MIN);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+  };
+  service().start();
+  await eventually(() => assert.equal(asked(), 1));
+  world.events = [cinema('20:15')];
+  await passes(14);
+  assert.deepEqual([asked(), await text()], [1, ['20:00 Lena: Kino']]);
+  await passes(1);
+  assert.deepEqual(await text(), ['20:15 Lena: Kino']);
+  await passes(46);
+  assert.equal(asked(), 2, 'the weather of an hour ago');
+  service().stop();
+  await passes(120);
+  goTo('07:00', '2026-03-18');
+  assert.equal(asked(), 2);
+  assert.ok(world.log.some((line) => /ENOSPC/.test(line)));
+});

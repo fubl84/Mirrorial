@@ -87,10 +87,3 @@ test('Google sign-in: the ticket is issued to an authenticated caller, works onc
   const second = await server.request('GET', init.json.startPath);
   assert.equal(second.status, 401);
 });
-
-test('the brief rebuild route answers an authenticated caller with the debug payload', async () => {
-  const res = await post('/api/debug/daily-brief/rebuild', {});
-  assert.equal(res.status, 200);
-  assert.equal(res.json.success, true);
-  assert.ok(res.json.debug);
-});

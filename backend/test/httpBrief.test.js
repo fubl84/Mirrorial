@@ -1,85 +1,230 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
 
-const { startServer } = require('./helpers/server');
+const { textOf } = require('./briefCorpus/helper');
+const { eventually, startWeekMirror } = require('./helpers/weekMirror');
 
-let server;
-test.before(async () => { server = await startServer({ trustLocal: false }); });
-test.after(async () => { await server.close(); });
+// The routes of the brief, with the family of the invented week. The clock of the server stands at the time of goTo().
 
-const auth = () => ({ token: server.token });
-const iso = (offsetHours) => new Date(Date.now() + (offsetHours * 3600000)).toISOString();
+let mirror;
+test.before(async () => { mirror = await startWeekMirror(); });
+test.after(async () => { await mirror.close(); });
 
-const writeCalendar = (events) => {
-  const file = server.dataFile('cache/calendar-events.json');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ syncedAt: new Date().toISOString(), calendars: [], sources: [], events }));
+const TUESDAY = '2026-03-17';
+const MORNING = ['> Jetzt Restmüll rausstellen', '15:00 Kinderarzt Ben U8 / Los gegen 14:30'];
+const EVENING = ['Morgen 12:00 Jonas: Mittagessen mit Karl', 'Morgen 19:00 Elternabend 3b'];
+const WITH_JONAS = [...EVENING.slice(0, 1), '> Morgen 19:00 Jonas: Elternabend 3b / Überschneidet sich mit Volleyball, 18:30 bis 20:00'];
+
+const goTo = async (time) => {
+  mirror.goTo(TUESDAY, time);
+  await mirror.sync();
 };
-const event = (id, title, extra = {}) => ({
-  id, title, description: '', location: '', start: iso(1), end: iso(2), isAllDay: false, isRecurring: false,
-  calendarId: 'cal', calendarSummary: 'Family', ...extra,
+
+test('what the display gets', async () => {
+  await goTo('07:00');
+  await mirror.shows(MORNING);
+  const { generatedAt, card, ...rest } = await mirror.context();
+  assert.equal(generatedAt, '2026-03-17T06:00:00.000Z');
+  assert.deepEqual(card.lines[1], {
+    key: card.lines[1].key, tone: 'normal', when: { day: '', time: '15:00' }, main: 'Kinderarzt Ben U8', detail: ['Los gegen 14:30'],
+    until: '2026-03-17T14:00:00.000Z', liveUntil: null,
+  });
+  assert.deepEqual(rest, {
+    schema: 2,
+    birthdayContext: null,
+    // What a display of the last release draws.
+    brief: { headline: '', householdView: 'Jetzt Restmüll rausstellen. 15:00 Kinderarzt Ben U8. Los gegen 14:30.', bullets: [], items: [], source: 'deterministic' },
+    activeTrip: null,
+  });
 });
 
-test('explain: lists upcoming events with the reason, needs a token', async () => {
-  writeCalendar([event('a', 'Zahnarzt Dr. Weber'), event('b', 'Lesson', { isRecurring: true, start: iso(2), end: iso(3) })]);
-  assert.equal((await server.request('GET', '/api/brief/explain')).status, 401);
-
-  const res = await server.request('GET', '/api/brief/explain', auth());
-  assert.equal(res.status, 200);
-  const byTitle = Object.fromEntries(res.json.events.map((row) => [row.title, row]));
-  assert.equal(byTitle['Zahnarzt Dr. Weber'].included, true);
-  assert.equal(byTitle['Zahnarzt Dr. Weber'].reason, 'medical_appointment');
-  assert.equal(byTitle.Lesson.included, false);
-  assert.ok(byTitle.Lesson.reasonText.length > 10);
-  assert.deepEqual(res.json.rules, { alwaysShow: [], neverShow: [], routineHints: [] });
+test('the same card is sent once', async () => {
+  const ask = (tag) => mirror.request('GET', '/api/display/context', { token: mirror.token, headers: tag ? { 'if-none-match': tag } : {} });
+  const first = await ask();
+  assert.equal(first.status, 200);
+  const second = await ask(first.headers.etag);
+  assert.deepEqual([second.status, second.text], [304, '']);
+  mirror.goTo(TUESDAY, '14:40');
+  const later = await ask(first.headers.etag);
+  assert.equal(later.status, 200, 'the card has changed');
+  assert.notEqual(later.headers.etag, first.headers.etag);
 });
 
-test('mute: the rule is saved, the event is reported as hidden, and the API key stays untouched', async () => {
-  // Put a key in place first: saving rules must not lose it or leak it.
-  const config = (await server.request('GET', '/api/config', auth())).json;
-  config.services.llm = { ...config.services.llm, provider: 'openai', apiKey: 'sk-KEEP-ME-123456' };
-  await server.request('POST', '/api/config', { ...auth(), body: config });
-  writeCalendar([event('a', 'Fußball Training')]);
-
-  const res = await server.request('POST', '/api/brief/rules', { ...auth(), body: { action: 'mute', keyword: 'Fußball Training', eventId: 'a' } });
-  assert.equal(res.status, 200);
-  assert.deepEqual(res.json.rules.neverShow, ['Fußball Training']);
-  assert.doesNotMatch(res.text, /KEEP-ME/);
-
-  const stored = JSON.parse(server.readFile('config.json'));
-  assert.deepEqual(stored.services.context.rules.neverShow, ['Fußball Training']);
-  assert.doesNotMatch(server.readFile('config.json'), /KEEP-ME/, 'the key must not end up in config.json');
-  assert.match(fs.readFileSync(server.dataFile('secrets.json'), 'utf8'), /KEEP-ME-123456/, 'and must still be in the secrets file');
-
-  const explained = await server.request('GET', '/api/brief/explain', auth());
-  assert.equal(explained.json.events[0].reason, 'user_never_show');
+test('the language is the one that was asked for, or that of the mirror', async () => {
+  await goTo('07:00');
+  await mirror.shows(MORNING);
+  assert.equal((await mirror.cardText('?locale=en-GB'))[1], '15:00 Kinderarzt Ben U8 / Leave around 14:30');
+  assert.deepEqual(await mirror.cardText('?locale=xx'), MORNING);
 });
 
-test('pin: removes the never-show word that was hiding the event and says so', async () => {
-  writeCalendar([event('a', 'Newsletter Termin')]);
-  await server.request('POST', '/api/brief/rules', { ...auth(), body: { action: 'mute', keyword: 'Newsletter' } });
-  const res = await server.request('POST', '/api/brief/rules', { ...auth(), body: { action: 'pin', keyword: 'Newsletter Termin', eventId: 'a' } });
-  assert.equal(res.status, 200);
-  assert.deepEqual(res.json.removed, ['Newsletter']);
-  assert.deepEqual(res.json.rules.alwaysShow, ['Newsletter Termin']);
-  const explained = await server.request('GET', '/api/brief/explain', auth());
-  assert.equal(explained.json.events[0].reason, 'user_always_show');
-});
-
-test('clear: takes the word out again', async () => {
-  const res = await server.request('POST', '/api/brief/rules', { ...auth(), body: { action: 'clear', keyword: 'Newsletter Termin' } });
-  assert.equal(res.status, 200);
-  assert.deepEqual(res.json.rules.alwaysShow, []);
-});
-
-test('bad requests are refused with 400 and change nothing', async () => {
-  const before = server.readFile('config.json');
-  for (const body of [{}, { action: 'delete', keyword: 'Yoga' }, { action: 'mute', keyword: 'x' }, { action: 'mute', keyword: 'y'.repeat(80) }, { action: 'mute', keyword: 42 }]) {
-    const res = await server.request('POST', '/api/brief/rules', { ...auth(), body });
-    assert.equal(res.status, 400, JSON.stringify(body));
+test('nothing of it is for strangers', async () => {
+  const routes = [
+    ['GET', '/api/display/context'], ['GET', '/api/brief/explain'], ['GET', '/api/brief/questions'], ['GET', '/api/brief/rules'], ['POST', '/api/brief/rules'], ['POST', '/api/brief/rules/parse'],
+    ['DELETE', '/api/brief/rules/x'], ['GET', '/api/brief/sources'], ['POST', '/api/brief/sources/transitous/test'], ['GET', '/api/brief/places?q=Kiel'],
+  ];
+  for (const [method, path] of routes) {
+    assert.equal((await mirror.request(method, path)).status, 401, `${method} ${path}`);
   }
-  assert.equal(server.readFile('config.json'), before);
-  assert.equal((await server.request('POST', '/api/brief/rules', { body: { action: 'mute', keyword: 'Yoga' } })).status, 401);
+});
+
+test('explain: what each line rests on, and why the rest is not there', async () => {
+  await goTo('07:00');
+  await mirror.shows(MORNING);
+  const { card, lines, left } = await mirror.get('/api/brief/explain');
+  assert.deepEqual(textOf(card), MORNING);
+  assert.deepEqual(lines.map(({ key }) => key), card.lines.map(({ key }) => key));
+  assert.deepEqual(lines[1].evidence, [
+    { what: 'person', value: 'Ben', evidence: 'title' },
+    { what: 'start', value: '15:00', evidence: 'calendar', calendar: 'Familie' },
+    { what: 'place', value: 'Kinderarztpraxis Dr. Sommer, Osterstraße 20, Hamburg', evidence: 'notes' },
+    { what: 'live', value: 'route', evidence: 'provider', source: 'transitous', status: 'scheduled', approximate: false, observedAt: lines[1].evidence[3].observedAt },
+  ]);
+  assert.deepEqual({ ...left[0], entryId: '' }, { entryId: '', title: 'Schule', start: '2026-03-17T07:00:00.000Z', why: 'part of the weekly routine' });
+  assert.deepEqual(left.map(({ title }) => title), [
+    'Schule', 'Daily', 'Kundengespräch', 'Ben abholen', // today
+    'Schule', 'Daily', 'Mittagessen mit Karl', 'Ben abholen', 'Volleyball', 'Elternabend 3b',
+  ]);
+
+  const tomorrow = await mirror.get('/api/brief/explain?at=2026-03-18T07:00:00%2B01:00');
+  assert.deepEqual(textOf(tomorrow.card), ['12:00 Jonas: Mittagessen mit Karl', '19:00 Elternabend 3b']);
+  assert.equal((await mirror.request('GET', '/api/brief/explain?at=soon', { token: mirror.token })).status, 400);
+});
+
+test('an answer to a question changes the next card, survives an old settings page, and can be taken back', async () => {
+  await goTo('19:00');
+  await mirror.shows(EVENING);
+  const settings = await mirror.get('/api/config');
+  const [question] = (await mirror.get('/api/brief/questions')).questions;
+  assert.equal(question.title, 'Elternabend 3b');
+  assert.deepEqual((await mirror.post('/api/brief/rules/parse', { text: 'Jonas', eventId: question.eventId })).people, ['m1']);
+
+  const answer = await mirror.post('/api/brief/rules', { rule: { origin: 'answer', match: question.match, people: ['m1'] } });
+  assert.deepEqual([answer.before, answer.after].map(textOf), [EVENING, WITH_JONAS]);
+  assert.deepEqual(await mirror.cardText(), WITH_JONAS);
+  const [{ id, hits, people, createdAt }] = answer.rules;
+  assert.deepEqual([answer.rules.length, hits, people, createdAt], [1, 1, ['m1'], '2026-03-17T18:00:00.000Z']);
+  assert.deepEqual(answer.eventHintRules.map((rule) => rule.id), [id]);
+  assert.deepEqual((await mirror.get('/api/brief/questions')).questions.filter(({ title }) => title === question.title), []);
+
+  await mirror.post('/api/config', settings);
+  assert.deepEqual(await mirror.cardText(), WITH_JONAS);
+
+  const undone = await mirror.remove(`/api/brief/rules/${id}`);
+  assert.deepEqual([undone.rules, undone.eventHintRules, undone.household], [[], [], undefined]);
+  assert.deepEqual(await mirror.cardText(), EVENING);
+});
+
+test('an answer that changes nothing yet shows the first card that it will change', async () => {
+  await goTo('07:00');
+  const { at, before, after } = await mirror.post('/api/brief/rules', { rule: { id: 'evening', match: { scope: 'words', words: ['Elternabend'] }, hide: true } });
+  assert.equal(at, '2026-03-17T18:00:00.000Z', 'the evening before');
+  assert.deepEqual([textOf(before).length, textOf(after)], [2, EVENING.slice(0, 1)]);
+  const paused = await mirror.post('/api/brief/rules', { rule: { id: 'evening', enabled: false, match: { scope: 'words', words: ['Elternabend'] }, hide: true } });
+  assert.deepEqual(paused.rules.map(({ enabled, hits }) => [enabled, hits]), [[false, 1]], 'changed, not added, and still says what it would hit');
+  await mirror.remove('/api/brief/rules/evening');
+});
+
+test('a word of the old lists is a rule as well: changed or deleted, it leaves the list', async () => {
+  const settings = await mirror.get('/api/config');
+  const lists = () => JSON.parse(mirror.readFile('config.json')).services.context.rules;
+  const stored = JSON.parse(mirror.readFile('config.json'));
+  stored.services.context.rules.neverShow = ['Kino', 'Friseur'];
+  require('node:fs').writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
+  await mirror.post('/api/config', settings);
+
+  const [cinema, hairdresser] = (await mirror.get('/api/brief/rules')).rules;
+  assert.deepEqual([cinema, hairdresser].map(({ match, hide, hits }) => [match.words, hide, hits]), [[['Kino'], true, 1], [['Friseur'], true, 1]]);
+  await mirror.remove(`/api/brief/rules/${encodeURIComponent(hairdresser.id)}`);
+  assert.deepEqual(lists().neverShow, ['Kino']);
+  const { rules } = await mirror.post('/api/brief/rules', { rule: { ...cinema, hide: false, pin: true } });
+  assert.deepEqual(rules.map(({ match, hide, pin }) => [match.words, hide, pin]), [[['Kino'], undefined, true]]);
+  assert.deepEqual(lists().neverShow, []);
+  await mirror.remove(`/api/brief/rules/${encodeURIComponent(cinema.id)}`);
+});
+
+test('a keyword of a profile is deleted in the profile', async () => {
+  const household = await mirror.get('/api/household');
+  household.members[1].tags = ['Elternabend'];
+  await mirror.post('/api/household', household);
+  await goTo('19:00');
+  await mirror.shows([EVENING[0], 'Morgen 19:00 Lena: Elternabend 3b']);
+  const [{ id }] = (await mirror.get('/api/brief/rules')).rules;
+  const change = await mirror.request('POST', '/api/brief/rules', { token: mirror.token, body: { rule: { id, match: { scope: 'words', words: ['x'] }, hide: true } } });
+  assert.equal(change.status, 400);
+  const { rules, household: after } = await mirror.remove(`/api/brief/rules/${encodeURIComponent(id)}`);
+  assert.deepEqual([rules, after.members[1].tags], [[], []]);
+  assert.deepEqual((await mirror.get('/api/household')).members[1].tags, []);
+  assert.deepEqual(await mirror.cardText(), EVENING);
+});
+
+test('a rule that nobody can read is refused, and the key of the model stays where it is', async () => {
+  const settings = await mirror.get('/api/config');
+  settings.services.llm.apiKey = 'sk-KEEP-ME-123456';
+  await mirror.post('/api/config', settings);
+  const before = mirror.readFile('config.json');
+  for (const rule of [undefined, null, 'Kino', {}, { match: null }, { match: { scope: 'words', words: [] } }, { match: { scope: 'all' }, hide: true }]) {
+    const { status } = await mirror.request('POST', '/api/brief/rules', { token: mirror.token, body: { rule } });
+    assert.equal(status, 400, JSON.stringify(rule));
+  }
+  assert.equal(mirror.readFile('config.json'), before);
+  assert.equal((await mirror.request('DELETE', '/api/brief/rules/unknown', { token: mirror.token })).status, 404);
+
+  const saved = await mirror.post('/api/brief/rules', { rule: { id: 'r', match: { scope: 'words', words: ['Kino'] }, hide: true } });
+  assert.doesNotMatch(JSON.stringify(saved) + mirror.readFile('config.json'), /KEEP-ME/);
+  assert.match(mirror.readFile('data/secrets.json'), /KEEP-ME-123456/);
+  await mirror.remove('/api/brief/rules/r');
+});
+
+test('the live sources: how each one is doing, and a test on request', async () => {
+  const { sources } = await mirror.get('/api/brief/sources');
+  const byId = Object.fromEntries(sources.map((source) => [source.id, source]));
+  assert.deepEqual([byId.transitous.state, byId.transitous.key, byId.googleRoutes.key], ['works', 'none', 'missing']);
+  assert.ok(byId.transitous.callsToday > 0);
+  assert.equal((await mirror.post('/api/brief/sources/openMeteo/test')).works, true);
+  assert.equal((await mirror.request('POST', '/api/brief/sources/nobody/test', { token: mirror.token })).status, 404);
+});
+
+test('places: a town, or an address to the door, and the picked one is kept as it is', async () => {
+  const [address] = (await mirror.get(`/api/brief/places?q=${encodeURIComponent('Osterstraße 20, Hamburg')}`)).places.filter(({ label }) => label.startsWith('Oster'));
+  assert.deepEqual(address, {
+    label: 'Osterstraße 20, 20259 Hamburg', address: 'Osterstraße 20, 20259 Hamburg', name: 'Hamburg', admin1: 'Hamburg', country: 'Deutschland',
+    latitude: 53.576, longitude: 9.948, timezone: 'Europe/Berlin', picked: true,
+  });
+  mirror.network.answer = () => ({ results: [{ name: 'Kiel', admin1: 'Schleswig-Holstein', country: 'Deutschland', latitude: 54.32, longitude: 10.13, timezone: 'Europe/Berlin' }] });
+  const [town] = (await mirror.get('/api/brief/places?q=Kiel')).places;
+  assert.deepEqual([town.label, town.picked], ['Kiel, Schleswig-Holstein, Deutschland', undefined]);
+  assert.deepEqual((await mirror.get('/api/brief/places?q=K')).places, []);
+  mirror.network.answer = mirror.answerAsPlanned;
+
+  const household = await mirror.get('/api/household');
+  household.savedPlaces = [{ id: 'p1', name: 'Kinderarzt', address: address.address, location: address }];
+  assert.deepEqual((await mirror.post('/api/household', household)).household.savedPlaces[0].location, address);
+  household.savedPlaces[0].address = 'Kieler Straße 1, Hamburg';
+  assert.equal((await mirror.post('/api/household', household)).household.savedPlaces[0].location, null, 'another address is another place');
+  await mirror.post('/api/household', { ...household, savedPlaces: [] });
+});
+
+test('while the outside world hangs, the display gets its card at once', async () => {
+  mirror.network.answer = () => new Promise(() => {});
+  await goTo('19:00');
+  const started = performance.now();
+  assert.deepEqual(await mirror.cardText(), EVENING);
+  assert.ok(performance.now() - started < 200);
+});
+
+test('with every source down the card says what the calendar said last, and after six hours how old that is', async () => {
+  mirror.calendars.set({ mode: 'fail' });
+  mirror.network.answer = () => null;
+  mirror.goTo(TUESDAY, '19:30');
+  await mirror.sync();
+  assert.deepEqual(await mirror.cardText(), EVENING);
+  mirror.goTo('2026-03-18', '02:00');
+  await mirror.sync();
+  assert.match((await mirror.cardText()).at(-1), /^~ .*19:00/);
+});
+
+test('after a restart without a network the same card is there', async () => {
+  mirror.goTo(TUESDAY, '19:30');
+  await mirror.restart();
+  await eventually(async () => assert.deepEqual(await mirror.cardText(), EVENING));
 });

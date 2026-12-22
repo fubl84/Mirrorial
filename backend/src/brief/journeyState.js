@@ -16,9 +16,10 @@ const minutesLate = (answer, isArrival) => {
 //   live          only answers that still count
 //   cancelledIds  Set of the entries that a source called cancelled earlier. That answer is too old long before the trip
 //                 is over, but nobody got there because of that.
-const journeyStates = ({ live, cancelledIds }) => ({
+//   lateBy        { [entry id]: minutes }, the delay at the end that a source named last
+const journeyStates = ({ live, cancelledIds, lateBy }) => ({
   isCancelled: (entry) => entry.cancelled || entry.ids.some((id) => cancelledIds.has(id)) || Boolean(live[lookupKeyOf(entry)]?.value.cancelled),
-  arrivalOf: (entry) => entry.end + Math.max(0, minutesLate(live[lookupKeyOf(entry)], true) ?? 0) * MIN,
+  arrivalOf: (entry) => entry.end + Math.max(0, minutesLate(live[lookupKeyOf(entry)], true) ?? lateBy[entry.id] ?? 0) * MIN,
 });
 
 module.exports = { journeyStates, lookupKeyOf, minutesLate };

@@ -30,10 +30,11 @@ const matchOf = (event) => (event.isRecurring
 
 const idOf = (kind, match) => createHash('sha1').update(JSON.stringify([kind, match])).digest('hex').slice(0, 12);
 
-const buildQuestions = ({ events, household, rules, readings = new Map(), now, timeZone }) => {
+//   isOff, routineIsSingle  see composeCard() and readEntries()
+const buildQuestions = ({ events, household, rules, readings = new Map(), isOff, routineIsSingle, now, timeZone }) => {
   const members = membersOf(household, now, timeZone).filter((member) => !member.isPrivate);
-  const read = (withRules) => readEntries({ events, household, rules: withRules, readings, timeZone, now });
-  const cardsAt = (entries, looks) => looks.map((look) => JSON.stringify(composeCard({ entries, household, now: look, timeZone, locale: 'en' }).card));
+  const read = (withRules) => readEntries({ events, household, rules: withRules, readings, routineIsSingle, timeZone, now });
+  const cardsAt = (entries, looks) => looks.map((look) => JSON.stringify(composeCard({ entries, household, isOff, now: look, timeZone, locale: 'en' }).card));
   const entries = read(rules);
 
   // Every kind of question: which answers there are, and the moments at which somebody would see the difference.

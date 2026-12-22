@@ -10,14 +10,13 @@ const DAY = 24 * 60 * MIN;
 const NOW = Date.parse('2026-03-17T12:00:00+01:00');
 const HOME = { label: 'Zuhause', address: 'Osterstraße 20, 20259 Hamburg', location: { name: 'Hamburg', latitude: 53.576, longitude: 9.951, timezone: 'Europe/Berlin' } };
 const SCHOOL = { label: 'Musikschule', address: 'Mittelweg 42, Hamburg', location: { latitude: 53.57, longitude: 9.99, timezone: 'Europe/Berlin' } };
-const AIRPORTS = { HAM: { label: 'Hamburg', lat: 53.63, lon: 9.99, zone: 'Europe/Berlin' } };
 
 const setup = (answer = sample('geocoderAddress'), store = fakeStore()) => {
   const clock = { now: NOW };
   const http = fakeHttp(answer);
-  const places = createPlaces({ http, store, now: () => clock.now, airport: (code) => AIRPORTS[code] ?? null });
+  const places = createPlaces({ http, store, now: () => clock.now });
   const find = (text, options = {}) => places.find(text, { saved: [SCHOOL], home: HOME, evidence: 'user', privacyMode: 'full', ...options });
-  return { clock, http, store, find, texts: () => http.requests.map(({ params }) => params.text) };
+  return { clock, http, store, places, find, texts: () => http.requests.map(({ params }) => params.text) };
 };
 const UNKNOWN = { value: null, evidence: 'unknown' };
 
@@ -138,11 +137,21 @@ test('a station has to be a railway station of the same name', async () => {
   assert.deepEqual(await station('Hauptbahnhof Nord'), UNKNOWN, 'underground only');
 });
 
-test('an airport code is looked up in the table, only next to a flight', async () => {
+test('next to a train number even three capital letters are a station', async () => {
   const { find, http } = setup();
-  assert.deepEqual(await find('HAM', { evidence: 'route' }), { value: AIRPORTS.HAM, evidence: 'route' });
-  assert.deepEqual(await find('HAM', { evidence: 'user' }), UNKNOWN);
-  assert.equal(http.requests.length, 0);
+  assert.deepEqual(await find('HAM', { evidence: 'number' }), UNKNOWN);
+  assert.equal(http.requests[0].params.type, 'STOP');
+});
+
+test('what is already known can be read without asking', async () => {
+  const { places, find, http } = setup();
+  const known = (text, options) => places.known(text, { saved: [SCHOOL], home: HOME, evidence: 'user', privacyMode: 'full', ...options });
+  assert.equal(known('Rathausmarkt 1, Hamburg'), null, 'nobody has asked yet');
+  assert.equal(known('Musikschule').value.lat, 53.57);
+  assert.deepEqual(known('Oma'), UNKNOWN);
+  await find('Rathausmarkt 1, Hamburg');
+  assert.deepEqual(known('Rathausmarkt 1, Hamburg').value, { label: 'Rathausmarkt 1', lat: 53.5502503, lon: 9.992872, zone: 'Europe/Berlin', town: 'Hamburg', state: 'Hamburg' });
+  assert.equal(http.requests.length, 1);
 });
 
 test('a place is asked for once, also after a restart, and "not found" is asked again after a week', async () => {

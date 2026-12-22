@@ -6,14 +6,14 @@ const { ProviderError } = require('./errors');
 //   2. an address with street and house number, when a hit has the same street, number and postcode or town. Without a
 //      town it is one in the town of the home
 //   3. a station next to a train number, when a hit is a railway station of the same name
-//   4. an airport code
 // Only the address or the station name leaves the house, never the rest of the text.
 //
-//   createPlaces({ http, store, now, airport }).find(text, { saved, home, evidence, privacyMode }) -> Known<Place>
+//   createPlaces({ http, store, now }) -> { find(text, options) -> Promise<Known<Place>>, known(text, options) }
+//     known         what find() would say without asking anybody: Known<Place>, or null when it has to ask
+//     options       { saved, home, evidence, privacyMode }
+//     Place         { label, lat, lon, zone, town, state }, the last two only for an address
 //     saved, home   as in household.json: { label, address, location: { name, latitude, longitude, timezone } }
-//     evidence      'user' typed by the user, 'number' next to a train or flight number, 'route' next to a second
-//                   airport code, anything else: from an entry
-//     airport(code) -> Place | null
+//     evidence      'user' typed by the user, 'number' next to a train number, anything else: from an entry
 
 const GEOCODER = 'https://api.transitous.org/api/v1/geocode';
 const TIMEOUT_MS = 10 * 1000;
@@ -89,10 +89,11 @@ const isCountry = (text, { country }) => Boolean(country) && COUNTRY_NAMES.some(
 
 // The levels are those of OpenStreetMap: 4 is a state, 6 a county, 8 a town, and below that are the parts of a town. A town
 // that is its own county or state, like Hamburg, stands only on that level.
+const STATE_LEVEL = 4;
 const LOWEST_TOWN_LEVEL = 8;
-const isTownOf = (hit, town) => {
-  const levels = hit.areas.map(({ adminLevel }) => adminLevel).filter((level) => level > 2 && level <= LOWEST_TOWN_LEVEL);
-  return hit.areas.some(({ name, adminLevel }) => adminLevel === Math.max(...levels) && fold(name) === fold(town));
+const townsOf = ({ areas }) => {
+  const levels = areas.map(({ adminLevel }) => adminLevel).filter((level) => level > 2 && level <= LOWEST_TOWN_LEVEL);
+  return areas.filter(({ adminLevel }) => adminLevel === Math.max(...levels)).map(({ name }) => name);
 };
 
 const isSameAddress = (hit, address, homeTown) => {
@@ -110,7 +111,7 @@ const isSameAddress = (hit, address, homeTown) => {
     const towns = words.filter((word) => !isCountry(word, hit));
     return towns.length > 0 && towns.every((town) => hit.areas.some(({ name, adminLevel }) => adminLevel > 2 && fold(name) === fold(town)));
   }
-  return Boolean(homeTown) && isTownOf(hit, homeTown);
+  return Boolean(homeTown) && townsOf(hit).some((town) => fold(town) === fold(homeTown));
 };
 
 // Several hits are fine when they are the same spot, like a building with five doors. Otherwise nobody knows which one
@@ -145,7 +146,11 @@ const stationQuestion = (name) => ({
     && hit.modes?.some((mode) => TRAINS.includes(mode))), 1),
 });
 
-const createPlaces = ({ http, store, now, airport }) => {
+const areasOf = (hit) => (hit.type === 'ADDRESS'
+  ? { town: townsOf(hit)[0], state: hit.areas.find(({ adminLevel }) => adminLevel === STATE_LEVEL)?.name }
+  : {});
+
+const createPlaces = ({ http, store, now }) => {
   const cache = new Map(Object.entries(store.read() ?? {}));
   let quietUntil = 0;
 
@@ -157,10 +162,6 @@ const createPlaces = ({ http, store, now, airport }) => {
   };
 
   const ask = async ({ cacheKey, params, pick }) => {
-    const known = cache.get(cacheKey);
-    if (known && isFresh(known)) {
-      return known.place;
-    }
     if (now() < quietUntil) {
       return null;
     }
@@ -172,7 +173,7 @@ const createPlaces = ({ http, store, now, airport }) => {
       quietUntil = now() + Math.max(HOUR, error instanceof ProviderError ? error.retryAfterMs : 0);
       return null;
     }
-    const place = hit && { label: hit.name, lat: hit.lat, lon: hit.lon, zone: hit.tz };
+    const place = hit && { label: hit.name, lat: hit.lat, lon: hit.lon, zone: hit.tz, ...areasOf(hit) };
     await remember(cacheKey, place);
     return place;
   };
@@ -189,21 +190,24 @@ const createPlaces = ({ http, store, now, airport }) => {
     return address && addressQuestion(address, home?.location);
   };
 
-  const search = async (rawText, { saved = [], home = null, evidence, privacyMode }) => {
+  const answered = (place) => (place ? { value: place, evidence: 'provider' } : UNKNOWN);
+
+  const known = (rawText, { saved = [], home = null, evidence, privacyMode }) => {
     const text = rawText.trim();
     const own = [home, ...saved].find((place) => place?.location && fold(text)
       && [place.label, place.address].some((name) => fold(name) === fold(text)));
     if (own) {
       return { value: { label: own.label, ...toLatLon(own.location), zone: own.location.timezone }, evidence: 'user' };
     }
-    const flownTo = ['number', 'route'].includes(evidence) && /^[A-Z]{3}$/.test(text) && airport(text);
-    if (flownTo) {
-      return { value: flownTo, evidence: 'route' };
-    }
     const question = questionFor(text, { home, evidence, privacyMode });
-    const place = question && await ask(question);
-    return place ? { value: place, evidence: 'provider' } : UNKNOWN;
+    if (!question) {
+      return UNKNOWN;
+    }
+    const entry = cache.get(question.cacheKey);
+    return entry && isFresh(entry) ? answered(entry.place) : null;
   };
+
+  const search = async (text, options) => known(text, options) ?? answered(await ask(questionFor(text.trim(), options)));
 
   // One question at a time: the same address in five entries is asked once, and the geocoder is never flooded.
   let queue = Promise.resolve();
@@ -213,7 +217,7 @@ const createPlaces = ({ http, store, now, airport }) => {
     return answer;
   };
 
-  return { find };
+  return { find, known };
 };
 
-module.exports = { createPlaces, distanceKm };
+module.exports = { areasOf, createPlaces, distanceKm, isAddress: (text) => parseAddress(text) !== null };

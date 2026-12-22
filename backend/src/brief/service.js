@@ -1,0 +1,288 @@
+// The brief while the server runs: the only module of the brief that has a state.
+//
+//   build    reads calendar, settings and household from disk and works out the entries. After each sync, after a change
+//            of the settings and every 15 minutes. Then, behind its back, it looks up places and asks the live sources.
+//   poll     once a minute the live sources that are due.
+//   serve    puts the card together from memory. It never waits for a build, for a disk or for the network.
+
+const { randomUUID } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
+const { createCoalescedRunner } = require('../runtime/coalesce');
+const { createJsonStore } = require('../runtime/jsonStore');
+const { PublicError } = require('../security/errors');
+const { addDaysToKey, getEventDayKey, getLocalDateKey } = require('../time/zone');
+const { eventsOfSource } = require('../calendar/merge');
+const { normalizeEntryRule } = require('../config/entryRule');
+const { createHttp, createProviders } = require('../live');
+const { createPlaces } = require('../live/places');
+const { searchPlaces } = require('../live/placeSearch');
+const { createPoller } = require('../live/poller');
+const { buildBirthdayContext } = require('./birthdays');
+const { composeCard } = require('./card');
+const { readEntries, wallTime } = require('./entries');
+const { applyRules, parseAnswer, removeKeyword, removeRule, upsertRule } = require('./entryRules');
+const { evidenceOf } = require('./evidence');
+const { buildQuestions } = require('./questions');
+const { planLookups } = require('./routes');
+const { updateJourneys, updateSeen } = require('./seen');
+const { localeOf, readSettings } = require('./settings');
+const { workDays } = require('./spans');
+const { askForSpots, knownSpots, withKnownHome } = require('./spots');
+const { calendarOf } = require('./who');
+
+const MIN = 60000;
+const DAY = 24 * 60 * MIN;
+const BUILD_EVERY = 15 * MIN;
+const CARD_VALID = 20 * 1000;
+const LIVE_LOOK = 10 * MIN; // a look further away from now shows the plan
+const RULE_HITS_WITHIN = 14 * DAY;
+const LOOKS_AT_ENTRIES = 3;
+
+// When the calendars were read for the last time. The oldest one counts, because its entries are part of the card.
+const readAtOf = ({ sources = [] }) => {
+  const times = sources.map(({ lastSuccessAt }) => Date.parse(lastSuccessAt)).filter(Number.isFinite);
+  return times.length ? Math.min(...times) : null;
+};
+
+//   paths            { seen, live, places }: the files of the brief
+//   load...          read calendar cache, config.json, household.json and secrets.json, each -> Promise
+//   changeConfig, changeHousehold   (change: old -> new) -> Promise, writes the file
+//   log              (text) -> void
+const createBriefService = ({
+  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, http = createHttp(), log = console.log,
+}) => {
+  let state = null; // what the last build read
+  let builtAt = 0;
+  let keys = { secrets: {}, services: {} };
+  const cards = new Map(); // locale -> { at, answer }
+
+  const complain = (what) => (error) => log(`[brief] ${what}: ${error.message}`);
+  const seenStore = createJsonStore(paths.seen);
+  let seen = { journeys: {}, moved: {}, ...seenStore.read() };
+  const remember = (more) => {
+    seen = { ...seen, ...more };
+    return seenStore.write(seen).catch(complain('could not write what was seen'));
+  };
+
+  const places = createPlaces({ http, store: createJsonStore(paths.places), now });
+  const poller = createPoller({
+    providers: createProviders({ http, secrets: () => keys.secrets, services: () => keys.services }),
+    store: createJsonStore(paths.live),
+    now,
+    timeZone: () => state.settings.timeZone,
+    log,
+  });
+
+  // ---- build ----
+
+  const readAt = (at, { events, settings, moved }) => readEntries({
+    events, household: settings.household, rules: settings.rules, moved, routineIsSingle: settings.routineIsSingle, timeZone: settings.timeZone, now: at,
+  });
+
+  // Whether an entry has moved is decided by two reads of the calendar that agree. So each read counts once, also after a
+  // restart, and what a source that failed delivered earlier is no new read.
+  const noteReading = async (calendar, settings) => {
+    if (!calendar.syncedAt || calendar.syncedAt === seen.readAt) return;
+    const { events, sources = [] } = calendar;
+    const old = new Set(sources.filter(({ stale }) => stale).flatMap(({ id }) => eventsOfSource(events, id)).map(({ id }) => id));
+    const today = getLocalDateKey(now(), settings.timeZone);
+    const working = workDays(readAt(now(), { events, settings }), [today, addDaysToKey(today, 1)]);
+    const { seen: starts, moved } = updateSeen(seen, events.filter(({ id }) => !old.has(id)), working, now());
+    const stillMoved = Object.entries(seen.moved).filter(([id]) => old.has(id));
+    await remember({ ...starts, moved: Object.fromEntries([...stillMoved, ...moved]), readAt: calendar.syncedAt });
+  };
+
+  const spotInput = () => ({ entries: state.entries, household: state.household, privacyMode: state.settings.privacyMode, now: now() });
+
+  // Everything that depends on known places.
+  const plan = () => {
+    const { settings, entries } = state;
+    state.household = withKnownHome(places, settings);
+    poller.setLookups(planLookups({ ...spotInput(), entries, places: knownSpots(places, spotInput()) }));
+    cards.clear();
+  };
+
+  const poll = async () => {
+    await poller.tick().catch(complain('could not keep the live values'));
+    const journeys = updateJourneys(seen.journeys, state.entries, poller.values(), now());
+    if (!isDeepStrictEqual(journeys, seen.journeys)) await remember({ journeys });
+  };
+
+  const lookAround = createCoalescedRunner(async () => {
+    await askForSpots(places, spotInput(), complain('could not keep a place'));
+    plan();
+    await poll();
+  }, { onError: complain('could not look around') });
+
+  const builds = createCoalescedRunner(async () => {
+    const [calendar, config, household, secrets] = await Promise.all([
+      loadCalendar(), loadConfig(), loadHousehold(), loadSecrets().catch((error) => { complain('no keys')(error); return {}; }),
+    ]);
+    keys = { secrets, services: config.services };
+    const { events, calendars = [] } = calendar;
+    const calendarIds = [...new Set([...calendars.map(({ id }) => id), ...events.map(({ calendarId }) => calendarId)])];
+    const settings = readSettings({ config, household, calendarIds });
+    await noteReading(calendar, settings);
+    const moved = new Map(Object.entries(seen.moved));
+    state = { config, settings, events, moved, entries: readAt(now(), { events, settings, moved }), calendarReadAt: readAtOf(calendar) };
+    builtAt = now();
+    plan();
+    lookAround.trigger();
+  });
+
+  // Never fails: without a new state the old one stays.
+  const build = (reason) => builds.request().catch(complain(`could not build (${reason})`));
+
+  const ready = async () => {
+    if (!state) await build('first request');
+    if (!state) throw new PublicError('The calendar or the settings could not be read. See the backend log.', 503);
+    return state;
+  };
+
+  // ---- serve ----
+
+  const look = (from, at, locale = from.settings.locale) => {
+    const { settings, household, moved, events } = from;
+    const isNow = Math.abs(at - now()) <= LIVE_LOOK;
+    const entries = isNow ? from.entries : readAt(at, { events, settings, moved });
+    const live = isNow ? poller.values() : {};
+    const journeys = Object.entries(seen.journeys);
+    const result = composeCard({
+      entries,
+      household,
+      live,
+      cancelledIds: journeys.filter(([, { cancelled }]) => cancelled).map(([id]) => id),
+      lateBy: Object.fromEntries(journeys.map(([id, { late }]) => [id, late])),
+      lastWeek: seen.workDayEnds,
+      calendarReadAt: isNow ? from.calendarReadAt : null,
+      maxLines: settings.maxLines,
+      isOff: settings.isOff,
+      now: at,
+      timeZone: settings.timeZone,
+      locale,
+    });
+    return { ...result, entries, live };
+  };
+
+  // -> { card, birthdayContext }
+  const card = async (asked) => {
+    const { settings, household } = await ready();
+    const locale = localeOf(asked, settings.locale);
+    const at = now();
+    const kept = cards.get(locale);
+    if (kept && at >= kept.at && at - kept.at < CARD_VALID) return kept.answer;
+    const answer = {
+      card: look(state, at, locale).card,
+      birthdayContext: settings.isOff('birthdays') ? null : buildBirthdayContext(household, { now: at, ...settings }),
+    };
+    cards.set(locale, { at, answer });
+    return answer;
+  };
+
+  // ---- admin ----
+
+  const calendarNameOf = (id) => state.events.find((event) => event.id === id)?.calendarSummary || '';
+
+  const explain = async ({ at = now(), locale }) => {
+    const { settings: { timeZone, locale: ownLocale } } = await ready();
+    const { card: shown, left, basis, entries, live } = look(state, at, localeOf(locale, ownLocale));
+    const today = getLocalDateKey(at, timeZone);
+    const isSoon = (entry) => getLocalDateKey(entry.end - 1, timeZone) >= today && getLocalDateKey(entry.start, timeZone) <= addDaysToKey(today, 1);
+    return {
+      card: shown,
+      lines: basis.map((line) => ({ key: line.key, evidence: evidenceOf(line, { entries, live, calendarNameOf, timeZone }) })),
+      left: left.map(({ entryId, title, why }) => ({ entry: entries.find(({ id }) => id === entryId), title, why }))
+        .filter(({ entry }) => isSoon(entry))
+        .sort((a, b) => a.entry.start - b.entry.start)
+        .map(({ entry, title, why }) => ({ entryId: entry.id, title, start: entry.allDay ? entry.day : new Date(entry.start).toISOString(), why })),
+    };
+  };
+
+  // Worked out when somebody looks, because it takes many cards.
+  const questions = async () => {
+    const { settings, events, entries } = await ready();
+    const { household, rules, isOff, routineIsSingle, timeZone } = settings;
+    const known = new Set(entries.flatMap(({ ids }) => ids));
+    state.questions ??= buildQuestions({ events: events.filter(({ id }) => known.has(id)), household, rules, isOff, routineIsSingle, now: now(), timeZone });
+    return state.questions;
+  };
+
+  const eventsHitBy = (rule, { settings: { household }, events }) => {
+    const isAhead = ({ start, end }) => Date.parse(end) > now() && Date.parse(start) < now() + RULE_HITS_WITHIN;
+    return events.filter((event) => isAhead(event)
+      && applyRules([{ ...rule, enabled: true }], event, calendarOf(event.calendarId, household, event.calendarSummary)));
+  };
+
+  const rules = async () => {
+    const from = await ready();
+    return from.settings.rules.map((rule) => ({ ...rule, hits: eventsHitBy(rule, from).length }));
+  };
+  const savedRules = () => state.config.services.context.eventHintRules;
+
+  // The first moment at which a rule changes the card: now, or the evening before and the morning of an entry it is about.
+  const showChange = (before, after, rule) => {
+    const { timeZone } = after.settings;
+    const days = eventsHitBy(rule, after).slice(0, LOOKS_AT_ENTRIES).map((event) => getEventDayKey(event, timeZone));
+    const looks = [now(), ...days.flatMap((day) => [wallTime(addDaysToKey(day, -1), '19:00', timeZone), wallTime(day, '07:00', timeZone)]).filter((at) => at > now())]
+      .map((at) => ({ at: new Date(at).toISOString(), before: look(before, at).card, after: look(after, at).card }));
+    return looks.find((each) => !isDeepStrictEqual(each.before, each.after)) ?? looks[0];
+  };
+
+  const saveRule = async (raw) => {
+    const before = await ready();
+    const id = typeof raw?.id === 'string' && raw.id ? raw.id : randomUUID();
+    const known = before.settings.rules.find((rule) => rule.id === id);
+    if (known?.origin === 'profile') throw new PublicError('This keyword belongs to a profile. Change it there.');
+    const rule = normalizeEntryRule({ createdAt: new Date(now()).toISOString(), ...raw, id });
+    if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.');
+    await changeConfig((config) => {
+      // A word of the old lists becomes a rule of its own.
+      const { services, ...rest } = known?.origin === 'list' ? removeRule(config, id) : config;
+      return { ...rest, services: { ...services, context: { ...services.context, eventHintRules: upsertRule(services.context.eventHintRules, rule) } } };
+    });
+    await build('rule');
+    return { rules: await rules(), eventHintRules: savedRules(), ...showChange(before, state, rule) };
+  };
+
+  const deleteRule = async (id) => {
+    const { settings } = await ready();
+    const rule = settings.rules.find((each) => each.id === id);
+    if (!rule) throw new PublicError('There is no such rule.', 404);
+    const household = rule.origin === 'profile' ? await changeHousehold((old) => removeKeyword(old, id)) : null;
+    if (!household) await changeConfig((config) => removeRule(config, id));
+    await build('rule');
+    return { rules: await rules(), eventHintRules: savedRules(), ...(household && { household }) };
+  };
+
+  const parse = async (text, eventId) => {
+    const { settings: { household }, events } = await ready();
+    const event = events.find(({ id }) => id === eventId);
+    const { owners } = calendarOf(event?.calendarId, household);
+    return parseAnswer(text, { members: household.members, savedPlaces: household.savedPlaces, owners });
+  };
+
+  const findPlaces = async (text) => {
+    const { settings } = await ready();
+    return settings.privacyMode === 'local-only' ? [] : searchPlaces(text, { http, locale: settings.locale });
+  };
+
+  const sources = async () => { await ready(); return poller.sources(); };
+  const testSource = async (id) => { await ready(); return poller.test(id); };
+
+  // ---- while the server runs ----
+
+  let timer = null;
+  const everyMinute = () => {
+    if (!state || now() - builtAt >= BUILD_EVERY) build('time');
+    else poll().catch(complain('could not poll'));
+  };
+  const start = () => {
+    build('start');
+    timer = setInterval(everyMinute, MIN);
+  };
+  const stop = () => clearInterval(timer);
+
+  return { start, stop, build, card, explain, questions, rules, saveRule, deleteRule, parse, findPlaces, sources, testSource };
+};
+
+module.exports = { createBriefService };

@@ -5,7 +5,7 @@ const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require
 const { readBirthday } = require('./birthdayTitle');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
-const { JOINING, hasPhrase, tokensOf, words } = require('./text');
+const { JOINING, fold, hasPhrase, tokensOf, words } = require('./text');
 const { calendarOf, membersOf, namedIn, namesOf, resolvePeople } = require('./who');
 
 const HOUR = 3600000;
@@ -130,6 +130,8 @@ const readPlace = (event, { rule, journey, household }) => {
   const airport = journey?.mode === 'flight' ? departureAirport(event.title) : null;
   if (airport) return { value: airport, evidence: 'route' };
   const location = `${event.location || ''}`.trim();
+  const isSaved = household.savedPlaces?.some(({ name, address }) => [name, address].some((text) => text && fold(text) === fold(location)));
+  if (location && isSaved) return { value: location, evidence: 'user' };
   if (location && !ONLINE.test(location)) return { value: location, evidence: journey?.number ? 'number' : 'notes' };
   return UNKNOWN;
 };
@@ -201,9 +203,10 @@ const joinSame = (entries, names) => {
   return [...groups.values()].flat();
 };
 
-// readings  Map: event id -> what the reader model copied from the notes, already checked
-// moved     Map: event id -> { from }, from updateSeen()
-const readEntries = ({ events, household, rules, readings = new Map(), moved = new Map(), timeZone, now }) => {
+// readings         Map: event id -> what the reader model copied from the notes, already checked
+// moved            Map: event id -> { from }, from updateSeen()
+// routineIsSingle  the user wants to see what repeats every week, too
+const readEntries = ({ events, household, rules, readings = new Map(), moved = new Map(), routineIsSingle = false, timeZone, now }) => {
   const members = membersOf(household, now, timeZone);
   const names = members.flatMap(namesOf).flatMap(words);
   const daysBetween = rhythmOf(events);
@@ -238,7 +241,7 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
       allDay: event.isAllDay,
       day,
       days,
-      often: rule?.routine ?? (event.isRecurring === true && daysBetween(event) <= ROUTINE_DAYS),
+      often: rule?.routine ?? (!routineIsSingle && event.isRecurring === true && daysBetween(event) <= ROUTINE_DAYS),
       role,
       info: calendar.info,
       work: calendar.work,
@@ -279,4 +282,4 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
     .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
 };
 
-module.exports = { readEntries, takesTime, wallTime, withoutCodes };
+module.exports = { KEEP_JOURNEYS, readEntries, takesTime, wallTime, withoutCodes };

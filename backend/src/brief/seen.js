@@ -1,6 +1,9 @@
-// What the calendar said before: which entries have moved, and when the working days of last week ended.
+// What was said before: which entries have moved, when the working days of last week ended, and what a live source knew
+// about a journey.
 
+const { KEEP_JOURNEYS } = require('./entries');
 const { seriesIdOf } = require('./entryRules');
+const { lookupKeyOf, minutesLate } = require('./journeyState');
 
 const KEEP = 14 * 24 * 3600000;
 
@@ -44,4 +47,21 @@ const updateSeen = (seen, events, workDays, now) => {
   return { seen: { starts: Object.fromEntries(starts), workDayEnds: Object.fromEntries([...over, ...planned]) }, moved };
 };
 
-module.exports = { updateSeen };
+// A live answer counts for an hour at most, a trip lasts for days. So a cancellation and the last known delay are kept until
+// nobody can be on that trip any more.
+//   journeys  { [entry id]: { cancelled, late, until } } as returned before, late: minutes behind the plan at the end
+const updateJourneys = (journeys, entries, live, now) => {
+  const kept = Object.entries(journeys).filter(([, { until }]) => until > now);
+  const told = entries.filter((entry) => entry.journey?.number && live[lookupKeyOf(entry)]).flatMap((entry) => {
+    const answer = live[lookupKeyOf(entry)];
+    const late = minutesLate(answer, true);
+    return entry.ids.map((id) => [id, {
+      cancelled: Boolean(journeys[id]?.cancelled || answer.value.cancelled),
+      late: late ?? journeys[id]?.late ?? 0,
+      until: entry.end + KEEP_JOURNEYS,
+    }]);
+  });
+  return Object.fromEntries([...kept, ...told]);
+};
+
+module.exports = { updateJourneys, updateSeen };

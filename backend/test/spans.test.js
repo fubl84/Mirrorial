@@ -53,6 +53,19 @@ test('nobody is anywhere while still on the way', () => {
   assert.deepEqual(textAt(events, '2026-03-18', '18:00'), ['> 19:26 Jonas: Ankunft ICE 802 aus Berlin']);
 });
 
+test('a late train that no source talks about any more has not arrived at the planned time', () => {
+  const events = [timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')];
+  const lateBy = { [events[0].id]: 40 };
+  assert.doesNotMatch(textAt(events, '2026-03-16', '10:30', { lateBy }).join(), /ist in/);
+  assert.deepEqual(textAt(events, '2026-03-16', '11:05', { lateBy }), ['~ Jonas ist in Berlin, zurück Mittwoch 19:26']);
+});
+
+test('while nobody knows where home is, nobody is said to be away', () => {
+  const events = [timed('2026-03-15', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas'), timed('2026-03-18', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas')];
+  const { text } = look({ events, household: { ...household, home: { label: 'Zuhause' } }, now: at('2026-03-17', '12:00') });
+  assert.doesNotMatch(text.join(), /ist in/);
+});
+
 test('connecting journeys are one trip', () => {
   const events = [
     timed('2026-03-16', '06:00', '09:40', 'ICE 1 Hamburg - Frankfurt', 'lena'), timed('2026-03-16', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'),
