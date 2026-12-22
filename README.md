@@ -323,13 +323,13 @@ Everything on it comes from the calendars, from an answer of the family, or from
 
 The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, or one of them never, the note says so.
 
-**Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts, and so does a nickname. Several nicknames are separated by commas: with "Jonas, Joni" both name him, and the mirror prints the first. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
+**Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts. An entry in a calendar of nobody stays without a name. When an answer would change the card, the **Daily brief** page of the Remote UI asks for it, and the menu shows how many questions are open. One tap answers, the page shows the card before and after, and every answer can be undone. The page also asks whose calendar is whose. In **Household** a person can have several nicknames with commas between them: with "Jonas, Joni" both name him, and the mirror prints the first. Words like *Physio* and the e-mail addresses of a person work in the same way.
 
 **Plans.** An entry with the status "tentative" in the calendar, or with a rule that says so, gets "(not fixed yet)" behind its title. It clashes with nothing, has no time to leave, is not looked up outside, and nobody is said to be away because of it. An invitation that somebody has not answered yet is no such plan, and neither is a title that only sounds like one.
 
-**Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, say that something is not fixed yet, hide or pin an entry, give a place, things to take along or a means of travel. The word lists of earlier versions (always show, never show, routine) and the keywords in a profile are read as rules as well. `/api/brief/rules` lists, changes and deletes them. Saving the settings page does not touch them.
+**Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, say that something is not fixed yet, hide or pin an entry, give a place, things to take along or a means of travel. The word lists of earlier versions (always show, never show, routine) and the keywords in a profile are read as rules as well. The list of rules on the **Daily brief** page shows where each one comes from and how many entries it hits, and changes, switches off or deletes it. Saving the other settings does not touch them.
 
-**Why is this here?** `GET /api/brief/explain` returns for each line what it rests on, and for every other entry of today and tomorrow why it is not shown.
+**Why is this here?** The **Daily brief** page draws the card as the mirror shows it now, this evening, tomorrow morning or at any other time. For each line it says what it rests on, and for every other entry of today and tomorrow why it is not shown. *This is wrong* corrects an entry with the same form as a question.
 
 ### What is asked outside
 
@@ -338,8 +338,8 @@ The card is built after every calendar sync and answered from memory, so a slow 
 | Weather, official warnings, holidays | Open-Meteo, Bright Sky (DWD), OpenHolidays. The position of the home is rounded to about a kilometre | every mode |
 | Roughly where an address is, when you save it for the home, a member or a place | Open-Meteo, with the address as you typed it | every mode |
 | The door of the home or of a saved place, and the way there | Transitous, or Google Routes and openrouteservice with your key | all but *local only* |
-| Trains and flights by their number, and their stations | Transitous, or aviationstack with your key | *Cloud redacted*, *Full context* |
-| Addresses in calendar entries, and the way there | as above | *Full context* |
+| Trains and flights by their number, and their stations | Transitous, or aviationstack with your key | *Titles only*, *Everything* |
+| Addresses in calendar entries, and the way there | as above | *Everything* |
 
 Titles, notes and names are not sent to any of them. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
 
@@ -351,9 +351,9 @@ The model never writes for the mirror. It copies words, and only words that stan
 
 | Privacy mode | What the model gets to read |
 |---|---|
-| *Full context* | Title, notes and place of an entry |
-| *Cloud redacted* | Only the title of an entry in a shared calendar that names nobody of the household |
-| *Local only* | Nothing, unless the model runs on this device (*Custom / local* with a `localhost` address). Then as in *Full context* |
+| *Everything* | Title, notes and place of an entry |
+| *Titles only* | Only the title of an entry in a shared calendar that names nobody of the household |
+| *Local only* | Nothing, unless the model runs on this device (*Custom / local* with a `localhost` address). Then as in *Everything* |
 | *Off* | Nothing |
 
 In every mode:
@@ -367,7 +367,7 @@ An entry is read once. What was found is kept in `cache/brief-readings.json` on 
 
 ### Choosing an AI provider
 
-Under **Integrations > LLM Context** pick OpenAI, Anthropic, Google, or *Custom / local* (anything that speaks the OpenAI chat protocol, e.g. Ollama or LM Studio; set its Base URL). The model field suggests current model names, and you can type any other. Press **Test connection** after entering the key: it sends one tiny request with what is on screen, says in plain words what is wrong (wrong key, unknown model, no credit, unreachable server), and shows whether the provider returned structured JSON and how many tokens it used.
+Under **Daily brief > AI and privacy** pick OpenAI, Anthropic, Google, or *Custom / local* (anything that speaks the OpenAI chat protocol, e.g. Ollama or LM Studio; set the address of the server). The model field suggests current model names, and you can type any other. Press **Test connection** after entering the key: it sends one tiny request with what is on screen, says in plain words what is wrong (wrong key, unknown model, no credit, unreachable server), and shows whether the provider returned structured JSON and how many tokens it used.
 
 Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models).
 
