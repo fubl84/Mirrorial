@@ -353,7 +353,7 @@ The model never writes for the mirror. It copies words, and only words that stan
 |---|---|
 | *Everything* | Title, notes and place of an entry |
 | *Titles only* | Only the title of an entry in a shared calendar that names nobody of the household |
-| *Local only* | Nothing, unless the model runs on this device (*Custom / local* with a `localhost` address). Then as in *Everything* |
+| *Local only* | Nothing, unless the model runs on this device or on a computer whose address ends with `.local` (*Custom / local*). Then as in *Everything* |
 | *Off* | Nothing |
 
 In every mode:
