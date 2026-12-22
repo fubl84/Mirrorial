@@ -30,7 +30,8 @@ const startsWith = (list, start) => start.length > 0 && start.every((word, index
 const isCity = (place, cities) => cities.some((city) => startsWith(words(place), words(city)) || startsWith(words(city), words(place)));
 
 // Does the journey end at home? From Cologne to Düsseldorf it does not, although Düsseldorf has the airport of Cologne.
-const isHomeward = ({ from, to }, { town, near }) => isCity(to, town) || (isCity(to, near) && !isCity(from, town));
+// And from Hamburg Hbf to Hamburg-Altona nobody comes home.
+const isHomeward = ({ from, to }, { town, near }) => !isCity(from, town) && (isCity(to, town) || isCity(to, near));
 
 // Away = { person, start, arrived, place, zone, back, home, last, ids }
 //   from `arrived` to `back` the person is at the place, from `start` to `last` not at home.

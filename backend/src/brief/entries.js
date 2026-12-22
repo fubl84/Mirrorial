@@ -78,7 +78,7 @@ const labelOf = (event, about, { members, fullNameOnly, isPickup }) => {
 const BIN = /^(\p{L}*mull|\p{L}*tonne|altpapier|wertstoffe?|gelber|sack|gelbe|trash|garbage|rubbish|recycling|paper|general|garden|food|waste|bins?|abholung|abfuhr|collection)$/u;
 const STRONG_BIN = /(mull|tonne|altpapier|wertstoffe?|^sack|^trash|^garbage|^rubbish|^recycling|^waste|^bins?)$/u;
 const PICKUP = ['abholen', 'holen', 'hinbringen', 'pickup', 'collect'];
-const CANCELLED = /(?:^|\s)(abgesagt|entfallt|cancell?ed|fallt aus)(?:\s|$)/;
+const CANCELLED = /(?<!\b(?:nicht|not)\s)\b(abgesagt|entfallt|cancell?ed|fallt aus)\b(?! nicht\b)/;
 const ONLINE = /https?:\/\/|\b(teams|zoom|webex|google meet|online)\b/i;
 
 const isBins = (event) => {
@@ -153,8 +153,7 @@ const rhythmOf = (events) => {
 // ---- putting it together ----
 
 // The same appointment in two calendars, or once per person. Different places are different appointments.
-const joinSame = (entries, members) => {
-  const names = members.flatMap(namesOf).flatMap(words);
+const joinSame = (entries, names) => {
   const plain = (title) => {
     const all = words(title);
     const rest = all.filter((word) => !names.includes(word));
@@ -189,13 +188,14 @@ const joinSame = (entries, members) => {
 // moved     Map: event id -> { from }, from updateSeen()
 const readEntries = ({ events, household, rules, readings = new Map(), moved = new Map(), timeZone, now }) => {
   const members = membersOf(household, now, timeZone);
+  const names = members.flatMap(namesOf).flatMap(words);
   const daysBetween = rhythmOf(events);
 
   const readEvent = (event, calendar) => {
     const rule = applyRules(rules, event, calendar);
     // Notes of a work calendar are never sent to a model.
     const reading = calendar.work ? undefined : readings.get(event.id);
-    const journey = readJourney(event, { rule });
+    const journey = readJourney(event, { rule, names });
     const kind = readKind(event, calendar, journey);
 
     const found = resolvePeople(event, { members, calendar, rule, reading });
@@ -253,7 +253,7 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
       ? [{ ...entry, busy: entry.busy.filter((person) => !isPrivate(person.id)) }]
       : [];
   });
-  return joinSame(mergeCopies(read), members)
+  return joinSame(mergeCopies(read), names)
     .filter((entry) => entry.end > now - (entry.journey ? KEEP_JOURNEYS : KEEP_ENDED))
     .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
 };

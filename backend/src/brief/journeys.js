@@ -5,8 +5,9 @@ const AIRLINES = require('./data/airlines.json'); // code -> names
 const AIRPORTS = require('./data/airports.json'); // code -> [German city, English city, latitude, longitude, zone]
 const { fold, tokensOf, words } = require('./text');
 
-// "ICE 10 Uhr" is a time.
-const NO_TIME = '(?![:.]\\d|\\s*(?:Uhr|h|am|pm)\\b)';
+// "ICE 10 Uhr" is a time and "LH 12. März" a date.
+const MONTH = 'Jan(?:uary?)?|Feb(?:ruary?)?|März?|Mar(?:ch)?|Apr(?:il)?|Ma[iy]|Jun[ie]?|Jul[iy]?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|O[kc]t(?:ober)?|Nov(?:ember)?|De[zc](?:ember)?';
+const NO_TIME = `(?![:.]\\d|\\s*(?:Uhr|h|am|pm)\\b|\\.?\\s*(?:${MONTH})\\b)`;
 const TRAIN = new RegExp(`\\b(ICE|IC|ECE|EC|NJ|EN|RJX|RJ|TGV|FLX|IRE|RE|RB)\\s?(\\d{1,5})\\b${NO_TIME}`);
 // These letters also stand in front of standards, invoices and rooms: "EN 1090 Schulung".
 const NEEDS_MORE = ['IC', 'EC', 'EN', 'RE', 'RB'];
@@ -47,7 +48,14 @@ const zoneOf = (city) => {
 // ---- from where to where ----
 
 const NO_PLACE = ['oma', 'opa', 'mama', 'papa', 'tante', 'onkel', 'grandma', 'grandpa', 'mum', 'mom', 'dad', 'aunt', 'uncle',
-  'arbeit', 'work', 'feierabend', 'schule', 'school', 'kunde', 'kunden', 'besuch', 'termin', 'meeting', 'messe', 'konferenz', 'workshop', 'seminar'];
+  'arbeit', 'work', 'feierabend', 'schule', 'school', 'kunde', 'kunden', 'besuch', 'termin', 'meeting', 'messe', 'konferenz', 'workshop', 'seminar',
+  // "Rechnung RE 4711 bis Freitag"
+  'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonnabend', 'sonntag', 'mo', 'di', 'mi', 'do', 'fr', 'sa', 'so',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun',
+  'januar', 'februar', 'marz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember',
+  'january', 'february', 'march', 'may', 'june', 'july', 'october', 'december',
+  'morgen', 'mittag', 'nachmittag', 'abend', 'mitternacht', 'noon', 'midnight', 'ende', 'ostern', 'pfingsten', 'weihnachten', 'easter', 'christmas',
+  'ablauf', 'plan', 'absprache', 'vereinbarung', 'bedarf'];
 const isCapitalised = (word = '') => /^\p{Lu}/u.test(word);
 const isCity = (spelled) => isCapitalised(spelled[0]) && CITIES.has(cityKey(spelled.join(' ')));
 
@@ -92,10 +100,27 @@ const routeIn = (text) => {
   return { from: isStart ? from.name : null, to: to.name };
 };
 
-// The route may stand behind the number or in front of it.
-const routeAround = (title, number) => {
+// The route may stand behind the number or in front of it. "ICE 905 Berlin - Jonas" does not go to Jonas.
+const routeAround = (title, number, names) => {
   const at = title.indexOf(number);
-  return routeIn(title.slice(at + number.length)) || routeIn(title.slice(0, at)) || { from: null, to: null };
+  const { from, to } = routeIn(title.slice(at + number.length)) || routeIn(title.slice(0, at)) || {};
+  const placeOnly = (place) => (place && !names.includes(cityKey(place)) ? place : null);
+  return { from: placeOnly(from), to: placeOnly(to) };
+};
+
+// Airports too, but in a title they are the booking code and the airline.
+const CODES_OF_NO_AIRPORT = ['PNR', 'TUI'];
+const LINK = /[-–→>/]|\b(?:nach|to|bis|von|from|via)\b/i;
+const NO_LINK = /\b(?:mit|with|für|for)\b/i;
+
+// The codes that belong together: "HAM-MUC MIA" goes to Munich, "HAM MUC" as well.
+const routeCodes = (title, codes) => {
+  const runOf = (isLinked) => codes.reduce((run, code) => {
+    const isNext = run.length > 0 && isLinked(title.slice(run.at(-1).end, code.start));
+    return isNext ? [...run, code] : (run.length > 1 ? run : [code]);
+  }, []);
+  const linked = runOf((between) => LINK.test(between) && !NO_LINK.test(between));
+  return linked.length > 1 ? linked : runOf((between) => !/\p{L}/u.test(between));
 };
 
 // Two airport codes in the order of the flight: "nach VIE von HAM" is written the other way round.
@@ -104,7 +129,8 @@ const codesIn = (title) => {
   // In a title in capitals every short word looks like a code.
   const isShouted = !/\p{Ll}/u.test(title);
   if (isShouted && !tokens.every(({ raw, word }) => airportOf(raw) || AIRLINES[raw] || TRAVEL_WORDS.has(word) || /\d/.test(raw))) return null;
-  const found = tokens.map((token, index) => ({ code: token.raw, before: tokens[index - 1]?.word })).filter(({ code }) => airportOf(code));
+  const found = routeCodes(title, tokens.map((token, index) => ({ ...token, code: token.raw, before: tokens[index - 1]?.word }))
+    .filter(({ code }) => airportOf(code) && !CODES_OF_NO_AIRPORT.includes(code)));
   if (found.length < 2 || found[0].code === found.at(-1).code) return null;
   const isReversed = ['von', 'from'].includes(found.at(-1).before) || ['nach', 'to'].includes(found[0].before);
   const [from, to] = isReversed ? [found.at(-1).code, found[0].code] : [found[0].code, found.at(-1).code];
@@ -115,21 +141,21 @@ const codesIn = (title) => {
 
 const saysOneOf = (title, list) => words(title).some((word) => list.includes(word));
 
-const readTrain = (title) => {
+const readTrain = (title, names) => {
   const [written, product, digits] = TRAIN.exec(title) || [];
   if (!written) return null;
-  const route = routeAround(title, written);
+  const route = routeAround(title, written, names);
   if (NEEDS_MORE.includes(product) && !route.to && !saysOneOf(title, TRAIN_WORDS)) return null;
   return { mode: 'train', number: `${product} ${digits}`, ...route, zone: null, evidence: 'number' };
 };
 
-const readFlight = (written) => {
+const readFlight = (written, names) => {
   const title = written.replace(AIRLINE_NAME, (_, name, digits) => `Flug ${AIRLINE_CODES.get(name.toLowerCase())} ${digits}`);
   const codes = codesIn(title);
   const isCalledFlight = saysOneOf(title, FLIGHT_WORDS);
   const flight = [...title.matchAll(FLIGHT)].find(([, code]) => AIRLINES[code]);
   if (!(isCalledFlight && codes) && !(flight && (isCalledFlight || codes))) return null;
-  const spoken = codes ? null : routeAround(title, flight[0]);
+  const spoken = codes ? null : routeAround(title, flight[0], names);
   const route = codes
     ? { from: airportOf(codes.from).de, to: airportOf(codes.to).de, zone: airportOf(codes.to).zone }
     : { ...spoken, zone: zoneOf(spoken.to) };
@@ -139,12 +165,13 @@ const readFlight = (written) => {
 // The airport a flight starts from, when the title gives its code.
 const departureAirport = (title) => codesIn(title)?.from || null;
 
-const readJourney = (event, { rule } = {}) => {
+//   names  words that are names of members
+const readJourney = (event, { rule, names = [] } = {}) => {
   if (rule?.journey) {
     return { mode: 'other', number: null, from: null, to: rule.journey.to, zone: rule.journey.zone || null, evidence: 'user' };
   }
   if (rule?.journey === false || event.isAllDay) return null;
-  return readFlight(event.title) || readTrain(event.title);
+  return readFlight(event.title, names) || readTrain(event.title, names);
 };
 
 // True when the title holds nothing but the journey. "Flug Oma LH 123" in the calendar of Jonas is not his flight.
@@ -187,6 +214,7 @@ const joinEntries = (entry, other) => {
     early: entry.early ?? other.early,
     mode: entry.mode || other.mode,
     outdoor: entry.outdoor || other.outdoor,
+    cancelled: entry.cancelled || other.cancelled,
     hide: entry.hide || other.hide,
     nobody: entry.nobody || other.nobody,
     pin: entry.pin || other.pin,

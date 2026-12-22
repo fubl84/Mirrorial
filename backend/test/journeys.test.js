@@ -38,6 +38,36 @@ test('what looks like a number of a train or a flight', () => {
     'FLUG NACH ROM MIT BEN', 'FLUG BEN UND MIA', 'Flug nach Wien', 'Reise nach Jerusalem'].forEach((title) => assert.equal(read(title), null, title));
 });
 
+test('a day, a time or an occasion is no place', () => {
+  assert.equal(read('RE 4711 bis Freitag bezahlen'), null, 'an invoice');
+  assert.equal(read('EN 1090 Schulung bis Montag'), null);
+  assert.equal(read('Invoice RE 4711 to Monday'), null);
+  assert.equal(read('RE 4711 nach Ablauf mahnen'), null);
+  assert.equal(read('ICE 905 bis Mittag'), 'ICE 905 | ? | ?');
+  assert.equal(read('ICE 905 nach Ostern'), 'ICE 905 | ? | ?');
+  assert.equal(read('Flug mit LH am 12. März HAM - MUC'), '? | Hamburg | München');
+  assert.equal(read('Flug mit LH 12. März HAM - MUC'), '? | Hamburg | München', 'a date is no flight number');
+  assert.equal(read('ICE 905 Augsburg - Marburg'), 'ICE 905 | Augsburg | Marburg');
+});
+
+test('the name of a traveller is no place', () => {
+  const text = (title) => look({ events: [timed(DAY, '15:00', '16:00', title, 'family')], household, now: at(DAY, '07:00') }).text;
+  assert.deepEqual(text('ICE 905 Berlin - Jonas'), ['15:00 Jonas: ICE 905']);
+  assert.deepEqual(text('ICE 905 nach Berlin - Jonas'), ['15:00 Jonas: ICE 905 nach Berlin']);
+  assert.deepEqual(text('Flug LH 123 Lena - Jonas'), ['15:00 Jonas und Lena: LH 123']);
+});
+
+test('airport codes count where a route is written, not every word that looks like one', () => {
+  assert.equal(read('Flug HAM-PMI mit TUI'), '? | Hamburg | Palma', 'TUI is also Turaif');
+  assert.equal(read('Flug HAM - PMI TUI'), '? | Hamburg | Palma');
+  assert.equal(read('Flug LH 123 HAM-MUC PNR QX7RT2'), 'LH 123 | Hamburg | München', 'PNR is also Pointe-Noire');
+  assert.equal(read('Flight HAM to PMI with TUI'), '? | Hamburg | Palma');
+  assert.equal(read('Flug HAM-MUC MIA'), '? | Hamburg | München', 'Mia in capitals is also Miami');
+  assert.equal(read('Flug PMI TUI'), null);
+  assert.equal(read('Flug HAM VIE'), '? | Hamburg | Wien');
+  assert.equal(read('Flug HAM Terminal 1 15:10 - VIE 16:45'), '? | Hamburg | Wien');
+});
+
 test('people and customers are no places', () => {
   assert.equal(read('ICE 577 nach Oma'), 'ICE 577 | ? | ?');
   assert.equal(read('RB 81 Radtour nach Ahrensburg'), 'RB 81 | ? | Ahrensburg');
@@ -81,6 +111,12 @@ test('copies of one journey are one entry, and the named traveller beats the own
   assert.deepEqual(journeysOf([
     timed(DAY, '15:10', '16:45', 'Jonas EW 254 HAM - VIE', 'family'), timed(DAY, '15:10', '16:45', 'Lena EW 254 HAM - VIE', 'family'),
   ]), ['Jonas+Lena EW 254']);
+});
+
+test('a journey that one copy calls cancelled is cancelled', () => {
+  const copies = [timed(DAY, '15:10', '16:45', 'ICE 905 Hamburg - Berlin', 'jonas'), timed(DAY, '15:10', '16:45', 'ICE 905 abgesagt', 'jonas')];
+  [copies, [...copies].reverse()].forEach((events) => (
+    assert.deepEqual(look({ events, household, now: at(DAY, '07:00') }).text, ['> 15:10 Jonas: ICE 905 nach Berlin / Fällt aus'])));
 });
 
 test('two journeys at the same time stay two', () => {
@@ -154,6 +190,18 @@ test('the way home counts with its arrival', () => {
   assert.equal(said(RETURN, '13:00', { delayMinutes: 25 }), '> 14:00 Jonas: Ankunft ICE 802 aus Berlin / Etwa 14:25 statt 14:00', 'only the delay of the departure is known');
   assert.match(said(RETURN, '14:30', { arriveDelayMinutes: 25 }), /14:25/);
   assert.equal(said(RETURN, '14:36', { arriveDelayMinutes: 25 }), undefined);
+});
+
+test('"not cancelled" is not cancelled', () => {
+  const text = (title) => said(timed(DAY, '12:00', '14:00', title, 'family'), '07:00', {});
+  assert.doesNotMatch(text('ICE 905 nach Berlin nicht abgesagt'), /Fällt aus/);
+  assert.doesNotMatch(text('ICE 905 nach Berlin entfällt nicht'), /Fällt aus/);
+  assert.doesNotMatch(text('ICE 905 nach Berlin not cancelled'), /Fällt aus/);
+});
+
+test('from one station of the own town to another is no return', () => {
+  const inTown = timed(DAY, '12:00', '12:15', 'ICE 905 Hamburg Hbf - Hamburg-Altona', 'jonas');
+  assert.equal(said(inTown, '07:00', {}), '12:00 Jonas: ICE 905 nach Hamburg-Altona');
 });
 
 test('a cancelled journey in the title', () => {
