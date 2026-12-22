@@ -83,7 +83,7 @@ const leftOut = ({ entryId, title, actAt }, why) => ({ entryId, title, why, actA
 //   live            { [key]: LiveValue }
 //   journeys        from updateJourneys()
 //   lastWeek        { 'memberId|YYYY-MM-DD': end of the working day }
-//   calendarReadAt  when the calendars were read for the last time, null = not known
+//   calendarReadAt  when the calendars were read for the last time, 0 = one of them never, null = not known
 //   isOff           whether the user has switched something off: (name in services.context.signals) -> boolean
 // -> { card: { lines, note }, left: [{ entryId, title, why, actAt }], basis: [{ key, ids, named, live }] }
 //   left   what is not drawn. actAt is there for what would have been a line: a working day and a warning have no entry

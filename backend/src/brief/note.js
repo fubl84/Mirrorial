@@ -13,6 +13,7 @@ const NEXT_WITHIN = 6; // days
 
 const staleCalendar = ({ calendarReadAt, now, say, clock, dayOf, today, locale }) => {
   if (calendarReadAt === null || now - calendarReadAt <= CALENDAR_IS_STALE) return [];
+  if (calendarReadAt === 0) return [say.calendarNeverRead];
   const day = dayOf(calendarReadAt);
   return [say.calendarRead(`${day === today ? '' : `${dayWord(day, today, locale)} `}${clock(calendarReadAt)}`)];
 };

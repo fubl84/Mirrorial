@@ -319,7 +319,7 @@ The brief shows at most three lines and one dim note. Each line is one calendar 
 
 Everything on it comes from the calendars, from an answer of the family, or from a live source whose answer is still fresh. Mirrorial does not guess. Whose entry it is, where it takes place and whether it is a journey is only said when the calendar, its owner or a rule says so. A time to leave appears only when the address was found with street and number, and an exact minute only with live data. A line disappears when it is over, and a delay or a countdown when it is too old.
 
-No AI takes part in this. The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, the note says so.
+No AI takes part in this. The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, or one of them never, the note says so.
 
 **Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
 

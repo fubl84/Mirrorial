@@ -52,6 +52,7 @@ const WORDS = {
     away: ({ name, place, back, localTime }) => `${name} ist in ${place}, zurück ${back}${localTime ? `, dort ist es ${localTime}` : ''}`,
     birthday: (name, day) => `${name} hat ${day} Geburtstag`,
     calendarRead: (when) => `Kalender zuletzt gelesen ${when}`,
+    calendarNeverRead: 'Ein Kalender konnte noch nie gelesen werden',
   },
   en: {
     and: ' and ',
@@ -101,6 +102,7 @@ const WORDS = {
     away: ({ name, place, back, localTime }) => `${name} is in ${place}, back ${back}${localTime ? `, it is ${localTime} there` : ''}`,
     birthday: (name, day) => `It is ${name}'s birthday ${day}`,
     calendarRead: (when) => `Calendar last read ${when}`,
+    calendarNeverRead: 'A calendar has never been read',
   },
 };
 

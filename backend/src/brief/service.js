@@ -38,9 +38,10 @@ const LIVE_LOOK = 10 * MIN; // a look further away from now shows the plan
 const RULE_HITS_WITHIN = 14 * DAY;
 const LOOKS_AT_ENTRIES = 3;
 
-// When the calendars were read for the last time. The oldest one counts, because its entries are part of the card.
+// When the calendars were read for the last time, 0 = one of them never. The oldest one counts, because its entries are part
+// of the card.
 const readAtOf = ({ sources = [] }) => {
-  const times = sources.map(({ lastSuccessAt }) => Date.parse(lastSuccessAt)).filter(Number.isFinite);
+  const times = sources.filter(({ lastSuccessAt, status }) => lastSuccessAt || status === 'error').map(({ lastSuccessAt }) => Date.parse(lastSuccessAt) || 0);
   return times.length ? Math.min(...times) : null;
 };
 

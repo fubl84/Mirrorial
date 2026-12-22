@@ -146,6 +146,22 @@ test('a cancelled train took nobody to Berlin, also when the source is silent la
   assert.doesNotMatch((await text()).join(), /ist in Berlin/);
 });
 
+test('a calendar that was never read is said, a calendar that is switched off is not', async () => {
+  const { world, sync, text, service } = setup();
+  const says = async (sources, events = []) => {
+    world.sources = sources;
+    await sync(events);
+    return text();
+  };
+  const [READY, BROKEN, OFF] = [{ id: 'a', status: 'ready', lastSuccessAt: '2026-03-17T05:59:00.000Z' }, { id: 'b', status: 'error', error: 'refused' }, { id: 'c', status: 'disabled' }];
+  assert.deepEqual(await says([]), []);
+  assert.deepEqual(await says([OFF]), []);
+  assert.deepEqual(await says([BROKEN]), ['~ Ein Kalender konnte noch nie gelesen werden']);
+  assert.deepEqual(textOf((await service().card('en')).card), ['~ A calendar has never been read']);
+  assert.deepEqual(await says([READY, BROKEN, OFF], [cinema('20:00')]), ['20:00 Lena: Kino', '~ Ein Kalender konnte noch nie gelesen werden']);
+  assert.deepEqual(await says([READY, OFF], [cinema('20:00')]), ['20:00 Lena: Kino']);
+});
+
 test('a train that runs again after it was cancelled takes him there', async () => {
   const { sync, text, goTo, world, service, memory } = setup({ answer: board({ cancelled: true }) });
   await sync([TRAIN, BACK]);
