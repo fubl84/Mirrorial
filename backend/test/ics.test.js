@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { parseIcsEvents } = require('../src/calendar/icsParser');
+const { cpuTimeOf } = require('./helpers/cpuTime');
 
 const lines = (...rows) => rows.join('\r\n');
 const parse = (text, extra = {}) => parseIcsEvents({
@@ -217,19 +218,20 @@ test('an occurrence that was moved still belongs to its series, a single event h
   ]);
 });
 
-test('hundreds of old open-ended series do not hold up the sync', () => {
-  const text = lines('BEGIN:VCALENDAR', ...Array.from({ length: 300 }, (_, index) => lines(
-    'BEGIN:VEVENT',
-    `UID:old-${index}`,
-    'DTSTART;TZID=Europe/Berlin:20120103T160000',
-    'RRULE:FREQ=WEEKLY',
-    'SUMMARY:Klavier Mia',
-    'END:VEVENT',
-  )), 'END:VCALENDAR');
-  const began = performance.now();
-  assert.equal(parse(text).length, 900, 'three Tuesdays in the window for each');
-  const ms = performance.now() - began;
-  assert.ok(ms < 1000, `${Math.round(ms)} ms`);
+test('hundreds of old open-ended series take no longer to read than new ones', () => {
+  const costOf = (firstDay) => {
+    const text = lines('BEGIN:VCALENDAR', ...Array.from({ length: 300 }, (_, index) => lines(
+      'BEGIN:VEVENT',
+      `UID:series-${index}`,
+      `DTSTART;TZID=Europe/Berlin:${firstDay}T160000`,
+      'RRULE:FREQ=WEEKLY',
+      'SUMMARY:Klavier Mia',
+      'END:VEVENT',
+    )), 'END:VCALENDAR');
+    return cpuTimeOf(() => assert.equal(parse(text).length, 900, 'three Tuesdays in the window for each'));
+  };
+  const [old, recent] = [costOf('20120103'), costOf('20260331')];
+  assert.ok(old < 5 * recent, `${old} ms, and ${recent} ms for new ones`);
 });
 
 test('parseIcsEvents expands weekly RRULE events inside the sync window', () => {
