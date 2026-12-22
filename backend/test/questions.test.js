@@ -5,7 +5,7 @@ const { collectRules } = require('../src/brief/entryRules');
 const { buildQuestions } = require('../src/brief/questions');
 const { answer, words } = require('./briefCorpus/attacks');
 const { TIME_ZONE, at, createCalendar, look } = require('./briefCorpus/helper');
-const { day, household: teacherHousehold, moment, series, timed: teach } = require('./briefCorpus/patterns');
+const { allDay: teachAllDay, day, household: teacherHousehold, moment, series, timed: teach } = require('./briefCorpus/patterns');
 const { households, scenarios } = require('./briefCorpus/scenarios');
 
 const { allDay, timed } = createCalendar({ jonas: 'Jonas', lena: 'Lena', mia: 'Mia', family: 'Familie' });
@@ -60,6 +60,15 @@ test('a weekly entry that is silent for everybody is not asked for', () => {
   const physio = series(0, '16:00', '16:30', 'Physio', 'familie');
   assert.deepEqual(asked(physio), []);
   assert.deepEqual(asked([...physio, teach(0, '16:15', '17:00', 'Projektgespräch', 'arbeit')]), ['who: Physio']);
+});
+
+test('a plan of somebody the mirror does not know is asked for until the nickname is known', () => {
+  const trip = teachAllDay(4, 3, 'Valencia Joni', 'familie');
+  const known = { ...teacherHousehold, members: teacherHousehold.members.map((member) => (member.id === 'm1' ? { ...member, nickname: 'Jonas, Joni' } : member)) };
+  assert.deepEqual(asked([trip]), ['who: Valencia Joni']);
+  assert.deepEqual(asked([{ ...trip, status: 'tentative' }]), ['who: Valencia Joni'], 'a plan too');
+  assert.deepEqual(asked([trip], { answers: [answer(words('Valencia'), { tentative: true })] }), ['who: Valencia Joni'], 'the answer does not say who');
+  assert.deepEqual(asked([trip], { house: known }), []);
 });
 
 test('what is answered, hidden or not to be asked is not asked again', () => {

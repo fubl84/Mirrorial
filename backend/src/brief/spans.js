@@ -46,7 +46,8 @@ const LAST_LEG_WITHIN = 2 * DAY;
 
 // Away = { person, start, arrived, place, zone, back, home, last, ids }
 //   from `arrived` to `back` the person is at the place, from `start` to `last` not at home.
-//   A journey that was cancelled took nobody anywhere, and a late one only when it arrived.
+//   A journey that was cancelled took nobody anywhere, and a late one only when it arrived. After one that is not fixed
+//   nobody knows where the person is.
 //   home: when a journey ends at home, null when no journey in the calendar does. Then only the day of `last` is known.
 const tripsOf = (person, legs, { homeCities, isCancelled, arrivalOf }) => {
   const trips = [];
@@ -57,6 +58,10 @@ const tripsOf = (person, legs, { homeCities, isCancelled, arrivalOf }) => {
     const goesHome = isHomeward(leg.journey, homeCities);
     if (isCancelled(leg)) {
       missed = { to, goesHome };
+      return;
+    }
+    if (leg.tentative) {
+      trip = null;
       return;
     }
     const goesOn = Boolean(trip) && (!from || isSameCity(from, trip.at));
@@ -115,7 +120,7 @@ const awaySpans = (entries, { members, ...known }) => members.flatMap(({ id }) =
   const isHomeKnown = known.homeCities.town.length > 0;
   return [
     ...(legs.length && isHomeKnown ? tripsOf(personIn(legs[0]), legs, known) : []),
-    ...own.filter((entry) => isConfirmed(entry) && !entry.cancelled).map((entry) => confirmedTrip(entry, personIn(entry))),
+    ...own.filter((entry) => isConfirmed(entry) && !entry.cancelled && !entry.tentative).map((entry) => confirmedTrip(entry, personIn(entry))),
   ];
 });
 
@@ -123,7 +128,7 @@ const awaySpans = (entries, { members, ...known }) => members.flatMap(({ id }) =
 const workDays = (entries, days) => {
   const found = new Map();
   entries
-    .filter((entry) => entry.work && days.includes(entry.day) && !entry.allDay && !entry.journey && !entry.cancelled && !entry.hide && !entry.nobody)
+    .filter((entry) => entry.work && days.includes(entry.day) && !entry.allDay && !entry.journey && !entry.cancelled && !entry.tentative && !entry.hide && !entry.nobody)
     .forEach((entry) => entry.busy.forEach((person) => {
       const key = `${person.id}|${entry.day}`;
       const day = found.get(key) || { person, day: entry.day, start: entry.start, end: entry.end, ids: [] };

@@ -168,8 +168,14 @@ const withoutBusyCopies = (entries) => entries.filter((entry) => entry.label || 
 
 // ---- putting it together ----
 
-// Does it fill somebody's time? Known and unknown people alike.
-const takesTime = (entry) => !entry.allDay && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role);
+// May it fill somebody's time? Known and unknown people alike.
+const mayTakeTime = (entry) => !entry.allDay && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role);
+// A plan that is not fixed takes no time from anybody: no clash, no way and no working day is told because of it.
+const takesTime = (entry) => mayTakeTime(entry) && !entry.tentative;
+
+// Who says that it is not fixed yet, null = nobody. A calendar only by the status of the entry: that a guest has not
+// answered an invitation is written somewhere else and says nothing about the date.
+const tentativeBy = (event, rule) => (rule?.tentative && 'user') || (event.status === 'tentative' && 'calendar') || null;
 
 // The same appointment in two calendars, or once per person. Different places are different appointments.
 const joinSame = (entries, names) => {
@@ -256,6 +262,7 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
       bring: readBring(event, { rule, reading }),
       meet: event.isAllDay ? null : readMeet(reading, start, day, timeZone),
       cancelled: isCancelled(event),
+      tentative: tentativeBy(event, rule),
       moved: moved.get(event.id) || null,
       hide: rule?.hide === true,
       nobody: rule?.nobody === true,
@@ -283,4 +290,4 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
     .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
 };
 
-module.exports = { KEEP_JOURNEYS, readEntries, takesTime, wallTime, withoutCodes };
+module.exports = { KEEP_JOURNEYS, mayTakeTime, readEntries, takesTime, wallTime, withoutCodes };

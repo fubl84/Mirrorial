@@ -323,7 +323,9 @@ No AI takes part in this. The card is built after every calendar sync and answer
 
 **Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts, and so does a nickname. Several nicknames are separated by commas: with "Jonas, Joni" both name him, and the mirror prints the first. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
 
-**Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, hide or pin an entry, give a place, things to take along or a means of travel. The word lists of earlier versions (always show, never show, routine) and the keywords in a profile are read as rules as well. `/api/brief/rules` lists, changes and deletes them. Saving the settings page does not touch them.
+**Plans.** An entry with the status "tentative" in the calendar, or with a rule that says so, gets "(not fixed yet)" behind its title. It clashes with nothing, has no time to leave, is not looked up outside, and nobody is said to be away because of it. An invitation that somebody has not answered yet is no such plan, and neither is a title that only sounds like one.
+
+**Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, say that something is not fixed yet, hide or pin an entry, give a place, things to take along or a means of travel. The word lists of earlier versions (always show, never show, routine) and the keywords in a profile are read as rules as well. `/api/brief/rules` lists, changes and deletes them. Saving the settings page does not touch them.
 
 **Why is this here?** `GET /api/brief/explain` returns for each line what it rests on, and for every other entry of today and tomorrow why it is not shown.
 

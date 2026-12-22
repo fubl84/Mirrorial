@@ -1,7 +1,7 @@
 // Why an entry gets a line on the mirror. One line is one entry and one reason. Every entry that gets none is told why.
 
 const { addDaysToKey } = require('../time/zone');
-const { wallTime, withoutCodes } = require('./entries');
+const { mayTakeTime, wallTime, withoutCodes } = require('./entries');
 const { lookupKeyOf, minutesLate } = require('./journeyState');
 const { cityName } = require('./journeys');
 const { bufferOf, chosenMode, goalOf, leaveTime, previousOf } = require('./routes');
@@ -48,6 +48,9 @@ const headline = (entry, ctx) => {
   return isTopic ? `${label} (${namesOf(about, ctx)})` : `${namesOf(about, ctx)}: ${label}`;
 };
 
+// A plan that is not fixed says so behind its title.
+const markPlan = (text, { tentative, cancelled }, { say }) => (tentative && !cancelled ? say.notFixed(text) : text);
+
 const isTravel = (entry) => Boolean(entry.journey) && entry.journey.evidence !== 'user';
 const comesHome = (entry, { homeCities }) => isTravel(entry) && isHomeward(entry.journey, homeCities);
 
@@ -82,13 +85,13 @@ const rankOf = (entry, actAt, ctx, { tomorrow = 4 } = {}) => {
   return actAt < wallTime(ctx.tomorrow, '08:00', ctx.timeZone) ? 2 : tomorrow;
 };
 
-const lineFor = (entry, reason, ctx, fields) => ({
+const lineFor = (entry, reason, ctx, { main = headline(entry, ctx), ...fields }) => ({
   key: `${reason}:${entry.id}`,
   reason,
   entryId: entry.id,
   title: entry.title,
   when: { day: isTomorrow(entry, ctx) ? capital(ctx.say.tomorrow) : '', time: ctx.clock(entry.start) },
-  main: headline(entry, ctx),
+  main: markPlan(main, entry, ctx),
   detail: [],
   actAt: entry.start,
   until: entry.start,
@@ -131,8 +134,10 @@ const rainClause = (entry, { from, to, bothEnds = false }, ctx) => {
   return fromLive(text, live['hours:home']);
 };
 
-// When to leave for an entry with a known way. Nothing when somebody would have to leave in the middle of something.
+// When to leave for an entry with a known way. Nothing when somebody would have to leave in the middle of something, or
+// when it is not fixed that anybody goes.
 const readWay = (entry, ctx) => {
+  if (entry.tentative) return null;
   const { entries, household, live, say, now, clock, timed } = ctx;
   const route = live[`route:${entry.id}`];
   const leave = leaveTime({ goal: goalOf(entry), route, bufferMinutes: bufferOf(entry), now });
@@ -313,7 +318,7 @@ const isFrame = (block, other) => {
 const isSameAppointment = (a, b) => a.start === b.start && words(a.label).join(' ') === words(b.label).join(' ');
 
 const clash = (entry, ctx) => {
-  if (entry.kind.value === 'pickup') return null;
+  if (entry.kind.value === 'pickup' || entry.tentative) return null;
   const { say, timed } = ctx;
   // The single entry says it, not the weekly one. Without a title it cannot.
   const isSaidByOther = (other) => entry.often && (other.often || other.label);
@@ -334,7 +339,7 @@ const clash = (entry, ctx) => {
 };
 
 const notEnoughTime = (entry, ctx) => {
-  const previous = entry.often ? null : previousOf(entry, ctx.entries);
+  const previous = entry.often || entry.tentative ? null : previousOf(entry, ctx.entries);
   const route = ctx.live[`route:${entry.id}`];
   const minutes = route?.value.minutes;
   if (!previous || !Number.isFinite(minutes)) return null;
@@ -366,7 +371,7 @@ const engagedWith = (member, entry, ctx) => {
 
 const nobodyFree = (entry, ctx) => {
   const { say, adults } = ctx;
-  if (entry.busy.some(isKnownAdult)) return null;
+  if (entry.tentative || entry.busy.some(isKnownAdult)) return null;
   const isPickup = entry.kind.value === 'pickup';
   const isSmallChild = !isPickup && !entry.often && entry.about.length > 0 && entry.about.every((person) => person.small);
   if (!isPickup && !isSmallChild) return null;
@@ -478,10 +483,10 @@ const workingDayLines = (ctx, ownLines) => {
 };
 
 const warningLines = (ctx) => {
-  const { say, now, clock, dayOf, timed, today, tomorrow, locale } = ctx;
+  const { say, now, clock, dayOf, entries, today, tomorrow, locale } = ctx;
   const found = warningsOf(ctx)
     .filter((warning) => isSevere(warning) && WARNINGS[warning.code] && warning.expires > now && warning.onset - now < WARNING_AHEAD)
-    .filter((warning) => timed.some((entry) => entry.start > now && entry.start < warning.expires && entry.end > warning.onset))
+    .filter((warning) => entries.some((entry) => mayTakeTime(entry) && entry.start > now && entry.start < warning.expires && entry.end > warning.onset))
     .sort((a, b) => a.onset - b.onset);
   return found.filter((warning, index) => found.findIndex(({ code }) => code === warning.code) === index).map((warning) => {
     const name = WARNINGS[warning.code][locale];
@@ -541,4 +546,4 @@ const buildLines = (ctx) => {
   };
 };
 
-module.exports = { buildLines, comesHome, headline, journeyText };
+module.exports = { buildLines, comesHome, headline, journeyText, markPlan };

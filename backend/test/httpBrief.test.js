@@ -116,6 +116,17 @@ test('an answer to a question changes the next card, survives an old settings pa
   assert.deepEqual(await mirror.cardText(), EVENING);
 });
 
+test('one answer says who goes and that it is not fixed yet', async () => {
+  await goTo('19:00');
+  const rule = { id: 'plan', origin: 'answer', match: { scope: 'words', words: ['Elternabend'] }, people: ['m1'], tentative: true };
+  const { after, eventHintRules } = await mirror.post('/api/brief/rules', { rule });
+  assert.deepEqual(textOf(after), [...EVENING.slice(0, 1), 'Morgen 19:00 Jonas: Elternabend 3b (noch nicht fest)'], 'and it clashes with nothing');
+  assert.deepEqual(eventHintRules.map(({ people, tentative }) => [people, tentative]), [[['m1'], true]]);
+  const { tentative, ...fixed } = rule;
+  assert.deepEqual(textOf((await mirror.post('/api/brief/rules', { rule: fixed })).after), WITH_JONAS);
+  await mirror.remove('/api/brief/rules/plan');
+});
+
 test('an answer that changes nothing yet shows the first card that it will change', async () => {
   await goTo('07:00');
   const { at, before, after } = await mirror.post('/api/brief/rules', { rule: { id: 'evening', match: { scope: 'words', words: ['Elternabend'] }, hide: true } });

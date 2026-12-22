@@ -31,7 +31,7 @@ const questionFor = ({ text, evidence }, household, privacyMode) => {
 };
 
 const textsOf = ({ entries, now }) => entries
-  .filter((entry) => entry.start - now <= AHEAD && entry.end + STILL_ASKED > now)
+  .filter((entry) => !entry.tentative && entry.start - now <= AHEAD && entry.end + STILL_ASKED > now)
   .flatMap(({ place, journey }) => [place, ...(journey?.mode === 'train' && journey.to ? [{ value: journey.to, evidence: 'number' }] : [])])
   .filter(({ value, evidence }) => value && evidence !== 'route') // an airport is in the table
   .map(({ value, evidence }) => ({ text: value, evidence }));

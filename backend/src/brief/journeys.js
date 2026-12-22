@@ -214,6 +214,7 @@ const joinEntries = (entry, other) => {
     mode: entry.mode || other.mode,
     outdoor: entry.outdoor || other.outdoor,
     cancelled: entry.cancelled || other.cancelled,
+    tentative: entry.tentative || other.tentative,
     hide: entry.hide || other.hide,
     nobody: entry.nobody || other.nobody,
     pin: entry.pin || other.pin,

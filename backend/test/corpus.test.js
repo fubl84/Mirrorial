@@ -6,7 +6,7 @@ const { attacks, answer } = require('./briefCorpus/attacks');
 const { DAYS, eventsIn, household: daysHousehold } = require('./briefCorpus/days');
 const expected = require('./briefCorpus/expected.json');
 const { HOUR, TIME_ZONE, at, hours, look } = require('./briefCorpus/helper');
-const { household: patternsHousehold, patterns } = require('./briefCorpus/patterns');
+const { allDay, household: patternsHousehold, moment, patterns } = require('./briefCorpus/patterns');
 const { NOW, ROUTES, eventsOf, households, scenarios } = require('./briefCorpus/scenarios');
 const week = require('./briefCorpus/week');
 
@@ -35,7 +35,7 @@ const assertTrue = (text, { must, untrue }) => {
 };
 
 describe(`${scenarios.length} scenarios: nothing on the card is untrue`, () => {
-  assert.equal(scenarios.length, 81);
+  assert.equal(scenarios.length, 84);
   scenarios.forEach((scenario) => test(`${scenario.id} ${scenario.title}`, () => {
     const { text, entries } = lookAt(scenario);
     assertTrue(text, scenario);
@@ -51,6 +51,31 @@ describe(`${scenarios.length} scenarios: nothing on the card is untrue`, () => {
     const confirmed = answer({ scope: 'entry', id, title, start }, { journey: { to: 'New York', zone: 'America/New_York' } });
     assert.deepEqual(lookAt(scenario, { answers: [confirmed], locale }).text, expected.answers.B08[locale]);
   }));
+});
+
+// A trip that is only a plan, three days in the calendar of the family. Jonas is also called Joni.
+describe('Valencia Joni', () => {
+  const trip = allDay(4, 3, 'Valencia Joni', 'familie');
+  const { id, title, start } = trip;
+  const known = { ...patternsHousehold, members: patternsHousehold.members.map((member) => (member.id === 'm1' ? { ...member, nickname: 'Jonas, Joni' } : member)) };
+  const plan = [answer({ scope: 'entry', id, title, start }, { tentative: true })];
+  const looks = { 'days before': moment(1, '07:00'), 'the evening before': moment(3, '19:00'), 'the first day': moment(4, '07:00'), 'the second day': moment(5, '07:00') };
+  const stages = { 'nobody knows Joni': [patternsHousehold], 'Joni is a nickname': [known], 'and it is not fixed': [known, plan] };
+
+  Object.entries(stages).forEach(([stage, [household, answers]]) => LOCALES.forEach((locale) => test(`${stage} (${locale})`, () => {
+    const cards = Object.entries(looks).map(([name, now]) => [name, look({ events: [trip], household, answers, now: Date.parse(now), locale }).text]);
+    assert.deepEqual(Object.fromEntries(cards), expected.answers.valencia[stage][locale]);
+  })));
+
+  test('the city of the title is never told as the place where he is', () => {
+    const goes = answer({ scope: 'entry', id, title, start }, { people: ['m1'], tentative: true, journey: { to: 'Valencia', zone: 'Europe/Madrid' } });
+    [undefined, plan, [goes]].forEach((answers) => LOCALES.forEach((locale) => {
+      for (let hour = 0; hour < 8 * 24; hour += 1) {
+        const { text } = look({ events: [trip], household: known, answers, now: Date.parse(moment(1, '00:00')) + hour * HOUR, locale });
+        assert.doesNotMatch(text.join('\n'), /ist in|dort ist|is in|there|zurück|back/);
+      }
+    }));
+  });
 });
 
 // A rule that only knows the names of this family would fail for every other one.

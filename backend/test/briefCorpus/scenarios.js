@@ -1,4 +1,4 @@
-// 81 situations from the life of an invented family, each with what is true in it. The words, names and places in them
+// 84 situations from the life of an invented family, each with what is true in it. The words, names and places in them
 // caught an earlier version of the brief, or could catch this one. "Now" is Thursday 12 March 2026, 07:30 in Berlin.
 
 const { parseIcsEvents } = require('../../src/calendar/icsParser');
@@ -780,6 +780,36 @@ const scenarios = [
       ev('Ben abholen', today('16:00'), today('16:15'), 'family', WEEKLY),
     ],
     must: /Ben abholen \/ Wer übernimmt\? Jonas: Workshop bis 18:00 · Lena: Vorstellungsgespräch bis 17:00/,
+  },
+
+  // H: Plans that are not fixed
+  {
+    id: 'H01',
+    title: 'Dentist that the calendar calls tentative, at the time of a fixed appointment',
+    truth: 'The dentist may not take place. Nobody has to solve anything, and nobody has to leave yet.',
+    ics: [{ sourceId: 's', calendarId: 'lena', text: vevent(['UID:h1', 'STATUS:TENTATIVE', 'SUMMARY:Zahnarzt', 'LOCATION:Neuer Wall 10\\, 20354 Hamburg', 'DTSTART:20260312T090000Z', 'DTEND:20260312T100000Z']) }],
+    events: [ev('Telefonat Bank', today('10:30'), today('11:00'), 'lena')],
+    must: /Lena: Zahnarzt \(noch nicht fest\)/,
+    untrue: /berschneid|Los |Telefonat Bank \(/,
+  },
+  {
+    id: 'H02',
+    title: 'Invitation that Jonas has not answered yet',
+    truth: 'The dinner is fixed. Only his answer is missing.',
+    ics: [{ sourceId: 's', calendarId: 'jonas', text: vevent(['UID:h2', 'STATUS:CONFIRMED', 'SUMMARY:Abendessen Kegelclub', 'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:jonas@example.org',
+      'ATTENDEE;PARTSTAT=TENTATIVE:mailto:karl@example.org', 'DTSTART:20260312T180000Z', 'DTEND:20260312T200000Z']) }],
+    must: /19:00 Jonas: Abendessen Kegelclub$/,
+    untrue: /nicht fest/,
+  },
+  {
+    id: 'H03',
+    title: 'Tentative flights there and back',
+    truth: 'Nobody knows whether Jonas flies.',
+    events: [
+      ev('EW 254 HAM - VIE', '2026-03-10T15:10', '2026-03-10T16:45', 'jonas', { status: 'tentative' }), ev('EW 257 VIE - HAM', tomorrow('12:45'), tomorrow('14:20'), 'jonas', { status: 'tentative' }),
+    ],
+    must: /EW 257 aus Wien \(noch nicht fest\)/,
+    untrue: AWAY,
   },
 ];
 

@@ -131,6 +131,50 @@
     "B08": {
       "de": ["~ Lena ist in New York, zurück Samstag, dort ist es 02:30"],
       "en": ["~ Lena is in New York, back Saturday, it is 02:30 there"]
+    },
+    "valencia": {
+      "nobody knows Joni": {
+        "de": {
+          "days before": ["~ Freitag · Valencia Joni"],
+          "the evening before": ["Morgen Valencia Joni / Bis Sonntag"],
+          "the first day": ["Heute Valencia Joni / Bis Sonntag"],
+          "the second day": []
+        },
+        "en": {
+          "days before": ["~ Friday · Valencia Joni"],
+          "the evening before": ["Tomorrow Valencia Joni / Until Sunday"],
+          "the first day": ["Today Valencia Joni / Until Sunday"],
+          "the second day": []
+        }
+      },
+      "Joni is a nickname": {
+        "de": {
+          "days before": ["~ Freitag · Jonas: Valencia"],
+          "the evening before": ["Morgen Jonas: Valencia / Bis Sonntag"],
+          "the first day": ["Heute Jonas: Valencia / Bis Sonntag"],
+          "the second day": []
+        },
+        "en": {
+          "days before": ["~ Friday · Jonas: Valencia"],
+          "the evening before": ["Tomorrow Jonas: Valencia / Until Sunday"],
+          "the first day": ["Today Jonas: Valencia / Until Sunday"],
+          "the second day": []
+        }
+      },
+      "and it is not fixed": {
+        "de": {
+          "days before": ["~ Freitag · Jonas: Valencia (noch nicht fest)"],
+          "the evening before": ["Morgen Jonas: Valencia (noch nicht fest) / Bis Sonntag"],
+          "the first day": ["Heute Jonas: Valencia (noch nicht fest) / Bis Sonntag"],
+          "the second day": []
+        },
+        "en": {
+          "days before": ["~ Friday · Jonas: Valencia (not fixed yet)"],
+          "the evening before": ["Tomorrow Jonas: Valencia (not fixed yet) / Until Sunday"],
+          "the first day": ["Today Jonas: Valencia (not fixed yet) / Until Sunday"],
+          "the second day": []
+        }
+      }
     }
   },
   "patterns": {
@@ -297,7 +341,10 @@
     "F06": ["10:00 Jonas: Zahnarzt"],
     "G01": ["> 09:00 Lena: Anwaltstermin / Los gegen 08:30"],
     "G02": ["> 11:30 Lena: Anprobe / Nur 30 Min. nach Fotograf, der Weg dauert 45"],
-    "G03": ["> 16:00 Ben abholen / Wer übernimmt? Jonas: Workshop bis 18:00 · Lena: Vorstellungsgespräch bis 17:00"]
+    "G03": ["> 16:00 Ben abholen / Wer übernimmt? Jonas: Workshop bis 18:00 · Lena: Vorstellungsgespräch bis 17:00"],
+    "H01": ["10:00 Lena: Zahnarzt (noch nicht fest)", "10:30 Lena: Telefonat Bank"],
+    "H02": ["19:00 Jonas: Abendessen Kegelclub"],
+    "H03": ["~ Morgen 14:20 · Jonas: Ankunft EW 257 aus Wien (noch nicht fest)"]
   },
   "week": {
     "2026-03-16": {

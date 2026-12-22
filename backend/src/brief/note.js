@@ -3,7 +3,7 @@
 const { dayKeyDiff } = require('../time/zone');
 const { readBirthday } = require('./birthdayTitle');
 const { cityName } = require('./journeys');
-const { comesHome, headline, journeyText } = require('./lines');
+const { comesHome, headline, journeyText, markPlan } = require('./lines');
 const { capital, dayWord } = require('./words');
 
 const HOUR = 3600000;
@@ -76,7 +76,8 @@ const nextEntry = (ctx) => {
     if (ahead < (evening ? 2 : 1) || ahead > NEXT_WITHIN) return [];
     const isTravel = entry.journey && entry.journey.evidence !== 'user';
     const time = entry.allDay ? '' : ` ${clock(start)}`;
-    return [`${capital(dayWord(day, today, locale))}${time} · ${isTravel ? journeyText(entry, ctx) : headline(entry, ctx)}`];
+    const text = markPlan(isTravel ? journeyText(entry, ctx) : headline(entry, ctx), entry, ctx);
+    return [`${capital(dayWord(day, today, locale))}${time} · ${text}`];
   });
 };
 

@@ -31,6 +31,7 @@ const journeyOf = (journey) => {
 const READ = {
   people: (value) => (textsIn(value).length ? textsIn(value) : null),
   nobody: (value) => value === true || null,
+  tentative: (value) => value === true || null,
   hide: (value) => value === true || null,
   pin: (value) => value === true || null,
   skip: (value) => value === true || null,
