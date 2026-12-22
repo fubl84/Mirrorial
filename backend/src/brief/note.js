@@ -25,12 +25,18 @@ const nearDays = ({ today, tomorrow, evening, say }) => [{ day: today, word: say
 const BIRTHDAY = /^(?:(?:geburtstag|birthday)(?:\s+(?:von|of))?:?\s+)?(.+?)(?:\s+hat\s+geburtstag|['’]s\s+birthday|\s+geburtstag|\s+birthday)?$/i;
 // "Rosis Geburtstag": the name is Rosi, but Thomas is Thomas. Then the title stands for itself.
 const HIDDEN_GENITIVE = /(?<!['’])s\s+(?:geburtstag|birthday)$/i;
+// The birthday calendar also holds wedding anniversaries and, from Google, "Happy birthday!".
+const NO_NAME = /tag\b|birthday|anniversary|wedding|jubil|feier|party|happy|alles gute|\b(?:wird|turns)\b/i;
+
+const birthdayText = (title, word, say) => {
+  const name = BIRTHDAY.exec(title.trim())[1];
+  return HIDDEN_GENITIVE.test(title) || NO_NAME.test(name) ? `${capital(word)}: ${title}` : say.birthday(name, word);
+};
 
 const birthdays = (ctx) => {
   const { entries, members, say } = ctx;
   return nearDays(ctx).flatMap(({ day, word }) => [
-    ...entries.filter((entry) => entry.kind.value === 'birthdays' && entry.day === day && !entry.hide).map(({ title }) => (
-      HIDDEN_GENITIVE.test(title) ? `${capital(word)}: ${title}` : say.birthday(BIRTHDAY.exec(title.trim())[1], word))),
+    ...entries.filter((entry) => entry.kind.value === 'birthdays' && entry.day === day && !entry.hide).map(({ title }) => birthdayText(title, word, say)),
     ...members.filter((member) => !member.isPrivate && member.birthdate?.slice(5) === day.slice(5)).map((member) => say.birthday(member.shortName, word)),
   ]);
 };

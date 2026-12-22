@@ -1,6 +1,6 @@
 // Calendar events -> entries. Everything read from an event carries its evidence. What nobody said stays unknown.
 
-const { dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
+const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
 const { JOINING, fold, tokensOf, words } = require('./text');
@@ -206,7 +206,8 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
 
     const day = event.isAllDay ? event.start.slice(0, 10) : getLocalDateKey(Date.parse(event.start), timeZone);
     const start = event.isAllDay ? wallTime(day, '00:00', timeZone) : Date.parse(event.start);
-    const end = event.isAllDay ? wallTime(event.end.slice(0, 10), '00:00', timeZone) : Date.parse(event.end);
+    const days = event.isAllDay ? Math.max(1, dayKeyDiff(day, event.end.slice(0, 10))) : 1;
+    const end = event.isAllDay ? wallTime(addDaysToKey(day, days), '00:00', timeZone) : Date.parse(event.end);
     const place = readPlace(event, { rule, journey, household });
     return {
       id: event.id,
@@ -217,7 +218,7 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
       end: Math.max(start, end),
       allDay: event.isAllDay,
       day,
-      days: event.isAllDay ? Math.max(1, dayKeyDiff(day, event.end.slice(0, 10))) : 1,
+      days,
       often: rule?.routine ?? (event.isRecurring === true && daysBetween(event) <= ROUTINE_DAYS),
       role: calendar.role,
       info: calendar.info,

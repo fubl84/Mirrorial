@@ -42,7 +42,32 @@ test('an entry that lasts a week or longer ends on a date', () => {
   assert.deepEqual(textAt(course(8), THURSDAY, '09:00', { locale: 'en' }), ['Today Lena: Kur / Until 19 March']);
 });
 
+test('an entry that ends on another day says on which', () => {
+  const at9 = (more) => timed(THURSDAY, '09:00', '12:00', 'Handwerker', 'family', more);
+  assert.deepEqual(textAt([at9({ endDay: '2026-03-13' })], THURSDAY, '07:00'), ['09:00 Handwerker / Bis morgen 12:00']);
+  const congress = timed(THURSDAY, '09:00', '17:00', 'Kongress', 'jonas', { endDay: '2026-03-14' });
+  const pickup = [congress, timed(THURSDAY, '15:00', '18:00', 'Teamtag', 'lena'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true })];
+  assert.match(textAt(pickup, THURSDAY, '14:00').join(), /Jonas: Kongress bis Samstag 17:00 · Lena: Teamtag bis 18:00/);
+  assert.match(textAt(pickup, THURSDAY, '14:00', { locale: 'en' }).join(), /Jonas: Kongress until Saturday 17:00 · Lena/);
+  const elsewhere = [{ ...congress, location: 'Messe' }, timed('2026-03-13', '10:00', '11:00', 'Zahnarzt', 'jonas', { location: 'Praxis' })];
+  assert.deepEqual(textAt(elsewhere, '2026-03-13', '07:00'), ['> 10:00 Jonas: Zahnarzt / Überschneidet sich mit Kongress, gestern 09:00 bis morgen 17:00']);
+  const night = [timed(THURSDAY, '22:00', '22:45', 'Anruf', 'jonas'), timed(THURSDAY, '22:30', '01:00', 'Nachtdienst', 'jonas', { endDay: '2026-03-13' })];
+  assert.match(textAt(night, THURSDAY, '21:00').join(), /Überschneidet sich mit Nachtdienst, 22:30 bis 01:00/, 'a night needs no day');
+});
+
+test('an all-day entry without an end lasts the whole day', () => {
+  const party = allDay(THURSDAY, 1, 'Kita-Fest', 'family');
+  assert.deepEqual(textAt([{ ...party, end: party.start }], THURSDAY, '13:00'), ['Heute Kita-Fest']);
+});
+
 // ---- the note ----
+
+test('what is no birthday is not called one', () => {
+  const said = (title) => textAt([allDay(THURSDAY, 1, title, 'birthdays')], THURSDAY, '09:00');
+  ['Hochzeitstag Oma und Opa', 'Todestag Opa', "Rosi's anniversary", 'Jahrestag Rosi', 'Happy birthday!', 'Happy Birthday', 'Alles Gute zum Geburtstag!', 'Geburtstag', 'Rosi wird 40'].forEach((title) => (
+    assert.deepEqual(said(title), [`~ Heute: ${title}`])));
+  assert.deepEqual(said('Tante Rosi (75)'), ['~ Tante Rosi (75) hat heute Geburtstag']);
+});
 
 test('a birthday comes from the birthday calendar or a profile, tomorrow from 17:00 on', () => {
   const birthday = (title, day = THURSDAY) => [allDay(day, 1, title, 'birthdays', { isRecurring: true, everyDays: 365 })];

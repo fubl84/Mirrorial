@@ -67,6 +67,10 @@ const mention = (entry, ctx, { inSameDay = false } = {}) => {
   return { what: isTravel(entry) ? number || ctx.say.journey(ctx.say.flight, cityName(to, ctx.locale)) : entry.label, start: entry.start, end: entry.end };
 };
 
+// "Bis 17:00" would mean today. What lasts longer than a day names the day.
+const clockOver = ({ start, end }, ms, { clock, dayOf, today, locale }) => (
+  end - start >= 24 * HOUR ? `${dayWord(dayOf(ms), today, locale)} ${clock(ms)}` : clock(ms));
+
 const awayDuring = (person, entry, { away }) => away.find((trip) => trip.person.id === person.id && entry.start < trip.last && entry.end > trip.start);
 
 // Early things have to be known the evening before.
@@ -300,18 +304,19 @@ const isFrame = (block, other) => {
 
 const clash = (entry, ctx) => {
   if (entry.often || entry.kind.value === 'pickup') return null;
-  const { say, clock, timed } = ctx;
+  const { say, timed } = ctx;
   const [found] = entry.busy.flatMap((person) => timed
     .filter((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN && !isFrame(entry, other) && !isFrame(other, entry))
     .map((other) => ({ person, other })));
   if (!found) return null;
   const { person, other } = found;
   const sameDay = workDayOf(entry, ctx);
-  const { what, start, end } = mention(other, ctx, { inSameDay: Boolean(sameDay) && sameDay === workDayOf(other, ctx) });
+  const { what, ...span } = mention(other, ctx, { inSameDay: Boolean(sameDay) && sameDay === workDayOf(other, ctx) });
+  const [from, to] = [span.start, span.end].map((ms) => clockOver(span, ms, ctx));
   const isAbout = entry.about.some(({ id }) => id === person.id);
   const main = isAbout && entry.nameInLabel ? entry.label : `${person.name}: ${isAbout ? entry.label : withoutCodes(entry.title)}`;
   return {
-    line: lineFor(entry, 'clash', ctx, { rank: 0, main, detail: [plain(say.clash(what, clock(start), clock(end)))], named: [other.id] }),
+    line: lineFor(entry, 'clash', ctx, { rank: 0, main, detail: [plain(say.clash(what, from, to))], named: [other.id] }),
   };
 };
 
@@ -334,15 +339,15 @@ const CHILDREN_WORDS = ['kinder', 'kids', 'children'];
 
 // Why an adult cannot do it, or null when nobody knows that.
 const engagedWith = (member, entry, ctx) => {
-  const { say, locale, clock } = ctx;
+  const { say, locale } = ctx;
   const trip = ctx.away.find(({ person, arrived, back }) => person.id === member.id && entry.start >= arrived && entry.start < back);
   if (trip) return { isUnusual: true, text: say.isIn(member.shortName, cityName(trip.place, locale)), named: [] };
   const span = { start: entry.start, end: Math.max(entry.end, entry.start + 15 * MIN) };
   const others = ctx.timed.filter((other) => other !== entry && isFor(other, member.id) && overlap(other, span) > 0)
     .sort((a, b) => Number(a.often) - Number(b.often) || b.end - a.end);
   if (!others.length) return null;
-  const { what, end } = mention(others[0], ctx);
-  return { isUnusual: others.some((other) => !other.often), text: say.busyUntil(member.shortName, what, clock(end)), named: [others[0].id] };
+  const { what, ...busyFor } = mention(others[0], ctx);
+  return { isUnusual: others.some((other) => !other.often), text: say.busyUntil(member.shortName, what, clockOver(busyFor, busyFor.end, ctx)), named: [others[0].id] };
 };
 
 const nobodyFree = (entry, ctx) => {
@@ -414,7 +419,7 @@ const single = (entry, ctx) => {
   return {
     line: lineFor(entry, reason, ctx, {
       rank: entry.moved ? Math.min(rank, 2) : rank,
-      detail: [...detail, isVisit && plain(say.until(clock(entry.end)))],
+      detail: [...detail, isVisit && plain(say.until(clockOver(entry, entry.end, ctx)))],
       actAt,
     }),
   };
@@ -447,7 +452,7 @@ const workingDayLines = (ctx, ownLines) => {
       const isSoon = day.start - now <= SOON;
       return lineFor({ ...day, id: `${day.person.id}:${day.day}`, title: say.work, about: [day.person] }, 'working_day', ctx, {
         rank: (items.length && (isSoon ? 1 : 2)) || (isUnusual ? 3 : 4),
-        main: `${day.person.name}: ${say.workDay(clock(day.end))}`,
+        main: `${day.person.name}: ${say.workDay(clockOver(day, day.end, ctx))}`,
         detail: [
           special && plain((day.day === today ? say.todayWith : say.with)(special.label)),
           items.length > 0 && plain(say.bring([...new Set(items)].slice(0, 3))),
