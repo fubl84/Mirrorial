@@ -31,7 +31,7 @@ const {
 } = require('./src/security/haToken');
 const { isShown, windowFor } = require('./src/calendar/window');
 const { keepPreviousOnError } = require('./src/calendar/merge');
-const { NO_TITLE } = require('./src/calendar/noTitle');
+const { titleOf } = require('./src/calendar/title');
 const { createCoalescedRunner } = require('./src/runtime/coalesce');
 const { createQueue } = require('./src/runtime/queue');
 const { writeJsonFileAtomic } = require('./src/runtime/atomicWrite');
@@ -794,7 +794,7 @@ const normalizeEvent = (event, calendar) => {
   return {
     id: event.id,
     status: event.status,
-    title: event.summary || NO_TITLE,
+    title: titleOf(event.summary || ''),
     description: event.description || '',
     location: event.location || '',
     start: startValue,

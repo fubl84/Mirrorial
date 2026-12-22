@@ -1,6 +1,6 @@
 // Calendar events -> entries. Everything read from an event carries its evidence. What nobody said stays unknown.
 
-const { NO_TITLE } = require('../calendar/noTitle');
+const { NO_TITLE } = require('../calendar/title');
 const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
 const { readBirthday } = require('./birthdayTitle');
 const { applyRules, seriesIdOf } = require('./entryRules');

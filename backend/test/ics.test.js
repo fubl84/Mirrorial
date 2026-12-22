@@ -50,6 +50,14 @@ test('an event without its own description is not given the alarm text', () => {
   assert.equal(event.description, '');
 });
 
+test('a title that nobody could read to its end is cut', () => {
+  const titleOf = (summary) => parse(lines('BEGIN:VEVENT', 'UID:t', 'DTSTART:20260410T100000Z', 'DTEND:20260410T110000Z', `SUMMARY:${summary}`, 'END:VEVENT'))[0].title;
+  assert.equal(titleOf('Lena '.repeat(8000)), `${'Lena '.repeat(40).trim()}…`);
+  assert.equal(titleOf('x'.repeat(200)), 'x'.repeat(200));
+  assert.equal(titleOf(`${'x'.repeat(199)}🎂🎂`), `${'x'.repeat(199)}…`, 'never half a character');
+  assert.equal(titleOf(''), '(No title)');
+});
+
 test('events the owner declined are flagged, others are not, and nothing is guessed without addresses', () => {
   const text = lines(
     'BEGIN:VCALENDAR',

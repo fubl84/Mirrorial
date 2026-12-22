@@ -9,7 +9,7 @@
 
 const { expandRecurrence } = require('./recurrence');
 const { isDeclinedForOwner, splitIcsContentLine } = require('./icsMeta');
-const { NO_TITLE } = require('./noTitle');
+const { titleOf } = require('./title');
 const { ianaFromWindows } = require('../time/windowsZones');
 const { zonedWallTimeToMs } = require('../time/zone');
 
@@ -235,7 +235,7 @@ const buildIcsEventFromProps = ({
     id: `${sourceId}:${uid}${suffix}`,
     sourceId,
     status,
-    title: decodeIcsText(props.SUMMARY?.[0]?.value || NO_TITLE),
+    title: titleOf(decodeIcsText(props.SUMMARY?.[0]?.value)),
     description: decodeIcsText(props.DESCRIPTION?.[0]?.value || ''),
     location: decodeIcsText(props.LOCATION?.[0]?.value || ''),
     start: formatIcsOccurrenceDate(startDate, icsOutputTemplate(startMeta, isAllDay), isAllDay),
