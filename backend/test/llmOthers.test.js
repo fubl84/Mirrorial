@@ -8,7 +8,7 @@ const {
 
 test.beforeEach(() => resetLearnedCapabilities());
 
-test('anthropic: output_config schema, system prompt separate, no temperature, 1500 tokens', async () => {
+test('anthropic: output_config schema, system prompt separate, no temperature, room for an answer after the thinking', async () => {
   const http = fakeHttp([anthropicAnswer()]);
   const result = await call({ provider: 'anthropic', model: 'claude-haiku-5-5' }, http);
   const { url, body, headers } = http.requests[0];
@@ -16,7 +16,8 @@ test('anthropic: output_config schema, system prompt separate, no temperature, 1
   assert.equal(headers['x-api-key'], 'k');
   assert.equal(headers['anthropic-version'], '2023-06-01');
   assert.equal(body.system, 's');
-  assert.equal(body.max_tokens, 1500);
+  assert.equal(body.max_tokens, 8000);
+  assert.equal(body.output_config.effort, 'low');
   assert.equal('temperature' in body, false);
   assert.equal(body.output_config.format.type, 'json_schema');
   assert.equal('maxItems' in body.output_config.format.schema.properties.bullets, false);
@@ -31,6 +32,17 @@ test('anthropic: max_tokens and refusal are errors; a rejected schema falls back
   const result = await call({ provider: 'anthropic', model: 'older-model' }, http);
   assert.equal(result.mode, 'plain');
   assert.equal('output_config' in http.requests[1].body, false);
+});
+
+test('anthropic: an effort is only sent to a model that is known to accept it, and dropped when it is refused', async () => {
+  const older = fakeHttp([anthropicAnswer()]);
+  await call({ provider: 'anthropic', model: 'claude-haiku-4-5' }, older);
+  assert.equal('effort' in older.requests[0].body.output_config, false);
+
+  const http = fakeHttp([httpError(400, 'This model does not support the effort parameter.'), anthropicAnswer()]);
+  const result = await call({ provider: 'anthropic', model: 'claude-haiku-5-5' }, http);
+  assert.deepEqual(Object.keys(http.requests[1].body.output_config), ['format']);
+  assert.equal(result.mode, 'json_schema', 'the schema stays');
 });
 
 test('google: key in a header, upper case schema, thought parts ignored', async () => {
@@ -52,6 +64,9 @@ test('google: MAX_TOKENS and empty answers are errors; usage is read', async () 
   await assert.rejects(call({ provider: 'google', model: 'm' }, blocked), /google_empty_response finishReason=SAFETY/);
   const ok = await call({ provider: 'google', model: 'm' }, fakeHttp([googleAnswer()]));
   assert.deepEqual(ok.usage, { inputTokens: 80, outputTokens: 10 });
+
+  const thinking = { ...googleAnswer(), usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 10, thoughtsTokenCount: 200 } };
+  assert.equal((await call({ provider: 'google', model: 'm' }, fakeHttp([thinking]))).usage.outputTokens, 210, 'thinking is paid as well');
 });
 
 test('transient errors are retried and counted; auth errors are not', async () => {

@@ -6,7 +6,12 @@ const { prepareSchema } = require('./schema');
 // No `temperature` is sent: current Claude models reject it and the older ones work without it.
 
 const URL = 'https://api.anthropic.com/v1/messages';
-const MAX_TOKENS = 1500;
+// Current models think first, and that counts as well. An answer that is cut off is worthless, a high limit costs nothing.
+const MAX_TOKENS = 8000;
+
+// The tasks here are small. Without this claude-haiku-5-5 thinks at "medium", which costs time and tokens.
+// claude-haiku-4-5 refuses the parameter, so only this one gets it.
+const LOW_EFFORT_MODEL = 'claude-haiku-5-5';
 
 const anthropicAdapter = {
   name: 'anthropic',
@@ -14,16 +19,21 @@ const anthropicAdapter = {
   needsKey: true,
 
   defaultTemperature: () => undefined,
+  defaultReasoningEffort: (model) => (model === LOW_EFFORT_MODEL ? 'low' : undefined),
 
-  build: ({ model, system, prompt, schema, mode, apiKey }) => {
+  build: ({ model, system, prompt, schema, mode, reasoningEffort, apiKey }) => {
     const body = {
       model,
       max_tokens: MAX_TOKENS,
       system,
       messages: [{ role: 'user', content: prompt }],
     };
-    if (mode === 'json_schema') {
-      body.output_config = { format: { type: 'json_schema', schema: prepareSchema(schema, 'anthropic') } };
+    const config = {
+      ...(reasoningEffort !== undefined && { effort: reasoningEffort }),
+      ...(mode === 'json_schema' && { format: { type: 'json_schema', schema: prepareSchema(schema, 'anthropic') } }),
+    };
+    if (Object.keys(config).length) {
+      body.output_config = config;
     }
     return {
       url: URL,

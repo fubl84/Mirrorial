@@ -44,10 +44,9 @@ const googleAdapter = {
       const detail = candidate.finishReason || data?.promptFeedback?.blockReason || 'unknown';
       throw createModelError(`google_empty_response finishReason=${detail}`, data);
     }
-    return {
-      text,
-      usage: normalizeUsage(data?.usageMetadata?.promptTokenCount, data?.usageMetadata?.candidatesTokenCount),
-    };
+    // Thinking is counted apart from the answer and paid like it.
+    const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount = 0 } = data?.usageMetadata || {};
+    return { text, usage: normalizeUsage(promptTokenCount, candidatesTokenCount + thoughtsTokenCount) };
   },
 };
 

@@ -17,7 +17,7 @@ const {
 // - a model that OpenAI has switched off is replaced here, so no caller can forget it (see retirement.js)
 // - structured output is used when the provider supports it, and the layer steps down to a weaker mode if the
 //   API rejects the request (400/422), e.g. for an old model or a local server without json_schema support
-// - `temperature` and `reasoning_effort` are dropped when the API says the model does not accept them
+// - `temperature` and the effort are dropped when the API says the model does not accept them
 // - 429, 5xx and timeouts are retried with backoff (see retry.js)
 // The caller still validates the content: structured output guarantees the shape, not that facts are true.
 
@@ -44,7 +44,7 @@ const isRejectedRequest = (error) => {
 const isMissingModel = (error) => error?.response?.status === 404 && error.response.data?.error?.code === 'model_not_found';
 
 // Parameters that a model may refuse, and how its answer names them.
-const REFUSABLE = { temperature: /temperature/i, reasoningEffort: /reasoning/i };
+const REFUSABLE = { temperature: /temperature/i, reasoningEffort: /reasoning|effort/i };
 
 const requestJson = async ({
   provider,
