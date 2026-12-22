@@ -35,6 +35,7 @@ const { titleOf } = require('./src/calendar/title');
 const { createCoalescedRunner } = require('./src/runtime/coalesce');
 const { isObject } = require('./src/runtime/jsonStore');
 const { createQueue } = require('./src/runtime/queue');
+const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { writeJsonFileAtomic } = require('./src/runtime/atomicWrite');
 const {
   effectiveModel,
@@ -2425,6 +2426,7 @@ app.use((error, req, res, next) => {
 if (require.main === module) {
   app.listen(PORT, async () => {
     await ensureRuntimePaths();
+    await removeOldCacheFiles(path.dirname(CALENDAR_CACHE_PATH));
     await ensureConfig();
     // Create (and log, on first run) the remote access token at startup so the owner can find it.
     getAccessToken();
