@@ -213,13 +213,14 @@ const joinSame = (entries, names) => {
 // readings         Map: event id -> what the reader model copied from the notes, already checked
 // moved            Map: event id -> { from }, from updateSeen()
 // routineIsSingle  the user wants to see what repeats every week, too
-const readEntries = ({ events, household, rules, readings = new Map(), moved = new Map(), routineIsSingle = false, timeZone, now }) => {
+// -> { entries, withRule }
+//   withRule  (rule) -> the entries with one more rule. Only the events that it is about are read again.
+const createEntryReader = ({ events, household, rules, readings = new Map(), moved = new Map(), routineIsSingle = false, timeZone, now }) => {
   const members = membersOf(household, now, timeZone);
   const names = members.flatMap(namesOf).flatMap(words);
   const daysBetween = rhythmOf(events, now);
 
-  const readEvent = (event, calendar) => {
-    const rule = applyRules(rules, event, calendar);
+  const readEvent = (event, calendar, rule) => {
     // Notes of a work calendar are never sent to a model.
     const reading = calendar.work ? undefined : readings.get(event.id);
     const journey = readJourney(event, { rule, names });
@@ -277,17 +278,29 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
   const isPrivate = (id) => members.find((member) => member.id === id)?.isPrivate;
   // "Geschenk für Lena" is about nobody, but it names her.
   const namesPrivate = (event, calendar) => namedIn(event.title, members, { fullNameOnly: calendar.work, everyMention: true }).some(({ member }) => member.isPrivate);
-  const read = events.map(withoutPlaceholder).filter((event) => !event.declined && event.status !== 'cancelled').flatMap((event) => {
-    const calendar = calendarOf(event.calendarId, household, event.calendarSummary);
-    const entry = calendar.owners.some(isPrivate) || namesPrivate(event, calendar) ? null : readEvent(event, calendar);
+  const read = ({ event, calendar }, withRules) => {
+    const entry = readEvent(event, calendar, applyRules(withRules, event, calendar));
     // A title that was nothing but a booking code leaves nothing to say. Without any title an entry still takes time.
-    return entry && (entry.label || (!event.title && takesTime(entry))) && !entry.about.some((person) => isPrivate(person.id))
+    return (entry.label || (!event.title && takesTime(entry))) && !entry.about.some((person) => isPrivate(person.id))
       ? [{ ...entry, busy: entry.busy.filter((person) => !isPrivate(person.id)) }]
       : [];
-  });
-  return joinSame(mergeCopies(withoutBusyCopies(read)), names)
+  };
+  const joined = (entries) => joinSame(mergeCopies(withoutBusyCopies(entries)), names)
     .filter((entry) => entry.end > now - (entry.journey ? KEEP_JOURNEYS : KEEP_ENDED))
     .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+
+  const readable = events.map(withoutPlaceholder)
+    .filter((event) => !event.declined && event.status !== 'cancelled')
+    .map((event) => ({ event, calendar: calendarOf(event.calendarId, household, event.calendarSummary) }))
+    .filter(({ event, calendar }) => !calendar.owners.some(isPrivate) && !namesPrivate(event, calendar));
+  const own = readable.map((each) => read(each, rules));
+  return {
+    entries: joined(own.flat()),
+    withRule: (rule) => joined(readable.flatMap((each, index) => (
+      applyRules([rule], each.event, each.calendar) ? read(each, [...rules, rule]) : own[index]))),
+  };
 };
 
-module.exports = { KEEP_JOURNEYS, mayTakeTime, readEntries, takesTime, wallTime, withoutCodes };
+const readEntries = (input) => createEntryReader(input).entries;
+
+module.exports = { KEEP_JOURNEYS, createEntryReader, mayTakeTime, readEntries, takesTime, wallTime, withoutCodes };

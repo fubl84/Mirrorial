@@ -2,9 +2,10 @@
 // answer is tried on the cards of the days in question.
 
 const { createHash } = require('crypto');
+const { setImmediate: nextTurn } = require('timers/promises');
 const { addDaysToKey } = require('../time/zone');
 const { composeCard } = require('./card');
-const { readEntries, wallTime } = require('./entries');
+const { createEntryReader, wallTime } = require('./entries');
 const { seriesIdOf } = require('./entryRules');
 const { hasPhrase } = require('./text');
 const { membersOf } = require('./who');
@@ -30,12 +31,20 @@ const matchOf = (event) => (event.isRecurring
 
 const idOf = (kind, match) => createHash('sha1').update(JSON.stringify([kind, match])).digest('hex').slice(0, 12);
 
-//   isOff, routineIsSingle  see composeCard() and readEntries()
-const buildQuestions = ({ events, household, rules, readings = new Map(), isOff, routineIsSingle, now, timeZone }) => {
+// It takes many cards, and the one thread also serves the display. So before each of them everybody else gets a turn.
+//   isOff, routineIsSingle  see composeCard() and createEntryReader()
+const buildQuestions = async ({ events, household, rules, readings = new Map(), isOff, routineIsSingle, now, timeZone }) => {
   const members = membersOf(household, now, timeZone).filter((member) => !member.isPrivate);
-  const read = (withRules) => readEntries({ events, household, rules: withRules, readings, routineIsSingle, timeZone, now });
-  const cardsAt = (entries, looks) => looks.map((look) => JSON.stringify(composeCard({ entries, household, isOff, now: look, timeZone, locale: 'en' }).card));
-  const entries = read(rules);
+  const { entries, withRule } = createEntryReader({ events, household, rules, readings, routineIsSingle, timeZone, now });
+  const cardAt = async (look, withEntries) => {
+    await nextTurn();
+    return JSON.stringify(composeCard({ entries: withEntries, household, isOff, now: look, timeZone, locale: 'en' }).card);
+  };
+  const cards = new Map(); // look -> the card without an answer
+  const isChanged = async (look, withEntries) => {
+    if (!cards.has(look)) cards.set(look, await cardAt(look, entries));
+    return await cardAt(look, withEntries) !== cards.get(look);
+  };
 
   // Every kind of question: which answers there are, and the moments at which somebody would see the difference.
   const kinds = {
@@ -71,11 +80,16 @@ const buildQuestions = ({ events, household, rules, readings = new Map(), isOff,
     const { answers, looks, isWorthIt } = kinds[kind];
     const ahead = looks(entry).filter((look) => look >= now);
     const moments = ahead.length ? ahead : [now];
-    const before = cardsAt(entries, moments);
-    const changes = answers(entry).filter(({ says }) => {
-      const answer = { id: 'try', origin: 'answer', createdAt: new Date(now).toISOString(), enabled: true, match, ...says };
-      return cardsAt(read([...rules, answer]), moments).some((card, index) => card !== before[index]);
-    }).map(({ name }) => name);
+    const changes = [];
+    for (const { name, says } of answers(entry)) {
+      const answered = withRule({ id: 'try', origin: 'answer', createdAt: new Date(now).toISOString(), enabled: true, match, ...says });
+      for (const look of moments) {
+        if (await isChanged(look, answered)) {
+          changes.push(name);
+          break;
+        }
+      }
+    }
     if (isWorthIt(changes)) {
       questions.push({
         id,
