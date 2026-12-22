@@ -8,7 +8,7 @@ const { fakeHttp, fakeStore, sample } = require('./helpers/live');
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 const NOW = Date.parse('2026-03-17T12:00:00+01:00');
-const HOME = { label: 'Zuhause', address: 'Osterstraße 20, 20259 Hamburg', location: { latitude: 53.576, longitude: 9.951, timezone: 'Europe/Berlin' } };
+const HOME = { label: 'Zuhause', address: 'Osterstraße 20, 20259 Hamburg', location: { name: 'Hamburg', latitude: 53.576, longitude: 9.951, timezone: 'Europe/Berlin' } };
 const SCHOOL = { label: 'Musikschule', address: 'Mittelweg 42, Hamburg', location: { latitude: 53.57, longitude: 9.99, timezone: 'Europe/Berlin' } };
 const AIRPORTS = { HAM: { label: 'Hamburg', lat: 53.63, lon: 9.99, zone: 'Europe/Berlin' } };
 
@@ -53,12 +53,22 @@ test('an address with another number, postcode or town is refused', async () => 
   assert.equal(http.requests.length, 5);
 });
 
-test('an address without a town has to be near home', async () => {
+test('an address without a town has to be in the town of the home', async () => {
   const { find } = setup();
   assert.equal((await find('Rathausmarkt 1')).evidence, 'provider');
-  const munich = { ...HOME, location: { latitude: 48.14, longitude: 11.56, timezone: 'Europe/Berlin' } };
-  assert.deepEqual(await find('Rathausmarkt 1', { home: munich }), UNKNOWN);
-  assert.deepEqual(await setup().find('Rathausmarkt 1', { home: null }), UNKNOWN);
+  const livingIn = (name) => ({ ...HOME, location: { ...HOME.location, name } });
+  assert.deepEqual(await find('Rathausmarkt 1', { home: livingIn('Ahrensburg') }), UNKNOWN, 'the next town is not near enough');
+  assert.deepEqual(await find('Rathausmarkt 1', { home: livingIn('Altstadt') }), UNKNOWN, 'a district is no town');
+  assert.deepEqual(await find('Rathausmarkt 1', { home: livingIn(undefined) }), UNKNOWN);
+  assert.deepEqual(await find('Rathausmarkt 1', { home: null }), UNKNOWN);
+});
+
+test('a town that is called like its state is not the whole state', async () => {
+  const [hit] = sample('geocoderAddress');
+  const inState = (...areas) => setup([{ ...hit, areas: [{ name: 'Österreich', adminLevel: 2 }, { name: 'Salzburg', adminLevel: 4 }, ...areas] }])
+    .find('Rathausmarkt 1', { home: { ...HOME, location: { ...HOME.location, name: 'Salzburg' } } });
+  assert.deepEqual(await inState({ name: 'Bezirk Hallein', adminLevel: 6 }, { name: 'Hallein', adminLevel: 8 }), UNKNOWN);
+  assert.equal((await inState({ name: 'Salzburg', adminLevel: 6 }, { name: 'Altstadt', adminLevel: 10 })).evidence, 'provider');
 });
 
 test('a town before the street, or in a form nobody can read, still counts', async () => {

@@ -3,13 +3,14 @@ const { ProviderError } = require('./errors');
 // Finds the spot a text stands for, or says that nobody knows. The first hit of a geocoder is never enough: "Lena" is
 // also a town in Norway. A text is accepted only as
 //   1. the name or address of a place the family saved
-//   2. an address with street and house number, when a hit has the same street, number and postcode or town
+//   2. an address with street and house number, when a hit has the same street, number and postcode or town. Without a
+//      town it is one in the town of the home
 //   3. a station next to a train number, when a hit is a railway station of the same name
 //   4. an airport code
 // Only the address or the station name leaves the house, never the rest of the text.
 //
 //   createPlaces({ http, store, now, airport }).find(text, { saved, home, evidence, privacyMode }) -> Known<Place>
-//     saved, home   as in household.json: { label, address, location: { latitude, longitude, timezone } }
+//     saved, home   as in household.json: { label, address, location: { name, latitude, longitude, timezone } }
 //     evidence      'user' typed by the user, 'number' next to a train or flight number, 'route' next to a second
 //                   airport code, anything else: from an entry
 //     airport(code) -> Place | null
@@ -20,7 +21,6 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const KEEP_FOUND = 180 * DAY;
 const KEEP_MISSING = 7 * DAY;
-const NEAR_HOME_KM = 50;
 
 const UNKNOWN = { value: null, evidence: 'unknown' };
 
@@ -87,7 +87,15 @@ const placeWords = ({ towns, others }) => (towns.length ? towns : others);
 const COUNTRY_NAMES = ['de', 'en'].map((language) => new Intl.DisplayNames([language], { type: 'region' }));
 const isCountry = (text, { country }) => Boolean(country) && COUNTRY_NAMES.some((names) => fold(names.of(country)) === fold(text));
 
-const isSameAddress = (hit, address, home) => {
+// The levels are those of OpenStreetMap: 4 is a state, 6 a county, 8 a town, and below that are the parts of a town. A town
+// that is its own county or state, like Hamburg, stands only on that level.
+const LOWEST_TOWN_LEVEL = 8;
+const isTownOf = (hit, town) => {
+  const levels = hit.areas.map(({ adminLevel }) => adminLevel).filter((level) => level > 2 && level <= LOWEST_TOWN_LEVEL);
+  return hit.areas.some(({ name, adminLevel }) => adminLevel === Math.max(...levels) && fold(name) === fold(town));
+};
+
+const isSameAddress = (hit, address, homeTown) => {
   const { street, number, postcode } = address;
   if (foldStreet(hit.street) !== foldStreet(street) || fold(hit.houseNumber) !== fold(number)) {
     return false;
@@ -102,7 +110,7 @@ const isSameAddress = (hit, address, home) => {
     const towns = words.filter((word) => !isCountry(word, hit));
     return towns.length > 0 && towns.every((town) => hit.areas.some(({ name, adminLevel }) => adminLevel > 2 && fold(name) === fold(town)));
   }
-  return home !== null && distanceKm(hit, home) <= NEAR_HOME_KM;
+  return Boolean(homeTown) && isTownOf(hit, homeTown);
 };
 
 // Several hits are fine when they are the same spot, like a building with five doors. Otherwise nobody knows which one
@@ -115,17 +123,18 @@ const toLatLon = (location) => (location ? { lat: location.latitude, lon: locati
 const nearText = ({ lat, lon }) => `${lat.toFixed(1)},${lon.toFixed(1)}`;
 
 // A question to the geocoder: what is sent, and which hit counts.
-const addressQuestion = (address, home) => {
+const addressQuestion = (address, homeLocation) => {
   const { street, number, postcode, towns } = address;
   const town = [postcode, towns.join(', ')].filter(Boolean).join(' ');
+  const home = toLatLon(homeLocation);
   return {
-    cacheKey: `address:${foldStreet(street)}:${fold(number)}:${postcode || fold(placeWords(address).join(', ')) || (home && nearText(home))}`,
+    cacheKey: `address:${foldStreet(street)}:${fold(number)}:${postcode || fold(placeWords(address).join(', ')) || `home ${fold(homeLocation?.name)}`}`,
     params: {
       type: 'ADDRESS',
       text: [`${street} ${number}`, town].filter(Boolean).join(', '),
       ...(town || !home ? {} : { place: nearText(home) }),
     },
-    pick: (hits) => onlySpot(hits.filter((hit) => isSameAddress(hit, address, home)), 0.3),
+    pick: (hits) => onlySpot(hits.filter((hit) => isSameAddress(hit, address, homeLocation?.name)), 0.3),
   };
 };
 
@@ -177,7 +186,7 @@ const createPlaces = ({ http, store, now, airport }) => {
       return stationQuestion(text);
     }
     const address = parseAddress(text);
-    return address && addressQuestion(address, toLatLon(home?.location));
+    return address && addressQuestion(address, home?.location);
   };
 
   const search = async (rawText, { saved = [], home = null, evidence, privacyMode }) => {
