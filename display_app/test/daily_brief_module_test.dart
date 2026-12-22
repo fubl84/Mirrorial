@@ -83,6 +83,13 @@ void main() {
     });
   });
 
+  testMirror('a long remark in brackets at the end does not push the title away', (tester) async {
+    final title = 'Elternabend (bitte ${'alle Unterlagen vom letzten Mal und ' * 3}Hausschuhe mitbringen)';
+    final backend = FakeBackend(card: cardOf(['19:00 $title'], until: after(60)));
+    await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
+    expect(textsOn(tester).last, startsWith('Elternabend (bitte alle Unterlagen'));
+  });
+
   group('little height', () {
     final evening = expectedCard('2026-03-19', '19:00', 'de');
     Future<List<String>> shownAt(WidgetTester tester, double height, {double font = 16}) async {

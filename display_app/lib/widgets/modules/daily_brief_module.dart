@@ -123,13 +123,13 @@ double _heightOf(String text, TextStyle style, double width) {
   return height;
 }
 
-/// [text] in two rows at most. What stands in brackets at its end stays, because it can turn the meaning round:
-/// "Jonas: Valencia (not fixed yet)".
+/// [text] in two rows at most. A few words in brackets at its end stay, because they can turn the meaning round:
+/// "Jonas: Valencia (not fixed yet)". A long remark is cut like any other text, else it would push the title away.
 String _shorten(String text, TextStyle style, double width) {
   if (_fits(text, style, width)) {
     return text;
   }
-  final end = RegExp(r' \([^()]*\)$').stringMatch(text) ?? '';
+  final end = RegExp(r' \([^()]{1,24}\)$').stringMatch(text) ?? '';
   final start = text.substring(0, text.length - end.length).characters;
   String cut(int length) => '${start.take(length).toString().trimRight()}…$end';
   var low = 0;
