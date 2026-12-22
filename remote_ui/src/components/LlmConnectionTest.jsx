@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../api';
-import { FIELD_CLASS, LABEL_CLASS } from './llmStyles';
+import { Field } from './Field';
+import { BUTTON_CLASS, HELP_CLASS } from './styles';
 
 // "Test connection": sends one tiny request with what is currently on screen (saved or not).
 export const LlmConnectionTest = ({ llmConfig }) => {
@@ -35,17 +36,17 @@ export const LlmConnectionTest = ({ llmConfig }) => {
           type="button"
           onClick={run}
           disabled={state?.loading || !llmConfig.model}
-          className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-50"
+          className={BUTTON_CLASS}
         >
           {state?.loading ? 'Testing…' : 'Test connection'}
         </button>
         {state && !state.loading && (
-          <div className={`text-xs ${state.ok && state.validJson ? 'text-emerald-300' : 'text-amber-300'}`}>
+          <div role="status" className={`text-sm ${state.ok && state.validJson ? 'text-emerald-300' : 'text-amber-300'}`}>
             {state.message}{details ? ` (${details})` : ''}
           </div>
         )}
       </div>
-      <div className="text-xs text-slate-500">
+      <div className={HELP_CLASS}>
         Uses the key typed above, otherwise the saved one. Costs a few tokens.
       </div>
     </div>
@@ -53,18 +54,9 @@ export const LlmConnectionTest = ({ llmConfig }) => {
 };
 
 export const LlmTimeoutField = ({ llmConfig, onChange }) => (
-  <div>
-    <label className={LABEL_CLASS}>Timeout (seconds)</label>
-    <input
-      type="number"
-      min="10"
-      max="180"
-      value={llmConfig.timeoutSeconds ?? 45}
-      onChange={(event) => onChange('timeoutSeconds', Number(event.target.value) || 45)}
-      className={FIELD_CLASS}
-    />
-    <div className="text-xs text-slate-500 mt-2">
-      How long to wait for the provider. Temporary errors (rate limit, overload) are retried up to three times.
-    </div>
-  </div>
+  <Field label="Longest wait for an answer, in seconds">
+    {(control) => (
+      <input {...control} type="number" min="10" max="180" value={llmConfig.timeoutSeconds ?? 45} onChange={(event) => onChange('timeoutSeconds', Number(event.target.value) || 45)} />
+    )}
+  </Field>
 );

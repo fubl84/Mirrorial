@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../api';
-import { FIELD_CLASS, LABEL_CLASS } from './llmStyles';
+import { Field } from './Field';
 
 const FALLBACK_PROVIDERS = {
   openai: { label: 'OpenAI', models: [] },
@@ -47,25 +47,29 @@ export const LlmProviderFields = ({ llmConfig, onChange }) => {
 
   return (
     <>
+      <Field label="Provider">
+        {(control) => (
+          <select {...control} value={llmConfig.provider} onChange={(event) => changeProvider(event.target.value)}>
+            {Object.entries(providers).map(([id, info]) => (
+              <option key={id} value={id}>{info.label}</option>
+            ))}
+          </select>
+        )}
+      </Field>
       <div>
-        <label className={LABEL_CLASS}>Provider</label>
-        <select value={llmConfig.provider} onChange={(event) => changeProvider(event.target.value)} className={FIELD_CLASS}>
-          {Object.entries(providers).map(([id, info]) => (
-            <option key={id} value={id}>{info.label}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className={LABEL_CLASS}>Model</label>
-        <input
-          type="text"
-          list="llm-model-suggestions"
-          value={llmConfig.model || ''}
-          onChange={(event) => onChange('model', event.target.value)}
-          className={FIELD_CLASS}
-          spellCheck={false}
-          autoCapitalize="none"
-        />
+        <Field label="Model" help="You can type any model that the provider has. Test connection checks it.">
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              list="llm-model-suggestions"
+              value={llmConfig.model || ''}
+              onChange={(event) => onChange('model', event.target.value)}
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+          )}
+        </Field>
         <datalist id="llm-model-suggestions">
           {suggestions.map((model) => <option key={model.id} value={model.id}>{model.note}</option>)}
         </datalist>
@@ -75,18 +79,16 @@ export const LlmProviderFields = ({ llmConfig, onChange }) => {
               <button
                 key={model.id}
                 type="button"
+                aria-pressed={llmConfig.model === model.id}
                 onClick={() => onChange('model', model.id)}
                 title={model.note}
-                className={`rounded-lg border px-2 py-1 text-xs transition ${llmConfig.model === model.id ? 'border-[#ff8bbf] text-white' : 'border-slate-700 text-slate-400 hover:text-white'}`}
+                className={`rounded-lg border px-3 py-2 text-xs transition ${llmConfig.model === model.id ? 'border-[#ff8bbf] text-white' : 'border-slate-700 text-slate-300 hover:text-white'}`}
               >
                 {model.id}
               </button>
             ))}
           </div>
         )}
-        <div className="text-xs text-slate-500 mt-2">
-          Suggestions are a starting point. Any model name your provider offers can be typed in; Test connection checks it.
-        </div>
       </div>
     </>
   );

@@ -10,16 +10,15 @@ import {
   Droplets,
   Fan,
   Home,
-  Info,
   Layout,
   Lightbulb,
   Lock,
   Monitor,
+  Newspaper,
   Plug,
   Plus,
   Power,
   RefreshCcw,
-  Save,
   Search,
   Settings,
   Thermometer,
@@ -30,32 +29,27 @@ import {
 import MirrorPreview from './components/MirrorPreview';
 
 import { API_BASE, getBackendOrigin } from './api';
-import { BriefExplain } from './components/BriefExplain';
-import { LlmProviderFields } from './components/LlmProviderFields';
-import { ModelNotice } from './components/ModelNotice';
-import { LlmConnectionTest, LlmTimeoutField } from './components/LlmConnectionTest';
+import { fetchQuestions } from './components/brief/briefApi';
+import { BriefSection } from './components/brief/BriefSection';
+import { Problem } from './components/brief/Panel';
+import { useLoaded } from './components/brief/useLoaded';
+import { Household } from './components/Household';
+import { SaveBar } from './components/SaveBar';
+import { BUTTON_CLASS } from './components/styles';
+import { isSame } from './merge';
+import { useSettings } from './useSettings';
 
 const APP_VERSION = '1.0';
 const FONT_PREVIEW_STYLESHEETS = {
   Roboto: 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap',
   Montserrat: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap',
 };
-const DEFAULT_HOUSEHOLD = {
-  home: {
-    label: 'Home',
-    address: '',
-    location: null,
-  },
-  members: [],
-  savedPlaces: [],
-};
-
 const MODULE_TYPES = [
   { id: 'clock', label: 'Clock & Date', icon: '🕒' },
   { id: 'weather', label: 'Weather', icon: '🌤' },
   { id: 'home_assistant', label: 'Home Assistant', icon: '🏠' },
   { id: 'calendar', label: 'Calendar Feed', icon: '📅' },
-  { id: 'daily_brief', label: 'AI / Daily Brief', icon: '🧭' },
+  { id: 'daily_brief', label: 'Daily brief', icon: '🧭' },
   { id: 'travel_time', label: 'Travel Time', icon: '🚗' },
   { id: 'module_rotator', label: 'Auto-Rotating Module Box', icon: '🪄' },
 ];
@@ -67,38 +61,6 @@ const ROTATOR_ANIMATION_OPTIONS = [
   { id: 'blend', label: 'Blend' },
   { id: 'lift', label: 'Lift' },
   { id: 'none', label: 'No animation' },
-];
-const EVENT_HINT_CATEGORY_OPTIONS = [
-  { id: 'generic', label: 'General', description: 'Useful background facts for vague event titles.' },
-  { id: 'medical', label: 'Medical / therapy', description: 'Appointments, treatments, clinics, or hospital visits.' },
-  { id: 'prep', label: 'Meeting / prep', description: 'Events that usually need preparation or setup.' },
-  { id: 'travel', label: 'Travel / stay', description: 'Trips, overnight stays, or destination-based plans.' },
-  { id: 'pickup', label: 'Pickup / errand', description: 'Collection tasks, handoffs, or short errands.' },
-];
-const EVENT_HINT_ORIGIN_OPTIONS = [
-  { id: 'home', label: 'Home' },
-  { id: 'custom', label: 'Custom starting point' },
-  { id: 'saved_place', label: 'Saved place' },
-  { id: 'member_work', label: 'Member work place' },
-  { id: 'member_school', label: 'Member school place' },
-];
-const EVENT_HINT_ROUTE_MODE_OPTIONS = [
-  { id: 'car', label: 'Car' },
-  { id: 'bike', label: 'Bike' },
-  { id: 'walk', label: 'Walk' },
-  { id: 'public_transport', label: 'Public transport' },
-];
-const EVENT_HINT_WEATHER_RULE_OPTIONS = [
-  { id: 'none', label: 'No weather warning' },
-  { id: 'warn_rain', label: 'Warn if rain is forecast' },
-  { id: 'warn_snow', label: 'Warn if snow is forecast' },
-  { id: 'warn_rain_or_snow', label: 'Warn if rain or snow is forecast' },
-];
-const EVENT_HINT_ALT_TRANSPORT_POLICY_OPTIONS = [
-  { id: 'always', label: 'Always in active window' },
-  { id: 'bad_weather', label: 'Only when weather is bad' },
-  { id: 'tight_schedule', label: 'Only when time is tight' },
-  { id: 'manual_note', label: 'Only as a soft suggestion' },
 ];
 
 const MODULE_SIZE_PRESETS = {
@@ -242,41 +204,13 @@ const PREVIEW_RESOLUTION_PRESETS = {
   '2560x1440': { label: 'Landscape QHD', width: 2560, height: 1440 },
 };
 
-const DAILY_BRIEF_CALENDAR_MODES = [
-  {
-    id: 'exclude_selected',
-    label: 'Use all synced calendars except exclusions',
-    description: 'Best default. Keep normal calendars in the brief and hide noisy sources like sports or holidays.',
-  },
-  {
-    id: 'include_selected',
-    label: 'Only use chosen calendars',
-    description: 'Strict mode. The brief can only use calendars you explicitly allow below.',
-  },
-  {
-    id: 'all_selected',
-    label: 'Use all synced calendars',
-    description: 'No Daily Brief filtering. Every synced calendar may create brief cards.',
-  },
-];
-
-const DAILY_BRIEF_SIGNAL_OPTIONS = [
-  { key: 'travel', label: 'Travel updates', description: 'Trips, flights, hotel stays, away status, return timing.' },
-  { key: 'birthdays', label: 'Birthday reminders', description: 'Upcoming family birthdays with reminder lead time.' },
-  { key: 'commute', label: 'Commute & route context', description: 'Travel time and weather for work, school, and similar routines.' },
-  { key: 'household', label: 'Household reminders', description: 'Deliveries, public holidays, outdoor plans, garbage pickup, appointments.' },
-  { key: 'visitors', label: 'Visitor context', description: 'Guests and visit-related weather context.' },
-  { key: 'nextEvent', label: 'Next-up fallback', description: 'Short reminder when nothing more useful is available.' },
-  { key: 'highlights', label: 'Prep reminders', description: 'Non-routine events that deserve a short heads-up in advance.' },
-];
-
 const CONFIG_TABS = [
+  { id: 'brief', label: 'Daily brief', icon: Newspaper, eyebrow: 'Every day', description: 'What the mirror says about your day, and what it asks you.' },
   { id: 'display', label: 'System', icon: Monitor, eyebrow: 'Core', description: 'Display, device status, and mirror behavior.' },
-  { id: 'household', label: 'Household', icon: Users, eyebrow: 'People', description: 'Members, calendars, places, and routines.' },
+  { id: 'household', label: 'Household', icon: Users, eyebrow: 'People', description: 'The family, its places, and how you usually travel.' },
   { id: 'layout', label: 'Layout Editor', icon: Layout, eyebrow: 'Canvas', description: 'Grid templates, module placement, and sizing.' },
   { id: 'styling', label: 'Styling', icon: Settings, eyebrow: 'Theme', description: 'Visual language, colors, and contextual rules.' },
   { id: 'integrations', label: 'Integrations', icon: Cloud, eyebrow: 'Inputs', description: 'Connected services, sync, and module sources.' },
-  { id: 'debug', label: 'Debug', icon: Info, eyebrow: 'Inspect', description: 'Daily Brief internals and troubleshooting data.' },
 ];
 
 const INTEGRATION_SECTIONS = [
@@ -284,9 +218,8 @@ const INTEGRATION_SECTIONS = [
   { id: 'google', label: 'Google Account (optional)', eyebrow: 'Advanced', description: 'Direct Google connection with OAuth credentials. Most people do not need this, a calendar link works for Google too.' },
   { id: 'weather', label: 'Weather', eyebrow: 'Feed', description: 'Location, provider, and refresh behavior.' },
   { id: 'home_assistant', label: 'Home Assistant', eyebrow: 'Smart Home', description: 'Connection status, activation, entity discovery, and tile configuration.' },
-  { id: 'llm', label: 'LLM Context', eyebrow: 'AI', description: 'Provider setup, refresh cadence, and privacy mode.' },
   { id: 'travel', label: 'Travel', eyebrow: 'Travel', description: 'Flights, stations, and who works out the way.' },
-  { id: 'module_inputs', label: 'Module Inputs', eyebrow: 'Modules', description: 'Separate inputs for Calendar and Daily Brief modules.' },
+  { id: 'module_inputs', label: 'Module Inputs', eyebrow: 'Modules', description: 'What the calendar module shows.' },
 ];
 
 const HOME_ASSISTANT_ICON_OPTIONS = [
@@ -492,7 +425,7 @@ const buildDefaultModuleConfig = (type) => {
     case 'calendar':
       return { maxItems: 5, viewMode: 'list', daysToShow: 4, calendarColors: {} };
     case 'daily_brief':
-      return { maxItems: 3, pageSeconds: 10 };
+      return { maxItems: 3 };
     case 'travel_time':
       return {
         items: [],
@@ -814,27 +747,32 @@ const buildGridDiagnostics = (gridLayout) => {
   };
 };
 
+// The config of the backend in the shape that the layout editor works on.
+const toDraft = (config) => {
+  const moduleSettings = normalizeModuleSettingsDraft(config.moduleSettings, collectGridLayoutModules(config.gridLayouts, config.gridLayout));
+  const gridLayouts = normalizeGridLayoutsDraft(config.gridLayouts, moduleSettings, config.gridLayout);
+  return { ...config, moduleSettings, gridLayouts, gridLayout: gridLayouts.portrait };
+};
+
+const fetchCalendars = async () => (await axios.get(`${API_BASE}/calendars`)).data.calendars;
+
 function App() {
-  const [config, setConfig] = useState(null);
-  const [household, setHousehold] = useState(DEFAULT_HOUSEHOLD);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState('display');
+  const settings = useSettings(toDraft);
+  const { config: { draft: config, change: updateConfig, adopt: adoptConfig }, household: { draft: household, change: updateHousehold }, sources: { draft: calendarSources, change: changeSources } } = settings;
+  const [calendarRevision, setCalendarRevision] = useState(0);
+  const calendars = useLoaded(fetchCalendars, calendarRevision);
+  const questions = useLoaded(fetchQuestions, settings.revision);
+  const [activeTab, setActiveTab] = useState('brief');
+  const [focusTarget, setFocusTarget] = useState(null); // the part of another page that a link leads to
   const [googleStatus, setGoogleStatus] = useState(null);
   const [googleCalendars, setGoogleCalendars] = useState([]);
-  const [availableCalendars, setAvailableCalendars] = useState([]);
-  const [calendarSources, setCalendarSources] = useState([]);
-  const [selectedCalendarIds, setSelectedCalendarIds] = useState([]);
-  const [calendarSaving, setCalendarSaving] = useState(false);
   const [activeIntegrationSection, setActiveIntegrationSection] = useState('calendar_sources');
   const [calendarTests, setCalendarTests] = useState({});
-  const [activeLayoutOrientation, setActiveLayoutOrientation] = useState('portrait');
+  const [chosenOrientation, setChosenOrientation] = useState(null);
   const [selectedLayoutModuleId, setSelectedLayoutModuleId] = useState(null);
   const [isLayersPanelOpen, setIsLayersPanelOpen] = useState(true);
   const [isAddModuleMenuOpen, setIsAddModuleMenuOpen] = useState(false);
   const [displayStatus, setDisplayStatus] = useState(null);
-  const [dailyBriefDebug, setDailyBriefDebug] = useState(null);
-  const [dailyBriefDebugLoading, setDailyBriefDebugLoading] = useState(false);
   const [travelTimeDebug, setTravelTimeDebug] = useState(null);
   const [travelTimeDebugLoading, setTravelTimeDebugLoading] = useState(false);
   const [haEntities, setHaEntities] = useState([]);
@@ -845,11 +783,15 @@ function App() {
   const [systemCapabilities, setSystemCapabilities] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [dialogState, setDialogState] = useState(null);
-  const [eventHintKeywordDrafts, setEventHintKeywordDrafts] = useState({});
+  const activeLayoutOrientation = chosenOrientation
+    || getOrientationForResolution(displayStatus)
+    || getOrientationForResolution(PREVIEW_RESOLUTION_PRESETS[config?.system.previewResolution])
+    || 'portrait';
   const currentEditingLayout = config?.gridLayouts?.[activeLayoutOrientation] || config?.gridLayout || null;
 
   useEffect(() => {
-    fetchInitialData();
+    refreshDisplayStatus();
+    refreshSystemCapabilities();
   }, []);
 
   useEffect(() => {
@@ -884,9 +826,8 @@ function App() {
   }, [config?.theme?.fontFamily]);
 
   useEffect(() => {
-    if (activeTab === 'integrations' || activeTab === 'household') {
+    if (activeTab === 'integrations') {
       refreshGoogleState();
-      refreshCalendarSources();
     }
   }, [activeTab]);
 
@@ -894,12 +835,6 @@ function App() {
     if (activeTab === 'layout' || activeTab === 'display') {
       refreshDisplayStatus();
       refreshSystemCapabilities();
-    }
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === 'debug') {
-      refreshDailyBriefDebug();
     }
   }, [activeTab]);
 
@@ -929,29 +864,27 @@ function App() {
     }
   }, [currentEditingLayout, selectedLayoutModuleId]);
 
+  // The calendars were read again, so the card may be another one.
+  const { refreshBrief } = settings;
+  useEffect(() => {
+    if (calendars.data) refreshBrief();
+  }, [calendars.data, refreshBrief]);
+
+  useEffect(() => {
+    const target = document.getElementById(focusTarget?.id);
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    (target?.querySelector(':scope > summary') ?? target)?.focus();
+  }, [focusTarget]);
+
   const dismissToast = (toastId) => {
     setToasts((current) => current.filter((toast) => toast.id !== toastId));
   };
 
-  const applySelectedCalendarIds = (ids = []) => {
-    const normalizedIds = Array.from(new Set((Array.isArray(ids) ? ids : []).filter(Boolean)));
-    setSelectedCalendarIds(normalizedIds);
-    setConfig((current) => {
-      if (!current) {
-        return current;
-      }
-
-      return {
-        ...current,
-        services: {
-          ...(current.services || {}),
-          google: {
-            ...(current.services?.google || {}),
-            selectedCalendarIds: normalizedIds,
-          },
-        },
-      };
-    });
+  const adoptSelectedCalendarIds = (selectedCalendarIds = []) => {
+    adoptConfig((saved) => ({
+      ...saved,
+      services: { ...saved.services, google: { ...saved.services.google, selectedCalendarIds } },
+    }));
   };
 
   const pushToast = (title, message = '', tone = 'success') => {
@@ -994,87 +927,12 @@ function App() {
     }
   };
 
-  const fetchInitialData = async () => {
-    try {
-      const [configResponse, householdResponse, displayStatusResponse, systemCapabilitiesResponse, calendarsResponse, calendarSourcesResponse] = await Promise.all([
-        axios.get(`${API_BASE}/config`),
-        axios.get(`${API_BASE}/household`),
-        axios.get(`${API_BASE}/display/status`).catch(() => ({ data: null })),
-        axios.get(`${API_BASE}/system/capabilities`).catch(() => ({ data: null })),
-        axios.get(`${API_BASE}/calendars`).catch(() => ({ data: null })),
-        axios.get(`${API_BASE}/calendar-sources`).catch(() => ({ data: { sources: [] } })),
-      ]);
-      const moduleSettings = normalizeModuleSettingsDraft(
-        configResponse.data.moduleSettings || {},
-        collectGridLayoutModules(configResponse.data.gridLayouts, configResponse.data.gridLayout),
-      );
-      const initialOrientation = getOrientationForResolution(displayStatusResponse.data)
-        || getOrientationForResolution(PREVIEW_RESOLUTION_PRESETS[configResponse.data.system?.previewResolution])
-        || 'portrait';
-      const initialSelectedCalendarIds = Array.from(new Set((
-        calendarsResponse.data?.selectedCalendarIds
-        || configResponse.data?.services?.google?.selectedCalendarIds
-        || []
-      ).filter(Boolean)));
-      setConfig({
-        ...configResponse.data,
-        services: {
-          ...(configResponse.data.services || {}),
-          google: {
-            ...(configResponse.data.services?.google || {}),
-            selectedCalendarIds: initialSelectedCalendarIds,
-          },
-        },
-        moduleSettings,
-        gridLayouts: normalizeGridLayoutsDraft(
-          configResponse.data.gridLayouts,
-          moduleSettings,
-          configResponse.data.gridLayout,
-        ),
-        gridLayout: normalizeGridLayoutShape(
-          configResponse.data.gridLayouts?.portrait || configResponse.data.gridLayout || createDefaultGridLayout('portrait_focus', moduleSettings),
-          'portrait',
-          moduleSettings,
-        ),
-      });
-      setActiveLayoutOrientation(initialOrientation);
-      setHousehold(householdResponse.data);
-      setDisplayStatus(displayStatusResponse.data);
-      setSystemCapabilities(systemCapabilitiesResponse.data);
-      setAvailableCalendars(calendarsResponse.data?.calendars || []);
-      setCalendarSources(calendarSourcesResponse.data?.sources || []);
-      setSelectedCalendarIds(initialSelectedCalendarIds);
-    } catch (error) {
-      showErrorDialog('Failed to load settings', 'The configuration console could not fetch the current settings from the backend.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const refreshSystemCapabilities = async () => {
     try {
       const response = await axios.get(`${API_BASE}/system/capabilities`);
       setSystemCapabilities(response.data);
     } catch (error) {
       setSystemCapabilities(null);
-    }
-  };
-
-  const refreshCalendarState = async () => {
-    try {
-      const response = await axios.get(`${API_BASE}/calendars`);
-      setAvailableCalendars(response.data.calendars || []);
-    } catch (error) {
-      setAvailableCalendars([]);
-    }
-  };
-
-  const refreshCalendarSources = async () => {
-    try {
-      const response = await axios.get(`${API_BASE}/calendar-sources`);
-      setCalendarSources(response.data.sources || []);
-    } catch (error) {
-      setCalendarSources([]);
     }
   };
 
@@ -1086,12 +944,12 @@ function App() {
       if (statusResponse.data.connected && !statusResponse.data.needsReconnect) {
         const calendarsResponse = await axios.get(`${API_BASE}/google/calendars`);
         setGoogleCalendars(calendarsResponse.data.calendars || []);
-        applySelectedCalendarIds(calendarsResponse.data.selectedCalendarIds || []);
+        adoptSelectedCalendarIds(calendarsResponse.data.selectedCalendarIds);
       } else {
         setGoogleCalendars([]);
-        applySelectedCalendarIds(statusResponse.data.selectedCalendarIds || []);
+        adoptSelectedCalendarIds(statusResponse.data.selectedCalendarIds);
       }
-      refreshCalendarState();
+      setCalendarRevision((count) => count + 1);
     } catch (error) {
       setGoogleCalendars([]);
       if (error.response?.data?.reconnectRequired) {
@@ -1111,18 +969,6 @@ function App() {
       setDisplayStatus(response.data);
     } catch (error) {
       setDisplayStatus(null);
-    }
-  };
-
-  const refreshDailyBriefDebug = async () => {
-    setDailyBriefDebugLoading(true);
-    try {
-      const response = await axios.get(`${API_BASE}/debug/daily-brief`);
-      setDailyBriefDebug(response.data);
-    } catch (error) {
-      setDailyBriefDebug(null);
-    } finally {
-      setDailyBriefDebugLoading(false);
     }
   };
 
@@ -1181,74 +1027,20 @@ function App() {
     }
   };
 
-  const rebuildDailyBriefDebug = async () => {
-    setDailyBriefDebugLoading(true);
-    try {
-      const response = await axios.post(`${API_BASE}/debug/daily-brief/rebuild`);
-      setDailyBriefDebug(response.data.debug || null);
-    } catch (error) {
-      showErrorDialog('Daily Brief rebuild failed', 'The backend could not rebuild the Daily Brief debug payload.');
-    } finally {
-      setDailyBriefDebugLoading(false);
+  const saveSettings = async () => {
+    const calendarsChanged = settings.sources.isChanged
+      || !isSame(settings.config.saved.services.google.selectedCalendarIds, config.services.google.selectedCalendarIds);
+    if (await settings.save()) {
+      pushToast('Saved', '', 'success');
+      if (calendarsChanged) setCalendarRevision((count) => count + 1);
     }
   };
 
-  const forceContextRefresh = async () => {
-    confirmAction({
-      title: 'Force Daily Brief refresh?',
-      message: 'This may trigger weather, travel, routing, and LLM requests and can cause external API or token costs.',
-      confirmLabel: 'Refresh now',
-      onConfirm: async () => {
-        setDailyBriefDebugLoading(true);
-        try {
-          await axios.post(`${API_BASE}/debug/daily-brief/rebuild`);
-          pushToast('Daily Brief refreshed', 'The context payload has been rebuilt.', 'success');
-        } catch (error) {
-          showErrorDialog('Daily Brief refresh failed', 'The backend could not refresh the Daily Brief context.');
-        } finally {
-          setDailyBriefDebugLoading(false);
-        }
-      },
-    });
-  };
-
-  const saveConfig = async () => {
-    setSaving(true);
-    try {
-      const configResponse = await axios.post(`${API_BASE}/config`, config);
-      const householdResponse = await axios.post(`${API_BASE}/household`, household);
-      const moduleSettings = normalizeModuleSettingsDraft(
-        configResponse.data.config.moduleSettings || {},
-        collectGridLayoutModules(configResponse.data.config.gridLayouts, configResponse.data.config.gridLayout),
-      );
-      setConfig({
-        ...configResponse.data.config,
-        moduleSettings,
-        gridLayouts: normalizeGridLayoutsDraft(
-          configResponse.data.config.gridLayouts,
-          moduleSettings,
-          configResponse.data.config.gridLayout,
-        ),
-        gridLayout: normalizeGridLayoutShape(
-          configResponse.data.config.gridLayouts?.portrait || configResponse.data.config.gridLayout || createDefaultGridLayout('portrait_focus', moduleSettings),
-          'portrait',
-          moduleSettings,
-        ),
-      });
-      setHousehold(householdResponse.data.household);
-      pushToast('Settings saved', 'Configuration and household data were persisted successfully.', 'success');
-      if (activeTab === 'integrations') {
-        refreshGoogleState();
-        refreshCalendarSources();
-      }
-    } catch (error) {
-      showErrorDialog(
-        'Save failed',
-        error.response?.data?.details || error.response?.data?.error || 'The backend rejected the current configuration or household payload.',
-      );
-    } finally {
-      setSaving(false);
-    }
+  // Opens another page, and there the part that is asked for.
+  const goTo = (tab, { section, focus = 'page-title' } = {}) => {
+    setActiveTab(tab);
+    if (section) setActiveIntegrationSection(section);
+    setFocusTarget({ id: focus });
   };
 
   const runCommand = async (command) => {
@@ -1266,14 +1058,6 @@ function App() {
         }
       },
     });
-  };
-
-  const updateConfig = (updater) => {
-    setConfig((current) => updater(typeof structuredClone === 'function' ? structuredClone(current) : JSON.parse(JSON.stringify(current))));
-  };
-
-  const updateHousehold = (updater) => {
-    setHousehold((current) => updater(typeof structuredClone === 'function' ? structuredClone(current) : JSON.parse(JSON.stringify(current))));
   };
 
   const ensureGridLayouts = (draft) => {
@@ -1438,75 +1222,9 @@ function App() {
     });
   };
 
-  const toggleDailyBriefScopedCalendar = (calendarId, enabled) => {
-    updateConfig((draft) => {
-      const mode = draft.services.context.briefCalendarMode || 'exclude_selected';
-      const key = mode === 'include_selected' ? 'briefIncludedCalendarIds' : 'briefExcludedCalendarIds';
-      const currentIds = new Set(draft.services.context[key] || []);
-      if (enabled) {
-        currentIds.add(calendarId);
-      } else {
-        currentIds.delete(calendarId);
-      }
-      draft.services.context[key] = Array.from(currentIds);
-      return draft;
-    });
-  };
-
   const updateTheme = (key, value) => {
     updateConfig((draft) => {
       draft.theme[key] = value;
-      return draft;
-    });
-  };
-
-  const addHouseholdMember = () => {
-    updateHousehold((draft) => {
-      draft.members.push({
-        id: `member_${Date.now()}`,
-        name: '',
-        nickname: '',
-        birthdate: '',
-        calendarIds: [],
-        tags: [],
-        shareInBrief: true,
-        allowAgeReveal: false,
-        commute: { mode: 'auto' },
-        places: {
-          work: { label: 'Work', address: '', location: null },
-          school: { label: 'School', address: '', location: null },
-        },
-      });
-      return draft;
-    });
-  };
-
-  const removeHouseholdMember = (memberId) => {
-    updateHousehold((draft) => {
-      draft.members = draft.members.filter((member) => member.id !== memberId);
-      return draft;
-    });
-  };
-
-  const addSavedPlace = () => {
-    updateHousehold((draft) => {
-      draft.savedPlaces = draft.savedPlaces || [];
-      draft.savedPlaces.push({
-        id: `place_${Date.now()}`,
-        name: '',
-        address: '',
-        category: 'general',
-        indoor: false,
-        tags: [],
-        location: null,
-      });
-      return draft;
-    });
-  };
-
-  const removeSavedPlace = (placeId) => {
-    updateHousehold((draft) => {
-      draft.savedPlaces = (draft.savedPlaces || []).filter((place) => place.id !== placeId);
       return draft;
     });
   };
@@ -1524,27 +1242,6 @@ function App() {
     destinationLabel: '',
     destinationAddress: '',
     mode: 'car',
-  });
-
-  const createEventHintRule = () => ({
-    id: `event_hint_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    enabled: true,
-    label: '',
-    keywords: [],
-    category: 'generic',
-    personLabel: '',
-    locationLabel: '',
-    locationAddress: '',
-    prepNotes: '',
-    weatherRule: 'none',
-    freeformContext: '',
-    alternativeTransportOptions: [],
-    arriveEarlyMinutes: 0,
-    originType: 'home',
-    originReferenceId: '',
-    originLabel: '',
-    originAddress: '',
-    transportMode: 'car',
   });
 
   const addTravelRouteItem = () => {
@@ -1568,81 +1265,6 @@ function App() {
       ...currentConfig,
       items: (currentConfig.items || []).filter((item) => item.id !== itemId),
     }));
-  };
-
-  const addEventHintRule = () => {
-    updateConfig((draft) => {
-      draft.services.context.eventHintRules = [...(draft.services.context.eventHintRules || []), createEventHintRule()];
-      return draft;
-    });
-  };
-
-  const updateEventHintRule = (ruleId, changes) => {
-    updateConfig((draft) => {
-      draft.services.context.eventHintRules = (draft.services.context.eventHintRules || []).map((rule) => (
-        rule.id === ruleId ? { ...rule, ...changes } : rule
-      ));
-      return draft;
-    });
-  };
-
-  const addEventHintAlternativeTransport = (ruleId) => {
-    updateConfig((draft) => {
-      draft.services.context.eventHintRules = (draft.services.context.eventHintRules || []).map((rule) => (
-        rule.id === ruleId
-          ? {
-            ...rule,
-            alternativeTransportOptions: [
-              ...(rule.alternativeTransportOptions || []),
-              {
-                id: `hint_alt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                label: '',
-                showPolicy: 'always',
-                reminderText: '',
-              },
-            ],
-          }
-          : rule
-      ));
-      return draft;
-    });
-  };
-
-  const updateEventHintAlternativeTransport = (ruleId, optionId, changes) => {
-    updateConfig((draft) => {
-      draft.services.context.eventHintRules = (draft.services.context.eventHintRules || []).map((rule) => (
-        rule.id === ruleId
-          ? {
-            ...rule,
-            alternativeTransportOptions: (rule.alternativeTransportOptions || []).map((option) => (
-              option.id === optionId ? { ...option, ...changes } : option
-            )),
-          }
-          : rule
-      ));
-      return draft;
-    });
-  };
-
-  const removeEventHintAlternativeTransport = (ruleId, optionId) => {
-    updateConfig((draft) => {
-      draft.services.context.eventHintRules = (draft.services.context.eventHintRules || []).map((rule) => (
-        rule.id === ruleId
-          ? {
-            ...rule,
-            alternativeTransportOptions: (rule.alternativeTransportOptions || []).filter((option) => option.id !== optionId),
-          }
-          : rule
-      ));
-      return draft;
-    });
-  };
-
-  const removeEventHintRule = (ruleId) => {
-    updateConfig((draft) => {
-      draft.services.context.eventHintRules = (draft.services.context.eventHintRules || []).filter((rule) => rule.id !== ruleId);
-      return draft;
-    });
   };
 
   const resolvePresetSizeForLayout = (gridLayout, preset) => {
@@ -2041,22 +1663,8 @@ function App() {
     }
   };
 
-  const saveCalendarSelection = async () => {
-    setCalendarSaving(true);
-    try {
-      const response = await axios.post(`${API_BASE}/google/calendars/select`, { selectedCalendarIds });
-      applySelectedCalendarIds(response.data?.selectedCalendarIds || selectedCalendarIds);
-      await refreshGoogleState();
-      pushToast('Calendar selection saved', 'Google calendar selection has been updated.', 'success');
-    } catch (error) {
-      showErrorDialog('Calendar selection failed', 'The selected Google calendars could not be saved.');
-    } finally {
-      setCalendarSaving(false);
-    }
-  };
-
   const addCalendarSource = (type = 'ics') => {
-    setCalendarSources((current) => ([
+    changeSources((current) => ([
       ...current,
       {
         id: `calendar_source_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -2087,24 +1695,13 @@ function App() {
   };
 
   const updateCalendarSource = (sourceId, changes) => {
-    setCalendarSources((current) => current.map((source) => (
+    changeSources((current) => current.map((source) => (
       source.id === sourceId ? { ...source, ...changes } : source
     )));
   };
 
   const removeCalendarSource = (sourceId) => {
-    setCalendarSources((current) => current.filter((source) => source.id !== sourceId));
-  };
-
-  const saveCalendarSources = async () => {
-    try {
-      const response = await axios.post(`${API_BASE}/calendar-sources`, { sources: calendarSources });
-      setCalendarSources(response.data.sources || []);
-      setAvailableCalendars(response.data.calendars || []);
-      pushToast('Calendar sources saved', 'ICS and CalDAV sources were updated and synced.', 'success');
-    } catch (error) {
-      showErrorDialog('Calendar source save failed', error.response?.data?.error || 'The calendar sources could not be saved.');
-    }
+    changeSources((current) => current.filter((source) => source.id !== sourceId));
   };
 
   const getModuleSettings = (type, entityMap = new Map()) => {
@@ -2112,20 +1709,18 @@ function App() {
     return normalizeSharedModuleConfig(type, storedConfig, entityMap);
   };
 
-  if (loading || !config || !household) {
-    return <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">Loading...</div>;
+  if (!config) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
+        {settings.problem
+          ? <div className="w-full max-w-lg"><Problem text={`The settings are not here yet. ${settings.problem}`} onRetry={settings.load} /></div>
+          : <p role="status">Reading the settings…</p>}
+      </div>
+    );
   }
 
   const googleConfig = config.services.google;
-  const llmConfig = config.services.llm;
   const travelConfig = config.services.travel || {};
-  const contextConfig = config.services.context;
-  const eventHintRules = contextConfig.eventHintRules || [];
-  const dailyBriefSignals = contextConfig.signals || {};
-  const dailyBriefCalendarMode = contextConfig.briefCalendarMode || 'exclude_selected';
-  const dailyBriefScopedCalendarIds = dailyBriefCalendarMode === 'include_selected'
-    ? (contextConfig.briefIncludedCalendarIds || [])
-    : (contextConfig.briefExcludedCalendarIds || []);
   const currentGridLayout = config.gridLayouts?.[activeLayoutOrientation]
     || config.gridLayout
     || createDefaultGridLayout(activeLayoutOrientation === 'landscape' ? 'landscape_dashboard' : 'portrait_focus', config.moduleSettings);
@@ -2161,7 +1756,6 @@ function App() {
     return matchesDomain && matchesQuery;
   });
   const calendarModuleConfig = getModuleSettings('calendar');
-  const dailyBriefConfig = getModuleSettings('daily_brief');
   const configuredPreviewResolution = config.system.previewResolution || 'auto';
   const resolvedPreviewResolution = configuredPreviewResolution === 'auto'
     ? (displayStatus?.width && displayStatus?.height
@@ -2175,6 +1769,7 @@ function App() {
       : PREVIEW_RESOLUTION_PRESETS['1080x1920']);
   const availableLayoutTemplates = Object.entries(LAYOUT_TEMPLATES)
     .filter(([, template]) => template.orientation === activeLayoutOrientation);
+  const isUnsaved = settings.unsaved.length > 0;
   const activeTabMeta = CONFIG_TABS.find((tab) => tab.id === activeTab) || CONFIG_TABS[0];
   const activeIntegrationMeta = INTEGRATION_SECTIONS.find((section) => section.id === activeIntegrationSection) || INTEGRATION_SECTIONS[0];
   const currentYear = new Date().getFullYear();
@@ -2291,30 +1886,7 @@ function App() {
 
     if (selectedLayoutModule.type === 'daily_brief') {
       return (
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Cards Per Page</label>
-            <input
-              type="number"
-              min="1"
-              max="5"
-              value={dailyBriefConfig.maxItems || 3}
-              onChange={(event) => updateModuleConfig('daily_brief', 'maxItems', parseInt(event.target.value || '3', 10))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm outline-none transition-all focus:ring-2 focus:ring-[#ff8bbf]"
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-500">Page Seconds</label>
-            <input
-              type="number"
-              min="3"
-              max="60"
-              value={dailyBriefConfig.pageSeconds || 10}
-              onChange={(event) => updateModuleConfig('daily_brief', 'pageSeconds', parseInt(event.target.value || '10', 10))}
-              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm outline-none transition-all focus:ring-2 focus:ring-[#ff8bbf]"
-            />
-          </div>
-        </div>
+        <button type="button" onClick={() => goTo('brief', { focus: 'brief-show' })} className={BUTTON_CLASS}>Open the settings of the daily brief</button>
       );
     }
 
@@ -2446,76 +2018,81 @@ function App() {
     <div className="min-h-screen bg-slate-950 text-slate-200">
       <FeedbackToastViewport toasts={toasts} onDismiss={dismissToast} />
       <OverlayDialog dialog={dialogState} onClose={closeDialog} onConfirm={handleDialogConfirm} />
-      <div className="w-full p-4 md:p-8">
-        <div className="grid gap-8 xl:grid-cols-[280px,minmax(0,1fr)]">
+      <div className={`w-full p-3 sm:p-4 md:p-8 ${isUnsaved ? 'pb-40 sm:pb-28 md:pb-28' : ''}`}>
+        <div className="grid gap-4 xl:gap-8 xl:grid-cols-[280px,minmax(0,1fr)]">
           <aside className="space-y-4">
-            <section className="rounded-[28px] border border-slate-800 bg-slate-900/70 p-5 shadow-2xl shadow-slate-950/40">
-              <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 p-1.5 shadow-lg shadow-pink-950/30 ring-1 ring-white/10">
-                  <img src="/icon_mirrorial.png" alt="Mirrorial" className="h-full w-full object-contain" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-white">Mirrorial</h1>
-                  <div className="text-xs font-bold uppercase tracking-[0.28em] text-[#ffd7aa]/80">Configuration Console</div>
-                </div>
+            <section className="flex items-center gap-3 rounded-[28px] border border-slate-800 bg-slate-900/70 p-3 shadow-2xl shadow-slate-950/40 xl:p-5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/5 p-1.5 shadow-lg shadow-pink-950/30 ring-1 ring-white/10 xl:h-14 xl:w-14">
+                <img src="/icon_mirrorial.png" alt="" className="h-full w-full object-contain" />
               </div>
-              <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">{activeTabMeta.eyebrow}</div>
-                <div className="mt-2 text-lg font-semibold text-white">{activeTabMeta.label}</div>
-                <div className="mt-1 text-sm text-slate-400">{activeTabMeta.description}</div>
+              <div>
+                <h1 className="text-lg font-bold tracking-tight text-white xl:text-2xl">Mirrorial</h1>
+                <div className="text-xs text-[#ffd7aa]/80">Settings of the mirror</div>
               </div>
             </section>
 
-            <nav className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-              {CONFIG_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-[24px] border p-4 text-left transition-all ${
-                    activeTab === tab.id
-                      ? 'border-[#ff9ab6]/50 bg-gradient-to-br from-[#ff86d3]/20 via-[#ff96aa]/14 to-slate-900 text-white shadow-lg shadow-pink-950/30'
-                      : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className={`mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl ${activeTab === tab.id ? 'bg-gradient-to-br from-[#ff86d3] via-[#ff8ea8] to-[#ffd29d] text-slate-950' : 'bg-slate-800 text-slate-300'}`}>
-                      <tab.icon size={18} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold uppercase tracking-[0.24em] text-slate-500">{tab.eyebrow}</div>
-                      <div className="mt-1 text-sm font-semibold">{tab.label}</div>
-                      <div className="mt-1 text-xs text-slate-400">{tab.description}</div>
-                    </div>
-                  </div>
-                </button>
-              ))}
+            <nav aria-label="Pages" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-1 xl:gap-3">
+              {CONFIG_TABS.map((tab) => {
+                const isActive = activeTab === tab.id;
+                const count = tab.id === 'brief' ? questions.data?.length : 0;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => goTo(tab.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex items-center gap-2 rounded-2xl border p-2 text-left outline-none transition-all focus-visible:ring-2 focus-visible:ring-[#ff8bbf] xl:gap-3 xl:rounded-[24px] xl:p-4 ${
+                      isActive
+                        ? 'border-[#ff9ab6]/50 bg-gradient-to-br from-[#ff86d3]/20 via-[#ff96aa]/14 to-slate-900 text-white shadow-lg shadow-pink-950/30'
+                        : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
+                    }`}
+                  >
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl xl:h-10 xl:w-10 xl:rounded-2xl ${isActive ? 'bg-gradient-to-br from-[#ff86d3] via-[#ff8ea8] to-[#ffd29d] text-slate-950' : 'bg-slate-800 text-slate-300'}`}>
+                      <tab.icon size={18} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{tab.label}</span>
+                      <span className="mt-1 hidden text-xs text-slate-400 xl:block">{tab.description}</span>
+                    </span>
+                    {count > 0 && (
+                      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#ff8bbf] px-1.5 text-xs font-bold text-slate-950">
+                        {count}<span className="sr-only"> open {count === 1 ? 'question' : 'questions'}</span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </nav>
           </aside>
 
-          <div className="space-y-8">
-            <header className="rounded-[32px] border border-slate-800 bg-[radial-gradient(circle_at_top_left,_rgba(255,134,211,0.18),_rgba(255,210,157,0.1)_26%,_rgba(15,23,42,0.94)_48%,_rgba(2,6,23,1)_100%)] p-6 md:p-8 shadow-2xl shadow-slate-950/40">
-              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                <div className="max-w-2xl">
-                  <div className="text-xs font-bold uppercase tracking-[0.3em] text-[#ffd7aa]/80">{activeTabMeta.eyebrow}</div>
-                  <h2 className="mt-3 text-3xl font-bold tracking-tight text-white md:text-4xl">{activeTabMeta.label}</h2>
-                  <p className="mt-3 text-sm text-slate-300 md:text-base">{activeTabMeta.description}</p>
-                </div>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm text-slate-400">
-                    Changes persist to mirror services and module configuration.
-                  </div>
-                  <button
-                    onClick={saveConfig}
-                    disabled={saving}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#ff86d3] via-[#ff8ea8] to-[#ffd29d] px-6 py-3 font-semibold text-slate-950 transition-all hover:brightness-105 active:scale-95 disabled:opacity-70"
-                  >
-                    <Save size={18} /> {saving ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
+          <div className="min-w-0 space-y-4 xl:space-y-8">
+            <header className="flex flex-col gap-3 rounded-[28px] border border-slate-800 bg-[radial-gradient(circle_at_top_left,_rgba(255,134,211,0.18),_rgba(255,210,157,0.1)_26%,_rgba(15,23,42,0.94)_48%,_rgba(2,6,23,1)_100%)] p-5 shadow-2xl shadow-slate-950/40 md:p-8 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-2xl">
+                <h2 id="page-title" tabIndex={-1} className="text-2xl font-bold tracking-tight text-white outline-none md:text-4xl">{activeTabMeta.label}</h2>
+                <p className="mt-2 text-sm text-slate-300 md:text-base">{activeTabMeta.description}</p>
               </div>
+              <p className="flex shrink-0 items-center gap-2 text-sm text-slate-300">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${isUnsaved ? 'bg-amber-300' : 'bg-emerald-400'}`} />
+                {isUnsaved ? 'Some changes are not saved yet' : 'Everything is saved'}
+              </p>
             </header>
 
             <main className="space-y-8">
+          {activeTab === 'brief' && (
+            <BriefSection
+              config={settings.config}
+              household={settings.household}
+              calendars={calendars}
+              questions={questions}
+              revision={settings.revision}
+              adopt={settings.adoptAnswer}
+              onLines={(count) => updateModuleConfig('daily_brief', 'maxItems', count)}
+              onOpenMember={(id) => goTo('household', id && { focus: `member-${id}` })}
+              onOpenCalendars={() => goTo('integrations', { section: 'calendar_sources' })}
+              onOpenKeys={() => goTo('integrations', { section: 'travel' })}
+            />
+          )}
+
           {activeTab === 'display' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <section className="bg-slate-900/50 border border-slate-800 rounded-2xl p-6">
@@ -2701,395 +2278,15 @@ function App() {
           )}
 
           {activeTab === 'household' && (
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-              <section className="xl:col-span-1 bg-slate-900/50 border border-slate-800 rounded-2xl p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <Users size={24} className="text-[#ff8bbf]" />
-                  <h2 className="text-lg font-semibold text-white">Home Base</h2>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-300">
-                    Household profiles are stored privately on the device under the Mirrorial data directory and are not written to `config.json`.
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Home Label</label>
-                    <input
-                      type="text"
-                      value={household.home?.label || 'Home'}
-                      onChange={(event) => updateHousehold((draft) => {
-                        draft.home.label = event.target.value;
-                        return draft;
-                      })}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Home Address</label>
-                    <textarea
-                      rows={3}
-                      value={household.home?.address || ''}
-                      onChange={(event) => updateHousehold((draft) => {
-                        draft.home.address = event.target.value;
-                        return draft;
-                      })}
-                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                    />
-                  </div>
-
-                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-400">
-                    {household.home?.location?.label
-                      ? `Resolved location: ${household.home.location.label}`
-                      : 'Location will be geocoded and cached when you save.'}
-                  </div>
-                </div>
-              </section>
-
-              <section className="xl:col-span-2 bg-slate-900/50 border border-slate-800 rounded-2xl p-6">
-                <div className="flex items-center justify-between gap-4 mb-6">
-                  <div className="flex items-center gap-3">
-                    <Users size={24} className="text-emerald-400" />
-                    <div>
-                      <h2 className="text-lg font-semibold text-white">Household Members</h2>
-                      <div className="text-sm text-slate-500">Birthdays, commute relevance, and family-aware context.</div>
-                    </div>
-                  </div>
-                  <button onClick={addHouseholdMember} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl transition-all active:scale-95 border border-slate-700">
-                    <Plus size={18} /> Add Member
-                  </button>
-                </div>
-
-                <div className="space-y-6">
-                  {household.members.length === 0 && (
-                    <div className="rounded-xl border border-dashed border-slate-800 p-6 text-sm text-slate-500">
-                      No household members yet. Add people to enable birthdays and commute-aware summaries.
-                    </div>
-                  )}
-
-                  {household.members.map((member, index) => (
-                    <div key={member.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-5 space-y-5">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="text-white font-semibold">Member #{index + 1}</div>
-                          <div className="text-xs text-slate-500">Link calendars, birthday, and usual destinations.</div>
-                        </div>
-                        <button onClick={() => removeHouseholdMember(member.id)} className="text-slate-500 hover:text-red-400 transition-colors">
-                          <Trash2 size={18} />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Name</label>
-                          <input
-                            type="text"
-                            value={member.name || ''}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = draft.members.find((entry) => entry.id === member.id);
-                              target.name = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Nickname</label>
-                          <input
-                            type="text"
-                            value={member.nickname || ''}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = draft.members.find((entry) => entry.id === member.id);
-                              target.nickname = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Birthdate</label>
-                          <input
-                            type="date"
-                            value={member.birthdate || ''}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = draft.members.find((entry) => entry.id === member.id);
-                              target.birthdate = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <label className="flex items-center justify-between gap-3 p-3 bg-slate-800/30 rounded-xl border border-slate-800">
-                          <div>
-                            <div className="text-sm font-semibold text-white">Allow age reveal</div>
-                            <div className="text-[10px] text-slate-500 uppercase font-bold">Used for birthday overlays and messages</div>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={member.allowAgeReveal === true}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = draft.members.find((entry) => entry.id === member.id);
-                              target.allowAgeReveal = event.target.checked;
-                              return draft;
-                            })}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tags</label>
-                          <input
-                            type="text"
-                            placeholder="parent, kid, student"
-                            value={member.tags?.join(', ') || ''}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = draft.members.find((entry) => entry.id === member.id);
-                              target.tags = event.target.value.split(',').map((item) => item.trim()).filter(Boolean);
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Commute Mode</label>
-                          <select
-                            value={member.commute?.mode || 'auto'}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = draft.members.find((entry) => entry.id === member.id);
-                              target.commute.mode = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          >
-                            <option value="auto">Auto / unknown</option>
-                            <option value="car">Car</option>
-                            <option value="train">Train</option>
-                            <option value="bike">Bike</option>
-                            <option value="walk">Walk</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <label className="flex items-center justify-between gap-3 p-3 bg-slate-800/30 rounded-xl border border-slate-800">
-                        <div>
-                          <div className="text-sm font-semibold text-white">Show in hallway brief</div>
-                          <div className="text-[10px] text-slate-500 uppercase font-bold">Disable if this person should stay private</div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={member.shareInBrief !== false}
-                          onChange={(event) => updateHousehold((draft) => {
-                            const target = draft.members.find((entry) => entry.id === member.id);
-                            target.shareInBrief = event.target.checked;
-                            return draft;
-                          })}
-                        />
-                      </label>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Linked Calendars</label>
-                        {availableCalendars.length === 0 ? (
-                          <div className="text-sm text-slate-500">Connect Google, ICS, or CalDAV sources to link calendars to this household member.</div>
-                        ) : (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {availableCalendars.map((calendar) => (
-                              <label key={`${member.id}-${calendar.id}`} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-800 bg-slate-900/70">
-                                <div>
-                                  <div className="font-medium text-white">{calendar.summary}</div>
-                                  <div className="text-xs text-slate-500">{calendar.primary ? 'Primary' : calendar.accessRole}</div>
-                                </div>
-                                <input
-                                  type="checkbox"
-                                  checked={(member.calendarIds || []).includes(calendar.id)}
-                                  onChange={(event) => updateHousehold((draft) => {
-                                    const target = draft.members.find((entry) => entry.id === member.id);
-                                    if (event.target.checked) {
-                                      target.calendarIds = Array.from(new Set([...(target.calendarIds || []), calendar.id]));
-                                    } else {
-                                      target.calendarIds = (target.calendarIds || []).filter((id) => id !== calendar.id);
-                                    }
-                                    return draft;
-                                  })}
-                                />
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {['work', 'school'].map((placeType) => {
-                          const place = member.places?.[placeType] || {};
-                          const title = placeType === 'work' ? 'Work' : 'School';
-
-                          return (
-                            <div key={`${member.id}-${placeType}`} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
-                              <div className="font-semibold text-white">{title}</div>
-                              <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Label</label>
-                                <input
-                                  type="text"
-                                  value={place.label || title}
-                                  onChange={(event) => updateHousehold((draft) => {
-                                    const target = draft.members.find((entry) => entry.id === member.id);
-                                    target.places[placeType].label = event.target.value;
-                                    return draft;
-                                  })}
-                                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Address</label>
-                                <textarea
-                                  rows={3}
-                                  value={place.address || ''}
-                                  onChange={(event) => updateHousehold((draft) => {
-                                    const target = draft.members.find((entry) => entry.id === member.id);
-                                    target.places[placeType].address = event.target.value;
-                                    return draft;
-                                  })}
-                                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                />
-                              </div>
-                              <div className="text-xs text-slate-500">
-                                {place.location?.label ? `Resolved: ${place.location.label}` : 'Will be geocoded when you save.'}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="xl:col-span-3 bg-slate-900/50 border border-slate-800 rounded-2xl p-6">
-                <div className="flex items-center justify-between gap-4 mb-6">
-                  <div>
-                    <h2 className="text-lg font-semibold text-white">Saved Places</h2>
-                    <div className="text-sm text-slate-500">Optional local places like zoo, museum, grandma, airport, or favorite indoor fallback.</div>
-                  </div>
-                  <button onClick={addSavedPlace} className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl transition-all active:scale-95 border border-slate-700">
-                    <Plus size={18} /> Add Place
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  {(household.savedPlaces || []).length === 0 && (
-                    <div className="rounded-xl border border-dashed border-slate-800 p-6 text-sm text-slate-500">
-                      No saved places yet. Add common destinations to improve outing weather guidance and local context.
-                    </div>
-                  )}
-
-                  {(household.savedPlaces || []).map((place, index) => (
-                    <div key={place.id} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-5 space-y-4">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <div className="text-white font-semibold">Place #{index + 1}</div>
-                          <div className="text-xs text-slate-500">Matched against calendar titles, locations, and tags.</div>
-                        </div>
-                        <button onClick={() => removeSavedPlace(place.id)} className="text-slate-500 hover:text-red-400 transition-colors">
-                          <Trash2 size={18} />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Name</label>
-                          <input
-                            type="text"
-                            placeholder="Zoo Hagenbeck"
-                            value={place.name || ''}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = (draft.savedPlaces || []).find((entry) => entry.id === place.id);
-                              target.name = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Category</label>
-                          <select
-                            value={place.category || 'general'}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = (draft.savedPlaces || []).find((entry) => entry.id === place.id);
-                              target.category = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          >
-                            <option value="general">General</option>
-                            <option value="family">Family</option>
-                            <option value="outdoor">Outdoor</option>
-                            <option value="indoor">Indoor</option>
-                            <option value="travel">Travel</option>
-                            <option value="shopping">Shopping</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Address</label>
-                          <textarea
-                            rows={3}
-                            value={place.address || ''}
-                            onChange={(event) => updateHousehold((draft) => {
-                              const target = (draft.savedPlaces || []).find((entry) => entry.id === place.id);
-                              target.address = event.target.value;
-                              return draft;
-                            })}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <div className="space-y-4">
-                          <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tags</label>
-                            <input
-                              type="text"
-                              placeholder="zoo, animals, family"
-                              value={place.tags?.join(', ') || ''}
-                              onChange={(event) => updateHousehold((draft) => {
-                                const target = (draft.savedPlaces || []).find((entry) => entry.id === place.id);
-                                target.tags = event.target.value.split(',').map((item) => item.trim()).filter(Boolean);
-                                return draft;
-                              })}
-                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                            />
-                          </div>
-
-                          <label className="flex items-center justify-between gap-3 p-3 bg-slate-800/30 rounded-xl border border-slate-800">
-                            <div>
-                              <div className="text-sm font-semibold text-white">Indoor fallback</div>
-                              <div className="text-[10px] text-slate-500 uppercase font-bold">Use this place when weather is poor</div>
-                            </div>
-                            <input
-                              type="checkbox"
-                              checked={place.indoor === true}
-                              onChange={(event) => updateHousehold((draft) => {
-                                const target = (draft.savedPlaces || []).find((entry) => entry.id === place.id);
-                                target.indoor = event.target.checked;
-                                return draft;
-                              })}
-                            />
-                          </label>
-                        </div>
-                      </div>
-
-                      <div className="text-xs text-slate-500">
-                        {place.location?.label ? `Resolved: ${place.location.label}` : 'Will be geocoded when you save.'}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </div>
+            <Household
+              household={household}
+              calendars={calendars.data ?? []}
+              onChange={(step) => updateHousehold((draft) => {
+                step(draft);
+                return draft;
+              })}
+              onOpenCalendars={() => goTo('brief', { focus: 'brief-calendars' })}
+            />
           )}
 
           {activeTab === 'layout' && (
@@ -3108,7 +2305,7 @@ function App() {
                           key={orientation}
                           type="button"
                           onClick={() => {
-                            setActiveLayoutOrientation(orientation);
+                            setChosenOrientation(orientation);
                             setIsAddModuleMenuOpen(false);
                           }}
                           className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
@@ -3610,19 +2807,14 @@ function App() {
                               />
                               <input
                                 type="checkbox"
-                                checked={selectedCalendarIds.includes(calendar.id)}
-                                onChange={(event) => {
-                                  const nextIds = event.target.checked
-                                    ? Array.from(new Set([...selectedCalendarIds, calendar.id]))
-                                    : selectedCalendarIds.filter((id) => id !== calendar.id);
-                                  applySelectedCalendarIds(nextIds);
-                                }}
+                                aria-label={`Use ${calendar.summary}`}
+                                checked={googleConfig.selectedCalendarIds.includes(calendar.id)}
+                                onChange={(event) => updateServiceConfig('google', 'selectedCalendarIds', event.target.checked
+                                  ? [...googleConfig.selectedCalendarIds, calendar.id]
+                                  : googleConfig.selectedCalendarIds.filter((id) => id !== calendar.id))}
                               />
                             </div>
                           ))}
-                          <button onClick={saveCalendarSelection} disabled={calendarSaving} className="w-full rounded-xl bg-gradient-to-r from-[#ff86d3] via-[#ff8ea8] to-[#ffb28f] px-4 py-3 font-semibold text-slate-950 transition-all hover:brightness-105 disabled:opacity-70">
-                            {calendarSaving ? 'Saving...' : 'Save Calendar Selection'}
-                          </button>
                         </div>
                       )}
                     </section>
@@ -3635,7 +2827,7 @@ function App() {
                       <div className="flex items-center justify-between gap-4 mb-6">
                         <div>
                           <h2 className="text-lg font-semibold text-white">Additional Calendar Sources</h2>
-                          <div className="text-sm text-slate-500">Add ICS subscription feeds and CalDAV accounts. All synced calendars flow into the same mirror and Daily Brief pipeline.</div>
+                          <div className="text-sm text-slate-500">Add ICS subscription feeds and CalDAV accounts. The calendar and the daily brief on the mirror use all of them.</div>
                         </div>
                         <div className="flex gap-3">
                           <button onClick={() => addCalendarSource('ics')} className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-700">
@@ -3686,7 +2878,7 @@ function App() {
                               <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3">
                                 <div>
                                   <div className="text-sm font-semibold text-white">Enabled</div>
-                                  <div className="text-xs text-slate-500">Include this source in sync and Daily Brief processing.</div>
+                                  <div className="text-xs text-slate-500">Read this calendar and use it on the mirror.</div>
                                 </div>
                                 <input
                                   type="checkbox"
@@ -3788,18 +2980,15 @@ function App() {
                         ))}
                       </div>
 
-                      <button onClick={saveCalendarSources} className="mt-6 w-full rounded-xl bg-gradient-to-r from-[#ff86d3] via-[#ff8ea8] to-[#ffb28f] px-4 py-3 font-semibold text-slate-950 transition-all hover:brightness-105">
-                        Save Calendar Sources
-                      </button>
                     </section>
 
                     <section className="bg-slate-900/50 border border-slate-800 rounded-[28px] p-6">
                       <h2 className="text-lg font-semibold text-white mb-4">Synced Calendars</h2>
                       <div className="grid gap-3">
-                        {availableCalendars.length === 0 && (
+                        {calendars.data?.length === 0 && (
                           <div className="text-sm text-slate-500">No calendars synced yet.</div>
                         )}
-                        {availableCalendars.map((calendar) => (
+                        {calendars.data?.map((calendar) => (
                           <div key={`available-${calendar.id}`} className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                             <div className="h-10 w-3 rounded-full" style={{ backgroundColor: calendar.backgroundColor || '#f472b6' }} />
                             <div className="min-w-0">
@@ -3934,705 +3123,6 @@ function App() {
                       <div className="text-xs text-slate-500">
                         For Open-Meteo you can either provide exact latitude/longitude or just fill city, postal code, and country and let the display geocode the place.
                       </div>
-                    </div>
-                  </section>
-                )}
-
-                {activeIntegrationSection === 'llm' && (
-                  <section className="bg-slate-900/50 border border-slate-800 rounded-[28px] p-6">
-                    <div className="flex items-center gap-3 mb-6">
-                      <Settings size={24} className="text-emerald-400" />
-                      <h2 className="text-lg font-semibold text-white">LLM Context</h2>
-                    </div>
-                    <div className="space-y-4">
-                      <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4 space-y-4">
-                        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                          <div>
-                            <div className="text-sm font-semibold text-white">Daily Brief Context Engine</div>
-                            <div className="mt-1 text-xs text-slate-500">These settings control what the Daily Brief is allowed to look at, how aggressively it refreshes, and how shorthand calendar titles can be expanded into useful household context.</div>
-                          </div>
-                          <button
-                            onClick={forceContextRefresh}
-                            disabled={dailyBriefDebugLoading}
-                            className="rounded-xl bg-slate-800 px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-slate-700 disabled:opacity-60"
-                          >
-                            {dailyBriefDebugLoading ? 'Refreshing...' : 'Force Context Refresh'}
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Context Refresh (Minutes)</label>
-                            <input
-                              type="number"
-                              min="1"
-                              max="720"
-                              value={contextConfig.refreshMinutes || 180}
-                              onChange={(event) => updateServiceConfig('context', 'refreshMinutes', parseInt(event.target.value || '180', 10))}
-                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                            />
-                            <div className="mt-2 text-xs text-slate-500">How often, in minutes, the backend refreshes the Daily Brief context and LLM analysis. Lower values feel fresher but can cause more calendar syncs, API calls, and token usage.</div>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Trip Lookahead</label>
-                            <input
-                              type="number"
-                              min="3"
-                              max="30"
-                              value={contextConfig.tripLookaheadDays}
-                              onChange={(event) => updateServiceConfig('context', 'tripLookaheadDays', parseInt(event.target.value || '14', 10))}
-                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                            />
-                            <div className="mt-2 text-xs text-slate-500">How far ahead Mirrorial should search for travel-related events and trip preparation signals.</div>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Birthday Reminder Window</label>
-                            <input
-                              type="number"
-                              min="1"
-                              max="21"
-                              value={contextConfig.birthdayLookaheadDays || 10}
-                              onChange={(event) => updateServiceConfig('context', 'birthdayLookaheadDays', parseInt(event.target.value || '10', 10))}
-                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                            />
-                            <div className="mt-2 text-xs text-slate-500">How many days in advance birthdays should start appearing in the Daily Brief.</div>
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
-                          <div>
-                            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Daily Brief Calendar Sources</div>
-                            <div className="mt-2 text-sm text-slate-400">Choose whether the brief uses all synced calendars, only specific ones, or all except noisy sources like sports and holidays.</div>
-                          </div>
-                          <div className="grid gap-3 md:grid-cols-3">
-                            {DAILY_BRIEF_CALENDAR_MODES.map((mode) => (
-                              <button
-                                key={mode.id}
-                                onClick={() => updateConfig((draft) => {
-                                  draft.services.context.briefCalendarMode = mode.id;
-                                  return draft;
-                                })}
-                                className={`rounded-2xl border p-4 text-left transition-all ${
-                                  dailyBriefCalendarMode === mode.id
-                                    ? 'border-[#ff9ab6]/50 bg-gradient-to-br from-[#ff86d3]/16 via-[#ff8ea8]/10 to-slate-900 text-white'
-                                    : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700 hover:bg-slate-900'
-                                }`}
-                              >
-                                <div className="text-sm font-semibold">{mode.label}</div>
-                                <div className="mt-1 text-xs text-slate-400">{mode.description}</div>
-                              </button>
-                            ))}
-                          </div>
-
-                          {dailyBriefCalendarMode !== 'all_selected' && (
-                            availableCalendars.length === 0 ? (
-                              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-400">
-                                Connect Google, ICS, or CalDAV sources to choose which calendars may create Daily Brief cards.
-                              </div>
-                            ) : (
-                              <div className="space-y-2">
-                                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                  {dailyBriefCalendarMode === 'include_selected' ? 'Calendars Allowed In Daily Brief' : 'Calendars Excluded From Daily Brief'}
-                                </div>
-                                {availableCalendars.map((calendar) => {
-                                  const checked = dailyBriefScopedCalendarIds.includes(calendar.id);
-                                  const actionLabel = dailyBriefCalendarMode === 'include_selected' ? 'Allow' : 'Exclude';
-                                  return (
-                                    <label key={`brief-scope-${calendar.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                                      <div className="flex items-center gap-3 min-w-0">
-                                        <div
-                                          className="h-10 w-3 rounded-full shrink-0"
-                                          style={{ backgroundColor: calendarModuleConfig.calendarColors?.[calendar.id] || calendar.backgroundColor || '#f472b6' }}
-                                        />
-                                        <div className="min-w-0">
-                                          <div className="font-medium text-white truncate">{calendar.summary}</div>
-                                          <div className="text-xs text-slate-500">{actionLabel} cards from this calendar</div>
-                                        </div>
-                                      </div>
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={(event) => toggleDailyBriefScopedCalendar(calendar.id, event.target.checked)}
-                                      />
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            )
-                          )}
-                        </div>
-
-                        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
-                          <div>
-                            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Daily Brief Signal Types</div>
-                            <div className="mt-2 text-sm text-slate-400">Turn whole categories on or off so the mirror only shows the types of information your household actually wants.</div>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {DAILY_BRIEF_SIGNAL_OPTIONS.map((signal) => (
-                              <label key={signal.key} className="flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                                <div>
-                                  <div className="font-medium text-white">{signal.label}</div>
-                                  <div className="text-xs text-slate-500 mt-1">{signal.description}</div>
-                                </div>
-                                <input
-                                  type="checkbox"
-                                  checked={dailyBriefSignals[signal.key] !== false}
-                                  onChange={(event) => updateConfig((draft) => {
-                                    draft.services.context.signals = draft.services.context.signals || {};
-                                    draft.services.context.signals[signal.key] = event.target.checked;
-                                    return draft;
-                                  })}
-                                />
-                              </label>
-                            ))}
-                          </div>
-                          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                            <div>
-                              <div className="font-medium text-white">Hide routine recurring events</div>
-                              <div className="text-xs text-slate-500 mt-1">Suppress regular lessons, generic weekly repeats, and other low-value recurring entries from the brief.</div>
-                            </div>
-                            <input
-                              type="checkbox"
-                              checked={contextConfig.suppressRoutineRecurringEvents !== false}
-                              onChange={(event) => updateServiceConfig('context', 'suppressRoutineRecurringEvents', event.target.checked)}
-                            />
-                          </label>
-                          {[
-                            { key: 'alwaysShow', label: 'Always show events containing', hint: 'Never hidden, even when they repeat. One word or name per line, e.g. a child\'s name or "Zahnarzt".', placeholder: 'Lena\nZahnarzt' },
-                            { key: 'neverShow', label: 'Never show events containing', hint: 'Always hidden from the brief, e.g. "Spam" or a calendar you do not care about.', placeholder: 'Fußball Training' },
-                            { key: 'routineHints', label: 'Repeating events that count as routine', hint: 'Only affects events that repeat (lessons, shifts, classes). They are left out unless something changes.', placeholder: 'Yoga\nChoir' },
-                          ].map((rule) => (
-                            <div key={rule.key} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">{rule.label}</label>
-                              <textarea
-                                rows={2}
-                                value={(contextConfig.rules?.[rule.key] || []).join('\n')}
-                                onChange={(event) => updateConfig((draft) => {
-                                  draft.services.context.rules = {
-                                    alwaysShow: [],
-                                    neverShow: [],
-                                    routineHints: [],
-                                    ...(draft.services.context.rules || {}),
-                                    [rule.key]: event.target.value.split('\n'),
-                                  };
-                                  return draft;
-                                })}
-                                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                placeholder={rule.placeholder}
-                              />
-                              <div className="text-xs text-slate-500 mt-2">{rule.hint}</div>
-                            </div>
-                          ))}
-                          <div className="text-xs text-slate-500">
-                            Changes to the schedule ("Ersatz", "entfällt", "verschoben", "cancelled", "moved") and doctor or therapy appointments are always shown, even when they repeat. The only way to hide them is to list a word from them under "Never show".
-                          </div>
-                          <BriefExplain
-                            onRulesChanged={(rules) => updateConfig((draft) => {
-                              draft.services.context.rules = rules;
-                              return draft;
-                            })}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Useful Location Whitelist</label>
-                          <textarea
-                            rows={3}
-                            value={(contextConfig.usefulLocationWhitelist || []).join('\n')}
-                            onChange={(event) => updateServiceConfig(
-                              'context',
-                              'usefulLocationWhitelist',
-                              event.target.value
-                                .split('\n')
-                                .map((entry) => entry.trim())
-                                .filter(Boolean),
-                            )}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                            placeholder={'Hospital\nSchool\nArena'}
-                          />
-                          <div className="text-xs text-slate-500 mt-2">
-                            Optional. One entry per line. Use this to allow genuinely useful place types or venue names even when calendar items contain street-address style destinations.
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
-                          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                            <div>
-                              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Event Hint Rules</div>
-                              <div className="mt-2 text-sm text-slate-400">
-                                Teach Mirrorial what short calendar titles really mean. If somebody only writes keywords like <span className="text-white font-medium">Infusion</span> or <span className="text-white font-medium">Physio</span>, add the missing context here once and the Daily Brief can reuse it every time that keyword appears.
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={addEventHintRule}
-                              className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm font-semibold text-white transition-all hover:border-[#ff8bbf] hover:bg-slate-700"
-                            >
-                              Add Event Hint
-                            </button>
-                          </div>
-
-                          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-400">
-                            <div className="flex items-start gap-3">
-                              <Info size={16} className="mt-0.5 shrink-0 text-sky-400" />
-                              <div className="space-y-2">
-                                <div>Keyword matching is case-insensitive and checks the event title. A rule with the keyword <span className="text-white font-medium">infusion</span> will also match <span className="text-white font-medium">Infusion</span> or <span className="text-white font-medium">INFUSION treatment</span>.</div>
-                                <div>Structured fields work best. If you add a destination address, early-arrival buffer, and route origin, Mirrorial can calculate leave-time advice instead of only paraphrasing your notes.</div>
-                                <div>Public transport leave-time guidance needs Google Routes in the Travel integration. Car, bike, and walk can still work with the normal routing setup.</div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {eventHintRules.length === 0 && (
-                            <div className="rounded-xl border border-dashed border-slate-800 p-6 text-sm text-slate-500">
-                              No event hint rules yet. Add one for shorthand titles like medical treatments, physio, pickups, or vague meeting names that should trigger extra Daily Brief guidance.
-                            </div>
-                          )}
-
-                          <div className="space-y-4">
-                            {eventHintRules.map((rule, index) => (
-                              <div key={rule.id || `event-hint-${index}`} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-4">
-                                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                                  <div>
-                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Hint Rule {index + 1}</div>
-                                    <div className="mt-1 text-sm font-semibold text-white">{rule.label || (rule.keywords || []).join(', ') || 'Untitled event hint'}</div>
-                                    <div className="mt-1 text-xs text-slate-500">These details are private household knowledge and are only used to enrich Daily Brief output.</div>
-                                  </div>
-                                  <div className="flex items-center gap-4">
-                                    <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                      <span>Enabled</span>
-                                      <input
-                                        type="checkbox"
-                                        checked={rule.enabled !== false}
-                                        onChange={(event) => updateEventHintRule(rule.id, { enabled: event.target.checked })}
-                                      />
-                                    </label>
-                                    <button type="button" onClick={() => removeEventHintRule(rule.id)} className="text-slate-500 transition-colors hover:text-red-400">
-                                      <Trash2 size={16} />
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Rule Label</label>
-                                    <input
-                                      type="text"
-                                      placeholder="Infusion appointment"
-                                      value={rule.label || ''}
-                                      onChange={(event) => updateEventHintRule(rule.id, { label: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    />
-                                    <div className="mt-2 text-xs text-slate-500">Optional internal name for this rule. It helps you recognize the rule in the config and debug output.</div>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Keywords</label>
-                                    <input
-                                      type="text"
-                                      placeholder="Infusion, Physio"
-                                      value={Object.prototype.hasOwnProperty.call(eventHintKeywordDrafts, rule.id)
-                                        ? eventHintKeywordDrafts[rule.id]
-                                        : (rule.keywords || []).join(', ')}
-                                      onChange={(event) => setEventHintKeywordDrafts((current) => ({
-                                        ...current,
-                                        [rule.id]: event.target.value,
-                                      }))}
-                                      onBlur={(event) => {
-                                        updateEventHintRule(rule.id, {
-                                          keywords: event.target.value
-                                            .split(/[\n,]/g)
-                                            .map((entry) => entry.trim())
-                                            .filter(Boolean),
-                                        });
-                                        setEventHintKeywordDrafts((current) => {
-                                          const next = { ...current };
-                                          delete next[rule.id];
-                                          return next;
-                                        });
-                                      }}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    />
-                                    <div className="mt-2 text-xs text-slate-500">Important field. Add one or more title keywords, separated by commas. Matching ignores upper/lowercase.</div>
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Category</label>
-                                    <select
-                                      value={rule.category || 'generic'}
-                                      onChange={(event) => updateEventHintRule(rule.id, { category: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    >
-                                      {EVENT_HINT_CATEGORY_OPTIONS.map((option) => (
-                                        <option key={option.id} value={option.id}>{option.label}</option>
-                                      ))}
-                                    </select>
-                                    <div className="mt-2 text-xs text-slate-500">{(EVENT_HINT_CATEGORY_OPTIONS.find((option) => option.id === (rule.category || 'generic')) || EVENT_HINT_CATEGORY_OPTIONS[0]).description}</div>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Person / Nickname</label>
-                                    <input
-                                      type="text"
-                                      placeholder="Alex"
-                                      value={rule.personLabel || ''}
-                                      onChange={(event) => updateEventHintRule(rule.id, { personLabel: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    />
-                                    <div className="mt-2 text-xs text-slate-500">Optional. Helps the Daily Brief mention who this event normally belongs to.</div>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Arrive Early (Minutes)</label>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      max="480"
-                                      value={rule.arriveEarlyMinutes || 0}
-                                      onChange={(event) => updateEventHintRule(rule.id, { arriveEarlyMinutes: parseInt(event.target.value || '0', 10) })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    />
-                                    <div className="mt-2 text-xs text-slate-500">Optional buffer before the event starts. Useful for check-in, paperwork, parking, or preparation time.</div>
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Known Destination Label</label>
-                                    <input
-                                      type="text"
-                                      placeholder="City Medical Center"
-                                      value={rule.locationLabel || ''}
-                                      onChange={(event) => updateEventHintRule(rule.id, { locationLabel: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    />
-                                    <div className="mt-2 text-xs text-slate-500">Optional human-friendly place name. This is what the brief can mention instead of the raw event title.</div>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Route Mode</label>
-                                    <select
-                                      value={rule.transportMode || 'car'}
-                                      onChange={(event) => updateEventHintRule(rule.id, { transportMode: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    >
-                                      {EVENT_HINT_ROUTE_MODE_OPTIONS.map((option) => (
-                                        <option key={option.id} value={option.id}>
-                                          {option.id === 'public_transport' && travelConfig.googleRoutesEnabled !== true
-                                            ? `${option.label} (needs Google Routes)`
-                                            : option.label}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <div className="mt-2 text-xs text-slate-500">Used when Mirrorial tries to calculate a leave time from the route origin to the destination address below.</div>
-                                  </div>
-                                </div>
-
-                                <div>
-                                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Known Destination Address</label>
-                                  <textarea
-                                    rows={3}
-                                    placeholder="Orthopaedische Ambulanz, Example Street 1, Hamburg"
-                                    value={rule.locationAddress || ''}
-                                    onChange={(event) => updateEventHintRule(rule.id, { locationAddress: event.target.value })}
-                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                  />
-                                  <div className="mt-2 text-xs text-slate-500">Highly recommended for leave-time guidance. If this is filled and the route origin is known, Mirrorial can estimate when to leave.</div>
-                                </div>
-
-                                <div>
-                                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Prep / Helpful Notes</label>
-                                  <textarea
-                                  rows={4}
-                                    placeholder="Bring insurance card, check in at reception, paperwork takes a few minutes."
-                                    value={rule.prepNotes || ''}
-                                    onChange={(event) => updateEventHintRule(rule.id, { prepNotes: event.target.value })}
-                                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                  />
-                                  <div className="mt-2 text-xs text-slate-500">Static household knowledge only. Good examples: documents to bring, check-in habits, or what the appointment is about.</div>
-                                </div>
-
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Weather Rule</label>
-                                    <select
-                                      value={rule.weatherRule || 'none'}
-                                      onChange={(event) => updateEventHintRule(rule.id, { weatherRule: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    >
-                                      {EVENT_HINT_WEATHER_RULE_OPTIONS.map((option) => (
-                                        <option key={option.id} value={option.id}>{option.label}</option>
-                                      ))}
-                                    </select>
-                                    <div className="mt-2 text-xs text-slate-500">This is interpreted by the backend. The mirror will check the forecast instead of repeating your instruction text.</div>
-                                  </div>
-                                  <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Fallback / Free Note</label>
-                                    <textarea
-                                      rows={4}
-                                      placeholder="Optional extra context that does not fit the structured fields above."
-                                      value={rule.freeformContext || ''}
-                                      onChange={(event) => updateEventHintRule(rule.id, { freeformContext: event.target.value })}
-                                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                    />
-                                    <div className="mt-2 text-xs text-slate-500">Use sparingly. Prefer the structured fields so Mirrorial can make better decisions.</div>
-                                  </div>
-                                </div>
-
-                                <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-4">
-                                  <div className="flex items-center justify-between gap-3">
-                                    <div>
-                                      <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Alternative Transport Options</div>
-                                      <div className="mt-2 text-sm text-slate-400">Optional. Add household-specific alternatives like MOIA, Taxi, or asking family for a ride. These are reminders, not hard-coded route modes.</div>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => addEventHintAlternativeTransport(rule.id)}
-                                      className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 transition-all hover:border-[#ff8bbf] hover:text-white"
-                                    >
-                                      <Plus size={14} />
-                                      Add option
-                                    </button>
-                                  </div>
-
-                                  {(rule.alternativeTransportOptions || []).length === 0 && (
-                                    <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/40 px-4 py-3 text-sm text-slate-500">
-                                      No alternative transport option yet. Example labels: MOIA, Taxi, Ride with family.
-                                    </div>
-                                  )}
-
-                                  <div className="space-y-3">
-                                    {(rule.alternativeTransportOptions || []).map((option) => (
-                                      <div key={option.id} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-4">
-                                        <div className="flex items-start justify-between gap-3">
-                                          <div className="text-sm font-semibold text-white">{option.label || 'New transport option'}</div>
-                                          <button
-                                            type="button"
-                                            onClick={() => removeEventHintAlternativeTransport(rule.id, option.id)}
-                                            className="text-slate-500 transition-colors hover:text-red-400"
-                                          >
-                                            <Trash2 size={16} />
-                                          </button>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                          <div>
-                                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Option Label</label>
-                                            <input
-                                              type="text"
-                                              placeholder="MOIA"
-                                              value={option.label || ''}
-                                              onChange={(event) => updateEventHintAlternativeTransport(rule.id, option.id, { label: event.target.value })}
-                                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                            />
-                                          </div>
-                                          <div>
-                                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Show Reminder</label>
-                                            <select
-                                              value={option.showPolicy || 'always'}
-                                              onChange={(event) => updateEventHintAlternativeTransport(rule.id, option.id, { showPolicy: event.target.value })}
-                                              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                            >
-                                              {EVENT_HINT_ALT_TRANSPORT_POLICY_OPTIONS.map((policy) => (
-                                                <option key={policy.id} value={policy.id}>{policy.label}</option>
-                                              ))}
-                                            </select>
-                                          </div>
-                                        </div>
-
-                                        <div>
-                                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Reminder Text</label>
-                                          <input
-                                            type="text"
-                                            placeholder="Denk daran, das MOIA vorzubestellen!"
-                                            value={option.reminderText || ''}
-                                            onChange={(event) => updateEventHintAlternativeTransport(rule.id, option.id, { reminderText: event.target.value })}
-                                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                          />
-                                          <div className="mt-2 text-xs text-slate-500">Shown as an actionable reminder inside the active 24-hour window.</div>
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-4">
-                                  <div>
-                                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Route Origin For Leave-Time Advice</div>
-                                    <div className="mt-2 text-sm text-slate-400">Optional. Choose where the journey usually starts. Home is enough for many cases, but you can also use a saved place, a member's school/work place, or a custom start address.</div>
-                                  </div>
-
-                                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                    <div>
-                                      <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Route Origin</label>
-                                      <select
-                                        value={rule.originType || 'home'}
-                                        onChange={(event) => updateEventHintRule(rule.id, {
-                                          originType: event.target.value,
-                                          originReferenceId: '',
-                                          originLabel: '',
-                                          originAddress: '',
-                                        })}
-                                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                      >
-                                        {EVENT_HINT_ORIGIN_OPTIONS.map((option) => (
-                                          <option key={option.id} value={option.id}>{option.label}</option>
-                                        ))}
-                                      </select>
-                                    </div>
-
-                                    {(rule.originType === 'member_work' || rule.originType === 'member_school') && (
-                                      <div>
-                                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Household Member</label>
-                                        <select
-                                          value={rule.originReferenceId || ''}
-                                          onChange={(event) => updateEventHintRule(rule.id, { originReferenceId: event.target.value })}
-                                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                        >
-                                          <option value="">Select member</option>
-                                          {household.members.map((member) => (
-                                            <option key={member.id} value={member.id}>{member.nickname || member.name || member.id}</option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                    )}
-
-                                    {rule.originType === 'saved_place' && (
-                                      <div>
-                                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Saved Place</label>
-                                        <select
-                                          value={rule.originReferenceId || ''}
-                                          onChange={(event) => updateEventHintRule(rule.id, { originReferenceId: event.target.value })}
-                                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                        >
-                                          <option value="">Select saved place</option>
-                                          {(household.savedPlaces || []).map((place) => (
-                                            <option key={place.id} value={place.id}>{place.name || place.address || place.id}</option>
-                                          ))}
-                                        </select>
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  {rule.originType === 'custom' && (
-                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                      <div>
-                                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Custom Origin Label</label>
-                                        <input
-                                          type="text"
-                                          placeholder="Marktplatz"
-                                          value={rule.originLabel || ''}
-                                          onChange={(event) => updateEventHintRule(rule.id, { originLabel: event.target.value })}
-                                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                        />
-                                      </div>
-                                      <div>
-                                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Custom Origin Address</label>
-                                        <input
-                                          type="text"
-                                          placeholder="Marktplatz, Hamburg"
-                                          value={rule.originAddress || ''}
-                                          onChange={(event) => updateEventHintRule(rule.id, { originAddress: event.target.value })}
-                                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                                        />
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  <div className="text-xs text-slate-500">
-                                    Best results: fill <span className="text-white font-medium">Home Base</span> on the Household page, add the destination address above, and choose the usual route origin here.
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-800/30 p-3">
-                        <div>
-                          <div className="text-sm font-semibold text-white">Enable LLM Analysis</div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">Deterministic context stays active regardless</div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={llmConfig.enabled}
-                          onChange={(event) => updateServiceConfig('llm', 'enabled', event.target.checked)}
-                        />
-                      </div>
-                      <ModelNotice llmConfig={llmConfig} onSwitched={(model) => updateServiceConfig('llm', 'model', model)} />
-                      <LlmProviderFields
-                        llmConfig={llmConfig}
-                        onChange={(key, value) => updateServiceConfig('llm', key, value)}
-                      />
-                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Base URL</label>
-                        <input
-                          type="url"
-                          name="llm-base-url"
-                          autoComplete="section-llm url"
-                          autoCorrect="off"
-                          autoCapitalize="none"
-                          inputMode="url"
-                          spellCheck={false}
-                          data-lpignore="true"
-                          data-1p-ignore="true"
-                          placeholder="Optional. Required for custom/local providers."
-                          value={llmConfig.baseUrl || ''}
-                          onChange={(event) => updateServiceConfig('llm', 'baseUrl', event.target.value)}
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">API Key</label>
-                        <input
-                          type="password"
-                          name="llm-api-key"
-                          autoComplete="section-llm new-password"
-                          autoCorrect="off"
-                          autoCapitalize="none"
-                          spellCheck={false}
-                          data-lpignore="true"
-                          data-1p-ignore="true"
-                          placeholder={llmConfig.apiKeyConfigured ? 'Stored securely. Enter to replace.' : 'Paste API key'}
-                          value={llmConfig.apiKey || ''}
-                          onChange={(event) => updateServiceConfig('llm', 'apiKey', event.target.value)}
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Privacy Mode</label>
-                        <select
-                          value={llmConfig.privacyMode}
-                          onChange={(event) => updateServiceConfig('llm', 'privacyMode', event.target.value)}
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                        >
-                          <option value="off">Off</option>
-                          <option value="local-only">Local only</option>
-                          <option value="cloud-redacted">Cloud redacted</option>
-                          <option value="full">Full context</option>
-                        </select>
-                        <div className="text-xs text-slate-500 mt-2">
-                          Cloud redacted sends titles, places and times of today and tomorrow. Event notes, prep notes and addresses are only sent in Full context.
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Brief engine</label>
-                        <select
-                          value={llmConfig.pipeline === 'legacy' ? 'legacy' : 'dossier'}
-                          onChange={(event) => updateServiceConfig('llm', 'pipeline', event.target.value)}
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                        >
-                          <option value="dossier">Verified notes (recommended)</option>
-                          <option value="legacy">Previous engine</option>
-                        </select>
-                        <div className="text-xs text-slate-500 mt-2">
-                          The recommended engine works out times, overlaps and travel itself and only lets the AI phrase them. Every sentence is checked before it appears on the mirror. The previous engine stays available for one release.
-                        </div>
-                      </div>
-                      <LlmTimeoutField
-                        llmConfig={llmConfig}
-                        onChange={(key, value) => updateServiceConfig('llm', key, value)}
-                      />
-                      <LlmConnectionTest llmConfig={llmConfig} />
                     </div>
                   </section>
                 )}
@@ -5341,14 +3831,6 @@ function App() {
 
                 {activeIntegrationSection === 'module_inputs' && (
                   <div className="space-y-6">
-                    <section className="rounded-[28px] border border-slate-800 bg-[linear-gradient(135deg,rgba(255,134,211,0.14),rgba(255,210,157,0.1),rgba(15,23,42,0.92)_42%,rgba(2,6,23,1)_100%)] p-6">
-                      <div className="text-xs font-bold uppercase tracking-[0.24em] text-[#ffd7aa]/80">Modules</div>
-                      <h2 className="mt-2 text-xl font-semibold text-white">Separate module inputs</h2>
-                      <p className="mt-2 text-sm text-slate-300">
-                        Calendar and Daily Brief settings stay grouped here as module-level inputs, while Home Assistant now has its own dedicated integration section.
-                      </p>
-                    </section>
-
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                       <section className="bg-slate-900/50 border border-slate-800 rounded-[28px] p-6">
                         <div className="flex items-center gap-3 mb-6">
@@ -5398,110 +3880,9 @@ function App() {
                         </div>
                       </section>
                     </div>
-
-                    <section className="bg-slate-900/50 border border-slate-800 rounded-[28px] p-6">
-                      <div className="flex items-center gap-3 mb-6">
-                        <Settings size={24} className="text-[#ffd7aa]" />
-                        <h2 className="text-lg font-semibold text-white">Daily Brief Input</h2>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Daily Brief Items</label>
-                          <input
-                            type="number"
-                            min="1"
-                            max="5"
-                            value={dailyBriefConfig.maxItems || 3}
-                            onChange={(event) => updateModuleConfig('daily_brief', 'maxItems', parseInt(event.target.value || '3', 10))}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Daily Brief Page Seconds</label>
-                          <input
-                            type="number"
-                            min="5"
-                            max="30"
-                            value={dailyBriefConfig.pageSeconds || 10}
-                            onChange={(event) => updateModuleConfig('daily_brief', 'pageSeconds', parseInt(event.target.value || '10', 10))}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                      </div>
-                    </section>
                   </div>
                 )}
               </div>
-            </div>
-          )}
-
-          {activeTab === 'debug' && (
-            <div className="space-y-6">
-              <section className="bg-slate-900/50 border border-slate-800 rounded-2xl p-6">
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-                  <div>
-                    <h2 className="text-lg font-semibold text-white">Daily Brief Debug</h2>
-                    <div className="text-sm text-slate-500">Trace deterministic context, LLM prompt/input, LLM response, and the final payload shown on the mirror.</div>
-                  </div>
-                  <div className="flex gap-3">
-                    <button
-                      onClick={refreshDailyBriefDebug}
-                      disabled={dailyBriefDebugLoading}
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all disabled:opacity-60"
-                    >
-                      <RefreshCcw size={16} /> Refresh
-                    </button>
-                    <button
-                      onClick={rebuildDailyBriefDebug}
-                      disabled={dailyBriefDebugLoading}
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#ff7ea8] hover:bg-[#ff90b5] text-white transition-all disabled:opacity-60"
-                    >
-                      <RefreshCcw size={16} /> Rebuild Context
-                    </button>
-                  </div>
-                </div>
-
-                {dailyBriefDebugLoading ? (
-                  <div className="text-sm text-slate-400">Loading debug data...</div>
-                ) : !dailyBriefDebug ? (
-                  <div className="text-sm text-slate-400">No Daily Brief debug data available yet.</div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                        <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Updated</div>
-                        <div className="text-sm text-white">{dailyBriefDebug.updatedAt || '—'}</div>
-                      </div>
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                        <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Final Source</div>
-                        <div className="text-sm text-white">{dailyBriefDebug.status || '—'}</div>
-                      </div>
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                        <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">LLM Stage</div>
-                        <div className="text-sm text-white">{dailyBriefDebug.stageSource || '—'}</div>
-                      </div>
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                        <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Events</div>
-                        <div className="text-sm text-white">{dailyBriefDebug.stages?.calendarInput?.totalEvents ?? 0}</div>
-                      </div>
-                    </div>
-
-                    {[
-                      ['Calendar Input', dailyBriefDebug.stages?.calendarInput],
-                      ['Deterministic Context', dailyBriefDebug.stages?.deterministic],
-                      ['LLM Stage', dailyBriefDebug.stages?.llm],
-                      ['Final Display Payload', dailyBriefDebug.stages?.finalContext],
-                    ].map(([label, payload]) => (
-                      <details key={label} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4" open={label === 'Final Display Payload'}>
-                        <summary className="cursor-pointer text-sm font-semibold text-white">{label}</summary>
-                        <pre className="mt-4 whitespace-pre-wrap break-all text-xs text-slate-300 overflow-x-auto">
-                          {JSON.stringify(payload, null, 2)}
-                        </pre>
-                      </details>
-                    ))}
-                  </div>
-                )}
-              </section>
             </div>
           )}
             </main>
@@ -5512,6 +3893,7 @@ function App() {
           </div>
         </div>
       </div>
+      {isUnsaved && <SaveBar parts={settings.unsaved} saving={settings.saving} problem={settings.saveProblem} onSave={saveSettings} onDiscard={settings.discard} />}
     </div>
   );
 }

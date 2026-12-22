@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../api';
+import { BUTTON_CLASS } from './styles';
 
 const formatDay = (day) => new Date(day).toLocaleDateString('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
@@ -71,7 +72,7 @@ export const ModelNotice = ({ llmConfig, onSwitched }) => {
         type="button"
         onClick={switchModel}
         disabled={saving}
-        className="shrink-0 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-50"
+        className={`shrink-0 ${BUTTON_CLASS}`}
       >
         {saving ? 'Saving…' : kind.action}
       </button>
