@@ -53,8 +53,43 @@ test('a name stays hidden when a part of it looks like a code, or two names run 
   check({ 'Reservierung JONAS BERGMANN': 'Reservierung M1', BenMia: 'M4M3' });
 });
 
+test('no spelling of a name gets through', () => {
+  const people = ['Lena', 'Mia', 'Ben', 'Jürgen', 'Käthe', 'Christina', 'Danny', 'Maxim', 'Łukasz', 'Søren', 'Bergmann', 'Groß', 'Yılmaz', 'Kaiser', 'Rosendahl'];
+  const marks = /[\u0300-\u036f]/g;
+  const spellings = [
+    (name) => name, (name) => name.toUpperCase(), (name) => name.toLowerCase(), (name) => name.normalize('NFD'), (name) => name.normalize('NFD').replace(marks, ''),
+    (name) => name.replace(/[äöü]/g, (letter) => `${letter.normalize('NFD')[0]}e`).replace('ß', 'ss'), (name) => name.replace(/ø/g, 'oe').replace(/Ł/g, 'L').replace(/ı/g, 'i'),
+  ];
+  const places = [
+    (name) => `Zahnarzt ${name}`, (name) => `${name}s Fest`, (name) => `${name}'s party`, (name) => `${name}geburtstag`, (name) => `${name}Geburtstag`, (name) => `${name}s-Party`, (name) => `Geburtstag${name}`, (name) => `Geburtstags${name.toLowerCase()}`,
+    (name) => `GEBURTSTAG${name}`, (name) => `(${name})`, (name) => `Fest_${name}_2026`, (name) => `Ende.${name}: Kuchen`, (name) => `🎂${name}🎂`, (name) => `Code ${name}`, (name) => `#${name}2015`, (name) => `${name}@web.example`,
+    (name) => `<b>${name[0]}</b>${name.slice(1)}`, (name) => `${name.slice(0, 2)}\u00ad${name.slice(2)}`, (name) => `${name.slice(0, 2)}\u200b${name.slice(2)}`,
+    (name) => name.replace(/[^\0-\x7f]/g, (letter) => `&#${letter.codePointAt(0)};`), (name) => name.replace(/([äöü])/g, (letter) => `&${letter.normalize('NFD')[0]}uml;`),
+  ];
+  const plain = (text) => text.toLowerCase().normalize('NFD').replace(marks, '').replace(/ß/g, 'ss').replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/ı/g, 'i').replace(/([aou])e/g, '$1');
+  people.forEach((name) => {
+    const mask = createMask([{ name: 'Karla' }, { name }]);
+    spellings.forEach((spell) => places.forEach((put) => {
+      const text = put(spell(name));
+      const { text: left } = mask({ title: text }).title;
+      assert.ok(!plain(left).includes(plain(name)), `${name}: ${text} -> ${left}`);
+    }));
+  });
+});
+
+test('markup hides no name, no phone number and no address', () => {
+  check({
+    'Frau&nbsp;Kaiser': 'Frau P2',
+    '<b>Frau</b> <i>Kaiser</i>': 'Frau P2',
+    '0171-<b>123</b>-45-67': '',
+    'jonas<wbr>.b@web.example': '',
+    '&Auml;pfel &amp; Birnen': 'Äpfel & Birnen',
+  });
+  assert.equal(createMask(members)({ title: 'Bitte <b>&Auml;pfel</b> mitbringen' }).title.original(6, 11), 'Äpfel', 'what goes to the mirror has no markup');
+});
+
 test('a word that only begins like a name stays', () => {
-  check({ 'Samstag Benzin und Tomaten': 'Samstag Benzin und Tomaten', Miami: 'Miami', Magdalena: 'Magdalena', 'Gute Aufgaben': 'Gute Aufgaben' });
+  check({ 'Samstag Benzin und Tomaten': 'Samstag Benzin und Tomaten', Miami: 'Miami', 'Gute Aufgaben': 'Gute Aufgaben', 'Flöte üben, Haus abschreiben': 'Flöte üben, Haus abschreiben' });
 });
 
 test('names with a form of address become P1, P2 and so on', () => {
@@ -75,6 +110,12 @@ test('names with a form of address become P1, P2 and so on', () => {
     'Frau Kaiser kommt, Kaiser hat den Schlüssel': 'Frau P2 kommt, P2 hat den Schlüssel',
     'Fr. 13.3. Schwimmen': 'Fr. 13.3. Schwimmen',
     'Familie grillt': 'Familie grillt',
+    'Frau Anna Maria Kaiser': 'Frau P2',
+    'Frau „Kaiser“ (neu)': 'Frau „P2“ (neu)',
+    'Fam Kaiser': 'Fam P2',
+    'Dipl.-Psych. Kaiser': 'Dipl.-Psych. P2',
+    'Familien Kaiser und Winter': 'Familien P2 und P3',
+    'Karten für meine Frau. Bitte abholen': 'Karten für meine Frau. Bitte abholen',
     'Meine Frau, Kuchen': 'Meine Frau, Kuchen',
   });
 });
@@ -82,6 +123,8 @@ test('names with a form of address become P1, P2 and so on', () => {
 test('a form of address in one entry gives the name away in the others', () => {
   assert.equal(sent('Kaiser Schlüssel geben', ['Putzen Frau Kaiser']), 'P2 Schlüssel geben');
   assert.equal(sent('Kaisers Schlüssel', ['Putzen Frau Kaiser']), 'P2s Schlüssel');
+  assert.equal(sent('Baumgarten Schlüssel', ['Putzen Frau Baumgarten']), 'P2 Schlüssel');
+  assert.equal(sent('Bitte Frühstück mitbringen', ['Familie Frühstück']), 'Bitte Frühstück mitbringen');
   assert.equal(sent('Kaiser Schlüssel geben'), 'Kaiser Schlüssel geben', 'without it nobody can tell');
 });
 
@@ -105,11 +148,26 @@ test('links, mailboxes, phone numbers, codes and long numbers are cut out', () =
     'Passwort: sommer': 'Passwort: ',
     '20354 Hamburg': ' Hamburg',
     'DE12 3456 7890 1234': 'DE',
+    '0171\u00a0123\u00a045\u00a067': '',
+    '0171\u2011123\u201145\u201167': '',
+    '+49.171.123.45.67': '',
+    'Anrufen: 12 34 56': 'Anrufen: ',
+    'Telefonnummer: 4711': 'Telefonnummer: ',
+    'kaiser (at) verein.example': '',
+    'verein.hamburg:8443/a?token=abc': '',
+    'verein.de?token=abc': '',
+    'webcal://verein.example/privat': '',
+    "https://verein.example/it's?token=abc": '',
+    'Buchungscode: kxqzpt': 'Buchungscode: ',
+    'Buchungscode (KXQZPT)': 'Buchungscode ()',
+    'Flug Valencia KXQZPT': 'Flug Valencia ',
+    'Schlüsselbox 2580': 'Schlüsselbox ',
+    'Passwort für das WLAN: rotes haus, Kuchen': 'Passwort für das WLAN: , Kuchen',
   });
 });
 
 test('what looks a little like it stays: clock times, dates, a class, a restaurant', () => {
-  ['17:30 - 18:00 Uhr', '17.30 - 18.00 Uhr', 'am 07.03.2026 um 7.45 Uhr', 'Klasse 3b', 'Reservierung Trattoria', 'Buchung ist bestätigt', 'einpacken.Bitte', 'U8 um 9'].forEach((text) => assert.equal(sent(text), text));
+  ['17:30 - 18:00 Uhr', '17.30 - 18.00 Uhr', 'am 07.03.2026 um 7.45 Uhr', 'am 07.03.26 um 7.45 Uhr', '2026-03-07 um 7:45', 'Treffen @ Vereinsheim. Bitte Kuchen', 'Alarm 7:45', 'Klasse 3b', 'Reservierung Trattoria', 'Buchung ist bestätigt', 'einpacken.Bitte', 'U8 um 9'].forEach((text) => assert.equal(sent(text), text));
   check({ 'Tel. 0171 1234567 7:45 Uhr': 'Tel.  7:45 Uhr', '7:45 0171/12 34 567': '7:45 ' });
 });
 

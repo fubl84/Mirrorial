@@ -8,121 +8,168 @@
 // Not covered: the bare first name of somebody else, as in "Party bei Karl" or "Tante Rosi". Only a list of all first names
 // would find it, because the word after "Tante" may be any other as well.
 
-const { JOINING, fold, foldWithPlaces, tokensOf, words } = require('./text');
+const { JOINING, fold, foldWithPlaces, isActivity, tokensOf, words } = require('./text');
 
 const isReadable = ({ role, work }) => !work && (role === 'person' || role === 'shared');
 
+// ---- the text itself ----
+
+const MARKS = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a' };
+const SIGNS = { nbsp: ' ', amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', szlig: 'ß', ndash: '–', mdash: '–' };
+const characterOf = (code) => (code > 31 && code < 0x110000 && !(code >= 0xd800 && code < 0xe000) ? String.fromCodePoint(code) : ' ');
+
+// The words of a note without its markup. "Frau&nbsp;<b>Kai</b>ser" hides a name from every pattern below.
+const plainText = (text) => text
+  .replace(/<(?:br|\/?p|\/?div|\/?li|\/?ul|\/?ol|\/?tr|\/?h\d)\b[^<>]{0,300}>/gi, '\n')
+  .replace(/<\/?[a-z][^<>]{0,1000}>/gi, '')
+  .replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));/gi, (_, hex, decimal) => characterOf(hex ? parseInt(hex, 16) : Number(decimal)))
+  .replace(/&([a-z])(uml|acute|grave|circ|tilde|cedil|ring);/gi, (_, letter, mark) => `${letter}${MARKS[mark.toLowerCase()]}`)
+  .replace(/&([a-z]{2,5});/gi, (all, name) => SIGNS[name.toLowerCase()] ?? all)
+  .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, '') // nobody sees them, also in the middle of a word
+  .normalize('NFC');
+
 // ---- what is cut out ----
 
-// [what, what stands there instead, which part of the match: 0 = all of it]
+const ENDINGS = 'de|com|org|net|eu|at|ch|li|lu|fr|it|nl|be|dk|se|pl|es|cz|uk|us|info|biz|io|me|tv|app|online|shop|site|link|live|cloud|hamburg|berlin|bayern|wien';
+const GAP = '(?:[^\\S\\r\\n]|[/()_\\p{Pd}\\u2212])'; // between the digits of a phone number
+const MAILBOX = '[^\\s<>@()\\[\\],;:|]{1,64}';
+
+// [what, which part of the match: 0 = all of it]
 const CUT = [
-  [/<(?:br|\/?p|\/?div|\/?li|\/?ul|\/?ol|\/?tr|\/?h\d)\b[^<>]{0,300}>/gi, '\n'],
-  [/<\/?[a-z][^<>]{0,1000}>/gi, ''],
-  [/&(?:nbsp|#160|amp|quot|lt|gt|#39);/gi, ' '],
-  [/[\p{L}\d._%+-]{1,64}@[\p{L}\d.-]{1,255}/gu, ''],
-  [/(?<![\p{L}\d])(?:https?:\/\/|www\.)[^\s<>"']+/giu, ''],
-  [/(?<![\p{L}\d.-])(?:[\p{L}\d-]{1,63}\.){1,5}(?:(?:de|com|org|net|eu|at|ch|info|io|uk|us|app)(?![\p{L}\d])|\p{L}{2,20}(?=\/))(?:\/[^\s<>"']*)?/giu, ''],
-  // A clock time in front of a phone number or behind it stays.
-  [/\+?(?<!\d)(?<!\d[:.])\d(?:[ \t/()–-]{0,3}\d){6,}(?![:.]?\d)/g, ''],
-  [/(?<!\d)(?!\d\d\.\d\d\.20\d\d(?!\d))0\d{1,4}(?:\.\d{2,4}){2,}(?!\d)/g, ''],
-  [/\b(?:tel|telefon|fon|handy|mobil|mobile|phone|fax|durchwahl)\b[.:]?\s*(?:(?:nr|no)\.?)?\s*[:]?\s*(\+?\d[\d \t/()–-]{2,}\d)(?![:.]?\d)/gi, '', 1],
-  [/\d{5,}/g, ''],
-  [/(?:passwor[td]|kennwort|passcode|zugangsdaten)\b\s*(?:ist|lautet|is)?\s*[:=]?\s*([^\s<>]{3,})/giu, '', 1],
-  [/\b(?:pin|tan|pnr|code|t(?:ü|ue)rcode|meeting[ -]id)\b\s*(?:ist|lautet|is)?\s*[:=#]?\s*([\p{L}\d-]*\d[\p{L}\d-]*)/giu, '', 1],
+  [new RegExp(`${MAILBOX}@[\\p{L}\\d.-]{1,255}(?:\\?[^\\s<>]*)?`, 'gu')],
+  [new RegExp(`${MAILBOX} {0,2}(?:@|[([{] ?(?:at|ät) ?[)\\]}]) {0,2}[\\p{L}\\d-]{1,63}(?:(?:\\.| ?[([{] ?(?:dot|punkt) ?[)\\]}] ?)[\\p{L}\\d-]{2,63}){1,4}`, 'giu')],
+  [/(?<![\p{L}\d])(?:[a-z][a-z\d+.-]{1,20}:\/\/|www\.)[^\s<>"]*/giu],
+  // The ending in small letters or in capitals: "einpacken.Es gibt" is no address.
+  [new RegExp(`(?<![\\p{L}\\d.-])(?:[\\p{L}\\d-]{1,63}\\.){1,5}(?:(?:${ENDINGS}|${ENDINGS.toUpperCase()})(?![\\p{L}\\d])|\\p{L}{2,20}(?=\\/))(?::\\d{2,5})?(?:[/?#][^\\s<>"]*)?`, 'gu')],
+  [/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])(?::\d+)?(?:\/[^\s<>"]*)?/g],
+  // A clock time in front of a phone number or behind it stays, and a date.
+  [new RegExp(`\\+?(?<!\\d)(?<!\\d[:.])(?!20\\d\\d-\\d\\d-\\d\\d(?!\\d))\\d(?:${GAP}{0,3}\\d){5,}(?![:.]?\\d)`, 'gu')],
+  [/(?<![\d.])(?:\+\d{1,3}|0\d{2,4})(?:\.\d{2,9})+(?!\d)/g],
+  [/(?<![\d.])(?!\d\d\.\d\d\.(?:20)?\d\d(?!\d|\.\d))0\d(?:\.\d{2,4}){2,}(?!\d)/g],
+  [new RegExp(`(?:tel|telefon|fon|handy|mobil|mobile|phone|fax|ruf|whatsapp|durchwahl)(?:[ -]?(?:nummer|nr|number|no))?[\\s.:#-]{0,4}(\\+?\\d(?:\\d|${GAP}){2,}\\d)(?![:.]?\\d)`, 'giu'), 1],
+  [/\d{5,}/g],
+  // Up to the next comma, because it may have more than one word.
+  [/(?:passwor[td]|kennwort|passcode|passphrase|zugangsdaten|(?<!\p{L})pwd?)(?!\p{L})(?: (?:f(?:ü|ue)r|for|zum|zur)(?: [^\s:=]+){1,4}?(?= ?[:=]))?\s*(?:ist|lautet|is)?\s*[:=]?\s*([^\s<>]{3,}[^\n,;.]*)/giu, 1],
+  [/(?:wlan|wi-?fi)\s*[:=]\s*([^\s<>]{3,}[^\n,;.]*)/giu, 1],
+  [/(?:(?<!\p{L})(?:pin|tan|pnr|code)|t(?:ü|ue)rcode|meeting[ -]id|schl(?:ü|ue)ssel(?:box|safe|tresor|kasten)|safe|tresor|zahlenschloss|alarm(?:anlage)?)(?!\p{L})\s*(?:ist|lautet|is)?\s*[:=#]?\s*([\p{L}\d-]*\d[\p{L}\d-]*(?: \d{1,4}(?![\d:.]))*)(?![\p{L}\d]|[:.]\d)/giu, 1],
+  [/(?<![\p{L}\d])[BCDFGHJKLMNPQRSTVWXZ]{5,}(?![\p{L}\d])/gu], // nobody can say such a word
 ];
 
-// "Bestätigungscode: QX7RT2". The word behind such a label is a code when it has a digit or is written in capitals only.
-const LABELLED = new RegExp('(?:(?:best(?:ä|ae)tigung|buchung|reservierung|auftrag|ticket|kunden|vorgang|mitglied|vertrag|rechnung|sendung|(?:zugangs|zutritts|haust(?:ü|ue)r|abhol|freigabe|gutschein)(?=code))s?[ -]?(?:code|nummer|nr|id)?'
-  + '|(?:booking|confirmation|reservation|reference|order|ticket|member(?:ship)?|customer|tracking|access|entry|door)(?: ?(?:code|number|no|id|ref(?:erence)?))?|pnr|ref|code)'
-  + '(?![\\p{L}\\d])\\.?(?: (?:ist|lautet|is)(?!\\p{L}))?\\s*[:#=]?\\s*([\\p{L}\\d-]{4,})', 'giu');
-const isCode = (text) => /\d/.test(text) || /^[A-Z]{5,}$/.test(text);
+// "Bestätigungscode: QX7RT2". The word behind such a label is a code when it has a digit or is written in capitals only,
+// and behind "...code:" in any case.
+const LABELLED = new RegExp('(?<label>(?:(?:best(?:ä|ae)tigung|buchung|reservierung|auftrag|ticket|kunden|vorgang|mitglied|vertrag|rechnung|sendung|(?:zugangs|zutritts|haust(?:ü|ue)r|abhol|freigabe|gutschein)(?=code))s?[ -]?(?:code|nummer|nr|id|referenz)?'
+  + '|(?:booking|confirmation|reservation|reference|order|ticket|member(?:ship)?|customer|tracking|access|entry|door)(?: ?(?:code|number|no|id|ref(?:erence)?))?|record locator|filekey|airbnb|pnr|ref|code))'
+  + '(?![\\p{L}\\d])\\.?(?: (?:ist|lautet|is)(?!\\p{L}))?(?<sign>[\\s:#=("\'„“»\\p{Pd}]{0,5})(?<code>[\\p{L}\\d-]{2,}(?: [\\p{Lu}\\d]{2,4}(?![\\p{L}\\d]))*)', 'giu');
+const labelledRanges = (text) => [...text.matchAll(LABELLED)].filter(({ groups: { label, sign, code } }) => (
+  code.length > 3 && (/\d/.test(code) || /^[A-Z ]{5,}$/.test(code) || (/code$/i.test(label) && /[:#=]/.test(sign)))
+)).map((match) => ({ from: match.index + match[0].length - match.groups.code.length, to: match.index + match[0].length, stand: '' }));
 // A code without a label: capitals and digits, or letters and digits that take turns.
 const MIXED = /(?<![\p{L}\d-])(?:(?=[A-Z-]*\d)(?=[\d-]*[A-Z])[A-Z\d-]{5,}|(?=[\p{L}-]*\d)(?=[\p{L}\d-]*\p{L}-?\d)(?=[\p{L}\d-]*\d-?\p{L})[\p{L}\d-]{6,})(?![\p{L}\d-])/gu;
 
-const rangesOf = (text, pattern, stand, part = 0) => [...text.matchAll(pattern)].map((match) => {
+const rangesOf = (text, pattern, part = 0) => [...text.matchAll(pattern)].filter((match) => match[part]).map((match) => {
   const from = match.index + (part ? match[0].lastIndexOf(match[part]) : 0);
-  return { from, to: from + match[part].length, stand, found: match[part] };
-}).filter(({ found }) => found);
+  return { from, to: from + match[part].length, stand: '' };
+});
 
-const cutRanges = (text) => [
-  ...CUT.flatMap(([pattern, stand, part]) => rangesOf(text, pattern, stand, part)),
-  ...rangesOf(text, LABELLED, '', 1).filter(({ found }) => isCode(found)),
-  ...rangesOf(text, MIXED, ''),
-];
+const cutRanges = (text) => [...[...CUT, [MIXED]].flatMap(([pattern, part]) => rangesOf(text, pattern, part)), ...labelledRanges(text)];
 
 // ---- names ----
 
-const FORMS_OF_ADDRESS = new Set(['frau', 'herr', 'herrn', 'herren', 'fraulein', 'familie', 'family', 'mr', 'mrs', 'ms', 'miss', 'mister', 'madame', 'dr', 'prof', 'professor', 'professorin',
-  'doktor', 'pastor', 'pastorin', 'pfarrer', 'pfarrerin']);
-const SHORT_FORMS = new Set(['fr', 'hr', 'fam', 'hrn']); // only with a full stop: "Fr" is also Friday
-const DEGREES = new Set(['med', 'dent', 'vet', 'phil', 'rer', 'nat', 'jur', 'ing', 'dipl', 'habil', 'mag', 'hc', 'h', 'c']);
+const SEVERAL = new Set(['herren', 'familien', 'eheleute', 'ehepaar', 'dres']); // "Familien Kaiser und Winter"
+const SHORT_FORMS = new Set(['fr', 'hr', 'hrn', 'fam', 'mr', 'mrs', 'ms', 'miss', 'dr', 'dres', 'prof', 'dipl']); // may have a full stop
+const FORMS_OF_ADDRESS = new Set([...SEVERAL, ...SHORT_FORMS, 'frau', 'herr', 'herrn', 'fraulein', 'familie', 'family', 'mister', 'madame', 'mme', 'monsieur', 'signora', 'signor', 'senora', 'senor', 'sir', 'lady',
+  'professor', 'professorin', 'doktor', 'doktorin', 'pastor', 'pastorin', 'pfarrer', 'pfarrerin']);
+const DEGREES = new Set(['med', 'dent', 'vet', 'phil', 'rer', 'nat', 'jur', 'ing', 'psych', 'pad', 'habil', 'mag', 'hc', 'h', 'c']);
 const PARTICLES = new Set(['von', 'van', 'vom', 'zu', 'zum', 'zur', 'de', 'der', 'den', 'des', 'die', 'das', 'da', 'di', 'del', 'la', 'le', 'el', 'al', 'und', 'and', 'the', 'of']);
+const NO_NAMES = new Set([...JOINING, 'bitte', 'please', 'wir', 'we', 'ich', 'i', 'danke', 'thanks']); // "Karten für meine Frau. Bitte abholen"
 const isCapital = ({ raw }) => /^\p{Lu}/u.test(raw);
 
-// Who is named with a form of address: [{ from, to, tokens }]. "Frau Dr. med. Anna Kaiser-Vogt" -> "Anna Kaiser-Vogt".
-// Two words, because the second one may be the family name. Better a word too many than a name.
+// Who is named with a form of address: [{ from, to, tokens, form }]. "Frau Dr. med. Anna Kaiser-Vogt" -> "Anna Kaiser-Vogt".
+// Three words, because the family name may be the last of them. Better a word too many than a name.
 const addressedIn = (text) => {
   const tokens = tokensOf(text);
   const gap = (index) => text.slice(tokens[index - 1].end, tokens[index]?.start);
-  const isForm = (index) => FORMS_OF_ADDRESS.has(tokens[index]?.word) || (SHORT_FORMS.has(tokens[index]?.word) && text[tokens[index].end] === '.');
-  const isBeside = (index) => index < tokens.length && /^[\s.-]*$/.test(gap(index));
+  // "Fr" without a full stop is Friday as well.
+  const isForm = (index) => FORMS_OF_ADDRESS.has(tokens[index]?.word) && (tokens[index].word !== 'fr' || text[tokens[index].end] === '.');
+  const isBeside = (index) => index < tokens.length && /^[\s.\p{Pd}_*:("'’„“”‚‘»«\p{Extended_Pictographic}\ufe0f]*$/u.test(gap(index));
+  const isWord = (index) => /^\p{L}/u.test(tokens[index].raw) && !isForm(index) && !NO_NAMES.has(tokens[index].word);
 
-  return tokens.flatMap((form, index) => {
-    if (!isForm(index)) return [];
-    let first = index + 1;
-    while (isBeside(first) && (DEGREES.has(tokens[first].word) || (PARTICLES.has(tokens[first].word) && !JOINING.includes(tokens[first].word)))) first += 1;
-    if (!isBeside(first) || isForm(first) || JOINING.includes(tokens[first].word) || !/^\p{L}/u.test(tokens[first].raw)) return [];
+  // From this word on: the tokens of one name, or null.
+  const nameFrom = (start, form) => {
+    let first = start;
+    const isNext = (index) => (index === start ? index < tokens.length : isBeside(index));
+    while (isNext(first) && (DEGREES.has(tokens[first].word) || (PARTICLES.has(tokens[first].word) && !JOINING.includes(tokens[first].word)))) first += 1;
+    if (!isNext(first) || !isWord(first)) return null;
     // "Familie grillt" is no name, "familie kaiser" is one.
-    if (['familie', 'family'].includes(form.word) && isCapital(form) && !isCapital(tokens[first])) return [];
-    const belongs = isCapital(tokens[first]) ? isCapital : () => true;
+    if (['familie', 'family'].includes(form.word) && isCapital(form) && !isCapital(tokens[first])) return null;
+    const isTitleCase = isCapital(tokens[first]);
     let last = first;
-    let more = 1;
+    let more = isTitleCase ? 2 : 1;
     for (let next = first + 1; next < tokens.length; next += 1) {
-      const between = gap(next);
-      if (/^['’/-]$/.test(between)) {
+      const isInitial = tokens[next - 1].raw.length === 1;
+      if (/^['’/-]$/.test(gap(next)) || (isInitial && /^\.? ?-?$/.test(gap(next)))) {
         last = next;
-      } else if (/^\.? +$/.test(between) && more > 0 && (belongs(tokens[next]) || PARTICLES.has(tokens[next].word)) && !isForm(next) && !JOINING.includes(tokens[next].word)
-        && /^\p{L}/u.test(tokens[next].raw)) {
-        // An initial or a "von" is no word of its own.
-        if (tokens[next - 1].raw.length > 1 && !PARTICLES.has(tokens[next].word)) more -= 1;
-        if (!PARTICLES.has(tokens[next].word)) last = next;
+      } else if (/^\.? +$/.test(gap(next)) && more > 0 && isWord(next) && (!isTitleCase || isCapital(tokens[next]) || PARTICLES.has(tokens[next].word))) {
+        // A "von" is no word of its own.
+        if (!PARTICLES.has(tokens[next].word)) {
+          more -= 1;
+          last = next;
+        }
       } else {
         break;
       }
     }
-    return [{ from: tokens[first].start, to: tokens[last].end, tokens: tokens.slice(first, last + 1) }];
+    return tokens.slice(first, last + 1);
+  };
+
+  return tokens.flatMap((form, index) => {
+    if (!isForm(index)) return [];
+    const names = isBeside(index + 1) ? [nameFrom(index + 1, form)] : [];
+    if (SEVERAL.has(form.word) && names[0]) {
+      const next = tokens.indexOf(names[0].at(-1)) + 1;
+      const isJoined = next < tokens.length && (JOINING.includes(tokens[next].word) || /^ ?[&+,/] ?$/.test(gap(next)));
+      if (isJoined) names.push(nameFrom(JOINING.includes(tokens[next].word) ? next + 1 : next, form));
+    }
+    return names.filter(Boolean).map((own) => ({ from: own[0].start, to: own.at(-1).end, tokens: own, form: form.word }));
   });
 };
 
+// Letters that fold() leaves alone because they are no letter with a mark. Each one stays one letter.
+const ALIKE = { ł: 'l', đ: 'd', ð: 'd', ı: 'i', ø: 'ö', œ: 'ö', æ: 'ä', Ł: 'L', Đ: 'D', Ð: 'D', Ø: 'Ö', Œ: 'Ö', Æ: 'Ä' };
+const withPlainLetters = (text) => text.replace(/[łđðıøœæŁĐÐØŒÆ]/g, (letter) => ALIKE[letter]);
+
 // "Jürgen" is also written "Juergen", and the other way round.
-const spellingsOf = (name) => {
-  const long = fold(name.normalize('NFC').replace(/[äöü]/gi, (letter) => `${letter}e`));
+const spellingsOf = (written) => {
+  const name = withPlainLetters(written.normalize('NFC'));
+  const long = fold(name.replace(/[äöü]/gi, (letter) => `${letter}e`));
   const short = fold(name).replace(/([aou])e/g, '$1');
   return [...new Set([fold(name), long, ...(short.length > 3 ? [short] : [])])];
 };
 
 // Words that begin like a name and are none: nobody is called "Samstag".
-const ORDINARY = new RegExp(`^(?:${['januar', 'samstag', 'sammel', 'samml', 'samt', 'donnerstag', 'tomat', 'tombola', 'tomorrow', 'benzin', 'benut', 'benot', 'benef', 'benach', 'benehm', 'maxim',
+const ORDINARY = ['januar', 'samstag', 'sammel', 'samml', 'samt', 'donnerstag', 'tomat', 'tombola', 'tomorrow', 'benzin', 'benut', 'benot', 'benef', 'benach', 'benehm', 'maxim',
   'miami', 'time', 'timing', 'leopard', 'evakuier', 'evaluat', 'inaktiv', 'utensil', 'kaiser', 'piano', 'learn', 'leave', 'leaving', 'lease', 'leasing', 'leader', 'league', 'leather', 'artikel', 'dank', 'danach',
   'dann', 'daneben', 'dance', 'dancing', 'markt', 'marke', 'markier', 'market', 'theor', 'theat', 'annahm', 'frankreich', 'frankfurt', 'franzos', 'monat', 'monaco', 'patient', 'person', 'christ', 'willkomm', 'finden',
-  'final', 'finanz', 'finger', 'finish', 'maybe', 'mail', 'mais', 'rosen', 'robot', 'flohmarkt', 'florist', 'hansestadt', 'marine', 'marinier', 'martini', 'nikolaus', 'kaffee', 'katze', 'katalog'].join('|')})`);
+  'final', 'finanz', 'finger', 'finish', 'maybe', 'mail', 'rosen', 'robot', 'flohmarkt', 'florist', 'hansestadt', 'marine', 'marinier', 'martini', 'nikolaus', 'kaffee', 'katze', 'katalog'];
 
 const LONGEST_WORD = 40;
 const isLetter = (letter) => letter !== undefined && /\p{L}/u.test(letter);
 
 // Where a name stands in a text, also with a genitive s, in capitals, and as a part of a longer word: "Lenas",
-// "Lena-Party", "PartyLena", "Lenageburtstag".
-//   inWords  also as the beginning of a longer word, and for a long name inside one
+// "Lena-Party", "PartyLena", "Lenageburtstag", "partylena".
+//   inWords  also in a longer word: at its beginning, at its end with four letters, anywhere with five. A shorter one is a
+//            part of too many words ("üben", "langsam", "mitbringen"), so it has to follow something like "geburtstag"
 const placesOf = (name, { text, flat, at }, { inWords }) => {
   const found = [];
   for (let from = flat.indexOf(name); from >= 0; from = flat.indexOf(name, from + 1)) {
     const to = from + name.length;
-    const isHump = (index) => /\p{Lu}/u.test(text[at[index]]) && /\p{Ll}/u.test(text[at[index - 1]]);
-    let wordFrom = from;
-    while (from - wordFrom < LONGEST_WORD && isLetter(flat[wordFrom - 1])) wordFrom -= 1;
-    const begins = wordFrom === from || isHump(from);
+    const isHump = (index) => /\p{Lu}/u.test(text[at[index]]) && (/\p{Ll}/u.test(text[at[index - 1]]) || /^\p{Lu}\p{Ll}/u.test(text.slice(at[index])));
+    let before = 0; // letters of the word in front of the name
+    while (before < LONGEST_WORD && isLetter(flat[from - before - 1])) before += 1;
+    const begins = before === 0 || isHump(from);
     const ends = !isLetter(flat[to]) || (flat[to] === 's' && !isLetter(flat[to + 1])) || isHump(to);
-    const isPart = inWords && name.length > 2 && (begins || (name.length > 3 && from - wordFrom > 5)) && !ORDINARY.test(flat.slice(wordFrom, wordFrom + LONGEST_WORD));
+    const isOrdinary = () => ORDINARY.some((word) => word.length > name.length && flat.startsWith(word, from));
+    const isPart = inWords && (begins ? name.length > 2 && !isOrdinary() : (before > 2 && name.length > (ends ? 3 : 4)) || (ends && isActivity(flat.slice(from - before, from).replace(/s$/, ''))));
     let end = to;
     while (/\d/.test(flat[end])) end += 1; // "Mia2015" must not become "M32015"
     if ((begins && ends) || isPart) found.push({ from: at[from], to: at[end] });
@@ -147,8 +194,8 @@ const withoutOverlaps = (ranges, length) => {
   });
 };
 
-// The text as it is sent, and the way back. original(from, to) -> the words of the calendar behind a part of it, or null
-// when something was cut out in between.
+// The text as it is sent, and the way back. original(from, to) -> the words of the calendar behind a part of it, without
+// their markup, or null when something was cut out in between.
 const rewrite = (text, ranges) => {
   const pieces = [];
   let sent = '';
@@ -207,8 +254,9 @@ const createMask = (members, calendarTexts = []) => {
   family.filter(Boolean).forEach((token) => learn(known, token.raw, {
     stand: standFor(known, token), inWords: true, owners: members.map((_, index) => `M${index + 1}`).filter((_, index) => family[index]?.word === token.word),
   }));
-  calendarTexts.forEach((text) => addressedIn(text).forEach(({ tokens: [first] }) => {
-    if (isCapital(first)) learnStranger(known, first, standFor(known, first));
+  calendarTexts.forEach((text) => addressedIn(plainText(text)).forEach(({ tokens: [first], form }) => {
+    // "Familie Frühstück" must not hide every breakfast.
+    if (isCapital(first) && !(['familie', 'family'].includes(form) && isActivity(first.word))) learnStranger(known, first, standFor(known, first));
   }));
 
   // "Frau Lena Bergmann" is Lena.
@@ -231,7 +279,8 @@ const createMask = (members, calendarTexts = []) => {
 
   return (entry) => {
     const names = new Map(known);
-    const fields = Object.entries(entry).map(([field, text]) => {
+    const fields = Object.entries(entry).map(([field, written]) => {
+      const text = plainText(written);
       const addressed = addressedIn(text).filter((person) => !isMember(person)).map(({ from, to, tokens }) => {
         const stand = standFor(names, tokens[0]);
         tokens.filter(({ raw }) => raw.length > 2).forEach((token) => learnStranger(names, token, stand));
@@ -240,7 +289,7 @@ const createMask = (members, calendarTexts = []) => {
       return { field, text, addressed };
     });
     return Object.fromEntries(fields.map(({ field, text, addressed }) => {
-      const folded = { text, ...foldWithPlaces(text) };
+      const folded = { text, ...foldWithPlaces(withPlainLetters(text)) };
       const hits = [...names].flatMap(([name, meaning]) => placesOf(name, folded, meaning).map((place) => ({ ...meaning, ...place, isName: true })));
       // What is cut out goes first, then the forms of address.
       return [field, rewrite(text, withoutOverlaps([...cutRanges(text), ...addressed, ...joinFullNames(text, hits)], text.length))];

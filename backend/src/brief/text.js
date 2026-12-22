@@ -36,4 +36,12 @@ const foldWithPlaces = (text) => {
   return { flat, at: [...at, text.length] };
 };
 
-module.exports = { JOINING, fold, foldWithPlaces, hasPhrase, tokensOf, words };
+// What people do, and so no family name: "Ballett", "Swimming". `word` is folded.
+const ACTIVITY = new RegExp(`(?:${['ung', 'tion', 'heit', 'keit', 'tag', 'fest', 'feier', 'termin', 'kurs', 'stunde', 'spiel', 'turnier', 'unterricht', 'abend', 'arzt', 'gymnastik', 'ball', 'reise', 'flug', 'fahrt', 'probe', 'zeit',
+  'schule', 'party', 'essen', 'fruhstuck', 'projekt', 'ing', '(?<!s)en', 'ern'].join('|')})$|^(?:${['ballett?', 'yoga', 'judo', 'karate', 'chor', 'choir', 'flote', 'flute', 'klavier', 'piano', 'gitarre', 'guitar', 'geige', 'violin', 'tennis', 'golf', 'hockey', 'sport',
+  'gym', 'physio\\w*', 'logo\\w*', 'ergo\\w*', 'friseur\\w*', 'hairdresser', 'dentist', 'doctor', 'kino', 'cinema', 'theater', 'theatre', 'konzert', 'concert', 'kita', 'nursery', 'school', 'trip', 'urlaub', 'vacation', 'holiday',
+  'besuch', 'visit', 'call', 'exam', 'class', 'lesson', 'match', 'game', 'practice', 'work', 'arbeit', 'office', 'lunch', 'dinner', 'brunch', 'breakfast', 'birthday', 'appointment', 'pickup', 'interview', 'workshop', 'camp',
+  'kindergarten'].join('|')})$`);
+const isActivity = (word) => ACTIVITY.test(word);
+
+module.exports = { JOINING, fold, foldWithPlaces, hasPhrase, isActivity, tokensOf, words };
