@@ -68,4 +68,15 @@ const normalizeHousehold = (rawHousehold) => {
   };
 };
 
-module.exports = { TRAVEL_MODES, normalizeHousehold };
+// What a settings page sends -> the new household. A page that was opened before an update does not know the newer fields,
+// so what it does not mention stays as it is.
+const updateHousehold = (stored, rawHousehold) => {
+  const household = objectOf(rawHousehold);
+  const known = new Map(stored.members.map((member) => [member.id, member]));
+  const members = household.members === undefined
+    ? stored.members
+    : objectsIn(household.members).map((member) => ({ ...known.get(member.id), ...member }));
+  return normalizeHousehold({ ...stored, ...household, members });
+};
+
+module.exports = { TRAVEL_MODES, normalizeHousehold, updateHousehold };

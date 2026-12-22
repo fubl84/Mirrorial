@@ -123,3 +123,19 @@ test('whose calendar is whose, the addresses of a member and the usual way to tr
   const { members, calendarRoles, travelMode } = (await server.request('GET', '/api/household', auth())).json;
   assert.deepEqual({ emails: members[0].emails, calendarRoles, travelMode }, { emails: household.members[0].emails, calendarRoles: household.calendarRoles, travelMode: 'bike' });
 });
+
+test('a settings page from before the update does not wipe what it does not know, and what it empties is empty', async () => {
+  const save = async (household) => (await server.request('POST', '/api/household', { ...auth(), body: household })).json.household;
+  const known = await save({
+    members: [{ id: 'm1', name: 'Jonas', emails: ['jonas@example.org'], tags: ['Volleyball'] }, { id: 'm2', name: 'Lena', emails: ['lena@example.org'] }],
+    calendarRoles: { jonas: { role: 'person', info: null, work: true } },
+    travelMode: 'bike',
+  });
+  const saved = await save({ home: known.home, members: [{ id: 'm2', name: 'Lena', tags: [] }, { id: 'm1', name: 'Jonas B.', tags: [] }, { name: 'Mia' }], savedPlaces: [] });
+  assert.deepEqual(saved.calendarRoles, known.calendarRoles);
+  assert.equal(saved.travelMode, 'bike');
+  assert.deepEqual(saved.members.map(({ name, emails, tags }) => [name, emails, tags]), [['Lena', ['lena@example.org'], []], ['Jonas B.', ['jonas@example.org'], []], ['Mia', [], []]]);
+
+  const emptied = await save({ ...saved, members: [{ ...saved.members[0], emails: [] }], calendarRoles: {}, travelMode: '' });
+  assert.deepEqual([emptied.members.map(({ name, emails }) => [name, emails]), emptied.calendarRoles, emptied.travelMode], [[['Lena', []]], {}, '']);
+});

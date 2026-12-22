@@ -56,7 +56,7 @@ const {
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
 } = require('./src/config/normalize');
-const { normalizeHousehold } = require('./src/config/household');
+const { normalizeHousehold, updateHousehold } = require('./src/config/household');
 const {
   attachCalendarSourceStatuses,
   extractSecretsFromConfig,
@@ -686,7 +686,7 @@ const householdInTurn = createQueue();
 const changeHousehold = (change) => householdInTurn(async () => writeHousehold(normalizeHousehold(change(await readHousehold()))));
 
 const saveHousehold = (rawHousehold) => householdInTurn(async () => {
-  const household = normalizeHousehold(rawHousehold);
+  const household = updateHousehold(await readHousehold(), rawHousehold);
   const geocodeCache = await readGeocodeCache();
 
   household.home = await resolveStoredPlace(household.home, geocodeCache);
