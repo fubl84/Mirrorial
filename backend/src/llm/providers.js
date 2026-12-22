@@ -124,7 +124,7 @@ const generateJson = async ({ provider, apiKey = '', model, baseUrl = '', now = 
     throw new Error('no_model');
   }
 
-  const wanted = { provider: resolvedProvider, model, baseUrl };
+  const wanted = { provider: resolvedProvider, model, baseUrl, apiKey };
   const send = (name) => requestJson({ ...options, provider: resolvedProvider, adapter, apiKey, model: name, baseUrl });
   const first = effectiveModel(wanted, now).model;
   try {

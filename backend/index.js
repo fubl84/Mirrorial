@@ -6933,8 +6933,8 @@ app.get('/api/llm/providers', (req, res) => {
 // Tells the UI when the saved model is switched off or about to be, and which one is used instead.
 app.get('/api/llm/notice', async (req, res) => {
   try {
-    const { services } = await readConfig();
-    const { asked, model, state, lastDay, replacement } = effectiveModel(services.llm, Date.now());
+    const [{ services }, secrets] = await Promise.all([readConfig(), readSecrets()]);
+    const { asked, model, state, lastDay, replacement } = effectiveModel({ ...services.llm, apiKey: secrets.llm?.apiKey }, Date.now());
     res.json({ model: asked, used: model, state, lastDay, replacement });
   } catch (error) {
     res.status(statusFor(error)).json({ error: 'Failed to read the model notice', details: safeDetails(error) });

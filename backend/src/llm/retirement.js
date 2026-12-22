@@ -23,19 +23,21 @@ const RETIRED = [
 
 const LAST_DAYS = new Map(RETIRED.flatMap(({ lastDay, models }) => models.map((model) => [model, lastDay])));
 
-// Model -> when OpenAI said it does not have it. In memory only: a restart costs one extra request.
+// When OpenAI said that it does not have a model. Per API key, because a project can lack a model that another
+// one has. In memory only: a restart costs one extra request.
 const missingSince = new Map();
+const missingKey = ({ apiKey, model }) => `${apiKey || ''}|${model}`;
 
 // Another server may still have the model, so only OpenAI's own address counts.
 const isOpenAi = ({ provider, baseUrl }) => provider === 'openai'
   && ['', OFFICIAL_BASE_URL].includes(`${baseUrl || ''}`.trim().replace(/\/+$/, ''));
 
-const getState = (model, lastDay, now) => {
+const getState = (missingAt, lastDay, now) => {
   const lastDayMs = lastDay ? Date.parse(lastDay) : Infinity;
   if (now >= lastDayMs) {
     return 'retired';
   }
-  if (missingSince.has(model) && now - missingSince.get(model) < DAY_MS) {
+  if (now - missingAt < DAY_MS) {
     return 'not_found';
   }
   return now >= lastDayMs - NOTICE_DAYS * DAY_MS ? 'retires' : 'ok';
@@ -43,13 +45,13 @@ const getState = (model, lastDay, now) => {
 
 // { model, asked, state: 'ok' | 'retires' | 'retired' | 'not_found', lastDay, replacement }.
 // `model` is the one to send, `replacement` the one that takes over (null while nothing is planned).
-const effectiveModel = ({ provider, model, baseUrl }, now) => {
+const effectiveModel = ({ provider, model, baseUrl, apiKey }, now) => {
   const asked = `${model || ''}`.trim();
   if (!isOpenAi({ provider, baseUrl }) || asked === REPLACEMENT) {
     return { model: asked, asked, state: 'ok', lastDay: null, replacement: null };
   }
   const lastDay = LAST_DAYS.get(asked) || null;
-  const state = getState(asked, lastDay, now);
+  const state = getState(missingSince.get(missingKey({ apiKey, model: asked })), lastDay, now);
   return {
     model: ['retired', 'not_found'].includes(state) ? REPLACEMENT : asked,
     asked,
@@ -60,9 +62,9 @@ const effectiveModel = ({ provider, model, baseUrl }, now) => {
 };
 
 // `model` is the one that was sent.
-const rememberMissing = ({ provider, model, baseUrl }, now) => {
+const rememberMissing = ({ provider, model, baseUrl, apiKey }, now) => {
   if (isOpenAi({ provider, baseUrl })) {
-    missingSince.set(model, now);
+    missingSince.set(missingKey({ apiKey, model }), now);
   }
 };
 
