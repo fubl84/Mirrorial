@@ -163,6 +163,10 @@ test('leaves out what it cannot be sure of', () => {
   assert.deepEqual(parse('ich', ['m1', 'm2']).people, [], 'a calendar with two owners');
   assert.deepEqual(parse('ich').people, [], 'a calendar without an owner');
   assert.deepEqual(parse('nicht Lena').people, []);
+  assert.deepEqual(parse("that isn't Lena").people, []);
+  assert.deepEqual(parse("I don't know", ['m1']).people, []);
+  assert.equal(parse('nicht ausblenden').hide, false);
+  assert.equal(parse("don't hide it").hide, false);
   assert.deepEqual(parse('die Putzfrau'), { people: [], placeId: '', nobody: false, hide: false });
 });
 

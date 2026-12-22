@@ -3,7 +3,7 @@
 const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
-const { JOINING, fold, tokensOf, words } = require('./text');
+const { JOINING, hasPhrase, tokensOf, words } = require('./text');
 const { calendarOf, membersOf, namedIn, namesOf, resolvePeople } = require('./who');
 
 const HOUR = 3600000;
@@ -98,9 +98,9 @@ const readKind = (event, calendar, journey) => {
 
 // ---- things to take ----
 
-const BRING = /(?<!\b(?:nicht|not|kein\S*)\s|n't\s)\b(?:mitbringen|mitnehmen|bring)\s*:\s*([^\n.<]{3,})/i;
-const NOTHING = /^(nichts?|nix|nothing|none|no|not|kein\S*)\b/i;
-const isThing = (item) => item.length > 0 && item.length <= 60 && !/https?:|@|\d{5,}/i.test(item);
+const BRING = /(?<!\b(?:nicht|nie|niemals|not|never|kein\S*)\s|n't\s)\b(?:mitbringen|mitnehmen|bring)\s*:\s*([^\n.<]{3,})/i;
+const NOTHING = /^(?:bitte |please )?(nichts?|nix|nothing|none|no|not|kein\S*)\b/i;
+const isThing = (item) => /\p{L}/u.test(item) && item.length <= 60 && !/https?:|@|\d{5,}/i.test(item);
 
 const bringFromNotes = (notes) => {
   const items = (BRING.exec(notes || '')?.[1] || '').split(/\s*(?:[,;]|\bund\b|\band\b)\s*/).map((item) => item.trim()).filter(isThing);
@@ -112,7 +112,8 @@ const bringFromReading = (reading) => (reading?.bring || []).filter((item) => is
 
 const readBring = (event, { rule, reading }) => {
   if (rule?.bring) return { items: [rule.bring], evidence: 'user' };
-  const items = [bringFromNotes(event.description), bringFromReading(reading)].find((found) => found.length);
+  const items = [bringFromNotes(event.description), bringFromReading(reading)]
+    .map((found) => found.map(withoutCodes).filter(Boolean)).find((found) => found.length);
   return items ? { items: items.slice(0, 3), evidence: 'notes' } : null;
 };
 
@@ -159,7 +160,8 @@ const joinSame = (entries, names) => {
     const rest = all.filter((word) => !names.includes(word));
     return (rest.length ? rest : all).sort().join(' ');
   };
-  const isSame = (entry, other) => !(entry.place.value && other.place.value && fold(entry.place.value) !== fold(other.place.value));
+  // "Praxis Sommer" and "Praxis Sommer, Hamburg" are one place.
+  const isSame = ({ place }, { place: other }) => !place.value || !other.value || hasPhrase(place.value, other.value) || hasPhrase(other.value, place.value);
   const groups = new Map();
   entries.forEach((entry) => {
     const isApart = entry.role === 'info' || entry.role === 'ignore';

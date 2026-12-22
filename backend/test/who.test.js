@@ -137,6 +137,13 @@ test('nobody is said to be busy when the time of one adult is unknown', () => {
   assert.doesNotMatch(readAt(events, { household: withMember('m2', { shareInBrief: false }) }).text.join('\n'), /Wer übernimmt|Lena/);
 });
 
+test('the same appointment written down twice does not clash with itself', () => {
+  const twice = (own, shared) => readAt([timed(DAY, '18:00', '19:00', 'Zahnarzt', 'lena', own), timed(DAY, '18:00', shared.to || '19:00', shared.title, 'family', shared)]).text;
+  assert.deepEqual(twice({ location: 'Praxis Sommer' }, { title: 'Zahnarzt Lena', location: 'Praxis Sommer, Hamburg' }), ['18:00 Lena: Zahnarzt']);
+  assert.doesNotMatch(twice({}, { title: 'Zahnarzt Lena', to: '19:30' }).join(), /Überschneidet/);
+  assert.match(twice({}, { title: 'Lena Elternabend' }).join(), /Überschneidet/);
+});
+
 test('a calendar has the role the user saved, else the one its owner or its id gives it', () => {
   const role = (id, name, roles = {}) => {
     const { role: value, info, work } = calendarOf(id, { ...household, calendarRoles: roles }, name);

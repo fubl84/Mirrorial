@@ -302,11 +302,14 @@ const isFrame = (block, other) => {
   return block.often || (contains && !elsewhere);
 };
 
+// The own calendar and the one of the family may hold the same appointment with different ends.
+const isSameAppointment = (a, b) => a.start === b.start && words(a.label).join(' ') === words(b.label).join(' ');
+
 const clash = (entry, ctx) => {
   if (entry.often || entry.kind.value === 'pickup') return null;
   const { say, timed } = ctx;
   const [found] = entry.busy.flatMap((person) => timed
-    .filter((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN && !isFrame(entry, other) && !isFrame(other, entry))
+    .filter((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN && !isSameAppointment(entry, other) && !isFrame(entry, other) && !isFrame(other, entry))
     .map((other) => ({ person, other })));
   if (!found) return null;
   const { person, other } = found;

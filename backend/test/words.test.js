@@ -196,6 +196,13 @@ test('a title that is nothing but a code is no empty line', () => {
   assert.deepEqual(text('Buchungsnummer 99112233'), ['18:30 Lena: Kino']);
 });
 
+test('things to take are only what the notes ask for', () => {
+  const said = (description) => textAt([timed(THURSDAY, '18:00', '19:00', 'Fest', 'mia', { description })], THURSDAY, '09:00')[0];
+  assert.equal(said('Mitbringen: Kuchen, 2 Flaschen Saft'), '18:00 Mia: Fest / Mitnehmen: Kuchen, 2 Flaschen Saft');
+  ['Nie mitbringen: Hund', 'Never bring: nuts', 'Mitbringen: bitte keine Nüsse', 'Bring: please no nuts', 'Mitbringen: ???'].forEach((notes) => assert.equal(said(notes), '18:00 Mia: Fest', notes));
+  assert.equal(said('Mitbringen: Ausweis, Buchungscode QX7RT2'), '18:00 Mia: Fest / Mitnehmen: Ausweis');
+});
+
 test('a broken text never reaches the mirror', () => {
   const event = timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description: 'Mitbringen: {{item}}' });
   const { text, left } = cardAt([event], THURSDAY, '09:00');

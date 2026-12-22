@@ -100,7 +100,7 @@ const applyRules = (rules, event, calendar) => {
 const ME = ['i', 'ich'];
 const NOBODY = ['nobody', 'no one', 'niemand', 'keiner', 'keinen'];
 const HIDE = ['hide', 'ausblenden'];
-const NOT = ['not', 'nicht', 'without', 'ohne'];
+const NOT = ['not', 'nicht', 'without', 'ohne', "don't", "isn't", "doesn't"];
 
 // Reads the user's own words for the answer form. What it cannot read it leaves out: the user sees the result before
 // anything is saved.
@@ -114,7 +114,7 @@ const parseAnswer = (text, { members = [], savedPlaces = [], owners = [] }) => {
     people: says(NOT) || says(NOBODY) ? [] : [...new Set([...me, ...named])],
     placeId: place?.id || '',
     nobody: says(NOBODY),
-    hide: says(HIDE),
+    hide: says(HIDE) && !says(NOT),
   };
 };
 
