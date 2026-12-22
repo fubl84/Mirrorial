@@ -13,10 +13,10 @@ const { getZoneOffsetMs, zonedWallTimeToMs } = require('../time/zone');
 
 const DAY_MS = 86400000;
 const MAX_STARTS = 500;
-const MAX_WEEKS = 3000;
 const WEEKDAY_INDEX = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
-// A calendar knows two things: which wall fields an instant has, and which instant a wall time is.
+// A calendar knows two things: which wall fields an instant has, and which instant a wall time is. The second is
+// null for a date beyond the end of all dates, where the absurd interval of a broken feed leads.
 const createCalendar = (timeZone) => {
   if (!timeZone) {
     return {
@@ -27,7 +27,10 @@ const createCalendar = (timeZone) => {
           hour: date.getHours(), minute: date.getMinutes(), second: date.getSeconds(), millis: date.getMilliseconds(),
         };
       },
-      msOf: ({ year, month, day, hour, minute, second, millis }) => new Date(year, month, day, hour, minute, second, millis).getTime(),
+      msOf: ({ year, month, day, hour, minute, second, millis }) => {
+        const ms = new Date(year, month, day, hour, minute, second, millis).getTime();
+        return Number.isNaN(ms) ? null : ms;
+      },
     };
   }
   return {
@@ -41,6 +44,9 @@ const createCalendar = (timeZone) => {
     msOf: ({ year, month, day, hour, minute, second, millis }) => {
       // Date.UTC normalises overflow (day 35, month 14) exactly like the local constructor does.
       const normal = new Date(Date.UTC(year, month, day, hour, minute, second));
+      if (Number.isNaN(normal.getTime())) {
+        return null;
+      }
       const ms = zonedWallTimeToMs({
         year: normal.getUTCFullYear(), month: normal.getUTCMonth() + 1, day: normal.getUTCDate(),
         hour: normal.getUTCHours(), minute: normal.getUTCMinutes(), second: normal.getUTCSeconds(),
@@ -49,8 +55,6 @@ const createCalendar = (timeZone) => {
     },
   };
 };
-
-const MAX_MONTHS = 1200;
 
 // Days (1-31, ascending) of one month selected by BYDAY ordinals and/or BYMONTHDAY.
 //   ordinals:  [{ n: 2, day: 'TU' }]  second Tuesday;  n = -1 last;  n = 0 every such weekday
@@ -128,6 +132,12 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
   const count = Number(rule.count) || Infinity;
   const hardEnd = untilMs !== null && untilMs < windowEndMs ? untilMs : windowEndMs;
   const starts = [];
+  // Only COUNT needs the occurrences before the window. Walking them all for a series from 2015 costs thousands of
+  // zone lookups, and a family calendar has many such series.
+  const windowStart = calendar.fieldsOf(Math.max(startMs, windowStartMs));
+  const daysToWindow = wallDayNumber(windowStart) - wallDayNumber(start);
+  const monthsToWindow = ((windowStart.year - start.year) * 12) + windowStart.month - start.month;
+  const stepsToSkip = (steps) => (count === Infinity ? Math.max(0, Math.floor(steps) - 1) : 0);
 
   const withDate = (overrides) => calendar.msOf({ ...start, ...overrides });
   const pushIfInWindow = (candidate, sequenceIndex) => {
@@ -140,7 +150,6 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
   };
 
   if (freq === 'DAILY') {
-    const daysToWindow = wallDayNumber(calendar.fieldsOf(windowStartMs)) - wallDayNumber(start);
     let sequenceIndex = Math.max(0, Math.floor(daysToWindow / interval) - 1);
     while (sequenceIndex < count && starts.length < MAX_STARTS) {
       const candidate = withDate({ day: start.day + (sequenceIndex * interval) });
@@ -159,12 +168,9 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
     const dayOffsets = byDays.map((day) => (day - weekStartsOn + 7) % 7).sort((left, right) => left - right);
     // The wall date on which the first week begins; weeks are then counted in whole 7-day steps.
     const firstWeekDay = start.day - ((start.dow - weekStartsOn + 7) % 7);
-    // Only COUNT needs the weeks before the window. Walking them all for a series from 2015 costs thousands of
-    // zone lookups, and a family calendar has many such series.
-    const daysToWindow = wallDayNumber(calendar.fieldsOf(windowStartMs)) - wallDayNumber(start);
-    let weekIndex = count === Infinity ? Math.max(0, Math.floor(daysToWindow / 7) - 1) : 0;
+    let weekIndex = stepsToSkip(daysToWindow / 7);
     let sequenceIndex = 0;
-    while (sequenceIndex < count && starts.length < MAX_STARTS && weekIndex < MAX_WEEKS) {
+    while (sequenceIndex < count && starts.length < MAX_STARTS) {
       const weekFirstMs = withDate({ day: firstWeekDay + (weekIndex * 7) });
       if (weekFirstMs === null || weekFirstMs > hardEnd) break;
       if (weekIndex % interval === 0) {
@@ -188,9 +194,9 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
     // "second Tuesday", "last Friday", "the 15th": the days of each month are computed, not carried over from
     // the start date (which put "BYDAY=2TU" on the day-of-month of the first occurrence).
     let sequenceIndex = 0;
-    for (let monthStep = 0; monthStep < MAX_MONTHS && starts.length < MAX_STARTS && sequenceIndex < count; monthStep += interval) {
-      const firstOfMonth = new Date(Date.UTC(start.year, start.month + monthStep, 1));
-      if (firstOfMonth.getTime() > hardEnd + (32 * DAY_MS)) break;
+    for (let step = stepsToSkip(monthsToWindow / interval); starts.length < MAX_STARTS && sequenceIndex < count; step += 1) {
+      const firstOfMonth = new Date(Date.UTC(start.year, start.month + (step * interval), 1));
+      if (Number.isNaN(firstOfMonth.getTime()) || firstOfMonth.getTime() > hardEnd + (32 * DAY_MS)) break;
       const days = pickPositions(monthDays({
         year: firstOfMonth.getUTCFullYear(),
         month: firstOfMonth.getUTCMonth(),

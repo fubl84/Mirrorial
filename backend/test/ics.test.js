@@ -119,6 +119,40 @@ test('an old series falls on its own days only, however its rule is written', ()
   assert.deepEqual(days('20190512T080000Z', 'FREQ=YEARLY;INTERVAL=2;BYMONTH=5;BYDAY=2SU'), [], 'odd years only');
 });
 
+test('how long ago a series began does not matter', () => {
+  // 5 January 1960 is a Tuesday.
+  assert.deepEqual(parse(series('19600105T140000Z', 'FREQ=WEEKLY')).map((event) => event.start), [
+    '2026-04-14T14:00:00Z', '2026-04-21T14:00:00Z', '2026-04-28T14:00:00Z',
+  ]);
+  assert.deepEqual(parse(series('19040415T140000Z', 'FREQ=MONTHLY')).map((event) => event.start), ['2026-04-15T14:00:00Z']);
+});
+
+test('a multi-day series shows the occurrence that is already running', () => {
+  // Every second Monday to Friday; 6 April 2026 is one of these Mondays, the window begins on the 9th.
+  const trips = parse(lines(
+    'BEGIN:VEVENT',
+    'UID:trip',
+    'DTSTART;VALUE=DATE:20260112',
+    'DTEND;VALUE=DATE:20260117',
+    'RRULE:FREQ=WEEKLY;INTERVAL=2',
+    'SUMMARY:Dienstreise Jonas',
+    'END:VEVENT',
+  ));
+  assert.deepEqual(trips.map((event) => [event.start, event.end]), [['2026-04-06', '2026-04-11'], ['2026-04-20', '2026-04-25']]);
+});
+
+test('an absurd interval neither hangs the sync nor takes the other entries along', { timeout: 5000 }, () => {
+  ['DTSTART;TZID=Europe/Berlin:20190415T160000', 'DTSTART:20190415T140000Z', 'DTSTART;VALUE=DATE:20190415'].forEach((dtstart) => {
+    ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].forEach((freq) => {
+      const titles = parse(lines(
+        'BEGIN:VEVENT', 'UID:odd', dtstart, `RRULE:FREQ=${freq};INTERVAL=999999999`, 'SUMMARY:Unsinn', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:single', 'DTSTART:20260424T090000Z', 'SUMMARY:Zahnarzt', 'END:VEVENT',
+      )).map((event) => event.title);
+      assert.deepEqual(titles, ['Zahnarzt'], `${freq} ${dtstart}`);
+    });
+  });
+});
+
 test('every occurrence of a series says after how many days it repeats', () => {
   const everyDays = (rrule) => Array.from(new Set(parse(series('20260407T140000Z', rrule), { timeMax: '2028-05-01T00:00:00Z' })
     .map((event) => event.everyDays)));

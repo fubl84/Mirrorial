@@ -180,7 +180,7 @@ const getIcsRecurrenceZone = (startMeta, isAllDay) => {
   return tzid && zonedWallTimeToMs({ year: 2026, month: 1, day: 1 }, tzid) !== null ? tzid : null;
 };
 
-const buildRecurringIcsStartDates = ({ startDate, rule, isAllDay, timeMin, timeMax, timeZone = null, untilTzid = '' }) => {
+const buildRecurringIcsStartDates = ({ startDate, durationMs, rule, isAllDay, timeMin, timeMax, timeZone = null, untilTzid = '' }) => {
   if (!startDate) {
     return [];
   }
@@ -188,7 +188,8 @@ const buildRecurringIcsStartDates = ({ startDate, rule, isAllDay, timeMin, timeM
   return expandRecurrence({
     startMs: startDate.getTime(),
     rule,
-    windowStartMs: (timeMin ? new Date(timeMin) : new Date(Date.now() - 86400000)).getTime(),
+    // An occurrence that began before the window may still be running in it.
+    windowStartMs: (timeMin ? new Date(timeMin) : new Date(Date.now() - 86400000)).getTime() - durationMs,
     windowEndMs: (timeMax ? new Date(timeMax) : new Date(Date.now() + (14 * 86400000))).getTime(),
     untilMs: until ? until.getTime() : null,
     timeZone,
@@ -299,10 +300,11 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
     const rrule = props.RRULE?.[0]?.value ? parseIcsRrule(props.RRULE[0].value) : null;
     if (rrule?.freq) {
       const startDate = getIcsPropDate(startMeta, isAllDay);
+      const endDate = getIcsPropDate(props.DTEND?.[0], isAllDay) || startDate;
       const overrideKeys = overridesByUid.get(uid) || new Map();
       const exdateKeys = getIcsExdateKeys(props, isAllDay);
       buildRecurringIcsStartDates({
-        startDate, rule: rrule, isAllDay, timeMin, timeMax,
+        startDate, durationMs: Math.max(0, endDate - startDate), rule: rrule, isAllDay, timeMin, timeMax,
         timeZone: getIcsRecurrenceZone(startMeta, isAllDay),
         untilTzid: startMeta?.params?.TZID,
       }).forEach((occurrenceStart, occurrenceIndex) => {
