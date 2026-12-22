@@ -30,7 +30,7 @@ const missingKey = ({ apiKey, model }) => `${apiKey || ''}|${model}`;
 
 // Another server may still have the model, so only OpenAI's own address counts.
 const isOpenAi = ({ provider, baseUrl }) => provider === 'openai'
-  && ['', OFFICIAL_BASE_URL].includes(`${baseUrl || ''}`.trim().replace(/\/+$/, ''));
+  && ['', OFFICIAL_BASE_URL].includes(`${baseUrl || ''}`.trim().toLowerCase().replace(/\/+$/, ''));
 
 const getState = (missingAt, lastDay, now) => {
   const lastDayMs = lastDay ? Date.parse(lastDay) : Infinity;

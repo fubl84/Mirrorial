@@ -54,6 +54,7 @@ test('another server may still have the model: a custom base URL and other provi
   assert.deepEqual(await askOnce({ model, now: DEC_22, provider: 'custom', baseUrl: 'http://192.168.1.5:11434/v1' }), [model]);
   assert.deepEqual(await askOnce({ model, now: DEC_22, baseUrl: 'https://gateway.example/v1' }), [model]);
   assert.deepEqual(await askOnce({ model, now: DEC_22, baseUrl: 'https://api.openai.com/v1/' }), ['gpt-6-luna'], 'the official URL typed in is still OpenAI');
+  assert.deepEqual(await askOnce({ model, now: DEC_22, baseUrl: 'Https://API.openai.com/v1' }), ['gpt-6-luna'], 'a host name has no upper or lower case');
 
   const http = fakeHttp([missingModel()]);
   await assert.rejects(call({ provider: 'custom', model: 'llama', now: DEC_22 }, http), /HTTP 404/);
