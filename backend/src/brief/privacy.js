@@ -5,7 +5,8 @@
 //   - Members are written as M1, M2 ... and people with a form of address in front of their name as P1, P2 ...
 //   - Links, mailboxes, phone numbers, codes and every number of five digits or more are cut out.
 //
-// Not covered: the bare first name of somebody else, as in "Party bei Karl". Only a list of all first names would find it.
+// Not covered: the bare first name of somebody else, as in "Party bei Karl" or "Tante Rosi". Only a list of all first names
+// would find it, because the word after "Tante" may be any other as well.
 
 const { JOINING, fold, foldWithPlaces, tokensOf, words } = require('./text');
 

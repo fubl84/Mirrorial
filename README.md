@@ -361,7 +361,7 @@ In every mode:
 - Calendars marked as work, and those that are only shown as information, are not read.
 - The members are called M1, M2 and so on, wherever their names or nicknames stand, also inside a longer word. People named with Frau, Herr, Familie, Dr., Mr and the like are called P1, P2 and so on.
 - Mail addresses, links, phone numbers, booking codes, passwords and numbers with five or more digits are cut out.
-- **Not covered:** the bare name of somebody else ("Party bei Karl"), and what a sentence says about your life. If that is too much, switch the model off or run one on this device.
+- **Not covered:** the name of somebody else without such a word in front ("Party bei Karl", "Tante Rosi"), and what a sentence says about your life. If that is too much, switch the model off or run one on this device.
 
 An entry is read once. What was found is kept in `cache/brief-readings.json` on the device (mode 600), so a restart asks nothing again. After an error the model is asked again after 15 minutes, then after an hour, then once a day. `GET /api/brief/sources` says how many entries it has read today and what went wrong last.
 
