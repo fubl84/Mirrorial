@@ -14,7 +14,7 @@ const PRIVACY_MODES = {
   },
   'local-only': {
     label: 'Local only',
-    ai: 'The AI is only used when it runs in your own network. It then gets titles, notes and places.',
+    ai: 'The AI is only used when it runs on the mirror itself, or on a computer whose address ends with ".local". It then gets titles, notes and places.',
     others: 'No trains, flights, ways or addresses from the calendars are looked up. The search for places is off too.',
   },
   'cloud-redacted': {

@@ -107,6 +107,7 @@ export const evidenceText = ({ what, value, evidence, calendar, source, status, 
     case 'person': return `${value}: ${PEOPLE[evidence]?.(value) ?? 'it stands in the entry'}.`;
     case 'start': return `${isDate(value) ? dayText(value) : value}: from the calendar ${calendar}.`;
     case 'other': return `"${value}": from the calendar ${calendar}.`;
+    case 'tentative': return evidence === 'user' ? 'Not fixed yet: you said so.' : 'Not fixed yet: it is marked so in the calendar.';
     case 'place': return `Place ${value}: ${byUserOrNotes(evidence)}.`;
     case 'bring': return `Things to take (${value}): ${byUserOrNotes(evidence)}.`;
     case 'journey': return `Journey ${value}: ${JOURNEYS[evidence] ?? 'it stands in the entry'}.`;
@@ -164,4 +165,5 @@ export const SOURCES = {
   openMeteo: { name: 'Open-Meteo', what: 'Rain and snow at home, hour by hour' },
   brightSky: { name: 'German weather service', what: 'Official storm and weather warnings' },
   openHolidays: { name: 'OpenHolidays', what: 'Public and school holidays' },
+  model: { name: 'The AI', what: 'What the AI finds in the entries' },
 };

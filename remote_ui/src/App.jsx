@@ -2089,7 +2089,7 @@ function App() {
               onLines={(count) => updateModuleConfig('daily_brief', 'maxItems', count)}
               onOpenMember={(id) => goTo('household', id && { focus: `member-${id}` })}
               onOpenCalendars={() => goTo('integrations', { section: 'calendar_sources' })}
-              onOpenKeys={() => goTo('integrations', { section: 'travel' })}
+              onOpenKeys={(source) => (source === 'model' ? goTo('brief', { focus: 'brief-ai' }) : goTo('integrations', { section: 'travel' }))}
             />
           )}
 

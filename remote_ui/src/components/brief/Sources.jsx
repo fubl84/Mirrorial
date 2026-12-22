@@ -22,15 +22,25 @@ const ADVICE = {
   format: 'An update of Mirrorial can help.',
 };
 
+// The AI is a source like the others, only that it is set up on this page and counts entries.
+const AI_ADVICE = {
+  ...ADVICE,
+  auth: 'Check the key under "AI and privacy".',
+  not_found: 'Check the name of the model under "AI and privacy".',
+  network: 'Check the internet connection of the mirror, and the address of the server under "AI and privacy" if you typed one.',
+};
+const adviceFor = (id) => (id === 'model' ? AI_ADVICE : ADVICE);
+const unitOf = (id) => (id === 'model' ? 'entries' : 'requests');
+
 const isBad = ({ key, state }) => key !== 'missing' && ['daily_limit', 'key_refused'].includes(state);
 
-const stateText = ({ key, state, lastAnswerAt, nextPollAt, error, dailyCap }) => {
+const stateText = ({ id, key, state, lastAnswerAt, nextPollAt, error, dailyCap }) => {
   if (key === 'missing') return 'Not in use. It needs a key.';
   switch (state) {
     case 'works': return `Works. Last answer: ${timeText(lastAnswerAt)}.`;
     case 'not_asked': return 'Ready. There was nothing to ask yet.';
-    case 'daily_limit': return `The ${dailyCap} requests of today are used up. It goes on tomorrow.`;
-    case 'key_refused': return `The key was refused: ${timeText(error.at)}. ${ADVICE.auth}`;
+    case 'daily_limit': return `The ${dailyCap} ${unitOf(id)} of today are used up. It goes on tomorrow.`;
+    case 'key_refused': return `The key was refused: ${timeText(error.at)}. ${adviceFor(id).auth}`;
     default: return `${PROBLEMS[error?.kind] ?? 'It waits.'}${nextPollAt ? ` Next try: ${timeText(nextPollAt)}.` : ''}`;
   }
 };
@@ -43,7 +53,7 @@ const Source = ({ source, onTested, onOpenKeys }) => {
     setTest({ isRunning: true });
     try {
       const { works, error } = await testSource(source.id);
-      setTest(works ? { text: 'It works.', isGood: true } : { text: `${PROBLEMS[error]} ${ADVICE[error]}`, isGood: false });
+      setTest(works ? { text: 'It works.', isGood: true } : { text: `${PROBLEMS[error]} ${adviceFor(source.id)[error]}`, isGood: false });
       onTested();
     } catch (error) {
       setTest({ text: problemOf(error), isGood: false });
@@ -55,20 +65,23 @@ const Source = ({ source, onTested, onOpenKeys }) => {
       <div className="min-w-0 text-sm">
         <div className="font-semibold text-white">{what}</div>
         <div className="mt-0.5 text-slate-400">
-          <a href={source.attribution.url} target="_blank" rel="noreferrer" className="rounded underline decoration-slate-600 underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#ff8bbf]">{source.attribution.text}</a>
-          {source.key !== 'missing' && ` · ${source.callsToday} of ${source.dailyCap} requests today`}
+          {source.attribution.url
+            ? <a href={source.attribution.url} target="_blank" rel="noreferrer" className="rounded underline decoration-slate-600 underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#ff8bbf]">{source.attribution.text}</a>
+            : source.attribution.text}
+          {source.key !== 'missing' && ` · ${source.callsToday} of ${source.dailyCap} ${unitOf(source.id)} today`}
         </div>
         <div className={`mt-0.5 ${isBad(source) ? 'text-amber-300' : 'text-slate-300'}`}>{stateText(source)}</div>
         <div role="status" className={`mt-1 empty:hidden ${test?.isGood ? 'text-emerald-300' : 'text-amber-300'}`}>{test?.text && `Test: ${test.text}`}</div>
       </div>
       {source.key === 'missing'
-        ? <button type="button" onClick={onOpenKeys} className={`shrink-0 ${BUTTON_CLASS}`} aria-label={`Add a key: ${name}`}>Add a key</button>
+        ? <button type="button" onClick={() => onOpenKeys(source.id)} className={`shrink-0 ${BUTTON_CLASS}`} aria-label={`Add a key: ${name}`}>Add a key</button>
         : <button type="button" onClick={run} disabled={test?.isRunning} className={`shrink-0 ${BUTTON_CLASS}`} aria-label={`Test now: ${name}`}>{test?.isRunning ? 'Testing…' : 'Test now'}</button>}
     </li>
   );
 };
 
-//   sources  from useLoaded()
+//   sources     from useLoaded()
+//   onOpenKeys  (id of the source) -> void
 export const Sources = ({ sources: { data, problem, loading, reload }, onOpenKeys }) => {
   const bad = data?.filter(isBad) || [];
   const used = data?.filter(({ key }) => key !== 'missing').length;
