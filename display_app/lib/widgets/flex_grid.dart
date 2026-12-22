@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../layout/layout_helpers.dart';
 import '../services/config_service.dart';
+import '../services/context_service.dart';
 import '../module_registry.dart';
+import 'modules/daily_brief_module.dart';
 import 'modules/rotating_module_container.dart';
 
 class FlexGrid extends ConsumerWidget {
@@ -17,6 +19,7 @@ class FlexGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final configAsync = ref.watch(configStreamProvider);
+    final isBriefEmpty = ref.watch(visibleBriefProvider.select((card) => card.isEmpty));
 
     return configAsync.when(
       data: (config) {
@@ -36,7 +39,9 @@ class FlexGrid extends ConsumerWidget {
             final legacyReference = _legacyReference[orientation] ?? _legacyReference['portrait']!;
 
             return Stack(
-              children: modules.map((module) {
+              children: modules.map((configured) {
+                final shown = isBriefEmpty ? withoutBrief(configured) : configured;
+                final module = shown ?? configured;
                 final x = (module['x'] as num?)?.toInt() ?? 0;
                 final y = (module['y'] as num?)?.toInt() ?? 0;
                 final w = math.max(1, (module['w'] as num?)?.toInt() ?? 1);
@@ -60,20 +65,24 @@ class FlexGrid extends ConsumerWidget {
                   top: top,
                   width: width,
                   height: height,
-                  child: _ModuleShell(
-                    align: align,
-                    child: module['type']?.toString() == 'module_rotator'
-                        ? RotatingModuleContainer(
-                            config: (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
-                            layoutData: layoutData,
-                            rootConfig: config,
-                          )
-                        : buildModuleFromRegistry(
-                            module['type']?.toString() ?? '',
-                            (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
-                            layoutData: layoutData,
-                            rootConfig: config,
-                          ),
+                  child: AnimatedOpacity(
+                    opacity: shown == null ? 0 : 1,
+                    duration: briefFade,
+                    child: _ModuleShell(
+                      align: align,
+                      child: module['type']?.toString() == 'module_rotator'
+                          ? RotatingModuleContainer(
+                              config: (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
+                              layoutData: layoutData,
+                              rootConfig: config,
+                            )
+                          : buildModuleFromRegistry(
+                              module['type']?.toString() ?? '',
+                              (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
+                              layoutData: layoutData,
+                              rootConfig: config,
+                            ),
+                    ),
                   ),
                 );
               }).toList(),

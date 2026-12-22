@@ -80,6 +80,20 @@ Map<String, dynamic> normalizeGridModuleData(Map<String, dynamic> module) {
   };
 }
 
+/// [module] while the daily brief has nothing to say. A rotator goes on without that page, so that nobody looks at an
+/// empty one. Null when nothing is left to show.
+Map<String, dynamic>? withoutBrief(Map<String, dynamic> module) {
+  if (module['type'] == 'daily_brief') {
+    return null;
+  }
+  if (module['type'] != 'module_rotator') {
+    return module;
+  }
+  final config = module['config'] as Map<String, dynamic>;
+  final pages = (config['modules'] as List).where((page) => page['type'] != 'daily_brief').toList();
+  return pages.isEmpty ? null : {...module, 'config': {...config, 'modules': pages}};
+}
+
 List<Map<String, dynamic>> _flattenModules(Iterable<Map<String, dynamic>> modules) {
   final flattened = <Map<String, dynamic>>[];
 

@@ -183,12 +183,69 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse, reason: 'no animation goes on');
   });
 
-  testMirror('with nothing to say the card has no text and no size', (tester) async {
-    final config = briefOnly();
-    (config['gridLayout']['modules'] as List).single['align'] = 'start';
-    await pumpMirror(tester, FakeBackend(card: {'lines': [], 'note': null}), config: config, size: wide, clock: clockFrom(tester, start));
-    expect(textsOn(tester), isEmpty);
-    expect(tester.getSize(find.byType(DailyBriefModule)), Size.zero);
+  group('nothing to say', () {
+    final nothing = {'lines': [], 'note': null};
+    double frameOpacity(WidgetTester tester) => tester.widget<AnimatedOpacity>(find.ancestor(of: find.byType(DailyBriefModule), matching: find.byType(AnimatedOpacity))).opacity;
+
+    testMirror('the card has no text, no size and no frame', (tester) async {
+      final config = briefOnly();
+      (config['gridLayout']['modules'] as List).single['align'] = 'start';
+      await pumpMirror(tester, FakeBackend(card: nothing), config: config, size: wide, clock: clockFrom(tester, start));
+      expect(textsOn(tester), isEmpty);
+      expect(tester.getSize(find.byType(DailyBriefModule)), Size.zero);
+      expect(frameOpacity(tester), 0);
+    });
+
+    testMirror('a backend that has never answered leaves it empty, without a spinner', (tester) async {
+      await pumpMirror(tester, FakeBackend(), config: briefOnly(), size: wide, clock: clockFrom(tester, start));
+      expect(textsOn(tester), isEmpty);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(frameOpacity(tester), 0);
+    });
+
+    testMirror('the frame goes with the last line and comes back with the next', (tester) async {
+      final backend = FakeBackend(card: cardOf(['10:00 Lena: Zahnarzt'], until: after(600)));
+      await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
+      expect(frameOpacity(tester), 1);
+      backend.card = nothing;
+      await pumpMinutes(tester, 1);
+      expect(textsOn(tester), isEmpty);
+      expect(frameOpacity(tester), 0);
+      backend.card = cardOf(['11:00 Mia: Flöte'], until: after(600));
+      await pumpMinutes(tester, 1);
+      expect(textsOn(tester), ['11:00', 'Mia: Flöte']);
+      expect(frameOpacity(tester), 1);
+    });
+
+    testMirror('a rotator does not turn to the empty card', (tester) async {
+      final backend = FakeBackend(card: nothing, events: [
+        {'id': 'e1', 'title': 'Mia: Schwimmen', 'start': '2026-03-19T10:00:00', 'end': '2026-03-19T11:00:00'},
+      ]);
+      final config = briefOnly();
+      (config['gridLayout']['modules'] as List).single.addAll({
+        'type': 'module_rotator',
+        'config': {
+          'rotationSeconds': 10,
+          'modules': [
+            {'id': 'a', 'type': 'daily_brief'},
+            {'id': 'b', 'type': 'calendar'},
+          ],
+        },
+      });
+      await pumpMirror(tester, backend, config: config, size: wide, clock: clockFrom(tester, start));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 5));
+        expect(find.text('Mia: Schwimmen'), findsOneWidget);
+      }
+      backend.card = cardOf(['11:00 Lena: Zahnarzt'], until: after(600));
+      await tester.pump(minute);
+      final seen = <bool>{};
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 5));
+        seen.add(find.text('Lena: Zahnarzt').evaluate().isNotEmpty);
+      }
+      expect(seen, {true, false}, reason: 'with something to say it takes its turn');
+    });
   });
 
   testMirror('the birthday is still celebrated', (tester) async {
