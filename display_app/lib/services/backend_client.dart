@@ -70,12 +70,31 @@ class BackendClient {
     return query == null || query.isEmpty ? uri : uri.replace(queryParameters: {...uri.queryParameters, ...query});
   }
 
-  Future<dynamic> getJson(String baseUrl, String path, {Map<String, String>? query}) {
-    return _send(() => _client.get(_uri(baseUrl, path, query), headers: _headers()));
+  Future<dynamic> getJson(String baseUrl, String path, {Map<String, String>? query}) async {
+    return _decode(await _send(() => _client.get(_uri(baseUrl, path, query), headers: _headers())));
   }
 
-  Future<dynamic> postJson(String baseUrl, String path, Object body) {
-    return _send(() => _client.post(_uri(baseUrl, path, null), headers: _headers(json: true), body: jsonEncode(body)));
+  /// Like [getJson] for something that is asked again and again: with the [etag] of the last answer the backend sends
+  /// the body only when it has changed. Null means that it has not.
+  Future<({dynamic body, String? etag})?> getJsonIfChanged(
+    String baseUrl,
+    String path, {
+    Map<String, String>? query,
+    String? etag,
+  }) async {
+    final response = await _send(
+      () => _client.get(_uri(baseUrl, path, query), headers: {..._headers(), if (etag != null) 'if-none-match': etag}),
+    );
+    if (etag != null && response.statusCode == HttpStatus.notModified) {
+      return null;
+    }
+    return (body: _decode(response), etag: response.headers['etag']);
+  }
+
+  Future<dynamic> postJson(String baseUrl, String path, Object body) async {
+    return _decode(
+      await _send(() => _client.post(_uri(baseUrl, path, null), headers: _headers(json: true), body: jsonEncode(body))),
+    );
   }
 
   /// Like [postJson] for calls whose answer is not used (status report). Never throws.
@@ -87,10 +106,9 @@ class BackendClient {
     }
   }
 
-  Future<dynamic> _send(Future<http.Response> Function() request) async {
-    final http.Response response;
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
-      response = await request().timeout(timeout);
+      return await request().timeout(timeout);
     } on TimeoutException {
       throw const BackendException('The backend did not answer in time.');
     } on SocketException catch (error) {
@@ -98,7 +116,9 @@ class BackendClient {
     } on http.ClientException catch (error) {
       throw BackendException('The backend is not reachable (${error.message}).');
     }
+  }
 
+  dynamic _decode(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw BackendException(
         response.statusCode == 401 || response.statusCode == 403

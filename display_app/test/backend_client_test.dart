@@ -37,6 +37,20 @@ void main() {
     expect(uri.toString(), 'http://b:3000/api/display/context?locale=de');
   });
 
+  test('asks with the tag of the last answer, and "not modified" is an answer without a body', () async {
+    final tags = <String?>[];
+    final client = BackendClient(client: MockClient((request) async {
+      tags.add(request.headers['if-none-match']);
+      return request.headers['if-none-match'] == '"a"'
+          ? http.Response('', 304, headers: {'etag': '"a"'})
+          : http.Response('{"n": 1}', 200, headers: {'etag': '"a"'});
+    }), token: '');
+    final first = await client.getJsonIfChanged('http://b', '/api/x');
+    expect(first?.body, {'n': 1});
+    expect(await client.getJsonIfChanged('http://b', '/api/x', etag: first?.etag), isNull);
+    expect(tags, [null, '"a"']);
+  });
+
   test('postJson sends a JSON body with a content type', () async {
     late http.Request seen;
     final client = BackendClient(client: MockClient((request) async {
