@@ -24,8 +24,7 @@ class DailyBriefModule extends ConsumerWidget {
         listenable: PaintingBinding.instance.systemFonts,
         builder: (context, _) => LayoutBuilder(
           builder: (context, constraints) {
-            final look = _Look(Theme.of(context), constraints.maxWidth, constraints.maxHeight);
-            final page = _Page.fit(card, look, constraints.maxHeight);
+            final (page, look) = _pageFor(card, Theme.of(context), constraints.biggest);
             return _Fading(
               width: constraints.maxWidth,
               // A line keeps its widgets as long as the card is about the same things. Then only a changed text fades.
@@ -40,6 +39,14 @@ class DailyBriefModule extends ConsumerWidget {
   }
 }
 
+(_Page, _Look) _pageFor(BriefCard card, ThemeData theme, Size room) {
+  final normal = _Look(theme, room.width, atMost: math.min(1, room.height / _Look._lowestHeight));
+  final look = _Look(theme, room.width, atMost: math.max(normal.scale, room.height / _Look._fullHeight));
+  final page = _Page.fit(card, look, room.height);
+  // A large font setting must not push anything off the card.
+  return page.isComplete || look.scale == normal.scale ? (page, look) : (_Page.fit(card, normal, room.height), normal);
+}
+
 /// Sizes and colours. The sizes are made for a mirror of 24 inches with 1080 pixels, read from two metres.
 class _Look {
   static const _normalFontSetting = 16;
@@ -47,8 +54,11 @@ class _Look {
   /// The narrowest card on which the longest detail finds room in two rows at full size.
   static const _fullWidth = 774;
 
-  /// The height of three lines with a detail in two rows, and a note.
+  /// The height of three lines with a detail in two rows, and a note. A lower card does not grow with the font setting.
   static const _fullHeight = 463;
+
+  /// The height of a title in two rows. A card that is lower still gets smaller.
+  static const _lowestHeight = 94;
 
   /// Below this a small letter is under 2.9 mm high, the least for two metres.
   static const _smallest = 0.68;
@@ -62,11 +72,9 @@ class _Look {
   final TextStyle detail;
   final TextStyle note;
 
-  factory _Look(ThemeData theme, double width, double height) {
+  factory _Look(ThemeData theme, double width, {required double atMost}) {
     final fontSetting = theme.textTheme.bodyLarge!.fontSize! / _normalFontSetting;
-    // A large font setting must not push a line off the card.
-    final growth = math.max(1.0, height / _fullHeight);
-    final scale = math.max(_smallest, [fontSetting, width / _fullWidth, growth].reduce(math.min));
+    final scale = math.max(_smallest, [fontSetting, width / _fullWidth, atMost].reduce(math.min));
     final white = theme.textTheme.bodyLarge!.color!;
     TextStyle sized(TextStyle? style, double size, double height, Color color) =>
         style!.copyWith(fontSize: size * scale, height: height, letterSpacing: 0, color: color);
@@ -168,13 +176,10 @@ String? _inTwoRows(Iterable<String> clauses, TextStyle style, double width) {
   return choices.where((text) => _fits(text, style, width)).firstOrNull;
 }
 
-/// The clauses in two rows at most. When they need more, the last ones go.
-String _detailOf(List<String> clauses, TextStyle style, double width) {
-  if (clauses.isEmpty) {
-    return '';
-  }
+/// What of [clauses] finds room in two rows, when all of them do not: the last ones go.
+String _shortDetail(List<String> clauses, TextStyle style, double width) {
   // "Who can do it?" with only some of the reasons would say that the others are free.
-  final counts = clauses.first.endsWith('?') ? [clauses.length, 1] : [for (var count = clauses.length; count > 0; count--) count];
+  final counts = clauses.first.endsWith('?') ? [1] : [for (var count = clauses.length - 1; count > 0; count--) count];
   for (final count in counts) {
     final text = _inTwoRows(clauses.take(count), style, width);
     if (text != null) {
@@ -192,6 +197,9 @@ class _PageLine {
   final String main;
   final String detail;
 
+  /// Whether no word of the line had to go.
+  final bool isWhole;
+
   const _PageLine({
     required this.key,
     required this.act,
@@ -199,18 +207,22 @@ class _PageLine {
     required this.time,
     required this.main,
     required this.detail,
+    required this.isWhole,
   });
 
   factory _PageLine.of(BriefLine line, _Look look) {
     // A day without a time stands where the time would be.
     final isDayAlone = line.time.isEmpty && _fits(line.day, look.time, look.timeWidth, rows: 1);
+    final main = _shorten(line.main, look.main, look.textWidth);
+    final detail = line.detail.isEmpty ? '' : _inTwoRows(line.detail, look.detail, look.textWidth);
     return _PageLine(
       key: line.key,
       act: line.act,
       day: isDayAlone ? '' : line.day,
       time: isDayAlone ? line.day : line.time,
-      main: _shorten(line.main, look.main, look.textWidth),
-      detail: _detailOf(line.detail, look.detail, look.textWidth),
+      main: main,
+      detail: detail ?? _shortDetail(line.detail, look.detail, look.textWidth),
+      isWhole: main == line.main && detail != null,
     );
   }
 
@@ -225,7 +237,10 @@ class _Page {
   final List<_PageLine> lines;
   final String note;
 
-  const _Page(this.lines, this.note);
+  /// Whether nothing of the card had to go.
+  final bool isComplete;
+
+  const _Page(this.lines, this.note, {required this.isComplete});
 
   /// When the height is short, first the note goes, then the last line, and of a single line the detail.
   factory _Page.fit(BriefCard card, _Look look, double maxHeight) {
@@ -236,16 +251,20 @@ class _Page {
 
     final noteHeight = _heightOf(note, look.note, look.textWidth) + (lines.isEmpty ? 0 : look.lineGap);
     if (heightOf(lines.length) + noteHeight <= maxHeight) {
-      return _Page(lines, note);
+      return _Page(lines, note, isComplete: lines.every((line) => line.isWhole) && note == (card.note ?? ''));
     }
     if (lines.isEmpty) {
-      return const _Page([], '');
+      return const _Page([], '', isComplete: false);
     }
     var count = lines.length;
     while (count > 1 && heightOf(count) > maxHeight) {
       count--;
     }
-    return _Page(heightOf(count) > maxHeight ? [_PageLine.of(card.lines.first.withoutDetail, look)] : lines.sublist(0, count), '');
+    return _Page(
+      heightOf(count) > maxHeight ? [_PageLine.of(card.lines.first.withoutDetail, look)] : lines.sublist(0, count),
+      '',
+      isComplete: false,
+    );
   }
 
   bool get isEmpty => lines.isEmpty && note.isEmpty;

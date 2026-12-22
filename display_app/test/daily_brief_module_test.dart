@@ -131,9 +131,32 @@ void main() {
       expect(await shownAt(tester, 440, font: 30), contains('Tante Rosi hat heute Geburtstag'));
     });
 
+    testMirror('nor when the titles are long', (tester) async {
+      final backend = FakeBackend(card: cardOf([
+        for (final time in ['09:00', '10:00', '11:00'])
+          '$time Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung / Überschneidet sich mit Telefonat Steuerberater, 10:30 bis 11:00 · Regen ab 14 Uhr',
+        '~ Sturmböen, 12 bis 20 Uhr',
+      ], until: after(60)));
+      await pumpMirror(tester, backend, config: briefOnly(theme: {'fontSizeBase': 32}), size: const Size(1080, 680), clock: clockFrom(tester, start));
+      expect(textsOn(tester), allOf(contains('11:00'), contains('Sturmböen, 12 bis 20 Uhr')));
+    });
+
+    testMirror('a large font setting makes no words go', (tester) async {
+      final backend = FakeBackend(card: cardOf(['> 16:00 Ben abholen / Wer übernimmt? Jonas: Abstimmung zur Quartalsplanung bis 17:00 · Lena: Fortbildung Kinderschutz bis 18:00'], until: after(60)));
+      await pumpMirror(tester, backend, config: briefOnly(theme: {'fontSizeBase': 32}), size: const Size(1080, 900), clock: clockFrom(tester, start));
+      expect(textsOn(tester).last, contains('Lena: Fortbildung Kinderschutz'));
+    });
+
+    testMirror('a title of two rows stays inside the lowest card', (tester) async {
+      final backend = FakeBackend(card: cardOf(['> Morgen 10:00 Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung / Gleis 8'], until: after(60)));
+      await pumpMirror(tester, backend, config: briefOnly(), size: const Size(1080, 110), clock: clockFrom(tester, start));
+      expect(textsOn(tester), ['Morgen', '10:00', 'Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung']);
+      expect(tester.takeException(), isNull);
+    });
+
     testMirror('of a single line the detail goes', (tester) async {
       final backend = FakeBackend(card: cardOf(['10:00 Lena: Zahnarzt / Gleis 8'], until: after(60)));
-      await pumpMirror(tester, backend, config: briefOnly(), size: const Size(1080, 90), clock: clockFrom(tester, start));
+      await pumpMirror(tester, backend, config: briefOnly(), size: const Size(1080, 85), clock: clockFrom(tester, start));
       expect(textsOn(tester), ['10:00', 'Lena: Zahnarzt']);
     });
   });
