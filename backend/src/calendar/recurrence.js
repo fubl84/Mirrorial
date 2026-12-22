@@ -95,20 +95,22 @@ const monthDays = ({ year, month, ordinals, monthDays: byMonthDay }) => {
 // Whole days between two wall dates, independent of DST.
 const wallDayNumber = (fields) => Math.round(Date.UTC(fields.year, fields.month, fields.day) / DAY_MS);
 
-// Three rules are another way to write one that is expanded below: "daily on MO-FR" is weekly on these days,
-// "every year, second Sunday in May" is that Sunday of every twelfth month, and "monthly" means the day of the
-// month on which the series began.
+// Two rules are another way to write one that is expanded below: "every year, second Sunday in May" is monthly,
+// limited to May, and a day of the month that is not named is the one on which the series began.
+// `everyYears` is the interval of a yearly rule that is expanded by month.
 const simplifyRule = (rule, start) => {
   const freq = `${rule.freq || ''}`.toUpperCase();
   const interval = Math.max(1, Number(rule.interval) || 1);
-  if (freq === 'DAILY' && interval === 1 && rule.byDay?.length) {
-    return { ...rule, freq: 'WEEKLY', interval };
-  }
-  if (freq === 'YEARLY' && rule.byDayOrdinals?.length && Number(rule.bymonth) === start.month + 1) {
-    return { ...rule, freq: 'MONTHLY', interval: 12 * interval };
-  }
-  if (freq === 'MONTHLY' && !rule.byDayOrdinals?.length && !rule.byMonthDay?.length) {
-    return { ...rule, freq, interval, byMonthDay: [start.day] };
+  const months = rule.byMonth || [];
+  const yearlyByMonth = freq === 'YEARLY' && (months.length > 1 || (rule.byDayOrdinals?.length && months[0] === start.month + 1));
+  if (freq === 'MONTHLY' || yearlyByMonth) {
+    return {
+      ...rule,
+      freq: 'MONTHLY',
+      interval: yearlyByMonth ? 1 : interval,
+      everyYears: yearlyByMonth ? interval : 1,
+      byMonthDay: rule.byDayOrdinals?.length || rule.byMonthDay?.length ? rule.byMonthDay : [start.day],
+    };
   }
   return { ...rule, freq, interval };
 };
@@ -119,7 +121,7 @@ const pickPositions = (days, positions) => (positions?.length
   : days);
 
 // startMs / windowStartMs / windowEndMs / untilMs are instants.
-// rule: { freq, interval, count, byDay[], byDayOrdinals[], byMonthDay[], bySetPos[], bymonth, wkst }.
+// rule: { freq, interval, count, byDay[], byDayOrdinals[], byMonthDay[], bySetPos[], byMonth[], wkst }.
 // Returns instants (ms), ascending.
 const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEndMs, untilMs = null, timeZone = null }) => {
   if (!Number.isFinite(startMs)) {
@@ -139,6 +141,10 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
   const monthsToWindow = ((windowStart.year - start.year) * 12) + windowStart.month - start.month;
   const stepsToSkip = (steps) => (count === Infinity ? Math.max(0, Math.floor(steps) - 1) : 0);
 
+  const isInMonths = (month) => !rule.byMonth?.length || rule.byMonth.includes(month + 1);
+  // A day counted from the month of the start, so it may be 35 or 4000.
+  const dateOfDay = (day) => new Date(Date.UTC(start.year, start.month, day));
+
   const withDate = (overrides) => calendar.msOf({ ...start, ...overrides });
   const pushIfInWindow = (candidate, sequenceIndex) => {
     if (candidate === null || sequenceIndex >= count || candidate < startMs || candidate > hardEnd) {
@@ -150,12 +156,17 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
   };
 
   if (freq === 'DAILY') {
-    let sequenceIndex = Math.max(0, Math.floor(daysToWindow / interval) - 1);
-    while (sequenceIndex < count && starts.length < MAX_STARTS) {
-      const candidate = withDate({ day: start.day + (sequenceIndex * interval) });
+    const weekdays = rule.byDay?.length ? rule.byDay.map((day) => WEEKDAY_INDEX[day]) : null;
+    let sequenceIndex = 0;
+    for (let step = stepsToSkip(daysToWindow / interval); sequenceIndex < count && starts.length < MAX_STARTS; step += 1) {
+      const day = start.day + (step * interval);
+      const candidate = withDate({ day });
       if (candidate === null || candidate > hardEnd) break;
-      pushIfInWindow(candidate, sequenceIndex);
-      sequenceIndex += 1;
+      const date = dateOfDay(day);
+      if (isInMonths(date.getUTCMonth()) && (!weekdays || weekdays.includes(date.getUTCDay()))) {
+        pushIfInWindow(candidate, sequenceIndex);
+        sequenceIndex += 1;
+      }
     }
     return starts;
   }
@@ -175,8 +186,9 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
       if (weekFirstMs === null || weekFirstMs > hardEnd) break;
       if (weekIndex % interval === 0) {
         for (const dayOffset of dayOffsets) {
-          const candidate = withDate({ day: firstWeekDay + (weekIndex * 7) + dayOffset });
-          if (candidate !== null && candidate >= startMs) {
+          const day = firstWeekDay + (weekIndex * 7) + dayOffset;
+          const candidate = withDate({ day });
+          if (candidate !== null && candidate >= startMs && isInMonths(dateOfDay(day).getUTCMonth())) {
             pushIfInWindow(candidate, sequenceIndex);
             sequenceIndex += 1;
             if (sequenceIndex >= count) {
@@ -197,6 +209,9 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
     for (let step = stepsToSkip(monthsToWindow / interval); starts.length < MAX_STARTS && sequenceIndex < count; step += 1) {
       const firstOfMonth = new Date(Date.UTC(start.year, start.month + (step * interval), 1));
       if (Number.isNaN(firstOfMonth.getTime()) || firstOfMonth.getTime() > hardEnd + (32 * DAY_MS)) break;
+      if (!isInMonths(firstOfMonth.getUTCMonth()) || (firstOfMonth.getUTCFullYear() - start.year) % rule.everyYears !== 0) {
+        continue;
+      }
       const days = pickPositions(monthDays({
         year: firstOfMonth.getUTCFullYear(),
         month: firstOfMonth.getUTCMonth(),

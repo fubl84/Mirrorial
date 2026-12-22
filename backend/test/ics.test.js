@@ -119,6 +119,22 @@ test('an old series falls on its own days only, however its rule is written', ()
   assert.deepEqual(days('20190512T080000Z', 'FREQ=YEARLY;INTERVAL=2;BYMONTH=5;BYDAY=2SU'), [], 'odd years only');
 });
 
+test('a series keeps to the months and weekdays its rule is limited to', () => {
+  const days = (dtstart, rrule, timeMin, timeMax) => parse(series(dtstart, rrule), { timeMin, timeMax }).map((event) => event.start.slice(5, 10));
+  const spring = ['2026-02-20T00:00:00Z', '2026-04-20T00:00:00Z'];
+  // 1 October 2019 is a Tuesday: swimming on Tuesdays, October to March only.
+  assert.deepEqual(days('20191001T140000Z', 'FREQ=WEEKLY;BYMONTH=1,2,3,10,11,12', ...spring), ['02-24', '03-03', '03-10', '03-17', '03-24', '03-31']);
+  assert.deepEqual(days('20190115T140000Z', 'FREQ=MONTHLY;BYMONTH=1,3,5;BYMONTHDAY=15', ...spring), ['03-15']);
+  assert.deepEqual(days('20190310T140000Z', 'FREQ=YEARLY;BYMONTH=3,9;BYDAY=2SU', '2026-01-01T00:00:00Z', '2026-12-31T00:00:00Z'), ['03-08', '09-13']);
+  assert.deepEqual(days('20190415T140000Z', 'FREQ=YEARLY;BYMONTH=4,10', '2026-01-01T00:00:00Z', '2026-12-31T00:00:00Z'), ['04-15', '10-15']);
+  assert.deepEqual(days('20190415T140000Z', 'FREQ=YEARLY;INTERVAL=2;BYMONTH=4,10', '2026-01-01T00:00:00Z', '2026-12-31T00:00:00Z'), []);
+  // Every second day, but never on a weekend; 6 April 2026 is a Monday.
+  assert.deepEqual(days('20260406T140000Z', 'FREQ=DAILY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR', '2026-04-06T00:00:00Z', '2026-04-21T00:00:00Z'),
+    ['04-06', '04-08', '04-10', '04-14', '04-16', '04-20']);
+  assert.deepEqual(days('20260406T140000Z', 'FREQ=DAILY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;COUNT=4', '2026-04-09T00:00:00Z', '2026-04-21T00:00:00Z'),
+    ['04-10', '04-14'], 'COUNT counts the days that take place');
+});
+
 test('how long ago a series began does not matter', () => {
   // 5 January 1960 is a Tuesday.
   assert.deepEqual(parse(series('19600105T140000Z', 'FREQ=WEEKLY')).map((event) => event.start), [

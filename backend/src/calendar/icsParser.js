@@ -66,6 +66,8 @@ const parseIcsBlockProps = (block) => {
   return props;
 };
 
+const NUMBER_LISTS = { BYMONTH: 'byMonth', BYMONTHDAY: 'byMonthDay', BYSETPOS: 'bySetPos' };
+
 const parseIcsRrule = (value = '') => value.split(';').reduce((rule, segment) => {
   const [rawKey, rawValue] = segment.split('=');
   const key = (rawKey || '').trim().toUpperCase();
@@ -85,8 +87,8 @@ const parseIcsRrule = (value = '') => value.split(';').reduce((rule, segment) =>
       .map((match) => ({ n: match[1] ? Number.parseInt(match[1], 10) : 0, day: match[2].toUpperCase() }));
     return rule;
   }
-  if (key === 'BYMONTHDAY' || key === 'BYSETPOS') {
-    rule[key === 'BYSETPOS' ? 'bySetPos' : 'byMonthDay'] = normalizedValue.split(',').map((entry) => Number.parseInt(entry, 10)).filter((number) => Number.isInteger(number) && number !== 0);
+  if (Object.hasOwn(NUMBER_LISTS, key)) {
+    rule[NUMBER_LISTS[key]] = normalizedValue.split(',').map((entry) => Number.parseInt(entry, 10)).filter((number) => Number.isInteger(number) && number !== 0);
     return rule;
   }
   rule[key.toLowerCase()] = normalizedValue;
