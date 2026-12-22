@@ -2,6 +2,7 @@
 
 const { addDaysToKey, formatLocalTime, getLocalDateKey } = require('../time/zone');
 const { takesTime } = require('./entries');
+const { journeyStates } = require('./journeyState');
 const { buildLines } = require('./lines');
 const { chooseNote } = require('./note');
 const { awaySpans, homeCitiesOf, workDays } = require('./spans');
@@ -14,7 +15,7 @@ const MAX_CLAUSES_NOBODY_FREE = 4;
 const EVENING_FROM = '17:00';
 const BROKEN = /undefined|NaN|\bnull\b|[{}]/;
 
-const contextOf = ({ entries, household, live = {}, lastWeek = {}, calendarReadAt = null, now, timeZone, locale }) => {
+const contextOf = ({ entries, household, live: answers = {}, cancelledIds: cancelled = [], lastWeek = {}, calendarReadAt = null, now, timeZone, locale }) => {
   const clockIn = (ms, zone) => formatLocalTime(ms, zone);
   const clock = (ms) => clockIn(ms, timeZone);
   const dayOf = (ms) => getLocalDateKey(ms, timeZone);
@@ -22,6 +23,9 @@ const contextOf = ({ entries, household, live = {}, lastWeek = {}, calendarReadA
   const tomorrow = addDaysToKey(today, 1);
   const members = membersOf(household, now, timeZone);
   const homeCities = homeCitiesOf(household.home);
+  // A value that is too old is the same as no value.
+  const live = Object.fromEntries(Object.entries(answers).filter(([, value]) => value.status !== 'unknown' && value.validUntil > now));
+  const cancelledIds = new Set(cancelled);
   return {
     entries,
     household,
@@ -41,9 +45,9 @@ const contextOf = ({ entries, household, live = {}, lastWeek = {}, calendarReadA
     evening: clock(now) >= EVENING_FROM,
     adults: members.filter((member) => !member.child),
     timed: entries.filter(takesTime),
-    // A value that is too old is the same as no value.
-    live: Object.fromEntries(Object.entries(live).filter(([, value]) => value.status !== 'unknown' && value.validUntil > now)),
-    away: awaySpans(entries, { members, homeCities }),
+    live,
+    cancelledIds,
+    away: awaySpans(entries, { members, homeCities, ...journeyStates({ live, cancelledIds }) }),
     workDays: workDays(entries, [today, tomorrow]),
   };
 };
@@ -62,6 +66,7 @@ const drawn = ({ key, rank, when, main, clauses, until }) => ({
 
 //   entries         from readEntries()
 //   live            { [key]: LiveValue }
+//   cancelledIds    ids of the entries that a live source has called cancelled at any time
 //   lastWeek        { 'memberId|YYYY-MM-DD': end of the working day }
 //   calendarReadAt  when the calendars were read for the last time, null = not known
 // -> { card: { lines, note }, left: [{ entryId, title, why }] }

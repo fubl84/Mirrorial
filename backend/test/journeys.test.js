@@ -173,6 +173,13 @@ test('a cancelled train is said at once', () => {
   assert.equal(said(TRAIN, '07:00', { cancelled: true }, { locale: 'en' }), '> 12:00 Jonas: ICE 905 to Berlin / Cancelled');
 });
 
+test('a cancelled train stays cancelled when the answer is too old, until the source says otherwise', () => {
+  const later = (seen) => look({ events: [TRAIN], household, now: at(DAY, '11:30'), cancelledIds: [TRAIN.id], seen: seen && { [`train:ICE 905:${DAY}`]: seen } }).text;
+  assert.deepEqual(later(), ['> 12:00 Jonas: ICE 905 nach Berlin / Fällt aus']);
+  assert.deepEqual(later({ status: 'scheduled', value: { platform: '8' } }), ['> 12:00 Jonas: ICE 905 nach Berlin / Fällt aus']);
+  assert.deepEqual(later({ delayMinutes: 25 }), ['> 12:00 Jonas: ICE 905 nach Berlin / 12:25 statt 12:00']);
+});
+
 test('a value that is too old, or unknown, is not said', () => {
   assert.equal(said(TRAIN, '11:00', { delayMinutes: 25 }, { validUntil: at(DAY, '10:59') }), '> 12:00 Jonas: ICE 905 nach Berlin');
   assert.equal(said(TRAIN, '11:00', { delayMinutes: 25 }, { status: 'unknown' }), '> 12:00 Jonas: ICE 905 nach Berlin');

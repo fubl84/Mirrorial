@@ -98,6 +98,70 @@ test('the same city in both languages is one city', () => {
   assert.deepEqual(textAt(events, '2026-03-17', '12:00'), ['~ Jonas ist in Wien, zurück morgen 20:30']);
 });
 
+test('who took a train that was cancelled is not at its destination', () => {
+  const [there, back] = [timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')];
+  const claimed = (events, options, time = '10:30') => /ist in \w+/.exec(textAt(events, '2026-03-16', time, options).join())?.[0] ?? null;
+  assert.equal(claimed([there, back], {}), 'ist in Berlin');
+  assert.equal(claimed([there, back], { seen: { 'train:ICE 905:2026-03-16': { cancelled: true } } }), null);
+  assert.equal(claimed([there, back], { cancelledIds: [there.id] }, '20:00'), null, 'also when the answer of the source is too old');
+  assert.equal(claimed([there, back], { cancelledIds: [there.id], seen: { 'train:ICE 905:2026-03-16': { delayMinutes: 0 } } }), null, 'two answers that do not agree');
+  assert.equal(claimed([there, back], { cancelledIds: [back.id] }), null, 'nobody knows how long');
+  const copy = timed('2026-03-16', '08:36', '10:24', 'Zug nach Berlin', 'jonas');
+  assert.equal(claimed([copy, there, back], { cancelledIds: [copy.id] }), null, 'the fact holds for every copy of the journey');
+});
+
+test('another train after a cancelled one makes the trip known again', () => {
+  const booked = timed('2026-03-16', '06:36', '08:24', 'ICE 903 Hamburg - Berlin', 'jonas');
+  const taken = timed('2026-03-16', '08:36', '10:24', 'ICE 905 nach Berlin', 'jonas');
+  const [cancelled, back] = [timed('2026-03-18', '15:38', '17:26', 'ICE 800 Berlin - Hamburg', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')];
+  assert.deepEqual(textAt([booked, taken, cancelled, back], '2026-03-17', '12:00', { cancelledIds: [booked.id, cancelled.id] }), ['~ Jonas ist in Berlin, zurück morgen 19:26']);
+  const spare = timed('2026-03-16', '10:36', '12:24', 'ICE 907 Hamburg - Berlin', 'jonas');
+  assert.deepEqual(textAt([booked, spare, back], '2026-03-17', '12:00', { cancelledIds: [spare.id] }), ['~ Jonas ist in Berlin, zurück morgen 19:26'], 'the one before had gone');
+});
+
+test('nobody goes on from a place they never reached', () => {
+  const toFrankfurt = timed('2026-03-16', '06:00', '09:40', 'ICE 1 Hamburg - Frankfurt', 'lena');
+  const toNewYork = timed('2026-03-16', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena');
+  const back = timed('2026-03-19', '20:55', '23:30', 'LH 401 JFK - FRA', 'lena');
+  const home = timed('2026-03-20', '08:00', '11:40', 'ICE 2 Frankfurt - Hamburg', 'lena');
+  const said = (day, time) => textAt([toFrankfurt, toNewYork, back, home], day, time, { cancelledIds: [toNewYork.id] }).join();
+  assert.doesNotMatch(said('2026-03-17', '12:00'), /ist in/);
+  assert.doesNotMatch(said('2026-03-20', '07:00'), /ist in/);
+  const byName = [timed('2026-03-16', '06:00', '09:40', 'ICE 1 nach Frankfurt', 'lena'), timed('2026-03-16', '10:55', '18:45', 'Flug LH 400 nach New York', 'lena'), timed('2026-03-19', '20:55', '23:30', 'Flug LH 401 nach Hamburg', 'lena')];
+  assert.match(textAt(byName, '2026-03-17', '12:00').join(), /ist in New York/);
+  assert.doesNotMatch(textAt(byName, '2026-03-17', '12:00', { cancelledIds: [byName[0].id] }).join(), /ist in/, 'also when the titles name only the destination');
+  const round = [timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'lena'), timed('2026-03-17', '08:00', '12:00', 'ICE 503 Berlin - München', 'lena'),
+    timed('2026-03-18', '08:00', '12:00', 'RJX 63 München - Wien', 'lena'), timed('2026-03-20', '19:00', '20:30', 'EW 257 VIE - HAM', 'lena')];
+  assert.match(textAt(round, '2026-03-19', '12:00').join(), /ist in Wien/);
+  assert.doesNotMatch(textAt(round, '2026-03-19', '12:00', { cancelledIds: [round[0].id] }).join(), /ist in/, 'nor from the place after that');
+  const next = [timed('2026-03-23', '10:00', '11:30', 'EW 254 HAM - VIE', 'lena'), timed('2026-03-25', '19:00', '20:30', 'EW 257 VIE - HAM', 'lena')];
+  assert.deepEqual(textAt([toFrankfurt, back, home, ...next], '2026-03-24', '12:00', { cancelledIds: [home.id] }), ['~ Lena ist in Wien, zurück morgen 20:30'], 'who starts at home got there somehow');
+});
+
+test('whose way home was cancelled is not away until the next trip', () => {
+  const events = [
+    timed('2026-03-10', '08:36', '10:24', 'ICE 905 nach Berlin', 'jonas'), timed('2026-03-11', '17:38', '19:26', 'ICE 802 nach Hamburg', 'jonas'),
+    timed('2026-03-16', '18:00', '19:00', 'Kino', 'jonas'),
+    timed('2026-03-18', '08:36', '12:24', 'ICE 577 nach Stuttgart', 'jonas'), timed('2026-03-20', '17:38', '21:26', 'ICE 578 nach Hamburg', 'jonas'),
+  ];
+  const cancelledIds = [events[1].id];
+  assert.deepEqual(textAt(events, '2026-03-16', '07:00', { cancelledIds }), ['18:00 Jonas: Kino']);
+  assert.deepEqual(textAt(events, '2026-03-19', '12:00', { cancelledIds }), ['~ Jonas ist in Stuttgart, zurück morgen 21:26']);
+});
+
+test('with a delay somebody arrives later', () => {
+  const events = [timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')];
+  const isThere = (time, value) => /ist in Berlin/.test(textAt(events, '2026-03-16', time, { seen: { 'train:ICE 905:2026-03-16': value } }).join());
+  assert.equal(isThere('11:20', { arriveDelayMinutes: 60 }), false);
+  assert.equal(isThere('11:24', { arriveDelayMinutes: 60 }), true);
+  assert.equal(isThere('11:20', { delayMinutes: 60 }), false, 'only the delay of the departure is known');
+  assert.equal(isThere('10:30', { delayMinutes: 60, arriveDelayMinutes: 5 }), true);
+  assert.equal(isThere('10:20', { arriveDelayMinutes: -10 }), false, 'nobody is said to be there before the time in the calendar');
+  const connected = [timed('2026-03-16', '06:00', '09:40', 'ICE 1 Hamburg - Frankfurt', 'lena'), timed('2026-03-16', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'), timed('2026-03-19', '20:55', '23:30', 'LH 401 JFK - HAM', 'lena')];
+  assert.doesNotMatch(textAt(connected, '2026-03-16', '19:00', { seen: { 'flight:LH 400:2026-03-16': { arriveDelayMinutes: 60 } } }).join(), /ist in/);
+  assert.equal(isThere('10:30', { status: 'scheduled', value: { delayMinutes: 60 } }), true, 'a plan is no delay');
+});
+
 test('what somebody does while away is no news at home', () => {
   const events = [
     timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas'),

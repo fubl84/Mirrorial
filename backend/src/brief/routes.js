@@ -1,6 +1,7 @@
 // When somebody has to leave, and what has to be asked from outside for the next two days.
 
 const { takesTime } = require('./entries');
+const { lookupKeyOf } = require('./journeyState');
 const { airportOf } = require('./journeys');
 const { homeCitiesOf, isHome, isHomeward } = require('./spans');
 const { fold } = require('./text');
@@ -13,6 +14,7 @@ const CAR_WITHOUT_TRAFFIC = 1.3;
 const STRAIGHT_FROM_THERE = 90 * MIN;
 const LOOK_AHEAD = 48 * HOUR;
 const STILL_THERE = 24 * HOUR;
+const LATE_AT_MOST = 12 * HOUR; // until then the delay of a journey may still be asked for
 
 // Minutes to spare between the arrival and the start.
 const bufferOf = ({ early, journey }) => early ?? ({ flight: 90, train: 10 }[journey?.mode] ?? 5);
@@ -84,7 +86,7 @@ const isDefined = ([, value]) => value !== null && value !== undefined;
 const present = (object) => Object.fromEntries(Object.entries(object).filter(isDefined));
 
 const canBecomeLine = (entry, now) => entry.label && takesTime(entry) && entry.start - now <= LOOK_AHEAD
-  && (entry.journey ? entry.end > now : entry.start > now && (entry.pin || !entry.often));
+  && (entry.journey ? entry.end + LATE_AT_MOST > now : entry.start > now && (entry.pin || !entry.often));
 
 //   places  Map: text of a place -> { lat, lon }, already looked up. What is not in it is unknown.
 const planLookups = ({ entries, household, places = new Map(), privacyMode, now }) => {
@@ -120,7 +122,7 @@ const planLookups = ({ entries, household, places = new Map(), privacyMode, now 
     const params = journey.mode === 'train'
       ? { number: journey.number, from: pointOf(place), to: places.get(journey.to), arriveBy: end }
       : { number: journey.number, arriveBy: end };
-    return [{ key: `${journey.mode}:${journey.number}:${day}`, entryId: id, kind: journey.mode, eventAt: start, params: present(params) }];
+    return [{ key: lookupKeyOf({ journey, day }), entryId: id, kind: journey.mode, eventAt: start, params: present(params) }];
   };
 
   const standing = [

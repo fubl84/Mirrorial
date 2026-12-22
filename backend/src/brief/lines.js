@@ -2,6 +2,7 @@
 
 const { addDaysToKey } = require('../time/zone');
 const { takesTime, wallTime, withoutCodes } = require('./entries');
+const { lookupKeyOf, minutesLate } = require('./journeyState');
 const { cityName } = require('./journeys');
 const { bufferOf, chosenMode, goalOf, leaveTime, previousOf } = require('./routes');
 const { isHomeward } = require('./spans');
@@ -218,16 +219,17 @@ const allDay = (entry, ctx) => {
 // What the live source says about a train or a flight, at the time that counts: leaving, or coming home.
 const readState = (entry, isArrival, ctx) => {
   const { say, now, clock } = ctx;
-  const { mode, number } = entry.journey;
-  if (entry.cancelled) return { delay: 0, isCancelled: true, clauses: [plain(say.journeyCancelled)] };
-  const seen = ctx.live[`${mode}:${number}:${entry.day}`];
+  const { mode } = entry.journey;
+  const seen = ctx.live[lookupKeyOf(entry)];
+  const wasCancelled = seen?.status !== 'live' && entry.ids.some((id) => ctx.cancelledIds.has(id));
+  if (entry.cancelled || wasCancelled) return { delay: 0, isCancelled: true, clauses: [plain(say.journeyCancelled)] };
   if (!seen) return { delay: 0, clauses: [] };
   if (seen.value.cancelled) return { delay: 0, isCancelled: true, clauses: [fromLive(say.journeyCancelled, seen)] };
 
   const planned = isArrival ? entry.end : entry.start;
-  const { delayMinutes, arriveDelayMinutes, platform, platformChanged } = seen.value;
-  const minutes = isArrival ? arriveDelayMinutes ?? delayMinutes : delayMinutes;
-  const isLive = seen.status === 'live' && Number.isFinite(minutes);
+  const { arriveDelayMinutes, platform, platformChanged } = seen.value;
+  const minutes = minutesLate(seen, isArrival);
+  const isLive = minutes !== null;
   // A train that left late may still make up for it.
   const isAbout = seen.approximate || (isArrival && arriveDelayMinutes === undefined);
   const isSure = !isAbout && now - seen.observedAt <= ON_TIME.seenWithin && planned - now <= ON_TIME.until;

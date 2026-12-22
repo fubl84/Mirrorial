@@ -46,21 +46,37 @@ const LAST_LEG_WITHIN = 2 * DAY;
 
 // Away = { person, start, arrived, place, zone, back, home, last, ids }
 //   from `arrived` to `back` the person is at the place, from `start` to `last` not at home.
+//   A journey that was cancelled took nobody anywhere, and a late one only when it arrived.
 //   home: when a journey ends at home, null when no journey in the calendar does. Then only the day of `last` is known.
-const tripsOf = (person, legs, homeCities) => {
+const tripsOf = (person, legs, { homeCities, isCancelled, arrivalOf }) => {
   const trips = [];
   let trip = null;
+  let missed = null; // the last journey, if it was cancelled: { to, goesHome }
   legs.forEach((leg) => {
     const { from, to, zone } = leg.journey;
     const goesHome = isHomeward(leg.journey, homeCities);
+    if (isCancelled(leg)) {
+      missed = { to, goesHome };
+      return;
+    }
     const goesOn = Boolean(trip) && (!from || isSameCity(from, trip.at));
+    const before = missed;
+    missed = null;
+    // Who did not get to a place does not go on from there, unless this journey is the replacement.
+    if (before && !before.goesHome && (from ? !goesOn && isSameCity(from, before.to) : !isSameCity(to, before.to))) {
+      trip = null;
+      missed = goesHome ? null : { to, goesHome };
+      return;
+    }
+    // Whose way home was cancelled came home some other way, before the next journey to somewhere else.
+    if (before?.goesHome && !goesHome) trip = null;
     if (trip?.back && trip.home === null && goesHome && goesOn && leg.start - trip.last <= LAST_LEG_WITHIN) {
       Object.assign(trip, { home: leg.end, last: leg.end, ids: [...trip.ids, leg.id] });
       return;
     }
     // Who starts somewhere else has travelled in between. The calendar does not say when, so that trip is unknown.
     if (!trip || trip.back || !goesOn) {
-      trip = goesHome ? null : { person, start: leg.start, arrived: leg.end, place: to, at: to, zone, back: null, home: null, last: leg.end, ids: [leg.id], cameThrough: [from] };
+      trip = goesHome ? null : { person, start: leg.start, arrived: arrivalOf(leg), place: to, at: to, zone, back: null, home: null, last: leg.end, ids: [leg.id], cameThrough: [from] };
       if (trip) trips.push(trip);
       return;
     }
@@ -70,7 +86,7 @@ const tripsOf = (person, legs, homeCities) => {
       return;
     }
     trip.cameThrough.push(from);
-    Object.assign(trip, { arrived: leg.end, place: to, zone });
+    Object.assign(trip, { arrived: arrivalOf(leg), place: to, zone });
   });
   return trips.filter((each) => each.back).map(({ cameThrough, at, ...away }) => away);
 };
@@ -89,14 +105,15 @@ const confirmedTrip = (entry, person) => ({
   ids: [entry.id],
 });
 
-const awaySpans = (entries, { members, homeCities }) => members.flatMap(({ id }) => {
-  const own = entries.filter((entry) => entry.journey?.to && !entry.cancelled && entry.about.some((person) => person.id === id));
+//   isCancelled, arrivalOf  from journeyStates()
+const awaySpans = (entries, { members, ...known }) => members.flatMap(({ id }) => {
+  const own = entries.filter((entry) => entry.journey?.to && entry.about.some((person) => person.id === id));
   const personIn = (entry) => entry.about.find((person) => person.id === id);
   const isConfirmed = (entry) => entry.journey.evidence === 'user';
   const legs = own.filter((entry) => !isConfirmed(entry)).sort((a, b) => a.start - b.start);
   return [
-    ...(legs.length ? tripsOf(personIn(legs[0]), legs, homeCities) : []),
-    ...own.filter(isConfirmed).map((entry) => confirmedTrip(entry, personIn(entry))),
+    ...(legs.length ? tripsOf(personIn(legs[0]), legs, known) : []),
+    ...own.filter((entry) => isConfirmed(entry) && !entry.cancelled).map((entry) => confirmedTrip(entry, personIn(entry))),
   ];
 });
 

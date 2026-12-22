@@ -169,10 +169,11 @@ test('only what can become a line within two days is asked for', () => {
   assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt', 'lena', { location: 'Praxis im Hof' })), false, 'nobody knows where that is');
 });
 
-test('a journey on its way is asked for until it arrives', () => {
+test('a journey stays on the list for as long as it may be late', () => {
   const flight = timed(DAY, '07:00', '09:00', 'EW 257 VIE - HAM', 'jonas');
   assert.deepEqual(keysOf([flight]).slice(3), [`flight:EW 257:${DAY}`]);
-  assert.deepEqual(keysOf([flight], { time: '09:01' }).slice(3), []);
+  assert.deepEqual(keysOf([flight], { time: '12:00' }).slice(3), [`flight:EW 257:${DAY}`]);
+  assert.deepEqual(keysOf([flight], { time: '21:01' }).slice(3), []);
 });
 
 test('the way starts at the entry before, when that has just ended', () => {
