@@ -25,4 +25,20 @@ const checkLlmPreconditions = ({ llmConfig, apiKey }) => {
   return null;
 };
 
-module.exports = { checkLlmPreconditions };
+// What of an entry the model gets to see, after privacy.js. A calendar of work is never part of it.
+//
+//   full             title, notes, place
+//   cloud-redacted   title
+//   local-only       nothing, unless the model runs on this device
+//   off              nothing
+//
+// A model on this device reads everything in every mode but "off".
+const ALL = ['title', 'notes', 'location'];
+const SENT = { full: ALL, 'cloud-redacted': ['title'] };
+
+const fieldsForModel = ({ enabled, provider, privacyMode, baseUrl }) => {
+  if (!enabled || privacyMode === 'off') return [];
+  return provider === 'custom' && isLocalBaseUrl(`${baseUrl || ''}`.trim()) ? ALL : SENT[privacyMode] || [];
+};
+
+module.exports = { checkLlmPreconditions, fieldsForModel };

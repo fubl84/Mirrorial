@@ -137,9 +137,13 @@ const isThing = (quote, event) => quote.length <= LONGEST_THING
   && !DAYS.some((names) => names.includes(fold(quote)))
   && !hasPhrase(event.location, quote);
 
+// A model likes to copy the word beside the thing as well: "Bitte Regenkleidung und".
+const BESIDE = /^(?:\s*(?:bitte|please|und|and|auch|also|noch)\s)+|(?:\s(?:bitte|please|und|and|auch|also|mit)\s*)+$/gi;
+
 // The words of the calendar behind the thing, or null.
-const readThing = (quote, { event, sent: { title, notes } }) => {
-  if (typeof quote !== 'string') return null;
+const readThing = (said, { event, sent: { title, notes } }) => {
+  if (typeof said !== 'string') return null;
+  const quote = said.replace(BESIDE, '');
   const inTitle = placesOf(title.text, quote);
   const text = inTitle.length ? title : notes; // what stands in the title is on the mirror anyway, unless it is asked for there
   const places = inTitle.length || !notes ? inTitle : placesOf(notes.text, quote);

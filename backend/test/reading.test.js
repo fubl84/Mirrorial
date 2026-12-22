@@ -72,6 +72,7 @@ test('things to take: what the text asks for, in its own words', () => {
     ['Please pack: rain jacket, wellies, lunch', 'wellies'],
     ['Don’t forget the signed form!', 'the signed form'],
     ['Bitte Lenas Turnschuhe mitbringen', 'M2s Turnschuhe', 'Lenas Turnschuhe'],
+    ['Bitte Regenkleidung und Lunchpaket einpacken', 'Bitte Regenkleidung und', 'Regenkleidung'],
     ['Bitte Geschenk für Frau Kaiser mitbringen', 'Geschenk für Frau P3', 'Geschenk für Frau Kaiser'],
   ]);
   assert.equal(bring('', 'Kuchen', { title: 'Kuchen mitbringen für die Kita' }), 'Kuchen');

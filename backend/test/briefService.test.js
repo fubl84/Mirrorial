@@ -11,6 +11,7 @@ const { ProviderError } = require('../src/live/errors');
 const { at, createCalendar, textOf } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');
 const { cases } = require('./helpers/configCases');
+const { httpError } = require('./helpers/fakeLlm');
 const { fakeHttp, sample } = require('./helpers/live');
 const { eventually } = require('./helpers/weekMirror');
 
@@ -25,10 +26,11 @@ const NO_NETWORK = new ProviderError('network', 'ENOTFOUND');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-brief-'));
 test.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
-const setup = ({ events = [], household = { ...households.assigned, home: HOME }, answer = NO_NETWORK, config = {} } = {}) => {
+//   model  (question) -> what the language model says, or an Error
+const setup = ({ events = [], household = { ...households.assigned, home: HOME }, answer = NO_NETWORK, config = {}, model } = {}) => {
   const dir = fs.mkdtempSync(path.join(root, 'mirror-'));
   const world = {
-    now: at(TODAY, '07:00'), events, household, http: fakeHttp((...asked) => (typeof world.answer === 'function' ? world.answer(...asked) : world.answer)), answer, log: [], sources: [],
+    now: at(TODAY, '07:00'), events, household, http: fakeHttp((...asked) => (typeof world.answer === 'function' ? world.answer(...asked) : world.answer)), answer, log: [], sources: [], config, model, questions: [],
   };
   const load = (value) => async () => {
     const loaded = value();
@@ -36,13 +38,20 @@ const setup = ({ events = [], household = { ...households.assigned, home: HOME }
     return loaded;
   };
   const start = () => createBriefService({
-    paths: { seen: path.join(dir, 'seen.json'), live: path.join(dir, 'live.json'), places: path.join(dir, 'places.json') },
+    paths: { seen: path.join(dir, 'seen.json'), live: path.join(dir, 'live.json'), places: path.join(dir, 'places.json'), readings: path.join(dir, 'readings.json') },
     now: () => world.now,
     http: world.http,
     loadCalendar: load(() => ({ syncedAt: world.syncedAt, events: world.events, calendars: [], sources: world.sources })),
-    loadConfig: load(() => normalizeConfig({ system: { displayLocale: 'de', timezone: 'Europe/Berlin' }, ...config })),
+    loadConfig: load(() => normalizeConfig({ system: { displayLocale: 'de', timezone: 'Europe/Berlin' }, ...world.config })),
     loadHousehold: load(() => (world.household instanceof Error ? world.household : normalizeHousehold(world.household))),
-    loadSecrets: load(() => ({})),
+    loadSecrets: load(() => (world.model ? { llm: { apiKey: 'sk-test' } } : {})),
+    generateJson: async ({ prompt }) => {
+      const question = JSON.parse(prompt);
+      world.questions.push(question);
+      const said = await world.model(question);
+      if (said instanceof Error) throw said;
+      return { text: typeof said === 'string' ? said : JSON.stringify(said) };
+    },
     log: (text) => world.log.push(text),
   });
   let service = start();
@@ -59,7 +68,8 @@ const setup = ({ events = [], household = { ...households.assigned, home: HOME }
     },
     restart: () => { service = start(); },
     overwrite: (file, data) => fs.writeFileSync(path.join(dir, file), JSON.stringify(data)),
-    memory: () => fs.readFileSync(path.join(dir, 'seen.json'), 'utf8'),
+    memory: (file = 'seen.json') => fs.readFileSync(path.join(dir, file), 'utf8'),
+    modeOf: (file) => fs.statSync(path.join(dir, file)).mode & 0o777, // eslint-disable-line no-bitwise
   };
 };
 
@@ -107,7 +117,7 @@ test('an entry has moved when two reads of the calendar say so, also over a rest
 });
 
 test('a damaged file of the brief counts as an empty one', async () => {
-  const files = { 'seen.json': ['starts', 'workDayEnds', 'moved', 'journeys'], 'live.json': ['asks', 'sources'], 'places.json': ['place:x'] };
+  const files = { 'seen.json': ['starts', 'workDayEnds', 'moved', 'journeys'], 'live.json': ['asks', 'sources'], 'places.json': ['place:x'], 'readings.json': ['readings', 'model'] };
   for (const [file, parts] of Object.entries(files)) {
     for (const damaged of [null, 7, [null], { x: null }]) {
       const { sync, text, service, restart, overwrite } = setup();
@@ -207,6 +217,75 @@ test('a train that was not cancelled did take him there', async () => {
   await sync([TRAIN, BACK]);
   goTo('12:00');
   assert.deepEqual(await text(), ['~ Jonas ist in Berlin, zurück Donnerstag 19:26']);
+});
+
+// ---- the language model that reads notes ----
+
+const WITH_MODEL = { services: { llm: { enabled: true, provider: 'anthropic', model: 'claude-haiku-5-5', privacyMode: 'full' } } };
+const HIKE = { ...timed(TODAY, '08:15', '13:00', 'Wandertag', 'lena', { description: 'Treffpunkt 7:45 Uhr am Nordeingang. Bitte Regenkleidung und Lunchpaket einpacken!' }), id: 'hike' };
+const readsHike = ({ entries }) => ({
+  items: entries.map(({ id }) => ({ id, bring: ['Regenkleidung', 'Lunchpaket'], meet: 'Treffpunkt 7:45 Uhr', outdoor: false, outdoor_quote: '', who: [], namesake: false })),
+});
+const UNREAD = ['> 08:15 Lena: Wandertag'];
+const READ = ['> 08:15 Lena: Wandertag / Treffen um 07:45 · Mitnehmen: Regenkleidung, Lunchpaket'];
+
+test('what a model reads in the notes joins the card later, and is asked once, also over a restart and with another start', async () => {
+  let answer;
+  const { sync, text, world, restart, memory, modeOf, goTo } = setup({ config: WITH_MODEL, model: (question) => new Promise((resolve) => { answer = () => resolve(readsHike(question)); }) });
+  await sync([HIKE]);
+  assert.deepEqual(await text(), UNREAD, 'the card does not wait for it');
+  await eventually(() => assert.equal(world.questions.length, 1));
+  answer();
+  await eventually(async () => assert.deepEqual(await text(), READ));
+
+  assert.equal(modeOf('readings.json'), 0o600);
+  assert.doesNotMatch(memory('readings.json'), /Wandertag|Nordeingang|sk-test/, 'it keeps what was taken from the notes, not the notes');
+  restart();
+  assert.deepEqual(await text(), READ);
+  await sync([HIKE]);
+  goTo('07:10');
+  await sync([{ ...HIKE, id: 'hike-again' }]);
+  assert.deepEqual(await text(), READ);
+  assert.equal(world.questions.length, 1);
+});
+
+test('a model that hangs, fails or talks nonsense changes nothing', async () => {
+  const cases = [
+    () => new Promise(() => {}), () => httpError(500), () => httpError(401), () => new Error('socket hang up'), () => 'Gerne! Hier ist Ihre Zusammenfassung.', () => '{"items": [{"id": "e1", "bring": ["Regen',
+    () => null, () => [], () => ({ items: [null, 7, { id: 'e1', bring: 'Regenkleidung', meet: 745, who: { m1: true } }] }), () => ({ items: [{ id: 'e1', bring: ['Reisepass'], meet: '7:30', outdoor: true, outdoor_quote: 'im Garten', who: ['M9'], namesake: true }] }),
+  ];
+  for (const model of cases) {
+    const { sync, text, world, service } = setup({ config: WITH_MODEL, model });
+    await sync([HIKE]);
+    await eventually(() => assert.equal(world.questions.length, 1));
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    await sync([HIKE]);
+    assert.deepEqual(await text(), UNREAD, `${model}`);
+    assert.equal(world.questions.length, 1, `not asked again a minute later: ${model}`);
+    assert.equal((await service().sources()).find(({ id }) => id === 'model').callsToday, 1);
+  }
+});
+
+test('without permission no model is asked, and what it read before leaves the card', async () => {
+  const { sync, text, world } = setup({ config: WITH_MODEL, model: readsHike });
+  await sync([HIKE]);
+  await eventually(async () => assert.deepEqual(await text(), READ));
+  for (const change of [{ enabled: false }, { privacyMode: 'off' }, { privacyMode: 'local-only' }]) {
+    world.config = { services: { llm: { ...WITH_MODEL.services.llm, ...change } } };
+    await sync([HIKE, { ...HIKE, id: 'other', title: 'Radtour', start: new Date(at(TODAY, '14:00')).toISOString(), end: new Date(at(TODAY, '15:00')).toISOString() }]);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    assert.deepEqual([await text(), world.questions.length], [[...UNREAD, '14:00 Lena: Radtour'], 1], JSON.stringify(change));
+  }
+});
+
+test('a guess of the model about who is meant is a question to the family, never a line', async () => {
+  const model = ({ entries }) => ({ items: entries.map(({ id }) => ({ id, bring: [], meet: '', outdoor: false, outdoor_quote: '', who: ['M1'], namesake: false })) });
+  const { sync, text, world, service } = setup({ config: WITH_MODEL, model, household: { ...households.assigned, home: HOME, calendarRoles: { family: { role: 'shared' } } } });
+  const calendar = createCalendar({ family: 'Familie' });
+  await sync([calendar.timed(TODAY, '18:00', '19:00', 'Elternabend', 'family')]);
+  await eventually(() => assert.equal(world.questions.length, 1));
+  await eventually(async () => assert.deepEqual((await service().questions())[0].suggested, ['m1']));
+  assert.deepEqual(await text(), ['18:00 Elternabend']);
 });
 
 // ---- places ----

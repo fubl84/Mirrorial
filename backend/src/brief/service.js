@@ -3,6 +3,8 @@
 //   build    reads calendar, settings and household from disk and works out the entries. After each sync, after a change
 //            of the settings and every 15 minutes. Then, behind its back, it looks up places and asks the live sources.
 //   poll     once a minute the live sources that are due.
+//   read     after a build a language model reads what software cannot, if the settings allow it. What is new in its answer
+//            leads to one more build.
 //   serve    puts the card together from memory. It never waits for a build, for a disk or for the network.
 
 const { randomUUID } = require('node:crypto');
@@ -17,18 +19,20 @@ const { createHttp, createProviders } = require('../live');
 const { createPlaces } = require('../live/places');
 const { searchPlaces } = require('../live/placeSearch');
 const { createPoller } = require('../live/poller');
+const llm = require('../llm/providers');
 const { buildBirthdayContext } = require('./birthdays');
 const { composeCard } = require('./card');
 const { readEntries, wallTime } = require('./entries');
 const { applyRules, parseAnswer, removeKeyword, removeRule, upsertRule } = require('./entryRules');
 const { evidenceOf } = require('./evidence');
 const { buildQuestions } = require('./questions');
+const { ID: MODEL, createReader } = require('./reader');
 const { planLookups } = require('./routes');
 const { readSeen, updateJourneys, updateSeen } = require('./seen');
 const { localeOf, readSettings } = require('./settings');
 const { workDays } = require('./spans');
 const { askForSpots, knownSpots, withKnownHome } = require('./spots');
-const { calendarOf } = require('./who');
+const { calendarOf, membersOf } = require('./who');
 
 const MIN = 60000;
 const DAY = 24 * 60 * MIN;
@@ -45,12 +49,13 @@ const readAtOf = ({ sources = [] }) => {
   return times.length ? Math.min(...times) : null;
 };
 
-//   paths            { seen, live, places }: the files of the brief
+//   paths            { seen, live, places, readings }: the files of the brief
 //   load...          read calendar cache, config.json, household.json and secrets.json, each -> Promise
 //   changeConfig, changeHousehold   (change: old -> new) -> Promise, writes the file
+//   http             of the live sources, generateJson: of the language model
 //   log              (text) -> void
 const createBriefService = ({
-  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, http = createHttp(), log = console.log,
+  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, http = createHttp(), generateJson = llm.generateJson, log = console.log,
 }) => {
   let state = null; // what the last build read
   let builtAt = 0;
@@ -74,10 +79,12 @@ const createBriefService = ({
     log,
   });
 
+  const reader = createReader({ generateJson, store: createJsonStore(paths.readings), now, log });
+
   // ---- build ----
 
-  const readAt = (at, { events, settings, moved }) => readEntries({
-    events, household: settings.household, rules: settings.rules, moved, routineIsSingle: settings.routineIsSingle, timeZone: settings.timeZone, now: at,
+  const readAt = (at, { events, settings, moved, readings }) => readEntries({
+    events, household: settings.household, rules: settings.rules, readings, moved, routineIsSingle: settings.routineIsSingle, timeZone: settings.timeZone, now: at,
   });
 
   // Whether an entry has moved is decided by two reads of the calendar that agree. So each read counts once, also after a
@@ -115,6 +122,14 @@ const createBriefService = ({
     await poll();
   }, { onError: complain('could not look around') });
 
+  const forReader = ({ config, settings: { household, locale, timeZone }, apiKey }) => ({
+    llm: config.services.llm, apiKey, household, members: membersOf(household, now(), timeZone), locale, timeZone,
+  });
+
+  const readAhead = createCoalescedRunner(async () => {
+    if (await reader.read({ ...forReader(state), events: state.events, entries: state.entries })) build('readings');
+  }, { onError: complain('could not read the entries') });
+
   const builds = createCoalescedRunner(async () => {
     const [calendar, config, household, secrets] = await Promise.all([
       loadCalendar(), loadConfig(), loadHousehold(), loadSecrets().catch((error) => { complain('no keys')(error); return {}; }),
@@ -124,11 +139,13 @@ const createBriefService = ({
     const calendarIds = [...new Set([...calendars.map(({ id }) => id), ...events.map(({ calendarId }) => calendarId)])];
     const settings = readSettings({ config, household, calendarIds });
     await noteReading(calendar, settings);
-    const moved = new Map(Object.entries(seen.moved));
-    state = { config, settings, events, moved, entries: readAt(now(), { events, settings, moved }), calendarReadAt: readAtOf(calendar) };
+    const from = { config, settings, events, apiKey: secrets.llm?.apiKey ?? '', moved: new Map(Object.entries(seen.moved)) };
+    from.readings = reader.known(events, forReader(from));
+    state = { ...from, entries: readAt(now(), from), calendarReadAt: readAtOf(calendar) };
     builtAt = now();
     plan();
     lookAround.trigger();
+    readAhead.trigger();
   });
 
   // Never fails: without a new state the old one stays.
@@ -143,9 +160,9 @@ const createBriefService = ({
   // ---- serve ----
 
   const look = (from, at, locale = from.settings.locale) => {
-    const { settings, household, moved, events } = from;
+    const { settings, household } = from;
     const isNow = Math.abs(at - now()) <= LIVE_LOOK;
-    const entries = isNow ? from.entries : readAt(at, { events, settings, moved });
+    const entries = isNow ? from.entries : readAt(at, from);
     const live = isNow ? poller.values() : {};
     const result = composeCard({
       entries,
@@ -203,10 +220,10 @@ const createBriefService = ({
 
   // Worked out when somebody looks, because it takes many cards.
   const questions = async () => {
-    const { settings, events, entries } = await ready();
+    const { settings, events, entries, readings: read } = await ready();
     const { household, rules, isOff, routineIsSingle, timeZone } = settings;
     const known = new Set(entries.flatMap(({ ids }) => ids));
-    state.questions ??= buildQuestions({ events: events.filter(({ id }) => known.has(id)), household, rules, isOff, routineIsSingle, now: now(), timeZone });
+    state.questions ??= buildQuestions({ events: events.filter(({ id }) => known.has(id)), household, rules, readings: read, isOff, routineIsSingle, now: now(), timeZone });
     return state.questions;
   };
 
@@ -269,8 +286,14 @@ const createBriefService = ({
     return settings.privacyMode === 'local-only' ? [] : searchPlaces(text, { http, locale: settings.locale });
   };
 
-  const sources = async () => { await ready(); return poller.sources(); };
-  const testSource = async (id) => { await ready(); return poller.test(id); };
+  const sources = async () => {
+    const from = await ready();
+    return [...poller.sources(), reader.source(forReader(from))].filter(Boolean);
+  };
+  const testSource = async (id) => {
+    const from = await ready();
+    return id === MODEL ? reader.test(forReader(from)) : poller.test(id);
+  };
 
   // ---- while the server runs ----
 

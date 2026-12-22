@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { checkLlmPreconditions } = require('../src/brief/gate');
+const { checkLlmPreconditions, fieldsForModel } = require('../src/brief/gate');
 const { isLocalBaseUrl } = require('../src/security/urlGuard');
 
 const check = (llmConfig, apiKey = 'sk-test') => checkLlmPreconditions({ llmConfig, apiKey });
@@ -27,6 +27,19 @@ test('cloud privacy modes pass the gate', () => {
   assert.equal(check({ enabled: true, provider: 'anthropic', privacyMode: 'cloud-redacted' }), null);
   assert.equal(check({ enabled: true, provider: 'openai', privacyMode: 'full' }), null);
   assert.equal(check({ enabled: true, provider: 'openai' }), null, 'default mode is cloud-redacted');
+});
+
+test('the mode says what of an entry a model gets to see', () => {
+  const ALL = ['title', 'notes', 'location'];
+  const cloud = { enabled: true, provider: 'anthropic' };
+  const local = { enabled: true, provider: 'custom', baseUrl: ' http://127.0.0.1:11434/v1 ' };
+  const fieldsIn = (llm) => Object.fromEntries(['full', 'cloud-redacted', 'local-only', 'off'].map((privacyMode) => [privacyMode, fieldsForModel({ ...llm, privacyMode })]));
+  assert.deepEqual(fieldsIn(cloud), { full: ALL, 'cloud-redacted': ['title'], 'local-only': [], off: [] });
+  assert.deepEqual(fieldsIn(local), { full: ALL, 'cloud-redacted': ALL, 'local-only': ALL, off: [] }, 'nothing leaves the house');
+  assert.deepEqual(fieldsIn({ ...local, baseUrl: 'https://llm.example/v1' }), fieldsIn(cloud));
+  assert.deepEqual(fieldsIn({ ...cloud, baseUrl: 'http://127.0.0.1:11434/v1' }), fieldsIn(cloud), 'an address that is left over from a local model');
+  assert.deepEqual(fieldsForModel({ ...cloud, privacyMode: 'something else' }), []);
+  assert.deepEqual(fieldsIn({ ...cloud, enabled: false }), { full: [], 'cloud-redacted': [], 'local-only': [], off: [] });
 });
 
 test('isLocalBaseUrl recognises loopback and .local only', () => {

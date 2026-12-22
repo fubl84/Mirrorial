@@ -15,8 +15,8 @@ const axios = require('axios');
 //   await server.close();
 //
 // No test reaches the internet. What the app asks another host is answered by server.network:
-//   server.network.answer = (url, params) => object      -> an Error or nothing is a host that cannot be reached
-//   server.network.requests                              -> what was asked: [{ url, params }]
+//   server.network.answer = (url, params, body) => object   -> an Error or nothing is a host that cannot be reached
+//   server.network.requests                                 -> what was asked: [{ url, params, body }], body is a text
 const TOKEN = 'test-token-0123456789abcdef';
 
 const replaceNetwork = () => {
@@ -24,8 +24,8 @@ const replaceNetwork = () => {
   const overHttp = axios.getAdapter('http');
   axios.defaults.adapter = async (config) => {
     if (new URL(config.url).hostname === '127.0.0.1') return overHttp(config);
-    network.requests.push({ url: config.url, params: config.params });
-    const data = await network.answer(config.url, config.params);
+    network.requests.push({ url: config.url, params: config.params, body: config.data });
+    const data = await network.answer(config.url, config.params, config.data);
     if (!data || data instanceof Error) throw new axios.AxiosError('no network', 'ENOTFOUND', config);
     return { data, status: 200, statusText: 'OK', headers: {}, config };
   };

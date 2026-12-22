@@ -321,7 +321,7 @@ The brief shows at most three lines and one dim note. Each line is one calendar 
 
 Everything on it comes from the calendars, from an answer of the family, or from a live source whose answer is still fresh. Mirrorial does not guess. Whose entry it is, where it takes place and whether it is a journey is only said when the calendar, its owner or a rule says so. A time to leave appears only when the address was found with street and number, and an exact minute only with live data. A line disappears when it is over, and a delay or a countdown when it is too old.
 
-No AI takes part in this. The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, or one of them never, the note says so.
+The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, or one of them never, the note says so.
 
 **Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts, and so does a nickname. Several nicknames are separated by commas: with "Jonas, Joni" both name him, and the mirror prints the first. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
 
@@ -343,11 +343,33 @@ No AI takes part in this. The card is built after every calendar sync and answer
 
 Titles, notes and names are not sent to any of them. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
 
+### What a language model may read
+
+This part is optional: without a model, or while it does not answer, the card is complete. If you switch one on, it reads the entries of the next eight days for what software cannot find: things to take along ("Bitte Regenkleidung einpacken"), an earlier time to meet, and whether it takes place outside. It also guesses who has to go. That guess only comes first when the admin asks you, and never reaches the mirror.
+
+The model never writes for the mirror. It copies words, and only words that stand in the entry and really ask for a thing or name a meeting time are used, as the calendar has them. It has no say in which lines appear.
+
+| Privacy mode | What the model gets to read |
+|---|---|
+| *Full context* | Title, notes and place of an entry |
+| *Cloud redacted* | Only the title of an entry in a shared calendar that names nobody of the household |
+| *Local only* | Nothing, unless the model runs on this device (*Custom / local* with a `localhost` address). Then as in *Full context* |
+| *Off* | Nothing |
+
+In every mode:
+
+- Calendars marked as work, and those that are only shown as information, are not read.
+- The members are called M1, M2 and so on, wherever their names or nicknames stand, also inside a longer word. People named with Frau, Herr, Familie, Dr., Mr and the like are called P1, P2 and so on.
+- Mail addresses, links, phone numbers, booking codes, passwords and numbers with five or more digits are cut out.
+- **Not covered:** the bare name of somebody else ("Party bei Karl"), and what a sentence says about your life. If that is too much, switch the model off or run one on this device.
+
+An entry is read once. What was found is kept in `cache/brief-readings.json` on the device (mode 600), so a restart asks nothing again. After an error the model is asked again after 15 minutes, then after an hour, then once a day. `GET /api/brief/sources` says how many entries it has read today and what went wrong last.
+
 ### Choosing an AI provider
 
 Under **Integrations > LLM Context** pick OpenAI, Anthropic, Google, or *Custom / local* (anything that speaks the OpenAI chat protocol, e.g. Ollama or LM Studio; set its Base URL). The model field suggests current model names, and you can type any other. Press **Test connection** after entering the key: it sends one tiny request with what is on screen, says in plain words what is wrong (wrong key, unknown model, no credit, unreachable server), and shows whether the provider returned structured JSON and how many tokens it used.
 
-Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models). Temporary provider errors (rate limit, overload, timeouts) are retried up to three times. The connection test is the only thing that is sent: the brief does not use the model.
+Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models).
 
 ## Security model
 

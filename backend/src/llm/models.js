@@ -6,6 +6,7 @@
 const LLM_PROVIDER_INFO = {
   openai: {
     label: 'OpenAI',
+    url: 'https://openai.com',
     needsBaseUrl: false,
     models: [
       { id: 'gpt-6-luna', note: 'cheapest, plenty for short briefs' },
@@ -15,6 +16,7 @@ const LLM_PROVIDER_INFO = {
   },
   anthropic: {
     label: 'Anthropic',
+    url: 'https://www.anthropic.com',
     needsBaseUrl: false,
     models: [
       { id: 'claude-haiku-5-5', note: 'fast and cheap, recommended' },
@@ -24,6 +26,7 @@ const LLM_PROVIDER_INFO = {
   },
   google: {
     label: 'Google',
+    url: 'https://ai.google.dev',
     needsBaseUrl: false,
     models: [
       { id: 'gemini-3.5-flash-lite', note: 'cheapest' },

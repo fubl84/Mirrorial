@@ -82,6 +82,7 @@ const CALENDAR_SOURCES_PATH = path.join(DATA_ROOT, 'calendar-sources.json');
 const CALENDAR_CACHE_PATH = path.join(DATA_ROOT, 'cache', 'calendar-events.json');
 const BRIEF_SEEN_PATH = path.join(DATA_ROOT, 'cache', 'brief-seen.json');
 const BRIEF_LIVE_PATH = path.join(DATA_ROOT, 'cache', 'brief-live.json');
+const BRIEF_READINGS_PATH = path.join(DATA_ROOT, 'cache', 'brief-readings.json');
 const PLACES_PATH = path.join(DATA_ROOT, 'cache', 'places.json');
 const TRAVEL_TIME_DEBUG_PATH = path.join(DATA_ROOT, 'cache', 'travel-time-debug.json');
 const GEOCODE_CACHE_PATH = path.join(DATA_ROOT, 'cache', 'geocode.json');
@@ -1753,7 +1754,7 @@ const loadCalendarCache = async () => {
 };
 
 const briefService = createBriefService({
-  paths: { seen: BRIEF_SEEN_PATH, live: BRIEF_LIVE_PATH, places: PLACES_PATH },
+  paths: { seen: BRIEF_SEEN_PATH, live: BRIEF_LIVE_PATH, places: PLACES_PATH, readings: BRIEF_READINGS_PATH },
   loadCalendar: loadCalendarCache,
   loadConfig: readConfig,
   loadHousehold: readHousehold,
