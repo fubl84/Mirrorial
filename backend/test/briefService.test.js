@@ -129,6 +129,33 @@ test('a cancelled train took nobody to Berlin, also when the source is silent la
   assert.doesNotMatch((await text()).join(), /ist in Berlin/);
 });
 
+test('a train that runs again after it was cancelled takes him there', async () => {
+  const { sync, text, goTo, world, service, memory } = setup({ answer: board({ cancelled: true }) });
+  await sync([TRAIN, BACK]);
+  await eventually(() => assert.match(memory(), /"cancelled":true/));
+  world.answer = board({});
+  goTo('07:45');
+  await service().build('time');
+  await eventually(() => assert.match(memory(), /"cancelled":false/));
+  world.answer = NO_NETWORK;
+  goTo('08:30');
+  assert.deepEqual(await text(), ['> 08:36 Jonas: ICE 905 nach Berlin'], 'the last answer is too old');
+  goTo('12:00');
+  assert.deepEqual(await text(), ['~ Jonas ist in Berlin, zurück Donnerstag 19:26']);
+});
+
+test('what a source said about a train does not count for the next one that the family writes into the same entry', async () => {
+  const { sync, text, goTo, memory } = setup({ answer: board({ cancelled: true }) });
+  await sync([TRAIN, BACK]);
+  await eventually(() => assert.match(memory(), /"cancelled":true/));
+  const next = { ...timed(TODAY, '10:36', '12:24', 'ICE 907 Hamburg - Berlin', 'jonas', { location: 'Hamburg Hbf' }), id: TRAIN.id };
+  await sync([next, BACK]);
+  await sync([next, BACK]);
+  assert.deepEqual(await text(), ['10:36 Jonas: ICE 907 nach Berlin']);
+  goTo('12:30');
+  assert.deepEqual(await text(), ['~ Jonas ist in Berlin, zurück Donnerstag 19:26']);
+});
+
 test('a train that was not cancelled did take him there', async () => {
   const { sync, text, goTo } = setup({ answer: board({}) });
   await sync([TRAIN, BACK]);

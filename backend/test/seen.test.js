@@ -84,14 +84,14 @@ test('what a source said about a journey is kept until the trip is over', () => 
   const { entries } = look({ events: [train], household: households.assigned, now: NOON });
   const key = `train:ICE 905:${DAY}`;
   const say = (known, value, now = NOON, status = 'live') => updateJourneys(known, entries, value ? { [key]: { status, value } } : {}, now);
-  const kept = (known) => Object.entries(known).map(([id, { cancelled, late }]) => [id, cancelled, late]);
+  const kept = (known) => Object.entries(known).map(([about, { cancelled, late }]) => [about, cancelled, late]);
 
   const late = say({}, { delayMinutes: 25 });
-  assert.deepEqual(kept(late), [[train.id, false, 25]]);
-  assert.deepEqual(kept(say(late, null)), [[train.id, false, 25]], 'the source is silent');
-  assert.deepEqual(kept(say(late, { delayMinutes: 25, arriveDelayMinutes: 5 })), [[train.id, false, 5]], 'it made up for it');
+  assert.deepEqual(kept(late), [[key, false, 25]]);
+  assert.deepEqual(kept(say(late, null)), [[key, false, 25]], 'the source is silent');
+  assert.deepEqual(kept(say(late, { delayMinutes: 25, arriveDelayMinutes: 5 })), [[key, false, 5]], 'it made up for it');
   const cancelled = say(late, { cancelled: true });
-  assert.deepEqual(kept(say(cancelled, { delayMinutes: 0 })), [[train.id, true, 0]], 'two answers that do not agree');
-  assert.deepEqual(kept(say(cancelled, {}, NOON, 'scheduled')), [[train.id, true, 25]]);
+  assert.deepEqual(kept(say(cancelled, {}, NOON, 'scheduled')), [[key, true, 25]], 'the timetable knows nothing about it');
+  assert.deepEqual(kept(say(cancelled, { delayMinutes: 0 })), [[key, false, 0]], 'it runs after all');
   assert.deepEqual(say(cancelled, null, NOON + 32 * 24 * HOUR), {});
 });

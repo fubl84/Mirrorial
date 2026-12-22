@@ -15,7 +15,7 @@ const MAX_CLAUSES_NOBODY_FREE = 4;
 const EVENING_FROM = '17:00';
 const BROKEN = /undefined|NaN|\bnull\b|[{}]/;
 
-const contextOf = ({ entries, household, live: answers = {}, cancelledIds: cancelled = [], lateBy = {}, lastWeek = {}, calendarReadAt = null, now, timeZone, locale }) => {
+const contextOf = ({ entries, household, live: answers = {}, journeys = {}, lastWeek = {}, calendarReadAt = null, now, timeZone, locale }) => {
   const clockIn = (ms, zone) => formatLocalTime(ms, zone);
   const clock = (ms) => clockIn(ms, timeZone);
   const dayOf = (ms) => getLocalDateKey(ms, timeZone);
@@ -25,7 +25,7 @@ const contextOf = ({ entries, household, live: answers = {}, cancelledIds: cance
   const homeCities = homeCitiesOf(household.home);
   // A value that is too old is the same as no value.
   const live = Object.fromEntries(Object.entries(answers).filter(([, value]) => value.status !== 'unknown' && value.validUntil > now));
-  const cancelledIds = new Set(cancelled);
+  const journeysNow = journeyStates({ live, journeys });
   return {
     entries,
     household,
@@ -46,8 +46,8 @@ const contextOf = ({ entries, household, live: answers = {}, cancelledIds: cance
     adults: members.filter((member) => !member.child),
     timed: entries.filter(takesTime),
     live,
-    cancelledIds,
-    away: awaySpans(entries, { members, homeCities, ...journeyStates({ live, cancelledIds, lateBy }) }),
+    ...journeysNow,
+    away: awaySpans(entries, { members, homeCities, ...journeysNow }),
     workDays: workDays(entries, [today, tomorrow]),
   };
 };
@@ -75,8 +75,7 @@ const leftOut = ({ entryId, title, actAt }, why) => ({ entryId, title, why, actA
 
 //   entries         from readEntries()
 //   live            { [key]: LiveValue }
-//   cancelledIds    ids of the entries that a live source has called cancelled at any time
-//   lateBy          { [entry id]: minutes }, the last known delay of a journey
+//   journeys        from updateJourneys()
 //   lastWeek        { 'memberId|YYYY-MM-DD': end of the working day }
 //   calendarReadAt  when the calendars were read for the last time, null = not known
 //   isOff           whether the user has switched something off: (name in services.context.signals) -> boolean

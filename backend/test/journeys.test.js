@@ -174,7 +174,8 @@ test('a cancelled train is said at once', () => {
 });
 
 test('a cancelled train stays cancelled when the answer is too old, until the source says otherwise', () => {
-  const later = (seen) => look({ events: [TRAIN], household, now: at(DAY, '11:30'), cancelledIds: [TRAIN.id], seen: seen && { [`train:ICE 905:${DAY}`]: seen } }).text;
+  const key = `train:ICE 905:${DAY}`;
+  const later = (seen) => look({ events: [TRAIN], household, now: at(DAY, '11:30'), journeys: { [key]: { cancelled: true, late: 0 } }, seen: seen && { [key]: seen } }).text;
   assert.deepEqual(later(), ['> 12:00 Jonas: ICE 905 nach Berlin / Fällt aus']);
   assert.deepEqual(later({ status: 'scheduled', value: { platform: '8' } }), ['> 12:00 Jonas: ICE 905 nach Berlin / Fällt aus']);
   assert.deepEqual(later({ delayMinutes: 25 }), ['> 12:00 Jonas: ICE 905 nach Berlin / 12:25 statt 12:00']);

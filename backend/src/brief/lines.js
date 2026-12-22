@@ -223,10 +223,11 @@ const readState = (entry, isArrival, ctx) => {
   const { say, now, clock } = ctx;
   const { mode } = entry.journey;
   const seen = ctx.live[lookupKeyOf(entry)];
-  const wasCancelled = seen?.status !== 'live' && entry.ids.some((id) => ctx.cancelledIds.has(id));
-  if (entry.cancelled || wasCancelled) return { delay: 0, isCancelled: true, clauses: [plain(say.journeyCancelled)] };
+  if (ctx.isCancelled(entry)) {
+    const isNews = !entry.cancelled && seen?.value.cancelled;
+    return { delay: 0, isCancelled: true, clauses: [isNews ? fromLive(say.journeyCancelled, seen) : plain(say.journeyCancelled)] };
+  }
   if (!seen) return { delay: 0, clauses: [] };
-  if (seen.value.cancelled) return { delay: 0, isCancelled: true, clauses: [fromLive(say.journeyCancelled, seen)] };
 
   const planned = isArrival ? entry.end : entry.start;
   const { arriveDelayMinutes, platform, platformChanged } = seen.value;

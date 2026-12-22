@@ -2,7 +2,8 @@
 
 const MIN = 60000;
 
-// The name of the question about a journey, and of its answer in `live`.
+// The name of the question about a journey, and of its answer. An answer belongs to a number on a day and not to an entry:
+// when a train is cancelled, the family writes the next one into the same entry.
 const lookupKeyOf = ({ journey, day }) => `${journey.mode}:${journey.number}:${day}`;
 
 // Minutes behind the plan, at the start or at the end. null = no live answer says so.
@@ -12,14 +13,20 @@ const minutesLate = (answer, isArrival) => {
   return (isArrival ? arriveDelayMinutes ?? delayMinutes : delayMinutes) ?? null;
 };
 
-// Everything known about the journeys at this moment, for deciding where somebody is.
-//   live          only answers that still count
-//   cancelledIds  Set of the entries that a source called cancelled earlier. That answer is too old long before the trip
-//                 is over, but nobody got there because of that.
-//   lateBy        { [entry id]: minutes }, the delay at the end that a source named last
-const journeyStates = ({ live, cancelledIds, lateBy }) => ({
-  isCancelled: (entry) => entry.cancelled || entry.ids.some((id) => cancelledIds.has(id)) || Boolean(live[lookupKeyOf(entry)]?.value.cancelled),
-  arrivalOf: (entry) => entry.end + Math.max(0, minutesLate(live[lookupKeyOf(entry)], true) ?? lateBy[entry.id] ?? 0) * MIN,
+// Everything known about the journeys at this moment.
+//   live      only answers that still count
+//   journeys  { [lookup key]: { cancelled, late } }, what the last live answer said: whether the journey was cancelled, and
+//             the minutes behind the plan at its end. An answer is too old long before the trip is over
+const journeyStates = ({ live, journeys }) => ({
+  isCancelled: (entry) => {
+    const key = lookupKeyOf(entry);
+    const said = live[key]?.status === 'live' ? live[key].value : journeys[key];
+    return entry.cancelled || Boolean(said?.cancelled);
+  },
+  arrivalOf: (entry) => {
+    const key = lookupKeyOf(entry);
+    return entry.end + Math.max(0, minutesLate(live[key], true) ?? journeys[key]?.late ?? 0) * MIN;
+  },
 });
 
 module.exports = { journeyStates, lookupKeyOf, minutesLate };

@@ -146,13 +146,11 @@ const createBriefService = ({
     const isNow = Math.abs(at - now()) <= LIVE_LOOK;
     const entries = isNow ? from.entries : readAt(at, { events, settings, moved });
     const live = isNow ? poller.values() : {};
-    const journeys = Object.entries(seen.journeys);
     const result = composeCard({
       entries,
       household,
       live,
-      cancelledIds: journeys.filter(([, { cancelled }]) => cancelled).map(([id]) => id),
-      lateBy: Object.fromEntries(journeys.map(([id, { late }]) => [id, late])),
+      journeys: seen.journeys,
       lastWeek: seen.workDayEnds,
       calendarReadAt: isNow ? from.calendarReadAt : null,
       maxLines: settings.maxLines,
