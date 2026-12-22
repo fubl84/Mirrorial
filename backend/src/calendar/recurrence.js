@@ -134,7 +134,10 @@ const expandRecurrence = ({ startMs, rule, windowStartMs, windowEndMs, untilMs =
       .filter((day) => day !== undefined) || [start.dow];
     // The wall date on which the first week begins; weeks are then counted in whole 7-day steps.
     const firstWeekDay = start.day - ((start.dow - weekStartsOn + 7) % 7);
-    let weekIndex = 0;
+    // Only COUNT needs the weeks before the window. Walking them all for a series from 2015 costs thousands of
+    // zone lookups, and a family calendar has many such series.
+    const daysToWindow = wallDayNumber(calendar.fieldsOf(windowStartMs)) - wallDayNumber(start);
+    let weekIndex = count === Infinity ? Math.max(0, Math.floor(daysToWindow / 7) - 1) : 0;
     let sequenceIndex = 0;
     while (sequenceIndex < count && starts.length < MAX_STARTS && weekIndex < MAX_WEEKS) {
       const weekFirstMs = withDate({ day: firstWeekDay + (weekIndex * 7) });

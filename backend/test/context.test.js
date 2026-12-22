@@ -225,7 +225,7 @@ test('parseIcsEvents does not resurrect old COUNT-based weekly series', () => {
   assert.equal(events.length, 0);
 });
 
-test('parseIcsEvents skips stale indefinite recurring non-reminder series', () => {
+test('parseIcsEvents keeps an open-ended series that began long ago', () => {
   const events = parseIcsEvents({
     sourceId: 'ics_family',
     calendarId: 'ics_family:https://example.com/family.ics',
@@ -245,7 +245,7 @@ test('parseIcsEvents skips stale indefinite recurring non-reminder series', () =
     timeMax: '2026-04-22T23:59:59.000Z',
   });
 
-  assert.equal(events.length, 0);
+  assert.deepEqual(events.map((event) => event.start), ['2026-04-17T13:00:00']);
 });
 
 test('parseIcsEvents keeps recent indefinite recurring events', () => {

@@ -82,3 +82,85 @@ test('quoted parameters with colons do not break date parsing', () => {
   assert.equal(event.title, 'Call');
   assert.equal(event.start, '2026-04-10T10:00:00Z');
 });
+
+const series = (dtstart, rrule, extra = []) => lines(
+  'BEGIN:VCALENDAR',
+  'BEGIN:VEVENT',
+  'UID:series',
+  `DTSTART:${dtstart}`,
+  `RRULE:${rrule}`,
+  'SUMMARY:Klavier Mia',
+  ...extra,
+  'END:VEVENT',
+  'END:VCALENDAR',
+);
+
+test('a weekly series that began in 2019 is still there, one that ended is not', () => {
+  // 3 September 2019 is a Tuesday.
+  assert.deepEqual(parse(series('20190903T140000Z', 'FREQ=WEEKLY')).map((event) => event.start), [
+    '2026-04-14T14:00:00Z', '2026-04-21T14:00:00Z', '2026-04-28T14:00:00Z',
+  ]);
+  assert.deepEqual(parse(series('20190903T140000Z', 'FREQ=WEEKLY;UNTIL=20240625T140000Z')), []);
+});
+
+test('a two-weekly series from 2019 stays in its own weeks', () => {
+  // Every second Tuesday from 3 September 2019: 14 April 2026 is 345 weeks later, so it is a week off.
+  assert.deepEqual(parse(series('20190903T140000Z', 'FREQ=WEEKLY;INTERVAL=2')).map((event) => event.start), [
+    '2026-04-21T14:00:00Z',
+  ]);
+});
+
+test('every occurrence of a series says after how many days it repeats', () => {
+  const everyDays = (rrule) => Array.from(new Set(parse(series('20260407T140000Z', rrule), { timeMax: '2028-05-01T00:00:00Z' })
+    .map((event) => event.everyDays)));
+  assert.deepEqual(everyDays('FREQ=DAILY'), [1]);
+  assert.deepEqual(everyDays('FREQ=DAILY;INTERVAL=3'), [3]);
+  assert.deepEqual(everyDays('FREQ=WEEKLY;BYDAY=TU,TH'), [7]);
+  assert.deepEqual(everyDays('FREQ=WEEKLY;INTERVAL=2'), [14]);
+  assert.deepEqual(everyDays('FREQ=MONTHLY'), [30]);
+  assert.deepEqual(everyDays('FREQ=YEARLY'), [365]);
+});
+
+test('an occurrence that was moved still belongs to its series, a single event has no rhythm', () => {
+  const events = parse(lines(
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'UID:series',
+    'RECURRENCE-ID:20260421T140000Z',
+    'DTSTART:20260422T160000Z',
+    'SUMMARY:Klavier Mia (verschoben)',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:series',
+    'DTSTART:20260414T140000Z',
+    'RRULE:FREQ=WEEKLY;COUNT=2',
+    'SUMMARY:Klavier Mia',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'UID:single',
+    'DTSTART:20260424T090000Z',
+    'SUMMARY:Zahnarzt',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ));
+  assert.deepEqual(events.map((event) => [event.title, event.everyDays]), [
+    ['Klavier Mia', 7],
+    ['Klavier Mia (verschoben)', 7],
+    ['Zahnarzt', null],
+  ]);
+});
+
+test('hundreds of old open-ended series do not hold up the sync', () => {
+  const text = lines('BEGIN:VCALENDAR', ...Array.from({ length: 300 }, (_, index) => lines(
+    'BEGIN:VEVENT',
+    `UID:old-${index}`,
+    'DTSTART;TZID=Europe/Berlin:20120103T160000',
+    'RRULE:FREQ=WEEKLY',
+    'SUMMARY:Klavier Mia',
+    'END:VEVENT',
+  )), 'END:VCALENDAR');
+  const began = performance.now();
+  assert.equal(parse(text).length, 900, 'three Tuesdays in the window for each');
+  const ms = performance.now() - began;
+  assert.ok(ms < 1000, `${Math.round(ms)} ms`);
+});

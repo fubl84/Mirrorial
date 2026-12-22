@@ -5,11 +5,10 @@
 //     the Windows zone names of Outlook count as well
 //   - repeating events are expanded in the zone of the event (see recurrence.js), with EXDATE and edited occurrences
 //   - declined events are marked, alarms are ignored, cancelled events are dropped
-//   - indefinite repeating series that began long ago are dropped unless they look like birthdays, holidays and the like
+//   - every event of a series says how often it repeats (everyDays)
 
 const { expandRecurrence } = require('./recurrence');
 const { isDeclinedForOwner, splitIcsContentLine } = require('./icsMeta');
-const { RECURRING_ALWAYS_KEEP_PATTERNS } = require('../brief/householdPatterns');
 const { ianaFromWindows } = require('../time/windowsZones');
 const { zonedWallTimeToMs } = require('../time/zone');
 
@@ -93,6 +92,15 @@ const parseIcsRrule = (value = '') => value.split(';').reduce((rule, segment) =>
   rule[key.toLowerCase()] = normalizedValue;
   return rule;
 }, {});
+
+const DAYS_PER_FREQ = { DAILY: 1, WEEKLY: 7, MONTHLY: 30, YEARLY: 365 };
+
+// Days until a series repeats, rounded for months and years. A series on several days of the week is
+// still a weekly one.
+const getEveryDays = (rule) => {
+  const days = DAYS_PER_FREQ[`${rule.freq || ''}`.toUpperCase()];
+  return days ? days * (rule.interval || 1) : null;
+};
 
 const ICS_LOCAL_DATE_TIME = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/;
 
@@ -197,6 +205,7 @@ const buildIcsEventFromProps = ({
   index,
   occurrenceStart = null,
   occurrenceIndex = null,
+  everyDays = null,
   ownerEmails = [],
 }) => {
   const uid = props.UID?.[0]?.value || `${sourceId}:${calendarId}:${index + 1}`;
@@ -234,6 +243,7 @@ const buildIcsEventFromProps = ({
     calendarColor,
     calendarTextColor: '',
     isRecurring,
+    everyDays,
     recurringEventId: decodeIcsText(props.UID?.[0]?.value || ''),
     attendees: (props.ATTENDEE || []).map((entry) => `${entry.value || ''}`.replace(/^mailto:/i, '').toLowerCase()).filter(Boolean),
     declined: isDeclinedForOwner(props, ownerEmails),
@@ -244,25 +254,6 @@ const getIcsExdateKeys = (props, isAllDay) => new Set((props.EXDATE || [])
   .flatMap((entry) => `${entry.value || ''}`.split(',').map((value) => ({ value, tzid: entry.params?.TZID })))
   .map(({ value, tzid }) => getIcsRecurrenceKey(value, isAllDay, tzid))
   .filter(Boolean));
-
-const isStaleIndefiniteIcsRecurrence = ({ props, rule, startDate, timeMin }) => {
-  if (!rule?.freq || rule.count || rule.until || !startDate) {
-    return false;
-  }
-
-  const combinedText = [
-    props.SUMMARY?.[0]?.value || '',
-    props.DESCRIPTION?.[0]?.value || '',
-    props.LOCATION?.[0]?.value || '',
-  ].join(' ');
-  if (RECURRING_ALWAYS_KEEP_PATTERNS.some((pattern) => pattern.test(combinedText))) {
-    return false;
-  }
-
-  const windowStart = timeMin ? new Date(timeMin).getTime() : Date.now();
-  const staleCutoffMs = windowStart - (730 * 86400000);
-  return startDate.getTime() < staleCutoffMs;
-};
 
 const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor = '', text, defaultUrl = '', timeMin = null, timeMax = null, ownerEmails = [] }) => {
   const unfolded = unfoldIcsLines(text);
@@ -284,6 +275,10 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
       }
       overridesByUid.get(uid).set(key, props);
     });
+  // An edited occurrence has no RRULE of its own.
+  const everyDaysByUid = new Map(parsedBlocks
+    .filter(({ props }) => props.RRULE?.[0]?.value)
+    .map(({ props }) => [props.UID?.[0]?.value, getEveryDays(parseIcsRrule(props.RRULE[0].value))]));
 
   const events = [];
   parsedBlocks.forEach(({ props, index }) => {
@@ -292,7 +287,9 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
     const isAllDay = (startMeta?.params?.VALUE || '').toUpperCase() === 'DATE' || /^\d{8}$/.test(startMeta?.value || '');
     const status = decodeIcsText(props.STATUS?.[0]?.value || 'confirmed').toLowerCase();
     if (props['RECURRENCE-ID']?.[0]?.value) {
-      const overrideEvent = buildIcsEventFromProps({ sourceId, calendarId, calendarSummary, calendarColor, defaultUrl, props, index, ownerEmails });
+      const overrideEvent = buildIcsEventFromProps({
+        sourceId, calendarId, calendarSummary, calendarColor, defaultUrl, props, index, everyDays: everyDaysByUid.get(uid), ownerEmails,
+      });
       if (overrideEvent && overrideEvent.status !== 'cancelled' && eventOverlapsWindow(overrideEvent, timeMin, timeMax)) {
         events.push(overrideEvent);
       }
@@ -302,9 +299,6 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
     const rrule = props.RRULE?.[0]?.value ? parseIcsRrule(props.RRULE[0].value) : null;
     if (rrule?.freq) {
       const startDate = getIcsPropDate(startMeta, isAllDay);
-      if (isStaleIndefiniteIcsRecurrence({ props, rule: rrule, startDate, timeMin })) {
-        return;
-      }
       const overrideKeys = overridesByUid.get(uid) || new Map();
       const exdateKeys = getIcsExdateKeys(props, isAllDay);
       buildRecurringIcsStartDates({
@@ -326,6 +320,7 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
           index,
           occurrenceStart,
           occurrenceIndex,
+          everyDays: getEveryDays(rrule),
           ownerEmails,
         });
         if (event && event.status !== 'cancelled' && eventOverlapsWindow(event, timeMin, timeMax)) {

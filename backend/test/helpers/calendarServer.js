@@ -3,7 +3,7 @@ const http = require('http');
 // A fake calendar server on a random local port. Speaks a plain ICS feed (/feed.ics) and a minimal CalDAV
 // (/dav/ PROPFIND, /dav/cal/ REPORT). Its behaviour is switched while a test runs:
 //   server.set({ mode: 'fail' })      -> every calendar request answers 500
-//   server.set({ events: [...] })     -> what the feed contains: [{ uid, title, startHours, endHours, location }]
+//   server.set({ events: [...] })     -> what the feed contains: [{ uid, title, startHours, endHours, location, rrule }]
 //   server.stats.feed / .propfind / .report count the requests that arrived
 // Events are placed relative to "the start of this hour", so they do not move while a test runs.
 
@@ -33,6 +33,7 @@ const startCalendarServer = async () => {
     `DTEND:${stamp(base + (event.endHours * 3600000))}`,
     `SUMMARY:${event.title}`,
     ...(event.location ? [`LOCATION:${event.location}`] : []),
+    ...(event.rrule ? [`RRULE:${event.rrule}`] : []),
     'END:VEVENT',
   ].join('\r\n')).join('\r\n');
   const calendarText = () => ['BEGIN:VCALENDAR', 'VERSION:2.0', `X-WR-CALNAME:${state.name}`, vevents(), 'END:VCALENDAR'].join('\r\n');

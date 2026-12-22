@@ -96,3 +96,14 @@ test('removing a source removes its events', async () => {
   await saveSources([]);
   assert.deepEqual(await displayEvents(), []);
 });
+
+test('the display gets a weekly series that began years ago, with its rhythm', async () => {
+  const sixYears = 6 * 52 * 7 * 24;
+  calendar.set({
+    events: [{ uid: 'w', title: 'Klavier Mia', startHours: 3 - sixYears, endHours: 4 - sixYears, rrule: 'FREQ=WEEKLY' }],
+  });
+  await saveSources([{ id: 'fam', type: 'ics', url: calendar.feedUrl }]);
+  const events = await displayEvents();
+  assert.deepEqual(events.map((event) => [event.title, event.everyDays]), [['Klavier Mia', 7], ['Klavier Mia', 7]]);
+  assert.equal(Date.parse(events[1].start) - Date.parse(events[0].start), 7 * 86400000);
+});
