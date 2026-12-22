@@ -1,0 +1,52 @@
+[
+  {
+    "id": "435fe17e-e781-4107-9ea8-9b6e7c99b5ab",
+    "startDate": "2026-12-21",
+    "endDate": "2027-01-01",
+    "type": "School",
+    "name": [
+      {
+        "language": "DE",
+        "text": "Weihnachtsferien"
+      },
+      {
+        "language": "EN",
+        "text": "Christmas Holidays"
+      }
+    ],
+    "regionalScope": "Regional",
+    "temporalScope": "FullDay",
+    "nationwide": false,
+    "subdivisions": [
+      {
+        "code": "DE-HH",
+        "shortName": "HH"
+      }
+    ]
+  },
+  {
+    "id": "92fecab9-5b32-471f-8124-8d7c923737b9",
+    "startDate": "2027-01-29",
+    "endDate": "2027-01-29",
+    "type": "School",
+    "name": [
+      {
+        "language": "DE",
+        "text": "Halbjahrespause"
+      },
+      {
+        "language": "EN",
+        "text": "Mid-Year Break"
+      }
+    ],
+    "regionalScope": "Regional",
+    "temporalScope": "FullDay",
+    "nationwide": false,
+    "subdivisions": [
+      {
+        "code": "DE-HH",
+        "shortName": "HH"
+      }
+    ]
+  }
+]

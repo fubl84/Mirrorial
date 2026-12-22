@@ -1,0 +1,35 @@
+{
+  "direct": [
+    {
+      "duration": 129,
+      "startTime": "2026-12-22T20:45:00Z",
+      "endTime": "2026-12-22T20:48:00Z",
+      "transfers": 0,
+      "legs": [
+        {
+          "mode": "WALK",
+          "duration": 180,
+          "startTime": "2026-12-22T20:45:00Z",
+          "endTime": "2026-12-22T20:48:00Z",
+          "realTime": false,
+          "distance": 139,
+          "from": {
+            "name": "START",
+            "lat": 53.5505,
+            "lon": 9.9925,
+            "departure": "2026-12-22T20:45:00Z",
+            "scheduledDeparture": "2026-12-22T20:45:00Z"
+          },
+          "to": {
+            "name": "END",
+            "lat": 53.5514,
+            "lon": 9.994,
+            "arrival": "2026-12-22T20:48:00Z",
+            "scheduledArrival": "2026-12-22T20:48:00Z"
+          }
+        }
+      ]
+    }
+  ],
+  "itineraries": []
+}

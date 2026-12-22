@@ -1,0 +1,118 @@
+[
+  {
+    "type": "ADDRESS",
+    "name": "Rathausmarkt 1",
+    "lat": 53.5502503,
+    "lon": 9.992872,
+    "street": "Rathausmarkt",
+    "houseNumber": "1",
+    "country": "DE",
+    "zip": "20095",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9
+      },
+      {
+        "name": "Altstadt",
+        "adminLevel": 10
+      }
+    ]
+  },
+  {
+    "type": "ADDRESS",
+    "name": "Rathausmarkt 1",
+    "lat": 53.5499384,
+    "lon": 9.9922557,
+    "street": "Rathausmarkt",
+    "houseNumber": "1",
+    "country": "DE",
+    "zip": "20095",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9
+      },
+      {
+        "name": "Altstadt",
+        "adminLevel": 10
+      }
+    ]
+  },
+  {
+    "type": "ADDRESS",
+    "name": "Rathausmarkt 1",
+    "lat": 53.5499029,
+    "lon": 9.9926625,
+    "street": "Rathausmarkt",
+    "houseNumber": "1",
+    "country": "DE",
+    "zip": "20095",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9
+      },
+      {
+        "name": "Altstadt",
+        "adminLevel": 10
+      }
+    ]
+  },
+  {
+    "type": "ADDRESS",
+    "name": "Rathausmarkt 19",
+    "lat": 53.549891,
+    "lon": 9.9932559,
+    "street": "Rathausmarkt",
+    "houseNumber": "19",
+    "country": "DE",
+    "zip": "20095",
+    "tz": "Europe/Berlin",
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9
+      },
+      {
+        "name": "Altstadt",
+        "adminLevel": 10
+      }
+    ]
+  }
+]

@@ -1,0 +1,150 @@
+[
+  {
+    "type": "STOP",
+    "name": "Hamburg Hauptbahnhof",
+    "lat": 53.552383,
+    "lon": 10.007493,
+    "country": "DE",
+    "zip": "20099",
+    "tz": "Europe/Berlin",
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "LONG_DISTANCE",
+      "COACH",
+      "NIGHT_RAIL",
+      "REGIONAL_RAIL",
+      "SUBURBAN",
+      "SUBWAY",
+      "BUS"
+    ],
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9
+      },
+      {
+        "name": "St. Georg",
+        "adminLevel": 10
+      }
+    ]
+  },
+  {
+    "type": "STOP",
+    "name": "Hauptbahnhof Nord",
+    "lat": 53.55402399999999,
+    "lon": 10.005202,
+    "country": "DE",
+    "zip": "20099",
+    "tz": "Europe/Berlin",
+    "modes": [
+      "SUBWAY"
+    ],
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Hamburg",
+        "adminLevel": 4
+      },
+      {
+        "name": "Hamburg-Mitte",
+        "adminLevel": 9
+      },
+      {
+        "name": "St. Georg",
+        "adminLevel": 10
+      }
+    ]
+  },
+  {
+    "type": "STOP",
+    "name": "Hauptbahnhof, Homburg",
+    "lat": 49.328083,
+    "lon": 7.337034999999999,
+    "country": "DE",
+    "zip": "66424",
+    "tz": "Europe/Berlin",
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "COACH",
+      "REGIONAL_RAIL",
+      "SUBURBAN",
+      "BUS",
+      "ODM"
+    ],
+    "areas": [
+      {
+        "name": "Deutschland",
+        "adminLevel": 2
+      },
+      {
+        "name": "Saarland",
+        "adminLevel": 4
+      },
+      {
+        "name": "Saarpfalz-Kreis",
+        "adminLevel": 6
+      },
+      {
+        "name": "Homburg",
+        "adminLevel": 8
+      },
+      {
+        "name": "Erbach",
+        "adminLevel": 9
+      },
+      {
+        "name": "Erbach",
+        "adminLevel": 10
+      }
+    ]
+  },
+  {
+    "type": "STOP",
+    "name": "Wien Hauptbahnhof",
+    "lat": 48.185190000000006,
+    "lon": 16.376413,
+    "country": "AT",
+    "zip": "1100",
+    "tz": "Europe/Vienna",
+    "modes": [
+      "HIGHSPEED_RAIL",
+      "LONG_DISTANCE",
+      "COACH",
+      "NIGHT_RAIL",
+      "REGIONAL_RAIL",
+      "SUBURBAN",
+      "SUBWAY",
+      "TRAM",
+      "BUS"
+    ],
+    "areas": [
+      {
+        "name": "Österreich",
+        "adminLevel": 2
+      },
+      {
+        "name": "Wien",
+        "adminLevel": 4
+      },
+      {
+        "name": "Favoriten",
+        "adminLevel": 9
+      },
+      {
+        "name": "Katastralgemeinde Favoriten",
+        "adminLevel": 10
+      }
+    ]
+  }
+]

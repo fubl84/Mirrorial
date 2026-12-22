@@ -1,0 +1,59 @@
+[
+  {
+    "id": "b37c8536-925e-455c-9e61-8e2b984a74d1",
+    "startDate": "2026-12-25",
+    "endDate": "2026-12-25",
+    "type": "Public",
+    "name": [
+      {
+        "language": "DE",
+        "text": "1. Weihnachtsfeiertag"
+      },
+      {
+        "language": "EN",
+        "text": "Christmas Day"
+      }
+    ],
+    "regionalScope": "Regional",
+    "temporalScope": "FullDay",
+    "nationwide": true
+  },
+  {
+    "id": "fafc28cf-c8fc-4290-97b0-99904f920d4f",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-26",
+    "type": "Public",
+    "name": [
+      {
+        "language": "DE",
+        "text": "2. Weihnachtsfeiertag"
+      },
+      {
+        "language": "EN",
+        "text": "2nd Day of Christmas"
+      }
+    ],
+    "regionalScope": "Regional",
+    "temporalScope": "FullDay",
+    "nationwide": true
+  },
+  {
+    "id": "a9951b88-fbfa-4634-8b80-39c60abb2a0c",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-01",
+    "type": "Public",
+    "name": [
+      {
+        "language": "DE",
+        "text": "Neujahr"
+      },
+      {
+        "language": "EN",
+        "text": "New Year's Day"
+      }
+    ],
+    "regionalScope": "Regional",
+    "temporalScope": "FullDay",
+    "nationwide": true
+  }
+]

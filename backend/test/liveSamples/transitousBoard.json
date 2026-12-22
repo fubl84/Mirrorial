@@ -1,0 +1,153 @@
+{
+  "stopTimes": [
+    {
+      "place": {
+        "name": "Hamburg Hbf",
+        "lat": 53.552734,
+        "lon": 10.006909,
+        "tz": "Europe/Berlin",
+        "departure": "2026-12-22T19:07:00Z",
+        "scheduledDeparture": "2026-12-22T19:06:00Z",
+        "cancelled": false
+      },
+      "mode": "REGIONAL_RAIL",
+      "realTime": true,
+      "headsign": "Lübeck-Travemünde Strand",
+      "tripId": "20261222_20:06_de-DELFI_3517663737",
+      "routeShortName": "RE8",
+      "tripShortName": "011432",
+      "displayName": "RE8 (11432)",
+      "cancelled": false,
+      "tripCancelled": false
+    },
+    {
+      "place": {
+        "name": "Hamburg Hbf",
+        "lat": 53.552734,
+        "lon": 10.006909,
+        "tz": "Europe/Berlin",
+        "arrival": "2026-12-22T19:25:00Z",
+        "departure": "2026-12-22T19:33:00Z",
+        "scheduledArrival": "2026-12-22T19:10:00Z",
+        "scheduledDeparture": "2026-12-22T19:26:00Z",
+        "track": "12",
+        "cancelled": false
+      },
+      "mode": "HIGHSPEED_RAIL",
+      "realTime": true,
+      "headsign": "Rostock Hauptbahnhof",
+      "tripId": "20261222_16:13_de-DELFI_3529411938",
+      "routeShortName": "33",
+      "tripShortName": "ICE 1030",
+      "displayName": "ICE 1030",
+      "cancelled": false,
+      "tripCancelled": false
+    },
+    {
+      "place": {
+        "name": "Hamburg Hauptbahnhof",
+        "lat": 53.552216,
+        "lon": 10.00628,
+        "tz": "Europe/Berlin",
+        "arrival": "2026-12-22T19:57:00Z",
+        "departure": "2026-12-22T20:01:00Z",
+        "scheduledArrival": "2026-12-22T19:25:00Z",
+        "scheduledDeparture": "2026-12-22T19:28:00Z",
+        "track": "14",
+        "cancelled": false
+      },
+      "mode": "NIGHT_RAIL",
+      "realTime": true,
+      "headsign": "Innsbruck Hauptbahnhof",
+      "tripId": "20261222_20:13_at-Railway-Current-Reference-Data-2027_39.TA.12-D3-j27-1.19.R",
+      "routeShortName": "NJ 40491",
+      "tripShortName": "NJ 40491",
+      "displayName": "NJ 40491",
+      "cancelled": false,
+      "tripCancelled": false
+    },
+    {
+      "place": {
+        "name": "Hamburg Hbf",
+        "lat": 53.552734,
+        "lon": 10.006909,
+        "tz": "Europe/Berlin",
+        "arrival": "2026-12-22T19:25:00Z",
+        "departure": "2026-12-22T19:29:00Z",
+        "scheduledArrival": "2026-12-22T19:25:00Z",
+        "scheduledDeparture": "2026-12-22T19:29:00Z",
+        "track": "5",
+        "cancelled": false
+      },
+      "mode": "HIGHSPEED_RAIL",
+      "realTime": false,
+      "headsign": "Kiel Hbf",
+      "tripId": "20261222_16:02_de-DELFI_3529410347",
+      "routeShortName": "27",
+      "tripShortName": "ICE 174",
+      "displayName": "ICE 174",
+      "cancelled": false,
+      "tripCancelled": false
+    },
+    {
+      "place": {
+        "name": "Hamburg Hbf",
+        "lat": 53.552734,
+        "lon": 10.006909,
+        "tz": "Europe/Berlin",
+        "departure": "2026-12-22T19:40:00Z",
+        "scheduledDeparture": "2026-12-22T19:39:00Z",
+        "cancelled": false
+      },
+      "mode": "REGIONAL_RAIL",
+      "realTime": true,
+      "headsign": "Kiel Hbf",
+      "tripId": "20261222_20:39_de-DELFI_3529309729",
+      "routeShortName": "RE7",
+      "tripShortName": "011282",
+      "displayName": "RE7 (11282)",
+      "cancelled": false,
+      "tripCancelled": false
+    },
+    {
+      "place": {
+        "name": "Hamburg Hbf",
+        "lat": 53.552734,
+        "lon": 10.006909,
+        "tz": "Europe/Berlin",
+        "departure": "2026-12-22T19:40:00Z",
+        "scheduledDeparture": "2026-12-22T19:39:00Z",
+        "cancelled": false
+      },
+      "mode": "REGIONAL_RAIL",
+      "realTime": true,
+      "headsign": "Flensburg",
+      "tripId": "20261222_20:39_de-DELFI_3529309544",
+      "routeShortName": "RE7",
+      "tripShortName": "011182",
+      "displayName": "RE7 (11182)",
+      "cancelled": false,
+      "tripCancelled": false
+    },
+    {
+      "place": {
+        "name": "Hamburg Hbf",
+        "lat": 53.552734,
+        "lon": 10.006909,
+        "tz": "Europe/Berlin",
+        "departure": "2026-12-22T19:44:00Z",
+        "scheduledDeparture": "2026-12-22T19:41:00Z",
+        "cancelled": false
+      },
+      "mode": "REGIONAL_RAIL",
+      "realTime": true,
+      "headsign": "Bad Oldesloe",
+      "tripId": "20261222_20:41_de-DELFI_3517707669",
+      "routeShortName": "RB81",
+      "tripShortName": "011334",
+      "displayName": "RB81 (11334)",
+      "cancelled": false,
+      "tripCancelled": false
+    }
+  ]
+}

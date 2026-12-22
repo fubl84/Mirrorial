@@ -1,0 +1,193 @@
+const { ProviderError } = require('./errors');
+
+// Finds the spot a text stands for, or says that nobody knows. The first hit of a geocoder is never enough: "Lena" is
+// also a town in Norway. A text is accepted only as
+//   1. the name or address of a place the family saved
+//   2. an address with street and house number, when a hit has the same street, number and postcode or town
+//   3. a station next to a train number, when a hit is a railway station of the same name
+//   4. an airport code
+// Only the address or the station name leaves the house, never the rest of the text.
+//
+//   createPlaces({ http, store, now, airport }).find(text, { saved, home, evidence, privacyMode }) -> Known<Place>
+//     saved, home   as in household.json: { label, address, location: { latitude, longitude, timezone } }
+//     evidence      'user' typed by the user, 'number' next to a train or flight number, 'route' next to a second
+//                   airport code, anything else: from an entry
+//     airport(code) -> Place | null
+
+const GEOCODER = 'https://api.transitous.org/api/v1/geocode';
+const TIMEOUT_MS = 10 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const KEEP_FOUND = 180 * DAY;
+const KEEP_MISSING = 7 * DAY;
+const NEAR_HOME_KM = 50;
+
+const UNKNOWN = { value: null, evidence: 'unknown' };
+
+// What may be asked in which privacy mode.
+const MAY_ASK = {
+  user: ['full', 'cloud-redacted', 'off'],
+  number: ['full', 'cloud-redacted'],
+  entry: ['full'],
+};
+
+const TRAINS = ['HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL', 'REGIONAL_RAIL', 'REGIONAL_FAST_RAIL'];
+
+const toRadians = (degrees) => degrees * (Math.PI / 180);
+const distanceKm = (a, b) => {
+  const h = Math.sin(toRadians(b.lat - a.lat) / 2) ** 2
+    + Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(toRadians(b.lon - a.lon) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+};
+
+// Only letters and digits, so that "Karl-Marx-Straße" and "karl marx strasse" are the same.
+const fold = (text) => `${text ?? ''}`.toLowerCase()
+  .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+  .normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
+const foldStreet = (street) => fold(street).replace(/strasse$/, 'str');
+const foldStation = (name) => fold(name.replace(/hbf\b/i, 'Hauptbahnhof'));
+
+const NUMBER = '\\d{1,4}\\s?[a-z]?(?:\\s?[-/]\\s?\\d{1,4}\\s?[a-z]?)?';
+const STREET_THEN_NUMBER = new RegExp(`^(\\p{L}[\\p{L}\\d .'-]*?)\\s+(${NUMBER})(?:\\s+(\\d{4,5}\\s.+))?$`, 'iu');
+const NUMBER_THEN_STREET = new RegExp(`^(${NUMBER})\\s+(\\p{L}[\\p{L} .'-]*)$`, 'iu');
+const NOT_A_STREET = /^(raum|zimmer|haus|halle|saal|etage|stock|room|floor|hall|suite|gate)$/i;
+const TOWN = /^(?:[A-Z]{1,2}-)?(?:(\d{4,5})\s+)?(\p{L}[\p{L} .'()/-]*)$/u;
+
+// "Praxis Sommer, Osterstraße 20, 20259 Hamburg" -> { street: 'Osterstraße', number: '20', postcode: '20259', towns: ['Hamburg'] }
+const parseAddress = (address) => {
+  const parts = address.split(/[,;\n]+/).map((part) => part.trim()).filter(Boolean);
+  for (const [index, part] of parts.entries()) {
+    const [, street, number, tail] = part.match(STREET_THEN_NUMBER) ?? [];
+    const [, numberFirst, streetSecond] = part.match(NUMBER_THEN_STREET) ?? [];
+    const name = street ?? streetSecond;
+    if (name && !NOT_A_STREET.test(name)) {
+      const rest = [tail, ...parts.slice(index + 1)].map((text) => text?.match(TOWN)).filter(Boolean);
+      const [, postcode = '', townOfPostcode] = rest.find(([, digits]) => digits) ?? [];
+      return {
+        street: name,
+        number: number ?? numberFirst,
+        postcode,
+        towns: postcode ? [townOfPostcode] : rest.map(([, , town]) => town),
+      };
+    }
+  }
+  return null;
+};
+
+const isSameAddress = (hit, { street, number, postcode, towns }, home) => {
+  if (foldStreet(hit.street) !== foldStreet(street) || fold(hit.houseNumber) !== fold(number)) {
+    return false;
+  }
+  if (postcode) {
+    return hit.zip === postcode;
+  }
+  if (towns.length) {
+    // Level 2 is the country: "Germany" does not say which of the many streets of that name is meant.
+    return towns.some((town) => hit.areas.some(({ name, adminLevel }) => adminLevel > 2 && fold(name) === fold(town)));
+  }
+  return home !== null && distanceKm(hit, home) <= NEAR_HOME_KM;
+};
+
+// Several hits are fine when they are the same spot, like a building with five doors. Otherwise nobody knows which one
+// is meant.
+const onlySpot = (hits, withinKm) => (
+  hits.length > 0 && hits.every((hit) => distanceKm(hit, hits[0]) <= withinKm) ? hits[0] : null
+);
+
+const toLatLon = (location) => (location ? { lat: location.latitude, lon: location.longitude } : null);
+const nearText = ({ lat, lon }) => `${lat.toFixed(1)},${lon.toFixed(1)}`;
+
+// A question to the geocoder: what is sent, and which hit counts.
+const addressQuestion = (address, home) => {
+  const { street, number, postcode, towns } = address;
+  const town = [postcode, towns.join(', ')].filter(Boolean).join(' ');
+  return {
+    cacheKey: `address:${foldStreet(street)}:${fold(number)}:${postcode || fold(town) || (home && nearText(home))}`,
+    params: {
+      type: 'ADDRESS',
+      text: [`${street} ${number}`, town].filter(Boolean).join(', '),
+      ...(town || !home ? {} : { place: nearText(home) }),
+    },
+    pick: (hits) => onlySpot(hits.filter((hit) => isSameAddress(hit, address, home)), 0.3),
+  };
+};
+
+const stationQuestion = (name) => ({
+  cacheKey: `station:${foldStation(name)}`,
+  params: { type: 'STOP', text: name },
+  pick: (hits) => onlySpot(hits.filter((hit) => foldStation(hit.name) === foldStation(name)
+    && hit.modes?.some((mode) => TRAINS.includes(mode))), 1),
+});
+
+const createPlaces = ({ http, store, now, airport }) => {
+  const cache = new Map(Object.entries(store.read() ?? {}));
+  let quietUntil = 0;
+
+  const isFresh = ({ at, place }) => now() - at < (place ? KEEP_FOUND : KEEP_MISSING);
+
+  const remember = async (key, place) => {
+    cache.set(key, { at: now(), place });
+    await store.write(Object.fromEntries([...cache].filter(([, entry]) => isFresh(entry))));
+  };
+
+  const ask = async ({ cacheKey, params, pick }) => {
+    const known = cache.get(cacheKey);
+    if (known && isFresh(known)) {
+      return known.place;
+    }
+    if (now() < quietUntil) {
+      return null;
+    }
+    let hit;
+    try {
+      hit = pick(await http.getJson(GEOCODER, { params: { ...params, language: 'de' }, signal: AbortSignal.timeout(TIMEOUT_MS) }));
+    } catch (error) {
+      // No answer says nothing about the place, so it is not remembered. The geocoder is left alone for an hour.
+      quietUntil = now() + Math.max(HOUR, error instanceof ProviderError ? error.retryAfterMs : 0);
+      return null;
+    }
+    const place = hit && { label: hit.name, lat: hit.lat, lon: hit.lon, zone: hit.tz };
+    await remember(cacheKey, place);
+    return place;
+  };
+
+  const questionFor = (text, { home, evidence, privacyMode }) => {
+    const source = MAY_ASK[evidence] ? evidence : 'entry';
+    if (!MAY_ASK[source].includes(privacyMode)) {
+      return null;
+    }
+    if (source === 'number') {
+      return stationQuestion(text);
+    }
+    const address = parseAddress(text);
+    return address && addressQuestion(address, toLatLon(home?.location));
+  };
+
+  const search = async (rawText, { saved = [], home = null, evidence, privacyMode }) => {
+    const text = rawText.trim();
+    const own = [home, ...saved].find((place) => place?.location && fold(text)
+      && [place.label, place.address].some((name) => fold(name) === fold(text)));
+    if (own) {
+      return { value: { label: own.label, ...toLatLon(own.location), zone: own.location.timezone }, evidence: 'user' };
+    }
+    const flownTo = ['number', 'route'].includes(evidence) && /^[A-Z]{3}$/.test(text) && airport(text);
+    if (flownTo) {
+      return { value: flownTo, evidence: 'route' };
+    }
+    const question = questionFor(text, { home, evidence, privacyMode });
+    const place = question && await ask(question);
+    return place ? { value: place, evidence: 'provider' } : UNKNOWN;
+  };
+
+  // One question at a time: the same address in five entries is asked once, and the geocoder is never flooded.
+  let queue = Promise.resolve();
+  const find = (text, options) => {
+    const answer = queue.then(() => search(text, options));
+    queue = answer.catch(() => {});
+    return answer;
+  };
+
+  return { find };
+};
+
+module.exports = { createPlaces, distanceKm };

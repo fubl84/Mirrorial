@@ -1,0 +1,35 @@
+{
+  "direct": [
+    {
+      "duration": 273,
+      "startTime": "2026-12-22T21:14:00Z",
+      "endTime": "2026-12-22T21:19:00Z",
+      "transfers": 0,
+      "legs": [
+        {
+          "mode": "CAR",
+          "duration": 300,
+          "startTime": "2026-12-22T21:14:00Z",
+          "endTime": "2026-12-22T21:19:00Z",
+          "realTime": false,
+          "distance": 2608,
+          "from": {
+            "name": "START",
+            "lat": 53.5505,
+            "lon": 9.9925,
+            "departure": "2026-12-22T21:14:00Z",
+            "scheduledDeparture": "2026-12-22T21:14:00Z"
+          },
+          "to": {
+            "name": "END",
+            "lat": 53.5461,
+            "lon": 9.966,
+            "arrival": "2026-12-22T21:19:00Z",
+            "scheduledArrival": "2026-12-22T21:19:00Z"
+          }
+        }
+      ]
+    }
+  ],
+  "itineraries": []
+}

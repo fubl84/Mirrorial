@@ -1,0 +1,253 @@
+{
+  "direct": [],
+  "itineraries": [
+    {
+      "duration": 540,
+      "startTime": "2026-12-22T20:36:00Z",
+      "endTime": "2026-12-22T20:45:00Z",
+      "transfers": 0,
+      "legs": [
+        {
+          "mode": "WALK",
+          "duration": 120,
+          "startTime": "2026-12-22T20:36:00Z",
+          "endTime": "2026-12-22T20:38:00Z",
+          "realTime": false,
+          "distance": 120,
+          "from": {
+            "name": "START",
+            "lat": 52.5251,
+            "lon": 13.3694,
+            "tz": "Europe/Berlin",
+            "departure": "2026-12-22T20:36:00Z",
+            "scheduledDeparture": "2026-12-22T20:36:00Z"
+          },
+          "to": {
+            "name": "S+U Berlin Hauptbahnhof",
+            "lat": 52.525227,
+            "lon": 13.370030000000002,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:38:00Z",
+            "scheduledArrival": "2026-12-22T20:38:00Z",
+            "scheduledTrack": "2 (U5)",
+            "track": "2 (U5)"
+          }
+        },
+        {
+          "mode": "SUBWAY",
+          "duration": 180,
+          "startTime": "2026-12-22T20:38:00Z",
+          "endTime": "2026-12-22T20:41:00Z",
+          "realTime": false,
+          "routeShortName": "U5",
+          "tripShortName": "",
+          "displayName": "U5",
+          "cancelled": false,
+          "from": {
+            "name": "S+U Berlin Hauptbahnhof",
+            "lat": 52.525227,
+            "lon": 13.370030000000002,
+            "tz": "Europe/Berlin",
+            "departure": "2026-12-22T20:38:00Z",
+            "scheduledDeparture": "2026-12-22T20:38:00Z",
+            "scheduledTrack": "2 (U5)",
+            "track": "2 (U5)",
+            "cancelled": false
+          },
+          "to": {
+            "name": "S+U Brandenburger Tor (Berlin)",
+            "lat": 52.51653,
+            "lon": 13.381004,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:41:00Z",
+            "scheduledArrival": "2026-12-22T20:41:00Z",
+            "scheduledTrack": "2 (U5)",
+            "track": "2 (U5)",
+            "cancelled": false
+          }
+        },
+        {
+          "mode": "WALK",
+          "duration": 240,
+          "startTime": "2026-12-22T20:41:00Z",
+          "endTime": "2026-12-22T20:45:00Z",
+          "realTime": false,
+          "distance": 273,
+          "from": {
+            "name": "S+U Brandenburger Tor (Berlin)",
+            "lat": 52.51653,
+            "lon": 13.381004,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:41:00Z",
+            "departure": "2026-12-22T20:41:00Z",
+            "scheduledArrival": "2026-12-22T20:41:00Z",
+            "scheduledDeparture": "2026-12-22T20:41:00Z",
+            "scheduledTrack": "2 (U5)",
+            "track": "2 (U5)",
+            "cancelled": false
+          },
+          "to": {
+            "name": "END",
+            "lat": 52.5163,
+            "lon": 13.3777,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:45:00Z",
+            "scheduledArrival": "2026-12-22T20:45:00Z"
+          }
+        }
+      ]
+    },
+    {
+      "duration": 660,
+      "startTime": "2026-12-22T20:37:00Z",
+      "endTime": "2026-12-22T20:48:00Z",
+      "transfers": 1,
+      "legs": [
+        {
+          "mode": "WALK",
+          "duration": 60,
+          "startTime": "2026-12-22T20:37:00Z",
+          "endTime": "2026-12-22T20:38:00Z",
+          "realTime": false,
+          "distance": 5,
+          "from": {
+            "name": "START",
+            "lat": 52.5251,
+            "lon": 13.3694,
+            "tz": "Europe/Berlin",
+            "departure": "2026-12-22T20:37:00Z",
+            "scheduledDeparture": "2026-12-22T20:37:00Z"
+          },
+          "to": {
+            "name": "S+U Berlin Hauptbahnhof",
+            "lat": 52.52514600000001,
+            "lon": 13.369354000000001,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:38:00Z",
+            "scheduledArrival": "2026-12-22T20:38:00Z",
+            "scheduledTrack": "15",
+            "track": "15"
+          }
+        },
+        {
+          "mode": "SUBURBAN",
+          "duration": 120,
+          "startTime": "2026-12-22T20:38:00Z",
+          "endTime": "2026-12-22T20:40:00Z",
+          "realTime": true,
+          "routeShortName": "S7",
+          "tripShortName": "7145",
+          "displayName": "S7",
+          "cancelled": false,
+          "from": {
+            "name": "S+U Berlin Hauptbahnhof",
+            "lat": 52.52514600000001,
+            "lon": 13.369354000000001,
+            "tz": "Europe/Berlin",
+            "departure": "2026-12-22T20:38:00Z",
+            "scheduledDeparture": "2026-12-22T20:38:00Z",
+            "scheduledTrack": "15",
+            "track": "15",
+            "cancelled": false
+          },
+          "to": {
+            "name": "S+U Friedrichstr. Bhf (Berlin)",
+            "lat": 52.520363,
+            "lon": 13.38716,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:40:00Z",
+            "scheduledArrival": "2026-12-22T20:40:00Z",
+            "cancelled": false
+          }
+        },
+        {
+          "mode": "WALK",
+          "duration": 120,
+          "startTime": "2026-12-22T20:40:00Z",
+          "endTime": "2026-12-22T20:42:00Z",
+          "realTime": false,
+          "cancelled": false,
+          "from": {
+            "name": "S+U Friedrichstr. Bhf (Berlin)",
+            "lat": 52.520363,
+            "lon": 13.38716,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:40:00Z",
+            "departure": "2026-12-22T20:40:00Z",
+            "scheduledArrival": "2026-12-22T20:40:00Z",
+            "scheduledDeparture": "2026-12-22T20:40:00Z",
+            "cancelled": false
+          },
+          "to": {
+            "name": "S+U Friedrichstr. Bhf (Berlin)",
+            "lat": 52.520477,
+            "lon": 13.386234000000002,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:42:00Z",
+            "scheduledArrival": "2026-12-22T20:42:00Z"
+          }
+        },
+        {
+          "mode": "SUBURBAN",
+          "duration": 60,
+          "startTime": "2026-12-22T20:43:00Z",
+          "endTime": "2026-12-22T20:44:00Z",
+          "realTime": true,
+          "routeShortName": "S25",
+          "tripShortName": "25133",
+          "displayName": "S25",
+          "cancelled": false,
+          "from": {
+            "name": "S+U Friedrichstr. Bhf (Berlin)",
+            "lat": 52.520477,
+            "lon": 13.386234000000002,
+            "tz": "Europe/Berlin",
+            "departure": "2026-12-22T20:43:00Z",
+            "scheduledDeparture": "2026-12-22T20:43:00Z",
+            "cancelled": false
+          },
+          "to": {
+            "name": "S+U Brandenburger Tor (Berlin)",
+            "lat": 52.516482999999994,
+            "lon": 13.381658,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:44:00Z",
+            "scheduledArrival": "2026-12-22T20:44:00Z",
+            "scheduledTrack": "1",
+            "track": "1",
+            "cancelled": false
+          }
+        },
+        {
+          "mode": "WALK",
+          "duration": 240,
+          "startTime": "2026-12-22T20:44:00Z",
+          "endTime": "2026-12-22T20:48:00Z",
+          "realTime": false,
+          "distance": 285,
+          "from": {
+            "name": "S+U Brandenburger Tor (Berlin)",
+            "lat": 52.516482999999994,
+            "lon": 13.381658,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:44:00Z",
+            "departure": "2026-12-22T20:44:00Z",
+            "scheduledArrival": "2026-12-22T20:44:00Z",
+            "scheduledDeparture": "2026-12-22T20:44:00Z",
+            "scheduledTrack": "1",
+            "track": "1",
+            "cancelled": false
+          },
+          "to": {
+            "name": "END",
+            "lat": 52.5163,
+            "lon": 13.3777,
+            "tz": "Europe/Berlin",
+            "arrival": "2026-12-22T20:48:00Z",
+            "scheduledArrival": "2026-12-22T20:48:00Z"
+          }
+        }
+      ]
+    }
+  ]
+}
