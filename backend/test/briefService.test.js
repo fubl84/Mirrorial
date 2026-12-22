@@ -69,7 +69,7 @@ const setup = ({ events = [], household = { ...households.assigned, home: HOME }
     restart: () => { service = start(); },
     overwrite: (file, data) => fs.writeFileSync(path.join(dir, file), JSON.stringify(data)),
     memory: (file = 'seen.json') => fs.readFileSync(path.join(dir, file), 'utf8'),
-    modeOf: (file) => fs.statSync(path.join(dir, file)).mode & 0o777, // eslint-disable-line no-bitwise
+    modeOf: (file) => fs.statSync(path.join(dir, file)).mode & 0o777,
   };
 };
 

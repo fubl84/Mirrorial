@@ -371,6 +371,14 @@ Under **Integrations > LLM Context** pick OpenAI, Anthropic, Google, or *Custom 
 
 Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models).
 
+Whether a model reads well enough can be tried with your own key. All entries in this trial are invented:
+
+```bash
+node backend/scripts/briefTrial.js --read --provider anthropic --model claude-haiku-5-5 --key-file ~/anthropic.key
+```
+
+It prints how much the model found, what it got wrong, how long it took and what it cost, next to the least that Mirrorial expects. `--words` writes a page on which you compare texts of a model with those of the software without knowing which is which. `--dry-run` shows both without a key. The options are explained at the top of the script.
+
 ## Security model
 
 The backend API is protected by an access token.

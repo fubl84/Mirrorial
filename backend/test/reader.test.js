@@ -159,7 +159,7 @@ test('an empty answer is an answer, and so is a missing one', async () => {
 test('twenty entries per question, the next ones first', async () => {
   const { read, asked } = setup();
   const many = Array.from({ length: 45 }, (_, index) => timed(index < 25 ? '2026-03-13' : '2026-03-12', '18:00', '19:00', `Treffen ${index + 1}`, 'family'));
-  while (await read(many)); // eslint-disable-line no-await-in-loop
+  while (await read(many));
   assert.deepEqual(asked().map((titles) => titles.length), [20, 20, 5]);
   assert.ok(asked()[0].every((title) => Number(title.split(' ')[1]) > 25));
 });
@@ -201,7 +201,7 @@ test('nothing of a calendar or a key is in the log', async () => {
 
 test('an entry that changes with every sync does not cost money all day', async () => {
   const { read, source, world } = setup();
-  for (let count = 0; count < 500; count += 1) await read([hike({ description: `Stand ${count}` })]); // eslint-disable-line no-await-in-loop
+  for (let count = 0; count < 500; count += 1) await read([hike({ description: `Stand ${count}` })]);
   assert.equal(world.requests.length, 400);
   assert.deepEqual([source().state, source().callsToday, source().dailyCap], ['daily_limit', 400, 400]);
   world.now += 24 * 60 * MIN;
