@@ -4,7 +4,8 @@ const { AIRPORT_BY_CODE, cityName } = require('./journeys');
 const { words } = require('./text');
 
 const DAY = 24 * 3600000;
-const NEAR_HOME_KM = 100;
+// People drive to an airport of the next city, but a train to there does not bring them home.
+const NEAR_HOME_KM = { train: 50, flight: 100 };
 const WORK_DAY_FROM = 3; // entries
 
 const toRadians = (degrees) => degrees * (Math.PI / 180);
@@ -14,27 +15,32 @@ const distanceKm = (a, b) => {
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 };
 
-// The names that mean home at the end of a journey: { town, near }. `near` holds the cities of the airports around it:
-// a family in Ahrensburg comes home by flying to Hamburg.
+// The names that mean home at the end of a journey: { town, near: { train, flight } }. `near` holds the cities of the
+// airports around it: a family in Ahrensburg comes home by flying to Hamburg.
 const homeCitiesOf = (home) => {
   const { name, latitude, longitude } = home?.location || {};
-  if (!name) return { town: [], near: [] };
-  const near = [...AIRPORT_BY_CODE.values()]
-    .filter((airport) => Number.isFinite(latitude) && distanceKm(airport, { lat: latitude, lon: longitude }) <= NEAR_HOME_KM)
-    .flatMap((airport) => [airport.de, airport.en]);
-  return { town: [name, 'Hause', 'home'], near: [...new Set(near)] };
+  if (!name) return { town: [], near: { train: [], flight: [] } };
+  const airports = Number.isFinite(latitude)
+    ? [...AIRPORT_BY_CODE.values()].map((airport) => ({ ...airport, km: distanceKm(airport, { lat: latitude, lon: longitude }) }))
+    : [];
+  const citiesWithin = (limit) => [...new Set(airports.filter(({ km }) => km <= limit).flatMap(({ de, en }) => [de, en]))];
+  return {
+    town: [name, 'Hause', 'home'],
+    near: { train: citiesWithin(NEAR_HOME_KM.train), flight: citiesWithin(NEAR_HOME_KM.flight) },
+  };
 };
 
 const startsWith = (list, start) => start.length > 0 && start.every((word, index) => list[index] === word);
 // "Hamburg Hbf" and "Hamburg-Altona" are Hamburg, and "Frankfurt" is Frankfurt am Main.
 const isCity = (place, cities) => cities.some((city) => startsWith(words(place), words(city)) || startsWith(words(city), words(place)));
 
-const isHome = (place, { town, near }) => isCity(place, town) || isCity(place, near);
+//   mode  of the journey that starts or ends there. A trip that the user confirmed has no number and counts like a train.
+const isHome = (place, mode, { town, near }) => isCity(place, town) || isCity(place, near[mode] || near.train);
 const isSameCity = (a, b) => isCity(cityName(a, 'de'), [cityName(b, 'de')]);
 
 // Does the journey end at home? From Cologne to Düsseldorf it does not, although Düsseldorf has the airport of Cologne.
 // And from Hamburg Hbf to Hamburg-Altona nobody comes home.
-const isHomeward = ({ from, to }, { town, near }) => !isCity(from, town) && (isCity(to, town) || isCity(to, near));
+const isHomeward = ({ from, to, mode }, homeCities) => !isCity(from, homeCities.town) && isHome(to, mode, homeCities);
 
 const LAST_LEG_WITHIN = 2 * DAY;
 

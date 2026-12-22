@@ -49,7 +49,7 @@ const startsAtHome = (entry, entries, homeCities) => {
     .sort((a, b) => a.end - b.end)
     .at(-1);
   if (!last || isHomeward(last.journey, homeCities)) return true;
-  return entry.journey?.from ? isHome(entry.journey.from, homeCities) : entry.start - last.end > STILL_THERE;
+  return entry.journey?.from ? isHome(entry.journey.from, entry.journey.mode, homeCities) : entry.start - last.end > STILL_THERE;
 };
 
 // The names of the settings page. 'auto' means that nobody chose.

@@ -26,9 +26,18 @@ test('a family in Ahrensburg comes home by flying to Hamburg', () => {
 test('the airports around home are near it, and a train from the own town to them leaves home', () => {
   const { town, near } = homeCitiesOf(AHRENSBURG.home);
   assert.ok(town.includes('Ahrensburg'));
-  assert.ok(near.includes('Hamburg'));
-  assert.ok(!near.includes('Berlin'));
+  ['train', 'flight'].forEach((mode) => {
+    assert.ok(near[mode].includes('Hamburg'));
+    assert.ok(!near[mode].includes('Berlin'));
+  });
   assert.deepEqual(textAt([timed('2026-03-16', '10:00', '10:20', 'RE 8 Ahrensburg - Hamburg', 'jonas')], '2026-03-16', '07:00', { household: AHRENSBURG }), ['10:00 Jonas: RE 8 nach Hamburg']);
+});
+
+test('a city 57 km away is home after a flight, but not after a train', () => {
+  const at7 = (title, options) => textAt([timed('2026-03-16', '10:00', '12:00', title, 'jonas')], '2026-03-16', '07:00', options);
+  assert.deepEqual(at7('LH 2091 MUC - LBC'), ['12:00 Jonas: Ankunft LH 2091 aus München']);
+  assert.deepEqual(at7('ICE 802 München - Lübeck'), ['10:00 Jonas: ICE 802 nach Lübeck']);
+  assert.deepEqual(at7('ICE 802 München - Lübeck', { household: AHRENSBURG }), ['12:00 Jonas: Ankunft ICE 802 aus München'], 'from Ahrensburg it is 36 km');
 });
 
 test('away needs a way there and a way back', () => {
