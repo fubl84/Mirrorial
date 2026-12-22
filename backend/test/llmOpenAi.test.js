@@ -6,11 +6,14 @@ const {
   call, fakeHttp, httpError, openAiAnswer,
 } = require('./helpers/fakeLlm');
 
+// The classic chat models are replaced from 14 January 2027 on (see llmRetirement.test.js), so these tests fix the day.
+const BEFORE_RETIREMENT = Date.parse('2026-12-22T12:00:00Z');
+
 test.beforeEach(() => resetLearnedCapabilities());
 
-test('openai: strict json_schema, system message, no temperature for gpt-5 style models', async () => {
+test('openai: strict json_schema, system message, no temperature for reasoning models', async () => {
   const http = fakeHttp([openAiAnswer()]);
-  const result = await call({ provider: 'openai', model: 'gpt-5-mini' }, http);
+  const result = await call({ provider: 'openai', model: 'gpt-6-astra' }, http);
   const { url, body, headers } = http.requests[0];
   assert.equal(url, 'https://api.openai.com/v1/chat/completions');
   assert.equal(headers.Authorization, 'Bearer k');
@@ -25,17 +28,17 @@ test('openai: strict json_schema, system message, no temperature for gpt-5 style
 
 test('openai: classic chat models keep a low temperature', async () => {
   const http = fakeHttp([openAiAnswer()]);
-  await call({ provider: 'openai', model: 'gpt-4.1-mini' }, http);
+  await call({ provider: 'openai', model: 'gpt-4.1-mini', now: BEFORE_RETIREMENT }, http);
   assert.equal(http.requests[0].body.temperature, 0.2);
 });
 
 test('openai: a rejected temperature is dropped and remembered', async () => {
   const http = fakeHttp([httpError(400, "Unsupported value: 'temperature' does not support 0.2"), openAiAnswer(), openAiAnswer()]);
-  const first = await call({ provider: 'openai', model: 'gpt-4.1-mini' }, http);
+  const first = await call({ provider: 'openai', model: 'gpt-4.1-mini', now: BEFORE_RETIREMENT }, http);
   assert.equal(http.requests.length, 2);
   assert.equal('temperature' in http.requests[1].body, false);
   assert.equal(first.mode, 'json_schema');
-  await call({ provider: 'openai', model: 'gpt-4.1-mini' }, http);
+  await call({ provider: 'openai', model: 'gpt-4.1-mini', now: BEFORE_RETIREMENT }, http);
   assert.equal('temperature' in http.requests[2].body, false, 'learned for the next call');
 });
 

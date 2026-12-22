@@ -1,7 +1,7 @@
 // Model suggestions for the remote UI. They are suggestions only: any model name can be typed in.
-// Every ID below was checked against the provider's own model documentation on 2026-10-26.
-// Providers retire models regularly, so this list needs a refresh now and then; the "Test connection"
-// button tells the user right away when a name is not accepted.
+// Every ID below was checked against the provider's own model documentation on 2026-12-22.
+// Providers retire models regularly, so this list needs a refresh now and then. Models that OpenAI switches
+// off are in retirement.js. The "Test connection" button tells the user when a name is not accepted.
 
 const LLM_PROVIDER_INFO = {
   openai: {

@@ -154,7 +154,7 @@ const DEFAULT_CONFIG = {
     llm: {
       enabled: false,
       provider: 'openai',
-      model: 'gpt-5-mini',
+      model: 'gpt-6-luna',
       baseUrl: '',
       privacyMode: 'cloud-redacted',
       pipeline: 'dossier',

@@ -5,4 +5,5 @@ module.exports = {
   ...require('./retry'),
   ...require('./text'),
   ...require('./models'),
+  ...require('./retirement'),
 };

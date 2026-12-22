@@ -54,6 +54,7 @@ const {
 } = require('./src/time/zone');
 const {
   describeLlmError,
+  effectiveModel,
   generateJson,
   getLlmProviderInfo,
   testConnection,
@@ -5584,7 +5585,7 @@ const generateDossierBrief = async ({
 }) => {
   const llmConfig = config.services.llm || {};
   const provider = llmConfig.provider || 'openai';
-  const model = llmConfig.model || 'gpt-5-mini';
+  const model = llmConfig.model || 'gpt-6-luna';
   const privacyMode = llmConfig.privacyMode || 'cloud-redacted';
   const apiKey = secrets.llm?.apiKey || '';
 
@@ -5662,7 +5663,7 @@ const generateDossierBrief = async ({
         return {
           text: result.text,
           payload: result.payload,
-          call: { mode: result.mode, usage: result.usage, attempts: result.attempts, temperature: result.temperature ?? null },
+          call: { mode: result.mode, usage: result.usage, attempts: result.attempts, temperature: result.temperature ?? null, model: result.model },
         };
       } catch (error) {
         // Keeps the key and raw upstream bodies out of the debug view and the stored context.
@@ -5709,7 +5710,7 @@ const generateLlmBrief = async ({
       brief: null,
       debug: {
         provider: llmConfig.provider || 'openai',
-        model: llmConfig.model || 'gpt-5-mini',
+        model: llmConfig.model || 'gpt-6-luna',
         enabled: false,
       },
     };
@@ -5725,7 +5726,7 @@ const generateLlmBrief = async ({
   }
 
   const provider = llmConfig.provider || 'openai';
-  const model = llmConfig.model || 'gpt-5-mini';
+  const model = llmConfig.model || 'gpt-6-luna';
   const privacyMode = llmConfig.privacyMode || 'cloud-redacted';
   const baseUrl = (llmConfig.baseUrl || '').trim();
   const apiKey = secrets.llm?.apiKey || '';
@@ -6103,7 +6104,7 @@ const buildContext = async (calendarCache, config, secrets, household, existingC
       contextRefreshMinutes: refreshMinutes,
       llmEnabled: Boolean(config.services.llm?.enabled),
       llmProvider: config.services.llm?.provider || 'openai',
-      llmModel: config.services.llm?.model || 'gpt-5-mini',
+      llmModel: config.services.llm?.model || 'gpt-6-luna',
       llmPrivacyMode: config.services.llm?.privacyMode || 'cloud-redacted',
     },
     stages: {
@@ -6154,7 +6155,7 @@ const buildContext = async (calendarCache, config, secrets, household, existingC
       },
       llm: llm?.debug || {
         provider: config.services.llm?.provider || 'openai',
-        model: config.services.llm?.model || 'gpt-5-mini',
+        model: config.services.llm?.model || 'gpt-6-luna',
         enabled: Boolean(config.services.llm?.enabled),
         status: 'not_used',
       },
@@ -6202,7 +6203,7 @@ const writeContextBuildFailureDebug = async ({ error, calendarCache, config, exi
       contextRefreshMinutes: resolveContextRefreshMinutes(config.services.context),
       llmEnabled: Boolean(config.services.llm?.enabled),
       llmProvider: config.services.llm?.provider || 'openai',
-      llmModel: config.services.llm?.model || 'gpt-5-mini',
+      llmModel: config.services.llm?.model || 'gpt-6-luna',
       llmPrivacyMode: config.services.llm?.privacyMode || 'cloud-redacted',
     },
     stages: {
@@ -6927,6 +6928,17 @@ app.get('/api/debug/travel-time', async (req, res) => {
 
 app.get('/api/llm/providers', (req, res) => {
   res.json({ providers: getLlmProviderInfo() });
+});
+
+// Tells the UI when the saved model is switched off or about to be, and which one is used instead.
+app.get('/api/llm/notice', async (req, res) => {
+  try {
+    const { services } = await readConfig();
+    const { asked, model, state, lastDay } = effectiveModel(services.llm, Date.now());
+    res.json({ model: asked, used: model, state, lastDay });
+  } catch (error) {
+    res.status(statusFor(error)).json({ error: 'Failed to read the model notice', details: safeDetails(error) });
+  }
 });
 
 // "Test connection": one tiny request with the settings currently shown in the UI (saved or not).

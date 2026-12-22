@@ -71,6 +71,8 @@ const testConnection = async (options) => {
       timeoutMs: Math.min(clampTimeoutMs(options.timeoutMs), 30000),
     });
     const validJson = parseTestAnswer(result.text);
+    const asked = `${options.model}`.trim();
+    const replaced = result.model === asked ? '' : ` ${result.model} answered, because ${asked} is not available.`;
     return {
       ok: true,
       mode: result.mode,
@@ -78,9 +80,9 @@ const testConnection = async (options) => {
       validJson,
       latencyMs: Date.now() - startedAt,
       usage: result.usage,
-      message: validJson
+      message: `${validJson
         ? 'Connection works.'
-        : 'The provider answered, but not with valid JSON. Briefs may fall back to rule-based notes with this model.',
+        : 'The provider answered, but not with valid JSON. Briefs may fall back to rule-based notes with this model.'}${replaced}`,
     };
   } catch (error) {
     return { ok: false, latencyMs: Date.now() - startedAt, message: describeLlmError(error) };

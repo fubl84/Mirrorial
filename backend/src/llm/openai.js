@@ -14,14 +14,19 @@ const SCHEMA_NAME = 'mirrorial_output';
 // the provider layer retries without it (and remembers that).
 const acceptsTemperature = (model, isCustom) => isCustom || /^gpt-(3|4)/i.test(`${model || ''}`.trim());
 
+// The tasks here are small. Without this gpt-6-luna reasons at "medium", which costs time and tokens.
+// Not every model knows the value "none", so only this one gets it.
+const NO_REASONING_MODEL = 'gpt-6-luna';
+
 const createOpenAiAdapter = ({ custom = false } = {}) => ({
   name: custom ? 'custom' : 'openai',
   modes: ['json_schema', 'json_object', 'plain'],
   needsKey: !custom,
 
   defaultTemperature: (model) => (acceptsTemperature(model, custom) ? 0.2 : undefined),
+  defaultReasoningEffort: (model) => (model === NO_REASONING_MODEL ? 'none' : undefined),
 
-  build: ({ model, system, prompt, schema, mode, temperature, apiKey, baseUrl }) => {
+  build: ({ model, system, prompt, schema, mode, temperature, reasoningEffort, apiKey, baseUrl }) => {
     const root = `${baseUrl || (custom ? CUSTOM_BASE_URL : OFFICIAL_BASE_URL)}`.replace(/\/$/, '');
     const body = {
       model,
@@ -40,6 +45,9 @@ const createOpenAiAdapter = ({ custom = false } = {}) => ({
     }
     if (temperature !== undefined) {
       body.temperature = temperature;
+    }
+    if (reasoningEffort !== undefined) {
+      body.reasoning_effort = reasoningEffort;
     }
     return {
       url: `${root}/chat/completions`,

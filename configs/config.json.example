@@ -35,7 +35,7 @@
     "llm": {
       "enabled": false,
       "provider": "openai",
-      "model": "gpt-5-mini",
+      "model": "gpt-6-luna",
       "baseUrl": "",
       "privacyMode": "cloud-redacted",
       "suppressRoutineRecurringEvents": true

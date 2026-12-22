@@ -56,7 +56,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -212,7 +212,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -560,7 +560,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -716,7 +716,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -901,7 +901,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -1133,7 +1133,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "http://127.0.0.1:11434",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -1289,7 +1289,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "legacy",
@@ -1535,7 +1535,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -1691,7 +1691,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -1861,7 +1861,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -2047,7 +2047,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -2206,7 +2206,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -2362,7 +2362,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -2518,7 +2518,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
@@ -2668,7 +2668,7 @@
     "llm": {
      "enabled": false,
      "provider": "openai",
-     "model": "gpt-5-mini",
+     "model": "gpt-6-luna",
      "baseUrl": "",
      "privacyMode": "cloud-redacted",
      "pipeline": "dossier",
