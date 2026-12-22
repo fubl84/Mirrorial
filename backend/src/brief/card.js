@@ -71,6 +71,8 @@ const switchOf = ({ reason, entryId, detail }, { entries }) => {
   return ['single', 'all_day'].includes(reason) && !detail.length ? 'highlights' : null;
 };
 
+const leftOut = ({ entryId, title, actAt }, why) => ({ entryId, title, why, actAt });
+
 //   entries         from readEntries()
 //   live            { [key]: LiveValue }
 //   cancelledIds    ids of the entries that a live source has called cancelled at any time
@@ -78,7 +80,8 @@ const switchOf = ({ reason, entryId, detail }, { entries }) => {
 //   lastWeek        { 'memberId|YYYY-MM-DD': end of the working day }
 //   calendarReadAt  when the calendars were read for the last time, null = not known
 //   isOff           whether the user has switched something off: (name in services.context.signals) -> boolean
-// -> { card: { lines, note }, left: [{ entryId, title, why }], basis: [{ key, ids, named, live }] }
+// -> { card: { lines, note }, left: [{ entryId, title, why, actAt }], basis: [{ key, ids, named, live }] }
+//   left   what is not drawn. actAt is there for what would have been a line: a working day and a warning have no entry
 //   basis  what each line rests on: the entries it is about, the others it names, the lookups whose answers it uses
 const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) => {
   const context = contextOf(input);
@@ -92,11 +95,11 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   const broken = [];
   const finished = shown.map((line) => {
     const isWhole = ({ text }) => !BROKEN.test(text);
-    line.detail.filter((clause) => !isWhole(clause)).forEach(({ text }) => broken.push({ entryId: line.entryId, title: line.title, why: `a broken text was left out: ${text}` }));
+    line.detail.filter((clause) => !isWhole(clause)).forEach(({ text }) => broken.push(leftOut(line, `a broken text was left out: ${text}`)));
     return { ...line, clauses: line.detail.filter(isWhole).slice(0, line.reason === 'nobody_free' ? MAX_CLAUSES_NOBODY_FREE : MAX_CLAUSES) };
   });
-  const noRoom = cut.map(({ entryId, title, reason, rank }) => ({ entryId, title, why: `no room: ${reason}, rank ${rank}` }));
-  const off = lines.filter(isLineOff).map(({ entryId, title }) => ({ entryId, title, why: 'switched off in the settings' }));
+  const noRoom = cut.map((line) => leftOut(line, `no room: ${line.reason}, rank ${line.rank}`));
+  const off = lines.filter(isLineOff).map((line) => leftOut(line, 'switched off in the settings'));
   return {
     card: { lines: finished.map(drawn), note: note?.text ?? null },
     left: [...left, ...off, ...noRoom, ...broken],

@@ -191,10 +191,14 @@ const createBriefService = ({
     return {
       card: shown,
       lines: basis.map((line) => ({ key: line.key, evidence: evidenceOf(line, { entries, live, calendarNameOf, timeZone }) })),
-      left: left.map(({ entryId, title, why }) => ({ entry: entries.find(({ id }) => id === entryId), title, why }))
-        .filter(({ entry }) => isSoon(entry))
-        .sort((a, b) => a.entry.start - b.entry.start)
-        .map(({ entry, title, why }) => ({ entryId: entry.id, title, start: entry.allDay ? entry.day : new Date(entry.start).toISOString(), why })),
+      left: left
+        .map(({ entryId, title, why, actAt }) => {
+          const entry = entries.find(({ id }) => id === entryId);
+          return { entry, title, why, start: entry ? entry.start : actAt };
+        })
+        .filter(({ entry }) => !entry || isSoon(entry))
+        .sort((a, b) => a.start - b.start)
+        .map(({ entry, title, why, start }) => ({ entryId: entry?.id ?? null, title, start: entry?.allDay ? entry.day : new Date(start).toISOString(), why })),
     };
   };
 

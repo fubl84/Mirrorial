@@ -18,12 +18,15 @@ const { eventually } = require('./helpers/weekMirror');
 
 const MIN = 60000;
 const TODAY = '2026-03-17';
-const { timed } = createCalendar({ jonas: 'Jonas', lena: 'Lena' });
+const { timed } = createCalendar({ jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena' });
 const HOME = { label: 'Zuhause', address: 'Hamburg', location: households.assigned.home.location };
 const NO_NETWORK = new ProviderError('network', 'ENOTFOUND');
 
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-brief-'));
+test.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+
 const setup = ({ events = [], household = { ...households.assigned, home: HOME }, answer = NO_NETWORK, config = {} } = {}) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-brief-'));
+  const dir = fs.mkdtempSync(path.join(root, 'mirror-'));
   const world = {
     now: at(TODAY, '07:00'), events, household, http: fakeHttp((...asked) => (typeof world.answer === 'function' ? world.answer(...asked) : world.answer)), answer, log: [], sources: [],
   };
@@ -60,6 +63,19 @@ const setup = ({ events = [], household = { ...households.assigned, home: HOME }
 };
 
 const cinema = (time) => ({ ...timed(TODAY, time, '22:30', 'Kino', 'lena'), id: 'cinema' });
+
+test('a working day that finds no room on a full day is listed among what was left out', async () => {
+  const { sync, service, text } = setup();
+  await sync([
+    timed(TODAY, '09:00', '10:00', 'Sprint Planung', 'jonas_work'), timed(TODAY, '13:00', '14:00', 'Budget', 'jonas_work'), timed(TODAY, '15:00', '16:00', 'Review', 'jonas_work'),
+    timed(TODAY, '17:00', '17:30', 'Friseur', 'lena'), timed(TODAY, '18:00', '18:30', 'Yoga', 'lena'), timed(TODAY, '20:00', '22:00', 'Kino', 'lena'),
+  ]);
+  assert.deepEqual(await text(), ['17:00 Lena: Friseur', '18:00 Lena: Yoga', '20:00 Lena: Kino']);
+  const { left } = await service().explain({});
+  assert.deepEqual(left.filter(({ why }) => why.startsWith('no room')), [
+    { entryId: null, title: 'Arbeit', start: '2026-03-17T08:00:00.000Z', why: 'no room: working_day, rank 4' },
+  ]);
+});
 
 test('an entry has moved when two reads of the calendar say so, also over a restart', async () => {
   const { sync, text, service, restart } = setup();

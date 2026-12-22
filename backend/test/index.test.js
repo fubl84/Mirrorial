@@ -71,8 +71,9 @@ test('buildGoogleCalendarErrorSource marks invalid grants as reconnect required'
   assert.match(source.error, /Reconnect Google Calendar/);
 });
 
-test('readRuntimeJsonIfExists resets corrupt runtime JSON files', async () => {
+test('readRuntimeJsonIfExists resets corrupt runtime JSON files', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mirrorial-cache-'));
+  t.after(() => fs.remove(dir));
   const targetPath = path.join(dir, 'geocode.json');
   await fs.writeFile(targetPath, '{"entries":', 'utf8');
 
