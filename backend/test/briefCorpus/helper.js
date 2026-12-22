@@ -51,11 +51,9 @@ const liveValues = (entries, { now, weather, warnings, routes = {}, seen = {} })
 
 //   answers      EntryRules as the admin stores them
 //   lists        the old word lists
-// The calendar sync does not say yet how often an entry repeats. Without a word about it, it is weekly.
 const look = ({ events, household, answers = [], lists = {}, now, timeZone = TIME_ZONE, locale = 'de', readings, moved, lastWeek, cancelledIds, lateBy, calendarReadAt, maxLines, isOff, routineIsSingle, ...sources }) => {
   const rules = collectRules({ eventHintRules: answers, rules: lists, members: household.members });
-  const known = events.map((event) => ({ ...event, everyDays: event.isRecurring ? event.everyDays ?? 7 : undefined }));
-  const entries = readEntries({ events: known, household, rules, readings, moved, routineIsSingle, timeZone, now });
+  const entries = readEntries({ events, household, rules, readings, moved, routineIsSingle, timeZone, now });
   const card = composeCard({ entries, household, live: liveValues(entries, { now, ...sources }), lastWeek, cancelledIds, lateBy, calendarReadAt, maxLines, isOff, now, timeZone, locale });
   return { ...card, entries, rules, text: textOf(card.card) };
 };

@@ -74,7 +74,7 @@ test('a name that is part of a longer name is somebody or something else', () =>
 });
 
 test('who is missing or replaced is not there', () => {
-  const yoga = timed(DAY, '18:00', '19:00', 'Yoga', 'lena', { isRecurring: true });
+  const yoga = timed(DAY, '18:00', '19:00', 'Yoga', 'lena', { isRecurring: true, everyDays: 7 });
   ['Kino ohne Lena', 'Dinner without Lena', 'Elternabend Jonas statt Lena'].forEach((title) => (
     assert.doesNotMatch(readAt([timed(DAY, '18:00', '19:00', title, 'family'), yoga]).text.join(), /Überschneidet/, title)));
 });
@@ -135,7 +135,7 @@ test('a member who does not want to be in the brief is not in it', () => {
 
 test('nobody is said to be busy when the time of one adult is unknown', () => {
   const events = [
-    timed(DAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true }),
+    timed(DAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true, everyDays: 7 }),
     timed(DAY, '15:00', '18:00', 'Workshop', 'jonas'),
     timed(DAY, '15:00', '18:00', 'Teamtag', 'lena'),
   ];

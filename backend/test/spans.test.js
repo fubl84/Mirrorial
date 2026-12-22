@@ -186,7 +186,7 @@ test('what somebody does while away is no news at home', () => {
 test('somebody who is away cannot collect a child', () => {
   const events = [
     timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas'),
-    timed('2026-03-17', '15:00', '18:00', 'Teamtag', 'lena'), timed('2026-03-17', '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true }),
+    timed('2026-03-17', '15:00', '18:00', 'Teamtag', 'lena'), timed('2026-03-17', '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true, everyDays: 7 }),
   ];
   assert.equal(textAt(events, '2026-03-17', '12:00')[0], '> 16:00 Ben abholen / Wer übernimmt? Jonas ist in Berlin · Lena: Teamtag bis 18:00');
 });
@@ -259,4 +259,13 @@ test('the usual end of last week is not said, another one is', () => {
 
 test('things to take to work stand in the line of the working day', () => {
   assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', 'Kurs B', { description: 'Mitbringen: Laptop' })], '07:00'), ['09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B · Mitnehmen: Laptop']);
+});
+
+// ---- series of a calendar that does not say how often they repeat ----
+
+test('dates a week apart are the weekly routine, dates of last month say nothing about tomorrow', () => {
+  const physio = (...days) => days.map((dayKey) => timed(dayKey, '16:00', '16:30', 'Physio', 'lena', { isRecurring: true, recurringEventId: 'physio' }));
+  assert.deepEqual(textAt(physio('2026-03-17', '2026-03-24'), '2026-03-17', '07:00'), []);
+  assert.deepEqual(textAt(physio('2026-03-17', '2026-04-14'), '2026-03-17', '07:00'), ['16:00 Lena: Physio']);
+  assert.deepEqual(textAt(physio('2026-02-24', '2026-02-26', '2026-03-03', '2026-03-17'), '2026-03-17', '07:00'), ['16:00 Lena: Physio']);
 });

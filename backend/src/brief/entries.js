@@ -143,11 +143,12 @@ const readMeet = (reading, start, day, timeZone) => {
   return meet < start && start - meet <= MEET_AT_MOST_BEFORE ? meet : null;
 };
 
-// Google does not say how often an entry repeats. Then the smallest gap between two of its dates counts.
-const rhythmOf = (events) => {
+// Google does not say how often an entry repeats. Then the smallest gap between two of its dates counts. Not those of last
+// month: who had three dates then and has one tomorrow does not go there every week.
+const rhythmOf = (events, now) => {
   const starts = new Map();
   const seriesKey = (event) => `${event.calendarId}|${seriesIdOf(event)}`;
-  events.filter((event) => event.isRecurring).forEach((event) => {
+  events.filter((event) => event.isRecurring && Date.parse(event.end) > now - DAY).forEach((event) => {
     starts.set(seriesKey(event), [...(starts.get(seriesKey(event)) || []), Date.parse(event.start)]);
   });
   const smallestGap = new Map([...starts].map(([key, times]) => {
@@ -209,7 +210,7 @@ const joinSame = (entries, names) => {
 const readEntries = ({ events, household, rules, readings = new Map(), moved = new Map(), routineIsSingle = false, timeZone, now }) => {
   const members = membersOf(household, now, timeZone);
   const names = members.flatMap(namesOf).flatMap(words);
-  const daysBetween = rhythmOf(events);
+  const daysBetween = rhythmOf(events, now);
 
   const readEvent = (event, calendar) => {
     const rule = applyRules(rules, event, calendar);

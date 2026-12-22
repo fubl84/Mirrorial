@@ -8,7 +8,7 @@ const day = (number) => addDaysToKey('2026-03-16', number); // 0 = Monday
 const calendar = createCalendar({ jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena', mia: 'Mia', family: 'Familie', birthdays: 'Geburtstage' });
 const timed = (number, ...rest) => calendar.timed(day(number), ...rest);
 const allDay = (number, ...rest) => calendar.allDay(day(number), ...rest);
-const WEEKLY = { isRecurring: true };
+const WEEKLY = { isRecurring: true, everyDays: 7 };
 
 const events = [
   ...[0, 1, 2, 3, 4].flatMap((number) => [

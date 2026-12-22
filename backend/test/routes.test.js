@@ -174,7 +174,7 @@ test('only what can become a line within two days is asked for', () => {
   const at3 = { location: PRACTICE };
   assert.equal(asks(timed('2026-03-18', '07:00', '08:00', 'Zahnarzt', 'lena', at3)), true);
   assert.equal(asks(timed('2026-03-18', '09:00', '10:00', 'Zahnarzt', 'lena', at3)), false, 'in more than 48 hours');
-  assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt', 'lena', { ...at3, isRecurring: true })), false, 'weekly');
+  assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt', 'lena', { ...at3, isRecurring: true, everyDays: 7 })), false, 'weekly');
   assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt abgesagt', 'lena', at3)), false);
   assert.equal(asks(timed(DAY, '07:00', '09:00', 'Zahnarzt', 'lena', at3)), false, 'it has started');
   assert.equal(asks(timed(DAY, '15:00', '16:00', '(No title)', 'lena', at3)), false);

@@ -47,7 +47,7 @@ test('an entry that ends on another day says on which', () => {
   const at9 = (more) => timed(THURSDAY, '09:00', '12:00', 'Handwerker', 'family', more);
   assert.deepEqual(textAt([at9({ endDay: '2026-03-13' })], THURSDAY, '07:00'), ['09:00 Handwerker / Bis morgen 12:00']);
   const congress = timed(THURSDAY, '09:00', '17:00', 'Kongress', 'jonas', { endDay: '2026-03-14' });
-  const pickup = [congress, timed(THURSDAY, '15:00', '18:00', 'Teamtag', 'lena'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true })];
+  const pickup = [congress, timed(THURSDAY, '15:00', '18:00', 'Teamtag', 'lena'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true, everyDays: 7 })];
   assert.match(textAt(pickup, THURSDAY, '14:00').join(), /Jonas: Kongress bis Samstag 17:00 · Lena: Teamtag bis 18:00/);
   assert.match(textAt(pickup, THURSDAY, '14:00', { locale: 'en' }).join(), /Jonas: Kongress until Saturday 17:00 · Lena/);
   const elsewhere = [{ ...congress, location: 'Messe' }, timed('2026-03-13', '10:00', '11:00', 'Zahnarzt', 'jonas', { location: 'Praxis' })];
@@ -123,9 +123,9 @@ test('an entry without a title still takes the time of its owner', () => {
   const blank = timed(THURSDAY, '15:30', '16:30', '(No title)', 'lena');
   const said = (events, options) => textAt([blank, ...events], THURSDAY, '12:00', options);
   assert.deepEqual(said([timed(THURSDAY, '16:00', '17:00', 'Kino', 'lena')], { locale: 'en' }), ['> 16:00 Lena: Kino / Overlaps with appointment, 15:30 to 16:30']);
-  assert.deepEqual(said([timed(THURSDAY, '16:00', '17:00', 'Yoga', 'lena', { isRecurring: true })]), ['> 16:00 Lena: Yoga / Überschneidet sich mit Termin, 15:30 bis 16:30'], 'the weekly entry has to say it');
+  assert.deepEqual(said([timed(THURSDAY, '16:00', '17:00', 'Yoga', 'lena', { isRecurring: true, everyDays: 7 })]), ['> 16:00 Lena: Yoga / Überschneidet sich mit Termin, 15:30 bis 16:30'], 'the weekly entry has to say it');
   assert.deepEqual(said([timed(THURSDAY, '15:45', '17:00', '(No title)', 'lena')]), []);
-  assert.deepEqual(said([timed(THURSDAY, '15:00', '18:00', 'Workshop', 'jonas'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true })]), [
+  assert.deepEqual(said([timed(THURSDAY, '15:00', '18:00', 'Workshop', 'jonas'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true, everyDays: 7 })]), [
     '> 16:00 Ben abholen / Wer übernimmt? Jonas: Workshop bis 18:00 · Lena: Termin bis 16:30',
   ]);
 });
@@ -224,7 +224,7 @@ test('a day full of appointments of one adult is left to the calendar, except fo
 test('every entry of today and tomorrow that is not shown says why', () => {
   const events = [
     timed(THURSDAY, '10:00', '10:30', 'Zahnarzt', 'lena'),
-    timed(THURSDAY, '11:00', '12:00', 'Yoga', 'lena', { isRecurring: true }),
+    timed(THURSDAY, '11:00', '12:00', 'Yoga', 'lena', { isRecurring: true, everyDays: 7 }),
     timed('2026-03-13', '11:00', '12:00', 'Friseur', 'lena'),
   ];
   const { left } = cardAt(events, THURSDAY, '09:00');

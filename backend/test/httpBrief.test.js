@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { textOf } = require('./briefCorpus/helper');
+const { createCalendar, textOf } = require('./briefCorpus/helper');
 const { eventually, startWeekMirror } = require('./helpers/weekMirror');
 
 // The routes of the brief, with the family of the invented week. The clock of the server stands at the time of goTo().
@@ -202,6 +202,30 @@ test('places: a town, or an address to the door, and the picked one is kept as i
   household.savedPlaces[0].address = 'Kieler Straße 1, Hamburg';
   assert.equal((await mirror.post('/api/household', household)).household.savedPlaces[0].location, null, 'another address is another place');
   await mirror.post('/api/household', { ...household, savedPlaces: [] });
+});
+
+test('who flew three weeks ago is still away, and the calendar on the display starts yesterday as ever', async () => {
+  const { timed } = createCalendar({ jonas: 'Jonas' });
+  const feeds = mirror.calendars.feeds();
+  mirror.calendars.set({
+    feeds: {
+      ...feeds,
+      jonas: {
+        name: 'Jonas',
+        events: [
+          timed('2026-02-24', '10:55', '19:45', 'LH 400 HAM - JFK', 'jonas'),
+          timed('2026-03-15', '09:00', '10:00', 'Lauf', 'jonas'),
+          timed('2026-03-16', '09:00', '10:00', 'Lauf', 'jonas'),
+          timed('2026-03-20', '02:00', '09:15', 'LH 401 JFK - HAM', 'jonas'),
+        ],
+      },
+    },
+  });
+  await goTo('07:00');
+  assert.match((await mirror.cardText()).at(-1), /^~ Jonas ist in New York, zurück Freitag 09:15/);
+  const { events } = await mirror.get('/api/display/calendar/events');
+  assert.deepEqual(events.filter(({ calendarSummary }) => calendarSummary === 'Jonas').map(({ title }) => title), ['Lauf', 'LH 401 JFK - HAM']);
+  mirror.calendars.set({ feeds });
 });
 
 test('while the outside world hangs, the display gets its card at once', async () => {

@@ -41,7 +41,7 @@ const ENGLISH = {
 };
 
 const SCHOOL_DAYS = ['16', '17', '18', '19', '20', '23', '24', '25', '26', '27'].map((day) => `2026-03-${day}`);
-const WEEKLY = { isRecurring: true };
+const WEEKLY = { isRecurring: true, everyDays: 7 };
 
 const eventsIn = (locale) => {
   const say = (text = '') => (locale === 'en' && ENGLISH[text]) || text;

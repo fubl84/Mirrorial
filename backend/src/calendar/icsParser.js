@@ -345,6 +345,7 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
 };
 
 module.exports = {
+  eventOverlapsWindow,
   decodeIcsText,
   eventOverlapsWindow,
   parseIcsEvents,

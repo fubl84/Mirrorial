@@ -107,6 +107,7 @@ const startCalendarServer = async () => {
     urlOf: (feed) => `http://127.0.0.1:${port}/${feed}.ics`,
     davUrl: `http://127.0.0.1:${port}/dav/`,
     stats,
+    feeds: () => state.feeds,
     set: (changes) => Object.assign(state, changes),
     close: () => new Promise((resolve) => server.close(resolve)),
   };

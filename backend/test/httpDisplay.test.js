@@ -19,7 +19,7 @@ const writeCache = (name, payload) => {
 
 test('display calendar events: declined events are left out and calendar colours are applied', async () => {
   writeCache('calendar-events.json', {
-    syncedAt: new Date().toISOString(),
+    syncedAt: '2026-04-10T06:00:00Z',
     events: [
       { id: 'a', title: 'Zahnarzt', start: '2026-04-10T09:00:00Z', end: '2026-04-10T10:00:00Z', calendarId: 'cal1', calendarColor: '#111111' },
       { id: 'b', title: 'Abgesagt', start: '2026-04-10T11:00:00Z', end: '2026-04-10T12:00:00Z', calendarId: 'cal1', declined: true },

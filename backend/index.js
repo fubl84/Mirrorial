@@ -43,6 +43,7 @@ const { buildLlmResult, buildSkippedResult } = require('./src/brief/result');
 const { COMPOSER_JSON_SCHEMA, COMPOSER_SYSTEM_PROMPT } = require('./src/brief/composer');
 const { decideLlmReuse, fingerprintDossier } = require('./src/brief/freshness');
 const { getConflictPredicate } = require('./src/brief/people');
+const { isShown, windowFor } = require('./src/calendar/window');
 const { keepPreviousOnError } = require('./src/calendar/merge');
 const { parseIcsEvents } = require('./src/calendar/icsParser');
 const { NO_TITLE } = require('./src/calendar/noTitle');
@@ -950,9 +951,7 @@ const fetchGoogleCalendarBundle = async () => {
     await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds));
   }
 
-  const now = new Date();
-  const timeMin = new Date(now.getTime() - 86400000).toISOString();
-  const timeMax = new Date(now.getTime() + ((Number(config.services.context.tripLookaheadDays) || 14) * 86400000)).toISOString();
+  const { timeMin, timeMax } = windowFor(config.services.context);
   const selectedCalendars = calendars.filter((calendar) => selectedCalendarIds.includes(calendar.id));
   const eventBuckets = await Promise.all(selectedCalendars.map((calendar) => fetchGoogleCalendarEvents({
     client,
@@ -972,8 +971,6 @@ const fetchGoogleCalendarBundle = async () => {
       name: 'Google Calendar',
       status: 'ready',
     },
-    timeMin,
-    timeMax,
   };
 };
 
@@ -6150,9 +6147,7 @@ const runCalendarSync = async () => {
     googleSource = buildGoogleCalendarErrorSource(error);
     console.error('Google calendar sync failed:', formatGoogleAuthError(error));
   }
-  const now = new Date();
-  const timeMin = googleBundle?.timeMin || new Date(now.getTime() - 86400000).toISOString();
-  const timeMax = googleBundle?.timeMax || new Date(now.getTime() + ((Number(config.services.context.tripLookaheadDays) || 14) * 86400000)).toISOString();
+  const { timeMin, timeMax } = windowFor(config.services.context);
   // A source that fails keeps the events it delivered last time (marked stale, for 48 h) instead of
   // contributing nothing: one timeout used to be enough to wipe a calendar from the brief.
   const externalBundles = (await Promise.all((sourceStore.sources || []).map((source) => fetchCalendarSourceBundle({
@@ -6697,7 +6692,7 @@ app.get('/api/display/calendar/events', async (req, res) => {
     res.json({
       syncedAt: cache.syncedAt,
       // Events the owner declined (known from the source's own addresses) are not shown on the mirror either.
-      events: cache.events.filter((event) => !event.declined).map((event) => ({
+      events: cache.events.filter((event) => !event.declined && isShown(event, cache.syncedAt)).map((event) => ({
         ...event,
         calendarColor: calendarOverrides[event.calendarId] || event.calendarColor || '',
       })),

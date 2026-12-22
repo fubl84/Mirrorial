@@ -16,7 +16,7 @@ const withTags = (tags) => ({ ...household, members: household.members.map((memb
 
 const linesOf = (events, options = {}) => look({ events, household, now: at(DAY, '07:00'), ...options }).text;
 const lineOf = (event, answers, options) => linesOf([event], { answers, ...options })[0];
-const WEEKLY = { isRecurring: true };
+const WEEKLY = { isRecurring: true, everyDays: 7 };
 
 // ---- rules from earlier versions ----
 

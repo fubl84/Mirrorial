@@ -53,14 +53,11 @@ const ev = (title, start, end, calendarId, more = {}) => {
 };
 const today = (time) => `2026-03-12T${time}`;
 const tomorrow = (time) => `2026-03-13T${time}`;
-const WEEKLY = { isRecurring: true };
+const WEEKLY = { isRecurring: true, everyDays: 7 };
 
 const vevent = (rows) => ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', ...rows, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-// The calendar parser does not know the zone names of Windows yet.
-const WINDOWS_ZONES = { 'Eastern Standard Time': 'America/New_York' };
-const parseFeed = ({ text, ...feed }, now) => parseIcsEvents({
+const parseFeed = (feed, now) => parseIcsEvents({
   ...feed,
-  text: text.replace(/TZID=([^:;]+)/g, (match, zone) => `TZID=${WINDOWS_ZONES[zone] || zone}`),
   calendarSummary: CALENDARS[feed.calendarId],
   timeMin: new Date(now - DAY).toISOString(),
   timeMax: new Date(now + 14 * DAY).toISOString(),
