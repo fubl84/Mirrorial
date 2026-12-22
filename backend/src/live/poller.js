@@ -7,7 +7,8 @@ const { isStanding, nextPoll, planPolls, validUntil, withinBudget } = require('.
 // time, so a small board is never busy with this. Everything it knows is in one plain object that goes to disk after
 // each round, so a restart loses neither an answer nor a daily count:
 //
-//   asks[lookup.key]     { lookup, triedAt, answeredAt, value: LiveValue, gone: ids of sources that do not know it }
+//   asks[lookup.key]     { lookup, triedAt, answeredAt, value: LiveValue, gone: ids of sources that do not know it,
+//                          complaint: what went wrong with this lookup itself }
 //   sources[provider.id] { day, calls, answeredAt, failures, waitUntil, refusedKey, error: { kind, at } }
 //
 //   createPoller({ providers, store, now, timeZone, log })
@@ -156,12 +157,32 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
     return asked;
   };
 
+  // One lookup that cannot be handled must not stop the others. It is tried again every minute, but logged once.
+  const complain = (lookup, error) => {
+    const ask = state.asks[lookup.key] ?? {};
+    if (ask.complaint !== error.message) {
+      log(`[live] ${lookup.key}: ${error.message}`);
+      ask.complaint = error.message;
+    }
+  };
+  const attempt = (lookup, step) => {
+    try {
+      return step();
+    } catch (error) {
+      complain(lookup, error);
+      return null;
+    }
+  };
+
   const round = async () => {
     const at = now();
     let changed = forgetOutdated(at);
-    const lookups = Object.values(state.asks).map(({ lookup }) => lookup);
+    const lookups = Object.values(state.asks)
+      .filter((ask) => attempt(ask.lookup, () => { nextPoll(ask.lookup, ask, at, timeZone()); return true; }))
+      .map(({ lookup }) => lookup);
     for (const lookup of planPolls({ lookups, state: state.asks, now: at, timeZone: timeZone() })) {
-      changed = await poll(lookup, at) || changed;
+      const asked = await poll(lookup, at).catch((error) => complain(lookup, error));
+      changed = asked || changed;
     }
     if (changed) {
       await store.write(state);
@@ -206,8 +227,9 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
       const { answeredAt = null, waitUntil = 0, error = null } = sourceOf(provider.id);
       const usable = hasKey(provider) && !isRefused(provider);
       const polls = Object.values(state.asks)
-        .filter(({ lookup, gone }) => usable && provider.covers(lookup) && !gone?.includes(provider.id))
-        .map((ask) => nextPoll(ask.lookup, ask, at, timeZone()))
+        .map((ask) => attempt(ask.lookup, () => (usable && provider.covers(ask.lookup) && !ask.gone?.includes(provider.id)
+          ? nextPoll(ask.lookup, ask, at, timeZone())
+          : null)))
         .filter((next) => next !== null);
       return {
         id: provider.id,

@@ -121,6 +121,22 @@ test('one lookup that always fails does not keep the others from being asked', a
   assert.equal(poller.values()['train:ICE 905'].value.delayMinutes, 3);
 });
 
+test('a lookup that cannot be handled is logged once, and the others are asked', async () => {
+  const source = fakeSource('a', late(3), {
+    covers: ({ key, kind }) => { if (key === 'train:BAD 1') throw new Error('no station'); return source.kinds.includes(kind); },
+  });
+  const { poller, wait, logged } = setup([source]);
+  const lookups = [drive('auto', NOON + HOUR, { mode: 'auto' }), train('BAD 1', NOON + HOUR), train('ICE 905', NOON + HOUR)];
+  poller.setLookups(lookups);
+  assert.equal(poller.sources()[0].nextPollAt, NOON);
+  await poller.tick();
+  poller.setLookups(lookups);
+  await wait(10);
+  assert.deepEqual(source.asked, ['train:ICE 905', 'train:ICE 905']);
+  assert.equal(poller.values()['train:ICE 905'].value.delayMinutes, 3);
+  assert.deepEqual(logged.map((line) => line.split(': ')[0]), ['[live] route:auto', '[live] train:BAD 1']);
+});
+
 test('a refused key: the next source is asked at once, and the first one again only with another key', async () => {
   const first = fakeSource('first', failure('auth'), { secret: {}, typedKey: 'old-key' });
   const second = fakeSource('second', takes(40));
