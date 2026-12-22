@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { zonedWallTimeToMs } = require('../src/time/zone');
+const { formatLocalTime, getLocalDateKey, zonedWallTimeToMs } = require('../src/time/zone');
 const { ianaFromWindows } = require('../src/time/windowsZones');
 
 const iso = (ms) => new Date(ms).toISOString();
@@ -73,4 +73,25 @@ test('Windows zone names lead to IANA zones, anything else to null', () => {
   assert.equal(ianaFromWindows('Europe/Berlin'), null);
   assert.equal(ianaFromWindows('constructor'), null);
   assert.equal(ianaFromWindows(undefined), null);
+});
+
+test('formatting dates is cheap: 10,000 times and 10,000 day keys, across zones, each within 200 ms', () => {
+  const start = Date.parse('2026-03-17T22:30:00Z');
+  const zones = ['Europe/Berlin', 'America/New_York'];
+  const elapsed = (format) => {
+    const began = performance.now();
+    for (let index = 0; index < 10000; index += 1) {
+      format(start + (index * 60000), zones[index % zones.length]);
+    }
+    return performance.now() - began;
+  };
+  [formatLocalTime, getLocalDateKey].forEach((format) => {
+    const ms = elapsed(format);
+    assert.ok(ms < 200, `${format.name}: ${Math.round(ms)} ms`);
+  });
+  assert.equal(formatLocalTime(start, 'Europe/Berlin'), '23:30');
+  assert.equal(formatLocalTime(start, 'America/New_York'), '18:30');
+  assert.equal(getLocalDateKey(start + 3600000, 'Europe/Berlin'), '2026-03-18');
+  assert.equal(getLocalDateKey(start + 3600000, 'America/New_York'), '2026-03-17');
+  assert.equal(formatLocalTime(start, 'Mars/Olympus'), '22:30', 'an unknown zone is read as UTC');
 });

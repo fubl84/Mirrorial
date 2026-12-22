@@ -2,13 +2,8 @@
 // "which local calendar day is this" so that horizon rules work in the mirror's timezone, not the server's.
 
 const safeTimeZone = (timeZone) => {
-  const candidate = typeof timeZone === 'string' && timeZone.trim() ? timeZone.trim() : 'UTC';
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: candidate }).format(0);
-    return candidate;
-  } catch (error) {
-    return 'UTC';
-  }
+  const candidate = typeof timeZone === 'string' ? timeZone.trim() : '';
+  return candidate && isKnownZone(candidate) ? candidate : 'UTC';
 };
 
 const isUtcName = (name) => ['utc', 'etc/utc', 'gmt', 'etc/gmt', 'z'].includes(`${name || ''}`.trim().toLowerCase());
@@ -45,23 +40,29 @@ const resolveTimeZone = (configured, { systemTimeZone = getSystemTimeZone() } = 
   return isUtcName(value) ? value : candidate;
 };
 
-// Building an Intl.DateTimeFormat is the expensive part; recurrence expansion asks for thousands of offsets.
-const wallClockFormatters = new Map();
-const getWallClockFormatter = (timeZone) => {
-  if (!wallClockFormatters.has(timeZone)) {
-    wallClockFormatters.set(timeZone, new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }));
-  }
-  return wallClockFormatters.get(timeZone);
+// Building an Intl.DateTimeFormat is the expensive part, and the brief and the recurrence expansion ask for
+// thousands of dates. So there is one formatter per format and zone. `timeZone` must be a known zone.
+const formatterPerZone = (locale, options) => {
+  const formatters = new Map();
+  return (timeZone) => {
+    if (!formatters.has(timeZone)) {
+      formatters.set(timeZone, new Intl.DateTimeFormat(locale, { ...options, timeZone }));
+    }
+    return formatters.get(timeZone);
+  };
 };
+
+const getWallClockFormatter = formatterPerZone('en-US', {
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+const getDateKeyFormatter = formatterPerZone('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' });
+const getTimeFormatter = formatterPerZone('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // Whether the runtime knows a zone name. Checked once per name: a calendar with thousands of events asks for the
 // same zone thousands of times, and constructing an Intl.DateTimeFormat each time is slow and memory-hungry on a
@@ -124,12 +125,7 @@ const zonedWallTimeToMs = ({ year, month, day, hour = 0, minute = 0, second = 0 
 
 // "YYYY-MM-DD" of an instant in the given time zone.
 const getLocalDateKey = (ms, timeZone = 'UTC') => {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: safeTimeZone(timeZone),
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(ms));
+  const parts = getDateKeyFormatter(safeTimeZone(timeZone)).formatToParts(new Date(ms));
   const pick = (type) => parts.find((part) => part.type === type)?.value || '';
   return `${pick('year')}-${pick('month')}-${pick('day')}`;
 };
@@ -160,12 +156,7 @@ const getEventDayOffset = (event, now = Date.now(), timeZone = 'UTC') => {
 };
 
 // "14:30" in the given zone (24 h, zero padded).
-const formatLocalTime = (ms, timeZone = 'UTC') => new Intl.DateTimeFormat('en-GB', {
-  timeZone: safeTimeZone(timeZone),
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-}).format(new Date(ms));
+const formatLocalTime = (ms, timeZone = 'UTC') => getTimeFormatter(safeTimeZone(timeZone)).format(new Date(ms));
 
 const getLocalHour = (ms, timeZone = 'UTC') => Number(new Intl.DateTimeFormat('en-GB', {
   timeZone: safeTimeZone(timeZone),
