@@ -37,6 +37,13 @@ test('away needs a way there and a way back', () => {
   assert.deepEqual(textAt([timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')], '2026-03-17', '09:00'), ['~ Morgen 19:26 · Jonas: Ankunft ICE 802 aus Berlin']);
 });
 
+test('nobody is anywhere while still on the way', () => {
+  const events = [timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')];
+  assert.deepEqual(textAt(events, '2026-03-16', '09:00'), ['~ Mittwoch 19:26 · Jonas: Ankunft ICE 802 aus Berlin']);
+  assert.deepEqual(textAt(events, '2026-03-16', '10:30'), ['~ Jonas ist in Berlin, zurück Mittwoch 19:26']);
+  assert.deepEqual(textAt(events, '2026-03-18', '18:00'), ['> 19:26 Jonas: Ankunft ICE 802 aus Berlin']);
+});
+
 test('connecting journeys are one trip', () => {
   const events = [
     timed('2026-03-16', '06:00', '09:40', 'ICE 1 Hamburg - Frankfurt', 'lena'), timed('2026-03-16', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'),
@@ -68,6 +75,13 @@ test('a later journey home is not the end of a trip that is over', () => {
   ];
   assert.deepEqual(textAt(events, '2026-03-12', '12:00'), ['~ Lena ist in New York, zurück morgen, dort ist es 07:00']);
   assert.deepEqual(textAt(events, '2026-03-16', '07:00'), ['18:00 Lena: Kino']);
+});
+
+test('the last leg home follows within two days', () => {
+  const trip = [timed('2026-03-10', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'), timed('2026-03-13', '20:55', '23:30', 'LH 401 JFK - FRA', 'lena')];
+  const home = (day) => textAt([...trip, timed(day, '08:00', '11:40', 'ICE 2 Frankfurt - Hamburg', 'lena')], '2026-03-12', '12:00')[0];
+  assert.match(home('2026-03-15'), /zurück Sonntag 11:40/);
+  assert.match(home('2026-03-27'), /zurück morgen,/, 'that is another journey');
 });
 
 test('the same city in both languages is one city', () => {

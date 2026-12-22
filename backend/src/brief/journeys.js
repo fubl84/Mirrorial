@@ -111,7 +111,6 @@ const routeAround = (title, number, names) => {
 // Airports too, but in a title they are the booking code and the airline.
 const CODES_OF_NO_AIRPORT = ['PNR', 'TUI'];
 const LINK = /[-–→>/]|\b(?:nach|to|bis|von|from|via)\b/i;
-const NO_LINK = /\b(?:mit|with|für|for)\b/i;
 
 // The codes that belong together: "HAM-MUC MIA" goes to Munich, "HAM MUC" as well.
 const routeCodes = (title, codes) => {
@@ -119,7 +118,7 @@ const routeCodes = (title, codes) => {
     const isNext = run.length > 0 && isLinked(title.slice(run.at(-1).end, code.start));
     return isNext ? [...run, code] : (run.length > 1 ? run : [code]);
   }, []);
-  const linked = runOf((between) => LINK.test(between) && !NO_LINK.test(between));
+  const linked = runOf((between) => LINK.test(between));
   return linked.length > 1 ? linked : runOf((between) => !/\p{L}/u.test(between));
 };
 

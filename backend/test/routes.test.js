@@ -189,6 +189,7 @@ test('nobody starts at home while on a journey', () => {
   const later = timed('2026-03-17', '20:00', '23:00', 'LH 401 JFK - FRA', 'lena');
   assert.deepEqual(routesOf([first, second, later]), [`route:${first.id}`]);
   assert.deepEqual(routesOf([second]), [`route:${second.id}`], 'without another journey the way to Frankfurt starts at home');
+  assert.deepEqual(routesOf([timed(DAY, '12:00', '13:30', 'EW 257 VIE - HAM', 'lena')]), [], 'the way home needs no time to leave from home');
   const dinner = timed(DAY, '19:00', '20:00', 'Kaffee', 'jonas', { location: PRACTICE });
   assert.deepEqual(routesOf([timed(DAY, '09:00', '11:00', 'ICE 905 Hamburg - Berlin', 'jonas'), dinner]).includes(`route:${dinner.id}`), false);
   assert.deepEqual(routesOf([timed(DAY, '09:00', '11:00', 'ICE 802 Berlin - Hamburg', 'jonas'), dinner]).includes(`route:${dinner.id}`), true);

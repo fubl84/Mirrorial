@@ -203,6 +203,12 @@ test('things to take are only what the notes ask for', () => {
   assert.equal(said('Mitbringen: Ausweis, Buchungscode QX7RT2'), '18:00 Mia: Fest / Mitnehmen: Ausweis');
 });
 
+test('a repeating all-day entry is routine, unless there is something to take', () => {
+  const said = (more) => textAt([allDay(THURSDAY, 1, 'Sporttag', 'mia', { isRecurring: true, everyDays: 7, ...more })], THURSDAY, '09:00');
+  assert.deepEqual(said({}), []);
+  assert.deepEqual(said({ description: 'Mitbringen: Turnschuhe' }), ['Heute Mia: Sporttag / Mitnehmen: Turnschuhe']);
+});
+
 test('a broken text never reaches the mirror', () => {
   const event = timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description: 'Mitbringen: {{item}}' });
   const { text, left } = cardAt([event], THURSDAY, '09:00');

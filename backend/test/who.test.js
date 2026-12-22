@@ -96,6 +96,12 @@ test('the reader model can take a first name away, but never a full name', () =>
   assert.deepEqual(about('Lena Bergmann kommt vorbei'), ['m2']);
 });
 
+test('a reading of a work calendar is not used', () => {
+  const event = timed(DAY, '18:00', '19:00', 'Vortrag', 'jonas_work');
+  const readings = new Map([[event.id, { bring: ['Laptop'], meet: '17:30', namesake: false }]]);
+  assert.deepEqual(readAt([event], { readings }).text, ['18:00 Jonas: Vortrag']);
+});
+
 test('the name moves in front of the title only when nothing is lost', () => {
   assert.equal(line('Zahnarzt Mia'), '18:00 Mia: Zahnarzt');
   assert.equal(line('Mia: Zahnarzt'), '18:00 Mia: Zahnarzt');
