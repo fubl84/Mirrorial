@@ -30,63 +30,6 @@ String formatMonthDay(DateTime value, String locale) => DateFormat('d MMM', loca
 
 String formatCalendarDate(DateTime value, String locale) => DateFormat('E, d MMM', locale).format(value);
 
-bool shouldAllowAddressLikeLocation(String value, Map<String, dynamic>? rootConfig) {
-  final normalized = value.trim().toLowerCase();
-  if (normalized.isEmpty) {
-    return false;
-  }
-
-  const builtInKeywords = [
-    'hospital',
-    'clinic',
-    'doctor',
-    'praxis',
-    'arzt',
-    'school',
-    'schule',
-    'kita',
-    'kindergarten',
-    'daycare',
-    'museum',
-    'zoo',
-    'theater',
-    'theatre',
-    'cinema',
-    'concert',
-    'venue',
-    'arena',
-    'stadium',
-    'airport',
-    'station',
-    'bahnhof',
-    'terminal',
-    'hotel',
-    'embassy',
-    'consulate',
-    'university',
-    'campus',
-    'office',
-    'buero',
-    'büro',
-    'messe',
-    'expo',
-  ];
-
-  if (builtInKeywords.any((keyword) => normalized.contains(keyword))) {
-    return true;
-  }
-
-  final configured = rootConfig?['services']?['context']?['usefulLocationWhitelist'];
-  if (configured is List) {
-    return configured
-        .map((entry) => entry.toString().trim().toLowerCase())
-        .where((entry) => entry.isNotEmpty)
-        .any((entry) => normalized.contains(entry));
-  }
-
-  return false;
-}
-
 String translateDisplayLabel(String key, String locale) {
   const labels = {
     'en': {
@@ -98,7 +41,6 @@ String translateDisplayLabel(String key, String locale) {
       'forecast': 'Forecast',
       'feels_like': 'Feels like',
       'configure_weather': 'Configure weather source',
-      'no_brief': 'No contextual brief available yet.',
       'updated': 'Updated',
       'stale_data_from': 'Data from',
       'stale_no_connection': 'No connection',
@@ -129,7 +71,6 @@ String translateDisplayLabel(String key, String locale) {
       'forecast': 'Vorhersage',
       'feels_like': 'Gefühlt',
       'configure_weather': 'Wetterquelle konfigurieren',
-      'no_brief': 'Noch keine Kontext-Zusammenfassung verfügbar.',
       'updated': 'Aktualisiert',
       'stale_data_from': 'Stand',
       'stale_no_connection': 'Keine Verbindung',

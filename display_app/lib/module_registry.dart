@@ -27,7 +27,7 @@ Widget buildModuleFromRegistry(
     case 'calendar':
       return CalendarModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'daily_brief':
-      return DailyBriefModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
+      return const DailyBriefModule();
     case 'travel_time':
       return TravelTimeModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
       

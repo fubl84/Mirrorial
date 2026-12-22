@@ -1,0 +1,155 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:mirrorial_display/main.dart';
+import 'package:mirrorial_display/services/backend_client.dart';
+import 'package:mirrorial_display/services/config_service.dart';
+import 'package:mirrorial_display/services/context_service.dart';
+import 'package:mirrorial_display/widgets/flex_grid.dart';
+
+/// What main() does at the start. google_fonts finds the files of test/fonts as if they were part of the app: the same
+/// files that it downloads on the mirror.
+Future<void> prepareDisplay() async {
+  await initializeDateFormatting('en');
+  await initializeDateFormatting('de');
+  final files = {for (final weight in ['Regular', 'Medium', 'Bold']) 'test/fonts/Roboto-$weight.ttf'};
+  TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMessageHandler('flutter/assets', (message) async {
+    final key = Uri.decodeFull(utf8.decode(message!.buffer.asUint8List()));
+    if (key == 'AssetManifest.bin') {
+      return const StandardMessageCodec().encodeMessage({for (final file in files) file: <Object>[]});
+    }
+    return files.contains(key) ? File(key).readAsBytesSync().buffer.asByteData() : null;
+  });
+  buildDisplayTheme({});
+  await GoogleFonts.pendingFonts();
+}
+
+/// One card of backend/test/briefCorpus/expected.json as the backend sends it. The file holds each line as
+/// "> 10:00 Mia: Schwimmen / Mitnehmen: Badesachen, Handtuch", with ">" for somebody has to act and "~" for the note.
+Map<String, dynamic> cardOf(List<String> texts, {required DateTime until}) {
+  final pattern = RegExp(r'^(> )?(?:(Morgen|Tomorrow|Jetzt|Now|Heute|Tonight) )?(?:(\d\d:\d\d|Abend) )?(.*?)(?: / (.*))?$');
+  final notes = texts.where((text) => text.startsWith('~ '));
+  return {
+    'lines': [
+      for (final text in texts.where((text) => !text.startsWith('~ ')))
+        if (pattern.firstMatch(text) case final match?)
+          {
+            'key': match[4],
+            'tone': match[1] == null ? 'normal' : 'act',
+            'when': {'day': match[2] ?? '', 'time': match[3] ?? ''},
+            'main': match[4],
+            'detail': match[5]?.split(RegExp(r' · |(?<=\?) ')) ?? [],
+            'until': until.toUtc().toIso8601String(),
+            'liveUntil': null,
+          },
+    ],
+    'note': notes.isEmpty ? null : notes.single.substring(2),
+  };
+}
+
+Map<String, dynamic> readExpected() => jsonDecode(File('../backend/test/briefCorpus/expected.json').readAsStringSync());
+
+List<String> expectedCard(String day, String time, String locale) =>
+    (readExpected()['days'][day][time][locale] as List).cast<String>();
+
+/// The card of the corpus with the longest German detail.
+List<String> longestDetail() => (readExpected()['scenarios']['G03'] as List).cast<String>();
+
+/// A backend that answers the display. [card] null is an outage.
+class FakeBackend {
+  Map<String, dynamic>? card;
+  Map<String, dynamic>? birthdayContext;
+  List<Map<String, dynamic>> events;
+  final List<http.Request> asked = [];
+
+  FakeBackend({this.card, this.birthdayContext, this.events = const []});
+
+  http.Client get client => MockClient((request) async {
+        if (request.url.path == '/api/display/calendar/events') {
+          return _json({'events': events});
+        }
+        if (request.url.path != '/api/display/context') {
+          return http.Response('', 404);
+        }
+        asked.add(request);
+        if (card == null) {
+          return http.Response('', 502);
+        }
+        final body = {'schema': 2, 'card': card, 'birthdayContext': birthdayContext};
+        final etag = '"${jsonEncode(body).hashCode}"';
+        return request.headers['if-none-match'] == etag
+            ? http.Response('', 304, headers: {'etag': etag})
+            : _json({...body, 'generatedAt': DateTime.now().toIso8601String()}, etag: etag);
+      });
+
+  static http.Response _json(Object body, {String? etag}) => http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {if (etag != null) 'etag': etag});
+}
+
+/// A test that ends when the display has stopped asking the backend: each service notices it at its next question.
+void testMirror(String description, Future<void> Function(WidgetTester tester) body, {bool? skip}) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    final container = tester.widget<UncontrolledProviderScope>(find.byType(UncontrolledProviderScope)).container;
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const SizedBox()));
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 10));
+  }, skip: skip);
+}
+
+/// A clock that starts at [start] and goes on with every pump.
+DateTime Function() clockFrom(WidgetTester tester, DateTime start) {
+  final begin = tester.binding.clock.now();
+  return () => start.add(tester.binding.clock.now().difference(begin));
+}
+
+/// Shows the modules of [config] on a mirror of [size], as the app does.
+Future<void> pumpMirror(
+  WidgetTester tester,
+  FakeBackend backend, {
+  required Map<String, dynamic> config,
+  required Size size,
+  required DateTime Function() clock,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer(overrides: [
+    configStreamProvider.overrideWith((ref) => Stream.value(config)),
+    backendClientProvider.overrideWithValue(BackendClient(client: backend.client, token: '')),
+    briefClockProvider.overrideWithValue(clock),
+  ]);
+  addTearDown(container.dispose);
+  await tester.pumpWidget(UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildDisplayTheme(config['theme'] ?? {}),
+      home: const Scaffold(body: Stack(children: [FlexGrid(), BirthdayCelebrationOverlay()])),
+    ),
+  ));
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// A mirror with nothing but the brief.
+Map<String, dynamic> briefOnly({String locale = 'de', Map<String, dynamic> theme = const {}}) => {
+      'system': {'displayLocale': locale},
+      'theme': theme,
+      'gridLayout': {
+        'columns': 1,
+        'rows': 1,
+        'gap': 0,
+        'modules': [
+          {'type': 'daily_brief', 'x': 0, 'y': 0, 'w': 1, 'h': 1},
+        ],
+      },
+    };

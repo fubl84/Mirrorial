@@ -11,7 +11,9 @@ void main() {
     await initializeDateFormatting('de');
   });
 
-  test('an old backend payload without notes still parses and has no notes', () {
+  final now = DateTime(2026, 3, 17, 13);
+
+  test('a backend of the last release sends only the old brief: no card, no crash, and the birthday', () {
     final snapshot = ContextSnapshot.fromJson({
       'updatedAt': '2026-04-10T07:00:00.000Z',
       'brief': {
@@ -21,42 +23,21 @@ void main() {
         'items': [],
         'source': 'llm',
       },
-    });
-    expect(snapshot.brief.notes, isEmpty);
-    expect(snapshot.brief.bullets, ['Eins']);
-    expect(snapshot.stale, isNull);
+      'activeTrip': {'destination': 'Berlin'},
+      'birthdayContext': {'memberId': 'm1', 'memberName': 'Mia', 'isToday': true, 'turning': 9, 'allowAgeReveal': true},
+    }, answeredAt: now);
+    expect(snapshot.card.isEmpty, isTrue);
+    expect(snapshot.birthdayContext?.memberName, 'Mia');
+    expect(snapshot.birthdayContext?.turning, 9);
   });
 
-  test('notes carry urgency and time; unknown urgency counts as normal; bad time is dropped', () {
-    final brief = DailyBrief.fromJson({
-      'headline': 'Heute',
-      'bullets': [],
-      'householdView': '',
-      'notes': [
-        {'text': 'Kollision', 'urgency': 'high', 'time': '11:00'},
-        {'text': 'Feiertag', 'urgency': 'low', 'time': ''},
-        {'text': 'Irgendwas', 'urgency': 'urgent!!', 'time': '9am'},
-        {'text': '   ', 'urgency': 'high'},
-        'not a map',
-      ],
-    });
-    expect(brief.notes.map((n) => n.text), ['Kollision', 'Feiertag', 'Irgendwas']);
-    expect(brief.notes[0].urgency, NoteUrgency.high);
-    expect(brief.notes[0].time, '11:00');
-    expect(brief.notes[1].urgency, NoteUrgency.low);
-    expect(brief.notes[2].urgency, NoteUrgency.normal);
-    expect(brief.notes[2].time, '');
-  });
-
-  test('withStale keeps all data and only adds the mark', () {
+  test('a confirmed answer keeps its content and gets the new time', () {
     final snapshot = ContextSnapshot.fromJson({
-      'updatedAt': '2026-04-10T07:00:00.000Z',
-      'brief': {'headline': 'Heute', 'bullets': ['Eins'], 'householdView': 'Zwei'},
-    });
-    final stale = snapshot.withStale(StaleInfo(DateTime(2026, 4, 10, 9, 15)));
-    expect(stale.brief.bullets, ['Eins']);
-    expect(stale.updatedAt, snapshot.updatedAt);
-    expect(stale.stale, isNotNull);
+      'card': {'lines': [], 'note': 'Heute: Karfreitag'},
+    }, answeredAt: now);
+    final confirmed = snapshot.confirmedAt(now.add(const Duration(minutes: 1)));
+    expect(confirmed.card, same(snapshot.card));
+    expect(confirmed.answeredAt, now.add(const Duration(minutes: 1)));
   });
 
   test('the stale label names the time of the last good data, or says there is no connection', () {

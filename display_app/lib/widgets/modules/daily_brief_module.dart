@@ -1,534 +1,340 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../layout/layout_helpers.dart';
+import '../../models/brief_card.dart';
 import '../../services/context_service.dart';
-import '../../services/display_preferences.dart';
-import '../stale_badge.dart';
 
+/// How long the card and its frame take to change.
+const briefFade = Duration(milliseconds: 400);
+
+/// The daily brief: up to three lines, each with its time on the left, and a dim note. Every word comes from the
+/// backend. With nothing to say it takes no space.
 class DailyBriefModule extends ConsumerWidget {
-  final Map config;
-  final ModuleLayoutData? layoutData;
-  final Map<String, dynamic>? rootConfig;
-
-  const DailyBriefModule({super.key, required this.config, this.layoutData, this.rootConfig});
+  const DailyBriefModule({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final snapshotAsync = ref.watch(contextSnapshotProvider);
-    final density = layoutData?.density ?? ModuleVisualDensity.medium;
-    final locale = resolveDisplayLocale(rootConfig);
-    final use24HourFormat = resolveUse24HourFormat(config, rootConfig);
-
-    return snapshotAsync.when(
-      data: (snapshot) {
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final pageSize = _pageSizeForLayout(constraints.maxHeight, density, config);
-            final prefersTopLevelBrief = snapshot.brief.source == 'llm';
-            final pages = !prefersTopLevelBrief && snapshot.brief.items.isNotEmpty
-                ? snapshot.brief.items
-                    .map((card) => _BriefPageData(
-                          headline: card.headline,
-                          items: [
-                            if (card.householdView.trim().isNotEmpty) _BriefItem(type: _BriefItemType.primary, text: card.householdView.trim()),
-                            ...card.bullets
-                                .where((bullet) => bullet.trim().isNotEmpty)
-                                .map((bullet) => _BriefItem(type: _BriefItemType.bullet, text: bullet)),
-                          ],
-                        ))
-                    .where((page) => page.items.isNotEmpty)
-                    .toList()
-                : _buildLegacyPages(
-                    snapshot,
-                    locale,
-                    pageSize,
-                    includeTripLine: !prefersTopLevelBrief,
-                  );
-            final updatedLabel = snapshot.updatedAt != null
-                ? '${translateDisplayLabel('updated', locale)} ${formatClockTime(DateTime.parse(snapshot.updatedAt!).toLocal(), locale, use24HourFormat: use24HourFormat)}'
-                : null;
-
-            return StaleBadge(
-              stale: snapshot.stale,
-              locale: locale,
-              use24HourFormat: use24HourFormat,
-              child: _BriefPager(
-                pages: pages,
-                footer: _buildTripLocalTimeFooter(
-                  snapshot.activeTrip,
-                  snapshot.updatedAt,
-                  locale,
-                  use24HourFormat,
-                ),
-                updatedLabel: updatedLabel,
-                emptyLabel: translateDisplayLabel('no_brief', locale),
-                density: density,
-                pageSeconds: ((config['pageSeconds'] as num?)?.toInt() ?? 10).clamp(5, 30),
-              ),
-            );
-          },
-        );
-      },
-      loading: () => const Center(
-        child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+    final card = ref.watch(visibleBriefProvider);
+    // The fade of a changed text then paints this card again and not the whole mirror.
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final look = _Look(Theme.of(context), constraints.maxWidth, constraints.maxHeight);
+          final page = _Page.fit(card, look, constraints.maxHeight);
+          return _Fading(
+            width: constraints.maxWidth,
+            // A line keeps its widgets as long as the card is about the same things. Then only a changed text fades.
+            child: page.isEmpty
+                ? const SizedBox.shrink()
+                : _PageView(key: ValueKey(page.lines.map((line) => line.key).join('\n')), page: page, look: look),
+          );
+        },
       ),
-      error: (error, stackTrace) => const Icon(Icons.error_outline, color: Colors.red),
-    );
-  }
-
-  int _pageSizeForLayout(double height, ModuleVisualDensity density, Map config) {
-    final configured = (config['maxItems'] as num?)?.toInt() ?? 3;
-    if (density == ModuleVisualDensity.compact) {
-      return 1;
-    }
-
-    final estimated = ((height - 90) / (density == ModuleVisualDensity.expanded ? 72 : 84)).floor().clamp(1, 4).toInt();
-    return configured.clamp(1, estimated).toInt();
-  }
-
-  String _buildTripLine(TripContext? trip, String locale) {
-    if (trip == null) {
-      return '';
-    }
-
-    if (_looksLikeAddress(trip.destination) && !shouldAllowAddressLikeLocation(trip.destination, rootConfig)) {
-      return '';
-    }
-
-    final extras = <String>[
-      if (trip.transportLifecycleLabel.isNotEmpty) trip.transportLifecycleLabel,
-      if (trip.weatherLabel != null && trip.weatherLabel!.isNotEmpty) trip.weatherLabel!,
-    ];
-
-    final start = DateTime.tryParse(trip.start);
-    final end = DateTime.tryParse(trip.end);
-    final dateLabel = (start != null && end != null)
-        ? '${formatCalendarDate(start, locale)} - ${formatCalendarDate(end, locale)}'
-        : trip.destination;
-    final suffix = extras.isEmpty ? '' : ' • ${extras.join(' • ')}';
-    return '${trip.destination} • $dateLabel$suffix';
-  }
-
-  List<_BriefPageData> _buildLegacyPages(ContextSnapshot snapshot, String locale, int pageSize, {bool includeTripLine = true}) {
-    final householdView = snapshot.brief.householdView.trim();
-    final tripLine = _buildTripLine(snapshot.activeTrip, locale);
-    final showTripLine = includeTripLine && tripLine.isNotEmpty && tripLine != householdView;
-    final notes = snapshot.brief.notes;
-    final items = <_BriefItem>[
-      if (householdView.isNotEmpty) _annotatedItem(_BriefItemType.primary, householdView, notes),
-      if (showTripLine) _BriefItem(type: _BriefItemType.secondary, text: tripLine),
-      ...snapshot.brief.bullets
-          .where((bullet) => bullet.trim().isNotEmpty)
-          .map((bullet) => _annotatedItem(_BriefItemType.bullet, bullet, notes)),
-    ];
-
-    return _chunkItems(items, pageSize)
-        .map((pageItems) => _BriefPageData(headline: snapshot.brief.headline, items: pageItems))
-        .toList();
-  }
-
-  Widget? _buildTripLocalTimeFooter(TripContext? trip, String? snapshotUpdatedAt, String locale, bool use24HourFormat) {
-    if (trip == null) {
-      return null;
-    }
-
-    final hasLiveOffset = trip.utcOffsetMinutes != null;
-    final hasFallbackTime = trip.currentTime != null && trip.currentTime!.trim().isNotEmpty;
-    if (!hasLiveOffset && !hasFallbackTime) {
-      return null;
-    }
-
-    return _TripLocalTimeLabel(
-      destination: trip.destination,
-      locale: locale,
-      use24HourFormat: use24HourFormat,
-      utcOffsetMinutes: trip.utcOffsetMinutes,
-      fallbackTime: trip.currentTime,
-      snapshotUpdatedAt: snapshotUpdatedAt,
     );
   }
 }
 
-class _BriefPager extends StatefulWidget {
-  final List<_BriefPageData> pages;
-  final Widget? footer;
-  final String? updatedLabel;
-  final String emptyLabel;
-  final ModuleVisualDensity density;
-  final int pageSeconds;
+/// Sizes and colours. The sizes are made for a mirror of 24 inches with 1080 pixels, read from two metres.
+class _Look {
+  static const _normalFontSetting = 16;
 
-  const _BriefPager({
-    required this.pages,
-    required this.footer,
-    required this.updatedLabel,
-    required this.emptyLabel,
-    required this.density,
-    required this.pageSeconds,
+  /// The narrowest card on which the longest detail finds room in two rows at full size.
+  static const _fullWidth = 774;
+
+  /// The height of three lines with a detail in two rows, and a note.
+  static const _fullHeight = 463;
+
+  /// Below this a small letter is under 2.9 mm high, the least for two metres.
+  static const _smallest = 0.68;
+
+  final double scale;
+  final double width;
+  final Color accent;
+  final TextStyle time;
+  final TextStyle day;
+  final TextStyle main;
+  final TextStyle detail;
+  final TextStyle note;
+
+  factory _Look(ThemeData theme, double width, double height) {
+    final fontSetting = theme.textTheme.bodyLarge!.fontSize! / _normalFontSetting;
+    // A large font setting must not push a line off the card.
+    final growth = math.max(1.0, height / _fullHeight);
+    final scale = math.max(_smallest, [fontSetting, width / _fullWidth, growth].reduce(math.min));
+    final white = theme.textTheme.bodyLarge!.color!;
+    TextStyle sized(TextStyle? style, double size, double height, Color color) =>
+        style!.copyWith(fontSize: size * scale, height: height, letterSpacing: 0, color: color);
+    Color grey(double strength) => Color.lerp(Colors.black, white, strength)!;
+
+    return _Look._(
+      scale: scale,
+      width: width,
+      accent: theme.iconTheme.color!,
+      time: sized(theme.textTheme.bodyLarge, 38, 1.2, grey(0.7)).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+      day: sized(theme.textTheme.bodyLarge, 26, 1.2, grey(0.7)),
+      main: sized(theme.textTheme.titleMedium, 38, 1.2, white),
+      detail: sized(theme.textTheme.bodyLarge, 29, 1.25, grey(0.8)),
+      note: sized(theme.textTheme.bodyLarge, 29, 1.25, grey(0.55)),
+    );
+  }
+
+  const _Look._({
+    required this.scale,
+    required this.width,
+    required this.accent,
+    required this.time,
+    required this.day,
+    required this.main,
+    required this.detail,
+    required this.note,
   });
 
-  @override
-  State<_BriefPager> createState() => _BriefPagerState();
+  double get timeWidth => 176 * scale;
+  double get columnGap => 16 * scale;
+  double get lineGap => 24 * scale;
+  double get textWidth => math.max(0, width - timeWidth - columnGap);
 }
 
-class _BriefPagerState extends State<_BriefPager> {
-  Timer? _timer;
-  int _pageIndex = 0;
+const _maxRows = 2;
 
-  @override
-  void initState() {
-    super.initState();
-    _syncTimer();
+TextPainter _lay(String text, TextStyle style, double width, {int rows = _maxRows}) => TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: rows,
+      ellipsis: '…',
+    )..layout(maxWidth: width);
+
+bool _fits(String text, TextStyle style, double width, {int rows = _maxRows}) {
+  final painter = _lay(text, style, width, rows: rows);
+  final fits = !painter.didExceedMaxLines;
+  painter.dispose();
+  return fits;
+}
+
+double _heightOf(String text, TextStyle style, double width) {
+  if (text.isEmpty) {
+    return 0;
   }
+  final painter = _lay(text, style, width);
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
 
-  @override
-  void didUpdateWidget(covariant _BriefPager oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.pages.length != oldWidget.pages.length || widget.pageSeconds != oldWidget.pageSeconds) {
-      _pageIndex = 0;
-      _syncTimer();
+/// [text] in two rows at most. What stands in brackets at its end stays, because it can turn the meaning round:
+/// "Jonas: Valencia (not fixed yet)".
+String _shorten(String text, TextStyle style, double width) {
+  if (_fits(text, style, width)) {
+    return text;
+  }
+  final end = RegExp(r' \([^()]*\)$').stringMatch(text) ?? '';
+  final start = text.substring(0, text.length - end.length).characters;
+  String cut(int length) => '${start.take(length).toString().trimRight()}…$end';
+  var low = 0;
+  var high = start.length;
+  while (low < high) {
+    final middle = (low + high + 1) ~/ 2;
+    if (_fits(cut(middle), style, width)) {
+      low = middle;
+    } else {
+      high = middle - 1;
     }
   }
+  return cut(low);
+}
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
+String _joined(String text, String clause) => '$text${text.endsWith('?') ? ' ' : ' · '}$clause';
 
-  void _syncTimer() {
-    _timer?.cancel();
-    if (widget.pages.length <= 1) {
-      return;
+/// The clauses in two rows, or null when they need more. A row ends between two clauses, if there is room for that, else
+/// at least not between a number and its word: "until / 17:00".
+String? _inTwoRows(Iterable<String> clauses, TextStyle style, double width) {
+  final rows = [clauses.first];
+  for (final clause in clauses.skip(1)) {
+    final longer = _joined(rows.last, clause);
+    if (_fits(longer, style, width, rows: 1)) {
+      rows.last = longer;
+    } else {
+      rows.add(clause);
     }
-
-    _timer = Timer.periodic(Duration(seconds: widget.pageSeconds), (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _pageIndex = (_pageIndex + 1) % widget.pages.length;
-      });
-    });
   }
+  final all = clauses.reduce(_joined);
+  final choices = [rows.join('\n'), all.replaceAll(RegExp(r'(?<=\d) | (?=\d)'), '\u00A0'), all];
+  return choices.where((text) => _fits(text, style, width)).firstOrNull;
+}
+
+/// The clauses in two rows at most. When they need more, the last ones go.
+String _detailOf(List<String> clauses, TextStyle style, double width) {
+  if (clauses.isEmpty) {
+    return '';
+  }
+  // "Who can do it?" with only some of the reasons would say that the others are free.
+  final counts = clauses.first.endsWith('?') ? [clauses.length, 1] : [for (var count = clauses.length; count > 0; count--) count];
+  for (final count in counts) {
+    final text = _inTwoRows(clauses.take(count), style, width);
+    if (text != null) {
+      return text;
+    }
+  }
+  return _shorten(clauses.first, style, width);
+}
+
+class _PageLine {
+  final String key;
+  final bool act;
+  final String day;
+  final String time;
+  final String main;
+  final String detail;
+
+  const _PageLine({
+    required this.key,
+    required this.act,
+    required this.day,
+    required this.time,
+    required this.main,
+    required this.detail,
+  });
+
+  factory _PageLine.of(BriefLine line, _Look look) {
+    // A day without a time stands where the time would be.
+    final isDayAlone = line.time.isEmpty && _fits(line.day, look.time, look.timeWidth, rows: 1);
+    return _PageLine(
+      key: line.key,
+      act: line.act,
+      day: isDayAlone ? '' : line.day,
+      time: isDayAlone ? line.day : line.time,
+      main: _shorten(line.main, look.main, look.textWidth),
+      detail: _detailOf(line.detail, look.detail, look.textWidth),
+    );
+  }
+
+  double heightIn(_Look look) => math.max(
+        _heightOf(day, look.day, look.timeWidth) + _heightOf(time, look.time, look.timeWidth),
+        _heightOf(main, look.main, look.textWidth) + _heightOf(detail, look.detail, look.textWidth),
+      );
+}
+
+/// What of the card finds room.
+class _Page {
+  final List<_PageLine> lines;
+  final String note;
+
+  const _Page(this.lines, this.note);
+
+  /// When the height is short, first the note goes, then the last line, and of a single line the detail.
+  factory _Page.fit(BriefCard card, _Look look, double maxHeight) {
+    final lines = [for (final line in card.lines) _PageLine.of(line, look)];
+    final note = card.note == null ? '' : _shorten(card.note!, look.note, look.textWidth);
+    final heights = [for (final line in lines) line.heightIn(look)];
+    double heightOf(int count) => heights.take(count).fold(math.max(0, count - 1) * look.lineGap, (sum, height) => sum + height);
+
+    final noteHeight = _heightOf(note, look.note, look.textWidth) + (lines.isEmpty ? 0 : look.lineGap);
+    if (heightOf(lines.length) + noteHeight <= maxHeight) {
+      return _Page(lines, note);
+    }
+    if (lines.isEmpty) {
+      return const _Page([], '');
+    }
+    var count = lines.length;
+    while (count > 1 && heightOf(count) > maxHeight) {
+      count--;
+    }
+    return _Page(heightOf(count) > maxHeight ? [_PageLine.of(card.lines.first.withoutDetail, look)] : lines.sublist(0, count), '');
+  }
+
+  bool get isEmpty => lines.isEmpty && note.isEmpty;
+}
+
+class _PageView extends StatelessWidget {
+  final _Page page;
+  final _Look look;
+
+  const _PageView({super.key, required this.page, required this.look});
 
   @override
   Widget build(BuildContext context) {
-    final safeIndex = widget.pages.isEmpty ? 0 : (_pageIndex < widget.pages.length ? _pageIndex : 0);
-    final currentPage = widget.pages.isEmpty ? null : widget.pages[safeIndex];
-
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.density != ModuleVisualDensity.compact) ...[
-          Text(
-            currentPage?.headline ?? '',
-            style: Theme.of(context).textTheme.titleLarge,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        for (final (index, line) in page.lines.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: index == 0 ? 0 : look.lineGap),
+            child: _row(line),
           ),
-          const SizedBox(height: 10),
-        ],
-        Expanded(
-          child: currentPage == null || currentPage.items.isEmpty
-              ? Align(
-                  alignment: Alignment.topLeft,
-                  child: Text(
-                    widget.emptyLabel,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                )
-              : AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 350),
-                  child: _BriefPage(
-                    key: ValueKey('page-$_pageIndex-${currentPage.items.map((item) => item.text).join('|')}'),
-                    items: currentPage.items,
-                    density: widget.density,
-                  ),
-                ),
+        Padding(
+          padding: EdgeInsets.only(left: look.timeWidth + look.columnGap),
+          child: _text(page.note, look.note, look.textWidth, top: page.lines.isEmpty ? 0 : look.lineGap),
         ),
-        if (widget.footer != null) ...[
-          const SizedBox(height: 8),
-          widget.footer!,
-        ],
-        if (widget.updatedLabel != null || widget.pages.length > 1) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (widget.updatedLabel != null)
-                Expanded(
-                  child: Text(
-                    widget.updatedLabel!,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              if (widget.pages.length > 1) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '${safeIndex + 1}/${widget.pages.length}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
-            ],
-          ),
-        ],
       ],
     );
   }
-}
 
-class _BriefPage extends StatelessWidget {
-  final List<_BriefItem> items;
-  final ModuleVisualDensity density;
+  Widget _row(_PageLine line) {
+    TextStyle toned(TextStyle style) => line.act ? style.copyWith(color: look.accent) : style;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Column(
+          children: [
+            _text(line.day, toned(look.day), look.timeWidth, align: TextAlign.right),
+            _text(line.time, toned(look.time), look.timeWidth, align: TextAlign.right),
+          ],
+        ),
+        SizedBox(width: look.columnGap),
+        Column(
+          children: [
+            _text(line.main, look.main, look.textWidth),
+            _text(line.detail, toned(look.detail), look.textWidth),
+          ],
+        ),
+      ],
+    );
+  }
 
-  const _BriefPage({
-    super.key,
-    required this.items,
-    required this.density,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
-      key: key,
-      padding: EdgeInsets.zero,
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        final isPrimary = item.type == _BriefItemType.primary;
-        final isSecondary = item.type == _BriefItemType.secondary;
-        final isBullet = item.type == _BriefItemType.bullet;
-
-        return Padding(
-          padding: EdgeInsets.only(bottom: isPrimary ? 10 : 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isBullet) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 7),
-                  child: Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: _urgencyDotColor(item.urgency, Theme.of(context).iconTheme.color),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      // The start time of the appointment the note is about, so it can be read at a glance.
-                      if (item.time.isNotEmpty)
-                        TextSpan(
-                          text: '${item.time}  ',
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white70),
-                        ),
-                      TextSpan(text: item.text),
-                    ],
-                  ),
-                  maxLines: isPrimary ? (density == ModuleVisualDensity.compact ? 2 : 3) : (isSecondary ? 2 : 2),
-                  overflow: TextOverflow.ellipsis,
-                  style: (isPrimary
-                          ? Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600)
-                          : (isSecondary
-                              ? Theme.of(context).textTheme.bodyMedium
-                              : Theme.of(context).textTheme.bodyLarge))
-                      ?.copyWith(color: item.urgency == NoteUrgency.low ? Colors.white60 : null),
-                ),
+  Widget _text(String text, TextStyle style, double width, {TextAlign align = TextAlign.left, double top = 0}) {
+    return _Fading(
+      width: width,
+      child: text.isEmpty
+          ? const SizedBox.shrink()
+          : Container(
+              key: ValueKey((text, style.color)),
+              width: width,
+              padding: EdgeInsets.only(top: top),
+              child: Text(
+                text,
+                style: style,
+                textAlign: align,
+                maxLines: _maxRows,
+                overflow: TextOverflow.ellipsis,
+                textScaler: TextScaler.noScaling,
               ),
-            ],
-          ),
-        );
-      },
+            ),
     );
   }
 }
 
-class _TripLocalTimeLabel extends StatefulWidget {
-  final String destination;
-  final String locale;
-  final bool use24HourFormat;
-  final int? utcOffsetMinutes;
-  final String? fallbackTime;
-  final String? snapshotUpdatedAt;
+/// Fades to [child] when it becomes another one. What goes away does not hold the space of what comes.
+class _Fading extends StatelessWidget {
+  final double width;
+  final Widget child;
 
-  const _TripLocalTimeLabel({
-    required this.destination,
-    required this.locale,
-    required this.use24HourFormat,
-    required this.utcOffsetMinutes,
-    required this.fallbackTime,
-    required this.snapshotUpdatedAt,
-  });
-
-  @override
-  State<_TripLocalTimeLabel> createState() => _TripLocalTimeLabelState();
-}
-
-class _TripLocalTimeLabelState extends State<_TripLocalTimeLabel> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _scheduleTick();
-  }
-
-  @override
-  void didUpdateWidget(covariant _TripLocalTimeLabel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.utcOffsetMinutes != oldWidget.utcOffsetMinutes || widget.fallbackTime != oldWidget.fallbackTime) {
-      _scheduleTick();
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _scheduleTick() {
-    _timer?.cancel();
-    final now = DateTime.now();
-    final delay = const Duration(minutes: 1) - Duration(seconds: now.second, milliseconds: now.millisecond);
-    _timer = Timer(delay, () {
-      if (!mounted) {
-        return;
-      }
-      setState(() {});
-      _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-        if (mounted) {
-          setState(() {});
-        }
-      });
-    });
-  }
-
-  DateTime? _resolveDestinationNow() {
-    if (widget.utcOffsetMinutes != null) {
-      return DateTime.now().toUtc().add(Duration(minutes: widget.utcOffsetMinutes!));
-    }
-
-    final fallbackTime = widget.fallbackTime?.trim() ?? '';
-    final updatedAt = widget.snapshotUpdatedAt;
-    if (!RegExp(r'^\d{2}:\d{2}$').hasMatch(fallbackTime) || updatedAt == null) {
-      return null;
-    }
-
-    final parts = fallbackTime.split(':');
-    final baseMinutes = (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
-    final baseline = DateTime.tryParse(updatedAt);
-    if (baseline == null) {
-      return null;
-    }
-
-    final elapsedMinutes = DateTime.now().difference(baseline.toLocal()).inMinutes;
-    final totalMinutes = ((baseMinutes + elapsedMinutes) % (24 * 60) + (24 * 60)) % (24 * 60);
-    return DateTime.utc(1970, 1, 1, totalMinutes ~/ 60, totalMinutes % 60);
-  }
+  const _Fading({required this.width, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final destinationNow = _resolveDestinationNow();
-    if (destinationNow == null) {
-      return const SizedBox.shrink();
-    }
-
-    final labelPrefix = widget.locale == 'de' ? 'Ortszeit' : 'Local time';
-    final locationLabel = widget.destination.trim();
-    final timeLabel = formatClockTime(
-      destinationNow,
-      widget.locale,
-      use24HourFormat: widget.use24HourFormat,
-    );
-
-    return Text(
-      locationLabel.isNotEmpty
-          ? '$labelPrefix in $locationLabel: $timeLabel'
-          : '$labelPrefix: $timeLabel',
-      style: Theme.of(context).textTheme.bodyMedium,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    return AnimatedSwitcher(
+      duration: briefFade,
+      layoutBuilder: (current, previous) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final old in previous) Positioned(top: 0, left: 0, width: width, child: old),
+          if (current != null) current,
+        ],
+      ),
+      child: child,
     );
   }
-}
-
-List<List<_BriefItem>> _chunkItems(List<_BriefItem> items, int pageSize) {
-  if (items.isEmpty) {
-    return const [];
-  }
-
-  final pages = <List<_BriefItem>>[];
-  for (var index = 0; index < items.length; index += pageSize) {
-    final end = (index + pageSize) > items.length ? items.length : (index + pageSize);
-    pages.add(items.sublist(index, end));
-  }
-  return pages;
-}
-
-bool _looksLikeAddress(String value) {
-  final normalized = value.trim().toLowerCase();
-  return RegExp(r'\b\d{1,5}[a-z]?\b').hasMatch(normalized)
-      || normalized.contains('straße')
-      || normalized.contains('strasse')
-      || normalized.contains('street');
-}
-
-/// Bullet colour: amber for things that need action soon or collide, dim for nice-to-know, the theme colour else.
-Color? _urgencyDotColor(NoteUrgency urgency, Color? themeColor) {
-  switch (urgency) {
-    case NoteUrgency.high:
-      return Colors.amberAccent;
-    case NoteUrgency.low:
-      return Colors.white38;
-    case NoteUrgency.normal:
-      return themeColor;
-  }
-}
-
-/// Looks up the urgency and time of a line by its text. Lines the backend did not annotate (older backend,
-/// deterministic brief, trip line) get none and render exactly as before.
-_BriefItem _annotatedItem(_BriefItemType type, String text, List<BriefNote> notes) {
-  final trimmed = text.trim();
-  for (final note in notes) {
-    if (note.text.trim() == trimmed) {
-      return _BriefItem(type: type, text: text, urgency: note.urgency, time: note.time);
-    }
-  }
-  return _BriefItem(type: type, text: text);
-}
-
-class _BriefItem {
-  final _BriefItemType type;
-  final NoteUrgency urgency;
-  final String time;
-  final String text;
-
-  const _BriefItem({required this.type, required this.text, this.urgency = NoteUrgency.normal, this.time = ''});
-}
-
-class _BriefPageData {
-  final String headline;
-  final List<_BriefItem> items;
-
-  const _BriefPageData({
-    required this.headline,
-    required this.items,
-  });
-}
-
-enum _BriefItemType {
-  primary,
-  secondary,
-  bullet,
 }
