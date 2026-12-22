@@ -19,4 +19,21 @@ const hasPhrase = (text, phrase) => {
   return wanted.length > 0 && ` ${words(text).join(' ')} `.includes(` ${wanted.join(' ')} `);
 };
 
-module.exports = { JOINING, fold, hasPhrase, tokensOf, words };
+// The folded text, each gap as one space, and for each of its letters the place in the text it comes from. One more place
+// at the end, so at[to] is where a range ends.
+const foldWithPlaces = (text) => {
+  let flat = '';
+  let index = 0;
+  const at = [];
+  for (const letter of text) {
+    const plain = /\s/.test(letter) ? ' ' : (letter < '\x80' ? letter.toLowerCase() : fold(letter));
+    if (plain !== ' ' || !flat.endsWith(' ')) {
+      flat += plain;
+      at.push(...Array(plain.length).fill(index));
+    }
+    index += letter.length;
+  }
+  return { flat, at: [...at, text.length] };
+};
+
+module.exports = { JOINING, fold, foldWithPlaces, hasPhrase, tokensOf, words };
