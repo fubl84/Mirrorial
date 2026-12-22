@@ -6,7 +6,7 @@
 const { randomInt } = require('node:crypto');
 const { cards } = require('./cards');
 const { compareCards } = require('./compare');
-const { costOf } = require('./model');
+const { costOf, hasAnswers } = require('./model');
 
 const LINES_PER_CALL = 10;
 const MOST_PAIRS = 35; // of each way, so that a person gets to the end
@@ -119,7 +119,7 @@ const isWritten = (value) => Array.isArray(value?.lines) && value.lines.every((l
 const NONE = { dropped: [], added: [], changed: [] };
 
 // Every way: { pairs: [{ way, name, software, model, differences }], same, empty, refused: [{ name, text, why }], failed: [why], cost, calls }
-const newResult = () => ({ pairs: [], same: 0, empty: 0, refused: [], failed: [], cost: 0, calls: 0 });
+const newResult = () => ({ pairs: [], same: 0, empty: 0, refused: [], failed: [], cost: 0, calls: 0, isStopped: false });
 
 const asking = (model, result) => async (question, isRight) => {
   try {
@@ -131,7 +131,9 @@ const asking = (model, result) => async (question, isRight) => {
     if (!value) result.failed.push('an answer in another shape');
     return value;
   } catch (error) {
-    if (error.isFinal) throw error;
+    // What was answered until then is paid and worth a look.
+    if (error.isFinal && !hasAnswers(model)) throw error;
+    result.isStopped = error.isFinal;
     result.failed.push(error.message);
     return null;
   }
@@ -142,7 +144,7 @@ const joinTrial = async ({ model, say, all }) => {
   const ask = asking(model, result);
   const lines = all.flatMap(({ name, lines: own }) => own.filter(({ more }) => more.length > 1).map((line) => ({ name, line, slots: slotsOf(line.more) })))
     .filter(({ line }, index, list) => list.findIndex((other) => JSON.stringify(other.line) === JSON.stringify(line)) === index);
-  for (let from = 0; from < lines.length; from += LINES_PER_CALL) {
+  for (let from = 0; from < lines.length && !result.isStopped; from += LINES_PER_CALL) {
     const part = lines.slice(from, from + LINES_PER_CALL);
     const question = part.map(({ slots }, index) => ({
       key: `line${index + 1}`,
@@ -164,7 +166,7 @@ const joinTrial = async ({ model, say, all }) => {
       else result.pairs.push({ way: 'join', name, software: { lines: [{ text: line.text, more: software }], note: '' }, model: { lines: [{ text: line.text, more: filled }], note: '' }, differences: NONE });
     });
   }
-  say(`join: ${lines.length} lines asked, ${result.pairs.length} pairs`);
+  say(`join: ${result.isStopped ? 'stopped early' : `${lines.length} lines asked`}, ${result.pairs.length} pairs`);
   return result;
 };
 
@@ -172,6 +174,7 @@ const writeTrial = async ({ model, say, all }) => {
   const result = newResult();
   const ask = asking(model, result);
   for (const [index, card] of all.entries()) {
+    if (result.isStopped) break;
     if (index && index % 20 === 0) say(`write: ${index} of ${all.length} cards`);
     const software = drawn(card);
     const answer = await ask({ system: WRITE_SYSTEM, prompt: JSON.stringify({ language: 'de', ...software }), schema: WRITE_SCHEMA }, isWritten);
@@ -181,7 +184,7 @@ const writeTrial = async ({ model, say, all }) => {
     else if (JSON.stringify(written) === JSON.stringify(software)) result.same += 1;
     else result.pairs.push({ way: 'write', name: card.name, software, model: written, differences: compareCards(card, written) });
   }
-  say(`write: ${all.length} cards asked, ${result.pairs.length} pairs`);
+  say(`write: ${result.isStopped ? 'stopped early' : `${all.length} cards asked`}, ${result.pairs.length} pairs`);
   return result;
 };
 

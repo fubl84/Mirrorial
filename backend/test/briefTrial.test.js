@@ -13,7 +13,7 @@ const { answerTo, fakeHttp, readRight } = require('../scripts/trial/fakeModel');
 const { createModel } = require('../scripts/trial/model');
 const { pageOf } = require('../scripts/trial/page');
 const { readTrial, summarize } = require('../scripts/trial/read');
-const { checkJoined, slotsOf } = require('../scripts/trial/words');
+const { checkJoined, slotsOf, wordsTrial } = require('../scripts/trial/words');
 const { resetLearnedCapabilities } = require('../src/llm/providers');
 const { httpError } = require('./helpers/fakeLlm');
 
@@ -82,6 +82,25 @@ test('a refused parameter and a lost answer are in the table, and a refused key 
   let asked = 0;
   await assert.rejects(readTrial({ model: model(async () => { asked += 1; throw httpError(400, 'no'); }), say: () => {} }));
   assert.ok(asked <= 12, 'it gives up when nothing works');
+});
+
+test('when the provider stops answering in the middle, what was paid for is kept', async () => {
+  const until = (last, answer) => {
+    const good = fakeHttp('openai', answer);
+    let count = 0;
+    return createModel({ provider: 'openai', model: 'gpt-6-luna', apiKey: KEY, http: { post: async (...request) => {
+      count += 1;
+      if (count > last) throw httpError(403, 'no credit');
+      return good.post(...request);
+    } } });
+  };
+  const read = await readTrial({ model: until(5, readRight), say: () => {} });
+  assert.deepEqual([read.isStopped, read.runs.map(({ calls }) => calls.length)], [true, [4, 1]]);
+  assert.equal(summarize(read).rows.find(({ mark }) => mark === 'RUN-5').holds, false);
+
+  const words = await wordsTrial({ model: until(10, answerTo), say: () => {} });
+  assert.deepEqual([words.join.isStopped, words.write.isStopped, words.write.failed.length], [false, true, 1]);
+  assert.ok(words.pairs.some(({ way }) => way === 'join') && words.pairs.some(({ way }) => way === 'write'));
 });
 
 test('joined clauses: every slot once, and nothing but joining words', () => {

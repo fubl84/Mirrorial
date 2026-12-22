@@ -65,4 +65,6 @@ const createModel = ({ provider, model, baseUrl, apiKey, http = axios }) => {
   return { ask, requests };
 };
 
-module.exports = { PRICES, costOf, createModel };
+const hasAnswers = ({ requests }) => requests.some(({ status }) => status === 200);
+
+module.exports = { PRICES, costOf, createModel, hasAnswers };

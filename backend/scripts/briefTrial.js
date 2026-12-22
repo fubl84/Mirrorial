@@ -70,14 +70,23 @@ const main = async () => {
   const newModel = () => createModel({ provider, model: name, baseUrl, apiKey, ...(dryRun && { http: fakeHttp(provider) }) });
   say(`${name} (${provider})${dryRun ? '. DRY RUN: a made-up model with mistakes on purpose. The numbers say nothing about a real one' : ''}`);
 
+  const warnIf = (isStopped) => {
+    if (!isStopped) return;
+    say('\nSTOPPED EARLY, because the provider did not answer any more. What came until then is above.');
+    process.exitCode = 1;
+  };
+
   if (values.read) {
     say('\nReading');
-    printReading(summarize(await readTrial({ model: newModel(), say })), say);
+    const result = await readTrial({ model: newModel(), say });
+    printReading(summarize(result), say);
+    warnIf(result.isStopped);
   }
   if (values.words) {
     say('\nWords');
     const result = await wordsTrial({ model: newModel(), say });
     printWords(result, say);
+    warnIf(result.join.isStopped || result.write.isStopped);
     const title = `${name}${dryRun ? ' (dry run)' : ''}`;
     const write = (file, content) => {
       fs.writeFileSync(path.join(out, file), content);

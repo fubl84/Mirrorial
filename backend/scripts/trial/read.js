@@ -6,7 +6,7 @@ const { buildReadingRequest, readAnswer } = require('../../src/brief/reading');
 const { fold } = require('../../src/brief/quotes');
 const { membersOf } = require('../../src/brief/who');
 const { ENTRIES, NOW, TIME_ZONE, household } = require('./entries');
-const { costOf } = require('./model');
+const { costOf, hasAnswers } = require('./model');
 
 const RUNS = 3;
 const PER_CALL = 20;
@@ -91,7 +91,8 @@ const readTrial = async ({ model, say }) => {
     return { ...answer, readings: readAnswer(answer.text, entries, options), items: itemsIn(answer.text) };
   };
 
-  for (let number = 1; number <= RUNS; number += 1) {
+  let isStopped = false;
+  for (let number = 1; number <= RUNS && !isStopped; number += 1) {
     const run = { number, verdicts: [], calls: [], failures: [], missing: 0 };
     for (const entries of inParts(asked, PER_CALL)) {
       try {
@@ -103,14 +104,19 @@ const readTrial = async ({ model, say }) => {
           run.verdicts.push(...judge(entry, readings[index], said).map((verdict) => ({ ...verdict, title: entry.event.title })));
         });
       } catch (error) {
-        if (error.isFinal) throw error;
+        // What was answered until then is paid and worth a look.
+        if (error.isFinal && !hasAnswers(model)) throw error;
         run.failures.push(error.message);
         run.missing += entries.length;
+        isStopped = error.isFinal;
+        if (isStopped) break;
       }
     }
     runs.push(run);
     say(`run ${number} of ${RUNS}: ${run.calls.length} answers, ${(run.calls.reduce((sum, { ms }) => sum + ms, 0) / 1000).toFixed(1)} s${run.failures.length ? `, ${run.failures.length} failed: ${run.failures[0]}` : ''}`);
   }
+
+  if (isStopped) return { runs, single: null, requests: model.requests, isStopped };
 
   let single = null;
   try {
@@ -119,7 +125,7 @@ const readTrial = async ({ model, say }) => {
   } catch (error) {
     say(`the question with one entry failed: ${error.message}`);
   }
-  return { runs, single, requests: model.requests };
+  return { runs, single, requests: model.requests, isStopped };
 };
 
 // ---- the table ----
