@@ -92,7 +92,28 @@ test('things to take: not what is only mentioned, not needed, or brought by othe
     ['Bitte mitbringen:\n- Kuchen: Oma\n- Salat', 'Kuchen'],
     ['Grandma will bring the cake. Please bring plates.', 'the cake'],
     ['The match will take place in the garden.', 'the garden'],
+    ['Kuchen mitbringen übernimmt Oma', 'Kuchen'],
+    ['Karl soll Kuchen mitbringen', 'Kuchen'],
+    ['Bitte verzichten Sie darauf, Handys mitzubringen', 'Handys'],
   ]);
+  accepted([['Jedes Kind soll Badesachen mitbringen', 'Badesachen'], ['Den Ausweis nicht vergessen', 'Ausweis']]);
+});
+
+test('things to take: not for another day, not as a question, not only perhaps, not for those who help', () => {
+  refused([
+    ['Nächste Woche bitte Sportsachen mitbringen', 'Sportsachen'],
+    ['Zum nächsten Mal bitte das Buch mitbringen', 'Buch'],
+    ['Bitte am Montag das Geld mitbringen', 'Geld'],
+    ['Am 24.3. bitte Badesachen mitbringen', 'Badesachen'],
+    ['Am 24. März bitte Badesachen mitbringen', 'Badesachen'],
+    ['Ab April bitte einen Sonnenhut mitbringen', 'Sonnenhut'],
+    ['Tomorrow please bring swimwear', 'swimwear'],
+    ['Sollen wir Kuchen mitbringen?', 'Kuchen'],
+    ['Falls es regnet, bitte Schirm mitbringen', 'Schirm'],
+    ['If it rains, bring an umbrella', 'umbrella'],
+    ['Helfer bitte Handschuhe mitbringen', 'Handschuhe'],
+  ]);
+  accepted([['Bitte am Freitag Badesachen mitbringen', 'Badesachen'], ['Am 13. März bitte Badesachen mitbringen', 'Badesachen'], ['Morgens bitte Badesachen mitbringen', 'Badesachen'], ['You may bring a towel, please bring goggles', 'goggles']]);
 });
 
 test('things to take: no invention, no half words, no person, no place, no time, no number', () => {
@@ -143,6 +164,14 @@ test('meeting time: one clock time that the text calls a meeting, at most three 
     ['Treffen am Donnerstag 7:45 Uhr', '7:45 Uhr'],
     ['Treffen am 12.3. um 7:45', 'um 7:45'],
     ['Treffpunkt am Nordeingang', 'Treffpunkt am Nordeingang'],
+    ['Vortreffen am 7. März um 7:45 Uhr', 'um 7:45 Uhr'],
+    ['Vortreffen am 07.03.26 um 7:45 Uhr', 'um 7:45 Uhr'],
+    ['Treffen 2026-03-07 7:45 Uhr', '7:45 Uhr'],
+    ['Nächstes Treffen 7:45 Uhr', 'Treffen 7:45 Uhr'],
+    ['Letzte Woche war Treffpunkt 7:45 Uhr', 'Treffpunkt 7:45 Uhr'],
+    ['Treffpunkt 7:30 Uhr oder 7:45 Uhr', 'Treffpunkt 7:30 Uhr'],
+    ['Helfer treffen sich um 7 Uhr', 'um 7 Uhr'],
+    ['Sammelbestellung bis 7:45 Uhr', '7:45 Uhr'],
   ].forEach(([notes, words]) => assert.equal(meet(notes, words), null, `${notes} | ${words}`));
   assert.equal(meet('Treffen am 13.3. um 7:45', 'um 7:45'), '07:45');
   assert.equal(meet('Treffen am 13.3. um 7:45', 'um 7:45', { isRecurring: true }), null, 'only true for one of its dates');
@@ -154,6 +183,7 @@ test('outside only with the words that say so', () => {
   assert.equal(outdoor('Wir grillen', 'im Garten'), false);
   assert.equal(outdoor('Wir grillen', ''), false);
   assert.equal(outdoor('Bei Regen nicht draußen', 'draußen'), false);
+  assert.equal(outdoor('Bei schönem Wetter draußen', 'draußen'), false);
   assert.equal(outdoor('Park Theater, drinnen', 'Park Theater'), true, 'a clause of its own');
   assert.equal(outdoor('Picknick in der Sporthalle', 'Picknick'), false);
   assert.equal(outdoor('Wir grillen draußen', 'draußen', { outdoor: false }), false);

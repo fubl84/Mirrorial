@@ -14,7 +14,7 @@ const { createModelError } = require('../llm/http');
 const { formatLocalTime, getLocalDateKey } = require('../time/zone');
 const { wallTime } = require('./entries');
 const { DAYS, askedFor, clockTimesIn, fold, isOutside, meetingTimeIn, placesOf, verdictOf } = require('./quotes');
-const { hasPhrase, words } = require('./text');
+const { hasPhrase, isActivity, words } = require('./text');
 
 const MIN = 60000;
 const MOST_NOTES = 600; // characters
@@ -126,7 +126,7 @@ const buildReadingRequest = (entries, { members, locale, timeZone, now }) => {
 
 const STAND = /\b[MP]\d+/g;
 const NO_THING = new Set(['bitte', 'please', 'alle', 'all', 'ihr', 'euch', 'you', 'wir', 'we', 'und', 'and', 'noch', 'auch', 'also', 'gerne', 'nur', 'only', 'kinder', 'kids', 'children', 'eltern', 'parents', 'gaste', 'guests',
-  'jeder', 'jede', 'jedes', 'kind', 'child', 'everyone', 'everybody', 'frau', 'herr', 'familie', 'uhr', 'der', 'die', 'das', 'den', 'the', 'a', 'an', 'ein', 'eine', 'einen', 'es', 'it', 'mit', 'with']);
+  'jeder', 'jede', 'jedes', 'kind', 'child', 'everyone', 'everybody', 'frau', 'herr', 'familie', 'uhr', 'der', 'die', 'das', 'den', 'the', 'a', 'an', 'ein', 'eine', 'einen', 'es', 'it', 'mit', 'with', 'siehe', 'see', 'liste', 'list']);
 
 const isThing = (quote, event) => quote.length <= LONGEST_THING
   && quote.split(' ').length <= MOST_WORDS
@@ -140,14 +140,16 @@ const isThing = (quote, event) => quote.length <= LONGEST_THING
 // A model likes to copy the word beside the thing as well: "Bitte Regenkleidung und".
 const BESIDE = /^(?:\s*(?:bitte|please|und|and|auch|also|noch)\s)+|(?:\s(?:bitte|please|und|and|auch|also|mit)\s*)+$/gi;
 
+const whenOf = (event, timeZone) => ({ day: event.isAllDay ? event.start.slice(0, 10) : getLocalDateKey(Date.parse(event.start), timeZone), repeats: event.isRecurring === true });
+
 // The words of the calendar behind the thing, or null.
-const readThing = (said, { event, sent: { title, notes } }) => {
+const readThing = (said, { event, sent: { title, notes } }, timeZone) => {
   if (typeof said !== 'string') return null;
   const quote = said.replace(BESIDE, '');
   const inTitle = placesOf(title.text, quote);
   const text = inTitle.length ? title : notes; // what stands in the title is on the mirror anyway, unless it is asked for there
   const places = inTitle.length || !notes ? inTitle : placesOf(notes.text, quote);
-  const answers = places.map((place) => askedFor(text.text, place));
+  const answers = places.map((place) => askedFor(text.text, place, whenOf(event, timeZone)));
   if (!answers.includes('asks') || answers.includes('denies')) return null;
   const { from, to } = places[answers.indexOf('asks')];
   const thing = text.original(from, to)?.replace(/\s+/g, ' ');
@@ -157,24 +159,16 @@ const readThing = (said, { event, sent: { title, notes } }) => {
 const readMeeting = (quote, { event, sent: { title, notes } }, timeZone) => {
   if (typeof quote !== 'string' || event.isAllDay) return null;
   const start = Date.parse(event.start);
-  const day = getLocalDateKey(start, timeZone);
-  const when = { day, repeats: event.isRecurring };
+  const when = whenOf(event, timeZone);
   const time = [title, notes].filter(Boolean).flatMap(({ text }) => placesOf(text, quote).map((place) => meetingTimeIn(text, place, when))).find(Boolean);
   if (!time) return null;
-  const before = start - wallTime(day, time, timeZone);
+  const before = start - wallTime(when.day, time, timeZone);
   return before > 0 && before <= MEET_AT_MOST_BEFORE ? time : null;
 };
 
-// What people do is no family name: "M3 Ballett", "M3 Swimming".
-const ACTIVITY = new RegExp(`(?:${['ung', 'tion', 'heit', 'keit', 'tag', 'fest', 'feier', 'termin', 'kurs', 'stunde', 'spiel', 'turnier', 'unterricht', 'abend', 'arzt', 'gymnastik', 'ball', 'reise', 'flug', 'fahrt', 'probe', 'zeit',
-  'schule', 'party', 'ing', '(?<!s)en', 'ern'].join('|')})$|^(?:${['ballett?', 'yoga', 'judo', 'karate', 'chor', 'choir', 'flote', 'flute', 'klavier', 'piano', 'gitarre', 'guitar', 'geige', 'violin', 'tennis', 'golf', 'hockey', 'sport',
-  'gym', 'physio\\w*', 'logo\\w*', 'ergo\\w*', 'friseur\\w*', 'hairdresser', 'dentist', 'doctor', 'kino', 'cinema', 'theater', 'theatre', 'konzert', 'concert', 'kita', 'nursery', 'school', 'trip', 'urlaub', 'vacation', 'holiday',
-  'besuch', 'visit', 'call', 'exam', 'class', 'lesson', 'match', 'game', 'practice', 'work', 'arbeit', 'office', 'lunch', 'dinner', 'brunch', 'breakfast', 'birthday', 'appointment', 'pickup', 'interview', 'workshop', 'camp',
-  'kindergarten'].join('|')})$`);
-
 // A first name with something like a family name behind it: "M2 Vogt". A title like "M3 Zahnarzt" is about M3, whatever the
 // model thinks. Otherwise it could hide that M3 has to be in two places.
-const mayBeNamesake = (title) => [...title.matchAll(/\bM\d+ (\p{Lu}\p{L}{2,})/gu)].some(([, next]) => !ACTIVITY.test(fold(next)));
+const mayBeNamesake = (title) => [...title.matchAll(/\bM\d+ (\p{Lu}\p{L}{2,})/gu)].some(([, next]) => !isActivity(fold(next)));
 
 //   raw    one item of the model's answer
 //   entry  as in buildReadingRequest()
@@ -182,7 +176,7 @@ const validateReading = (raw, entry, { members, timeZone }) => {
   if (!raw || typeof raw !== 'object') return EMPTY;
   const { title, notes } = entry.sent;
   const listOf = (value) => (Array.isArray(value) ? value : []);
-  const things = listOf(raw.bring).map((quote) => readThing(quote, entry)).filter(Boolean);
+  const things = listOf(raw.bring).map((quote) => readThing(quote, entry, timeZone)).filter(Boolean);
   const who = members.filter(({ isPrivate }, index) => !isPrivate && listOf(raw.who).includes(standOf(index))).map(({ id }) => id);
   return {
     bring: things.filter((thing, index) => things.findIndex((other) => fold(other) === fold(thing)) === index).slice(0, MOST_THINGS),

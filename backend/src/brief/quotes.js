@@ -51,7 +51,7 @@ const sentencesOf = (text) => {
 const BULLET = /^\s*(?:[-*•–+]|\d{1,2}[.)])\s/;
 const LONGEST_ITEM = 4; // words
 
-// The sentence around a quote: { before, after, whole, heading }. heading: the line above a list, like "Bitte mitbringen:".
+// The sentence around a quote: { before, after, whole, heading, isQuestion }. heading: the line above a list, like "Bitte mitbringen:".
 const sentenceAround = (text, { from, to }) => {
   const sentences = sentencesOf(text);
   const index = sentences.findIndex((sentence) => sentence.from <= from && to <= sentence.to);
@@ -62,7 +62,7 @@ const sentenceAround = (text, { from, to }) => {
   while (above > 0 && isItem(sentences[above]) && !/:\s*$/.test(textOf(sentences[above]))) above -= 1;
   const heading = above < index && /:\s*$/.test(textOf(sentences[above])) ? textOf(sentences[above]) : '';
   const own = sentences[index];
-  return { before: text.slice(own.from, from), after: text.slice(to, own.to), whole: textOf(own), heading };
+  return { before: text.slice(own.from, from), after: text.slice(to, own.to), whole: textOf(own), heading, isQuestion: text[own.to] === '?' };
 };
 
 // The part of the sentence between two commas in which the quote stands, and its neighbours, the nearest one first.
@@ -74,6 +74,33 @@ const clausesAround = ({ before, whole, after }) => {
   return { own: clauses.slice(index, last + 1).join(','), before: clauses.slice(0, index).reverse(), after: clauses.slice(last + 1) };
 };
 
+// ---- another day, or only perhaps ----
+
+const DAYS = [['sunday', 'sonntag'], ['monday', 'montag'], ['tuesday', 'dienstag'], ['wednesday', 'mittwoch'], ['thursday', 'donnerstag'], ['friday', 'freitag'], ['saturday', 'samstag', 'sonnabend']];
+const MONTHS = ['januar', 'februar', 'marz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+const ENGLISH_MONTHS = ['january', 'february', 'march', 'april', 'may(?= \\d)', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const OTHER_TIME = /\b(?:vortag|vorabend|gestern|ubermorgen|(?:tag|abend) (?:davor|vorher|zuvor)|(?:day|evening|night) before|yesterday|tomorrow|(?:nachste|letzte|kommende|vorige)[mnrs]?|next (?!to\b)|last (?:time|week|year|month)|fruher (?=muss|hat|war|gab)|ersten? (?:mal|stunde|termin)|first (?:time|lesson))\b|(?<!\b(?:am|guten|jeden|diesen|fruhen) )\bmorgen\b/;
+
+// Whether a folded text speaks of another day than that of the entry.
+//   when  { day, repeats } of the entry
+const isOtherDay = (text, { day, repeats }) => {
+  const [year, month, date] = day.split('-').map(Number);
+  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
+  const isOtherDate = (d, m) => repeats || Number(d) !== date || Number(m) !== month;
+  return OTHER_TIME.test(text)
+    || DAYS.some((names, index) => index !== weekday && names.some((name) => text.includes(name)))
+    || [...text.matchAll(/(?<![\d.:])(\d{1,2})\. ?(0?[1-9]|1[0-2])(?:\.(?!\d\d? ?uhr)|(?= (?:um|ab|at)\b))/g)].some(([, d, m]) => isOtherDate(d, m))
+    || [...text.matchAll(/\b(\d{4})-(\d\d)-(\d\d)\b/g)].some(([, y, m, d]) => Number(y) !== year || isOtherDate(d, m))
+    || [MONTHS, ENGLISH_MONTHS].some((names) => names.some((name, index) => (
+      [...text.matchAll(new RegExp(`(?:\\b(\\d{1,2})(?:\\.|th|st|nd|rd)? )?\\b${name}\\b(?: (\\d{1,2})(?![\\d:.]))?`, 'g'))].some(([, before, behind]) => isOtherDate(before ?? behind ?? date, index + 1)))));
+};
+
+// "Bei Regen", "wenn möglich": true only for some, or only perhaps.
+const PERHAPS = /\b(?:falls|wenn|sofern|sonst|eventuell|evtl|vielleicht|moglicherweise|optional|freiwillig|bei (?:regen|sonne|schnee|gutem|schonem|schlechtem)|if|unless|in case|maybe|perhaps|otherwise|weather permitting)\b/;
+// Those who help come earlier and bring other things than the guests.
+const HELPERS = /\b(?:helfer\w*|trainer\w*|betreuer\w*|orga|organisator\w*|aufbauteam|helpers?|volunteers?|coach(?:es)?|organi[sz]ers?)\b/;
+const isUncertain = (text) => PERHAPS.test(text) || HELPERS.test(text);
+
 // ---- things to take ----
 
 // "Badesachen nicht vergessen" asks for them and denies nothing.
@@ -83,13 +110,13 @@ const plainly = (text) => fold(text)
 
 const ASKS = new RegExp(['mit(?:zu)?(?:bringen|nehmen|geben)', 'ein(?:zu)?packen', 'dabei ?haben', '\\bdenk(?:t|e|en)?\\b.*\\b(?:dr)?an\\b', '\\bnimm\\b', '\\bnehm(?:t|en sie)\\b.*\\bmit\\b', '\\bpack(?:t|en|e)?\\b',
   '\\b(?:bitte|alle|jede[rs]?|ihr|sie)\\b.*\\bbring(?:t|en|e)\\b', '\\bbring(?:t|en|e)\\b.*\\b(?:bitte|alle|jede[rs]?|sie)\\b', '\\bbring\\b(?!-)', '\\b(?:everyone|everybody|each child|each|please)\\b.*\\bbrings?\\b', '\\bremember\\b',
-  '\\btake\\b(?! (?:place|part|care|off|turns|(?:the|a|an|your) (?:bus|train|tram|taxi|cab|metro|subway|break|seat|look|picture)))'].join('|'));
+  '\\btake\\b(?! (?:place|part|care|off|turns|(?:the|a|an|your) (?:bus|train|tram|taxi|cab|metro|subway|break|seat|look|picture)|exit))'].join('|'));
 
-const DENIES = new RegExp(['\\b(?:kein\\w*|nicht|nichts|nix|nie|niemals|ohne|unnotig|verboten|no|not|never|none|nothing|without|instead|already|forbidden|prohibited|cannot)\\b', 'n[\'’]t\\b', '\\b(?:hause|daheim) (?:ge)?lassen\\b',
+const DENIES = new RegExp(['\\b(?:kein\\w*|nicht|nichts|nix|nie|niemals|ohne|unnotig|verboten|no|not|never|none|nothing|without|instead|already|forbidden|prohibited|cannot|weder|untersagt|verzicht\\w*|vermeide\\w*|avoid|weglassen|erledigt|vergessen|forgot|ubern(?:immt|ehmen|ommen))\\b', 'n[\'’]t\\b', '\\b(?:hause|daheim) (?:ge)?lassen\\b',
   '\\b(?:schon|bereits) (?:da|vorhanden|besorgt|gekauft|organisiert|eingepackt|im|in|bei)\\b', '\\b(?:an)?statt (?!und\\b|am\\b|um\\b|im\\b|in\\b|ab\\b|bei\\b)\\w'].join('|'));
 
 // Somebody else takes care of it, or it is there.
-const OTHERS_ASK = /^(?!.*\b(?:bitte|please)\b)(?:.*\b(?:will|wird|wollen|mochten?|kann)\b.*\b(?:mitbringen|mitnehmen|einpacken)\b|.*\b(?!(?:you|we|everyone|everybody|all|they|kids|children|child|students|guests)\b)\w+(?: will|['’]ll| would| wants to| can| is going to) (?:\w+ )?(?:bring|take|pack)\b)/;
+const OTHERS_ASK = /^(?!.*\b(?:bitte|please)\b)(?:.*\b(?:will|wird|wollen|mochten?|kann)\b.*\b(?:mitbringen|mitnehmen|einpacken)\b|(?!.*\b(?:alle|jede[rs]?|ihr|wir|man|kind(?:er)?|sie|m\d+)\b).*\b(?:soll|sollen|muss|mussen)\b.*\b(?:mitbringen|mitnehmen|einpacken)\b|.*\b(?!(?:you|we|everyone|everybody|all|they|kids|children|child|students|guests)\b)\w+(?: will|['’]ll| would| wants to| can| is going to) (?:\w+ )?(?:bring|take|pack)\b)/;
 const STATES = /\b(?:ist|sind|war|wird|werden|gibt|hat|haben|steht|stehen|liegt|liegen|bringt|bringen|bringe|besorgt|besorgen|kummert|kummern|stellt|stellen|gestellt|macht|kauft|organisiert|vorhanden|is|are|was|will|has|have|there|brings|bringing|brought|provides?|provided|supplied|served|gets?)\b/;
 
 const verdictOf = (clause) => {
@@ -116,10 +143,13 @@ const BEHIND_PREPOSITION = new RegExp(`(?:^|[\\s(])(?:in|im|ins|am|auf|bei|beim|
 
 // What the text says about the thing at this place: 'asks' = somebody has to take it along, 'denies' = not needed, or null.
 // "Kuchen" is in "Kuchen ist schon da", too.
-const askedFor = (text, place) => {
+//   when  { day, repeats } of the entry
+const askedFor = (text, place, when) => {
   const sentence = sentenceAround(text, place);
   if (!sentence) return null;
-  if (DENIES.test(plainly(`${sentence.heading} ${sentence.whole}`))) return 'denies';
+  const all = `${sentence.heading} ${sentence.whole}`;
+  if (DENIES.test(plainly(all))) return 'denies';
+  if (sentence.isQuestion || isUncertain(fold(all)) || isOtherDay(fold(all), when)) return null;
   // "Bitte Schuhe für die Halle mitbringen" asks for no hall, "Sportfest: bitte Schuhe mitbringen" for no sports day, and
   // "- Kuchen: Oma" is a list of who brings what.
   if (BEHIND_PREPOSITION.test(foldWithPlaces(sentence.before).flat) || (sentence.heading ? /^\s*[:(–-]/ : /^\s*:/).test(sentence.after)) return null;
@@ -140,19 +170,8 @@ const clockTimesIn = (text) => [...fold(text).matchAll(CLOCK)].flatMap(([, prepo
   return hour < 24 && minute < 60 ? [`${twoDigits(hour)}:${twoDigits(minute)}`] : [];
 });
 
-const MEETS = /treff|sammel|\bmeet|\bgather|\bassembl|einfinden|eintreffen|\bda ?sein\b|\bvor ort\b|\bbe there\b|\barriv/;
+const MEETS = /(?<!\b(?:be|zu))treff(?!er)|\bsammel(?:punkt|platz|stelle)|sammeln (?:uns|sich)|\bmeet(?:s|ing (?:point|time|place|at))?\b|\bgather|\bassembl|einfinden|eintreffen|\bda ?sein\b|\bvor ort\b|\bbe there\b|\barriv/;
 const ONLY_A_TIME = /^(?:\s|\d|[:.]|uhr|um|ab|at|am|pm|h)*$/;
-const DAYS = [['sunday', 'sonntag'], ['monday', 'montag'], ['tuesday', 'dienstag'], ['wednesday', 'mittwoch'], ['thursday', 'donnerstag'], ['friday', 'freitag'], ['saturday', 'samstag', 'sonnabend']];
-const DAY_BEFORE = /\b(?:vortag|vorabend|gestern|(?:tag|abend) (?:davor|vorher|zuvor)|(?:day|evening|night) before)\b/;
-
-const isOtherDay = (clause, { day, repeats }) => {
-  const [, month, date] = day.split('-').map(Number);
-  const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-  return DAY_BEFORE.test(clause)
-    || DAYS.some((names, index) => index !== weekday && names.some((name) => clause.includes(name)))
-    || [...clause.matchAll(/(?<![\d.:])(\d{1,2})\. ?(\d{1,2})\./g)].some(([, d, m]) => repeats || Number(d) !== date || Number(m) !== month);
-};
-
 // The time at which people meet, 'HH:MM', or null.
 //   when  { day, repeats } of the entry
 const meetingTimeIn = (text, place, when) => {
@@ -161,7 +180,8 @@ const meetingTimeIn = (text, place, when) => {
   if (times.length !== 1 || !sentence) return null;
   const { own, before } = clausesAround(sentence);
   const clause = fold(ONLY_A_TIME.test(fold(own)) ? `${before[0] ?? sentence.heading},${own}` : own);
-  return MEETS.test(clause) && !DENIES.test(clause) && !isOtherDay(clause, when) ? times[0] : null;
+  const isVague = isUncertain(fold(`${sentence.heading} ${sentence.whole}`)) || /\b(?:war|was|bisher|ursprunglich|oder|or|bis|until|till)\b/.test(clause);
+  return MEETS.test(clause) && !DENIES.test(clause) && !isVague && !isOtherDay(fold(sentence.whole), when) ? times[0] : null;
 };
 
 // ---- outside ----
@@ -171,7 +191,7 @@ const isOutside = (text, place) => {
   const sentence = sentenceAround(text, place);
   if (!sentence) return false;
   const { own } = clausesAround(sentence);
-  return !DENIES.test(fold(own)) && !INSIDE.test(fold(own));
+  return !DENIES.test(fold(own)) && !INSIDE.test(fold(own)) && !PERHAPS.test(fold(sentence.whole));
 };
 
 module.exports = { DAYS, askedFor, clockTimesIn, fold, isOutside, meetingTimeIn, placesOf, verdictOf };
