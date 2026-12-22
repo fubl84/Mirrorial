@@ -8,6 +8,7 @@ const { bufferOf, chosenMode, goalOf, leaveTime, previousOf } = require('./route
 const { isHomeward } = require('./spans');
 const { fold, words } = require('./text');
 const { wetBlock } = require('./weather');
+const { namesOf: namesOfMember } = require('./who');
 const { ON_THE_ROAD, WARNINGS, capital, dayWord } = require('./words');
 
 const MIN = 60000;
@@ -380,7 +381,7 @@ const nobodyFree = (entry, ctx) => {
   const isSmallChild = !isPickup && !entry.often && entry.about.length > 0 && entry.about.every((person) => person.small);
   if (!isPickup && !isSmallChild) return null;
   if (isPickup) {
-    const names = entry.about.flatMap((person) => words(ctx.members.find((member) => member.id === person.id).name).concat(words(person.name)));
+    const names = entry.about.flatMap((person) => namesOfMember(ctx.members.find((member) => member.id === person.id))).flatMap(words);
     const title = words(entry.title);
     if (!title.every((word) => PICKUP_WORDS.includes(word) || names.includes(word))) return entry.often ? { why: 'somebody is named in the title' } : null;
     if (!entry.about.some((person) => person.child) && !title.some((word) => CHILDREN_WORDS.includes(word))) return null;

@@ -155,6 +155,14 @@ test('nobody is said to be busy when the time of one adult is unknown', () => {
   assert.doesNotMatch(readAt(events, { household: withMember('m2', { shareInBrief: false }) }).text.join('\n'), /Wer übernimmt|Lena/);
 });
 
+test('a pick-up that names the child by any of its nicknames asks who takes over', () => {
+  const [workshop, teamDay] = [timed(DAY, '15:00', '18:00', 'Workshop', 'jonas'), timed(DAY, '15:00', '18:00', 'Teamtag', 'lena')];
+  ['Ben abholen', 'Benni abholen', 'Bennibär von der Kita abholen'].forEach((title) => {
+    const events = [timed(DAY, '16:00', '16:15', title, 'family'), workshop, teamDay];
+    assert.match(readAt(events, { household: withMember('m4', { nickname: 'Benni, Bennibär' }) }).text.join(), /Wer übernimmt\?/, title);
+  });
+});
+
 test('the same appointment written down twice does not clash with itself', () => {
   const twice = (own, shared) => readAt([timed(DAY, '18:00', '19:00', 'Zahnarzt', 'lena', own), timed(DAY, '18:00', shared.to || '19:00', shared.title, 'family', shared)]).text;
   assert.deepEqual(twice({ location: 'Praxis Sommer' }, { title: 'Zahnarzt Lena', location: 'Praxis Sommer, Hamburg' }), ['18:00 Lena: Zahnarzt']);
