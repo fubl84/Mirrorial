@@ -18,7 +18,7 @@ const { eventually } = require('./helpers/weekMirror');
 
 const MIN = 60000;
 const TODAY = '2026-03-17';
-const { timed } = createCalendar({ jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena' });
+const { allDay, timed } = createCalendar({ jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena' });
 const HOME = { label: 'Zuhause', address: 'Hamburg', location: households.assigned.home.location };
 const NO_NETWORK = new ProviderError('network', 'ENOTFOUND');
 
@@ -75,6 +75,19 @@ test('a working day that finds no room on a full day is listed among what was le
   const { left } = await service().explain({});
   assert.deepEqual(left.filter(({ why }) => why.startsWith('no room')), [
     { entryId: null, title: 'Arbeit', start: '2026-03-17T08:00:00.000Z', why: 'no room: working_day, rank 4' },
+  ]);
+});
+
+test('every entry of today and tomorrow that is not shown is explained, whatever day it began or ends', async () => {
+  const { sync, service } = setup();
+  await sync([
+    allDay('2026-03-15', 5, 'Messe', 'lena'), timed('2026-03-16', '22:00', '23:30', 'Kino', 'lena'), timed('2026-03-16', '23:00', '23:59', 'Konzert', 'jonas'),
+    { ...timed('2026-03-16', '21:00', '22:00', 'Nachtwanderung', 'jonas'), end: '2026-03-17T01:00:00.000Z' },
+    { ...timed('2026-03-18', '22:00', '23:00', 'LH 2091 MUC - HAM', 'jonas'), end: '2026-03-19T05:00:00.000Z' }, timed('2026-03-19', '19:00', '20:00', 'Elternabend', 'lena'),
+  ]);
+  const { left } = await service().explain({});
+  assert.deepEqual(left.map(({ title, why }) => `${title}: ${why}`), [
+    'Messe: began on an earlier day', 'Nachtwanderung: began on an earlier day', 'LH 2091 MUC - HAM: speaks from 17:00 the evening before',
   ]);
 });
 

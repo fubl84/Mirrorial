@@ -515,7 +515,10 @@ const buildLines = (ctx) => {
 
   entries.forEach((entry) => {
     const day = speaksOn(entry, ctx);
-    if (day !== today && day !== tomorrow) return;
+    if (day < today || day > tomorrow) {
+      leave(entry, day < today ? 'began on an earlier day' : EVENING_BEFORE);
+      return;
+    }
     const { line, why } = judge(entry, ctx);
     const claimedBy = line?.reason === 'clash' && claims.get(entry.id);
     if (why) leave(entry, why);
