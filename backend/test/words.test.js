@@ -260,10 +260,21 @@ test('a repeating all-day entry is routine, unless there is something to take', 
 });
 
 test('a broken text never reaches the mirror', () => {
-  const event = timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description: 'Mitbringen: {{item}}' });
-  const { text, left } = cardAt([event], THURSDAY, '09:00');
-  assert.deepEqual(text, ['15:00 Mia: Fest']);
+  const event = timed(THURSDAY, '15:00', '16:45', 'ICE 905 Hamburg - Berlin', 'jonas');
+  const { text, left } = cardAt([event], THURSDAY, '14:30', { seen: { [`train:ICE 905:${THURSDAY}`]: { platform: 'null' } } });
+  assert.deepEqual(text, ['> 15:00 Jonas: ICE 905 nach Berlin']);
   assert.match(left[0].why, /^a broken text was left out/);
+});
+
+test('words of the family are never taken for a broken text', () => {
+  const said = (title) => textAt([
+    timed(THURSDAY, '10:00', '11:00', 'Zahnarzt', 'lena'), timed(THURSDAY, '10:30', '11:30', title, 'lena'),
+  ], THURSDAY, '07:00');
+  ['Treffen {Projekt}', 'Cola null Zucker', 'NaN undefined'].forEach((title) => (
+    assert.deepEqual(said(title), [`> 10:00 Lena: Zahnarzt / Überschneidet sich mit ${title}, 10:30 bis 11:30`])));
+  const notes = (description) => textAt([timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description })], THURSDAY, '09:00');
+  assert.deepEqual(notes('Mitbringen: Cola null Zucker, Brot'), ['15:00 Mia: Fest / Mitnehmen: Cola null Zucker, Brot']);
+  assert.deepEqual(notes('Mitbringen: {{item}}'), ['15:00 Mia: Fest'], 'a form that nobody has filled in');
 });
 
 test('the old display gets the card as sentences', () => {

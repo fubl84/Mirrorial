@@ -15,6 +15,12 @@ const MAX_CLAUSES_NOBODY_FREE = 4;
 const EVENING_FROM = '17:00';
 const BROKEN = /undefined|NaN|\bnull\b|[{}]/;
 
+// Marks of a mistake in this code. Titles and things to take are the words of the family, who may write what they like.
+const brokenTextIn = (entries) => {
+  const theirs = entries.flatMap(({ label, title, bring }) => [label, title, ...(bring?.items || [])]);
+  return ({ text }) => BROKEN.test(text) && BROKEN.test(theirs.reduce((rest, words) => rest.replaceAll(words, ''), text));
+};
+
 const contextOf = ({ entries, household, live: answers = {}, journeys = {}, lastWeek = {}, calendarReadAt = null, now, timeZone, locale }) => {
   const clockIn = (ms, zone) => formatLocalTime(ms, zone);
   const clock = (ms) => clockIn(ms, timeZone);
@@ -91,11 +97,11 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   const cut = ranked.slice(maxLines);
   const note = chooseNote(context, { lines: shown, cut, isOff });
 
+  const isBroken = brokenTextIn(context.entries);
   const broken = [];
   const finished = shown.map((line) => {
-    const isWhole = ({ text }) => !BROKEN.test(text);
-    line.detail.filter((clause) => !isWhole(clause)).forEach(({ text }) => broken.push(leftOut(line, `a broken text was left out: ${text}`)));
-    return { ...line, clauses: line.detail.filter(isWhole).slice(0, line.reason === 'nobody_free' ? MAX_CLAUSES_NOBODY_FREE : MAX_CLAUSES) };
+    line.detail.filter(isBroken).forEach(({ text }) => broken.push(leftOut(line, `a broken text was left out: ${text}`)));
+    return { ...line, clauses: line.detail.filter((clause) => !isBroken(clause)).slice(0, line.reason === 'nobody_free' ? MAX_CLAUSES_NOBODY_FREE : MAX_CLAUSES) };
   });
   const noRoom = cut.map((line) => leftOut(line, `no room: ${line.reason}, rank ${line.rank}`));
   const off = lines.filter(isLineOff).map((line) => leftOut(line, 'switched off in the settings'));

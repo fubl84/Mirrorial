@@ -104,7 +104,7 @@ const readKind = (event, { calendar, journey, days }) => {
 
 const BRING = /(?<!\b(?:nicht|nie|niemals|not|never|kein\S*)\s|n't\s)\b(?:mitbringen|mitnehmen|bring)\s*:\s*([^\n.<]{3,})/i;
 const NOTHING = /^(?:bitte |please )?(nichts?|nix|nothing|none|no|not|kein\S*)\b/i;
-const isThing = (item) => /\p{L}/u.test(item) && item.length <= 60 && !/https?:|@|\d{5,}/i.test(item);
+const isThing = (item) => /\p{L}/u.test(item) && item.length <= 60 && !/https?:|@|\d{5,}|\{\{/i.test(item);
 
 const bringFromNotes = (notes) => {
   const items = (BRING.exec(notes || '')?.[1] || '').split(/\s*(?:[,;]|\bund\b|\band\b)\s*/).map((item) => item.trim()).filter(isThing);
