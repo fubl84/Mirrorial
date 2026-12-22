@@ -569,6 +569,12 @@ const MODULE_LABELS = {
   module_rotator: "Rotator",
 };
 
+const DAILY_BRIEF_SAMPLE = [
+  { time: "10:00", main: "Mia: Swimming", detail: "Take along: towel" },
+  { time: "15:00", main: "Ben: Doctor" },
+  { time: "19:00", main: "Jonas: Parents' evening" },
+];
+
 const getLogicalSpan = (span, total, axis, orientation = "portrait") => {
   const reference =
     LEGACY_LAYOUT_REFERENCE[orientation] || LEGACY_LAYOUT_REFERENCE.portrait;
@@ -1201,30 +1207,28 @@ const ModulePreview = ({
     case "daily_brief":
       return (
         <div className="flex flex-col gap-2 h-full">
-          {density !== "compact" && (
-            <div
-              className="text-xs font-bold uppercase tracking-wider mb-1"
-              style={{ color: theme.accentColor }}
-            >
-              AI / Daily Brief
-            </div>
-          )}
-          <div className="text-sm font-medium">Athens trip starts tomorrow</div>
-          <div
-            className="text-[10px] opacity-60"
-            style={{ color: theme.secondaryColor }}
-          >
-            22-27C, sunny, local time 14:20
-          </div>
-          {density === "expanded" && (
-            <>
-              <div className="text-sm">
-                Mia needs about 32 min to reach school.
+          {DAILY_BRIEF_SAMPLE.slice(0, density === "compact" ? 1 : 3).map(
+            ({ time, main, detail }) => (
+              <div key={main} className="flex gap-3">
+                <div
+                  className="text-sm tabular-nums"
+                  style={{ color: detail ? theme.accentColor : undefined }}
+                >
+                  {time}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">{main}</div>
+                  {detail && (
+                    <div
+                      className="text-[10px]"
+                      style={{ color: theme.accentColor }}
+                    >
+                      {detail}
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="text-sm">
-                Zoo Hagenbeck weather: 18-23C, clear.
-              </div>
-            </>
+            ),
           )}
         </div>
       );
