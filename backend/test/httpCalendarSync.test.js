@@ -75,6 +75,25 @@ test('when the feed is back the stale mark goes away and new events arrive', asy
   assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin']);
 });
 
+test('a feed that arrives cut short is a failed read: no event is lost, and the reason is shown', async () => {
+  calendar.set({
+    cut: 'GET',
+    events: [
+      { uid: 'c', title: 'Neuer Termin', startHours: 7, endHours: 8 },
+      { uid: 'd', title: 'Noch ein Termin', startHours: 9, endHours: 10 },
+    ],
+  });
+  const source = (await getCalendars()).json.sources.find((entry) => entry.id === 'fam');
+  assert.equal(source.status, 'error');
+  assert.equal(source.stale, true);
+  assert.match(source.error, /incomplete/);
+  assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin'], 'what the last complete read said');
+
+  calendar.set({ cut: '' });
+  await getCalendars();
+  assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin', 'Noch ein Termin']);
+});
+
 test('a source that never worked has no stale events to fall back to', async () => {
   const res = await saveSources([{ id: 'nope', type: 'ics', url: `http://127.0.0.1:${calendar.port}/missing.ics` }]);
   const source = res.json.sources.find((entry) => entry.id === 'nope');

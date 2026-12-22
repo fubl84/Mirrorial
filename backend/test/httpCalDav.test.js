@@ -35,6 +35,17 @@ test('a CalDAV account is discovered (PROPFIND), queried (REPORT) and its events
   assert.equal(events[0].calendarSummary, 'Fake Family');
 });
 
+test('a CalDAV answer that is cut short is a failed read', async () => {
+  for (const cut of ['PROPFIND', 'REPORT']) {
+    calendar.set({ cut });
+    const source = (await app.request('GET', '/api/calendars', auth())).json.sources.find((entry) => entry.id === 'dav');
+    assert.equal(source.status, 'error', cut);
+    assert.match(source.error, /incomplete/, cut);
+    assert.equal((await app.request('GET', '/api/display/calendar/events', auth())).json.events.length, 2, cut);
+  }
+  calendar.set({ cut: '' });
+});
+
 test('a CalDAV server that answers with an error is reported, not crashed on', async () => {
   calendar.set({ mode: 'fail' });
   const res = await app.request('GET', '/api/calendars', auth());

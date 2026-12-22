@@ -25,6 +25,13 @@ const getSubscriptionUrlCandidates = (value) => {
 
 const looksLikeIcs = (text) => /BEGIN:VCALENDAR/i.test(`${text || ''}`.slice(0, 4096));
 
+// A provider or a proxy can stop in the middle of a calendar and still answer 200. The events that are missing then would
+// look like deleted ones. A file may hold several calendars, each with its own end.
+const isIcsComplete = (text) => {
+  const count = (line) => (text.match(line) || []).length;
+  return count(/^END:VCALENDAR/gim) >= count(/^BEGIN:VCALENDAR/gim);
+};
+
 // axios `beforeRedirect` hook: every hop of a redirect chain gets the same URL checks as the first request,
 // otherwise a harmless public URL could bounce the request to a blocked address.
 const assertSafeRedirectTarget = (options = {}) => {
@@ -38,6 +45,7 @@ const assertSafeRedirectTarget = (options = {}) => {
   }
 };
 
+const INCOMPLETE_CALENDAR_MESSAGE = 'The calendar arrived incomplete. Mirrorial will try again later.';
 const ICS_NOT_A_CALENDAR_MESSAGE = 'The link did not return a calendar (ICS) file. Check that you copied the iCal/subscription link and that it is shared.';
 
 // Turns transport errors into a sentence a non-technical user can act on. Never includes hosts, IPs or headers.
@@ -103,6 +111,9 @@ const fetchSubscriptionText = async ({ url, request }) => {
       if (!looksLikeIcs(text)) {
         throw new PublicError(ICS_NOT_A_CALENDAR_MESSAGE);
       }
+      if (!isIcsComplete(text)) {
+        throw new PublicError(INCOMPLETE_CALENDAR_MESSAGE);
+      }
       return { text, url: candidate };
     } catch (error) {
       lastError = error;
@@ -117,6 +128,7 @@ const fetchSubscriptionText = async ({ url, request }) => {
 
 module.exports = {
   ICS_NOT_A_CALENDAR_MESSAGE,
+  INCOMPLETE_CALENDAR_MESSAGE,
   MAX_ICS_BYTES,
   assertSafeRedirectTarget,
   describeFetchError,

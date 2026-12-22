@@ -3,6 +3,7 @@ const http = require('http');
 // A fake calendar server on a random local port. Speaks a plain ICS feed (/feed.ics) and a minimal CalDAV
 // (/dav/ PROPFIND, /dav/cal/ REPORT). Its behaviour is switched while a test runs:
 //   server.set({ mode: 'fail' })      -> every calendar request answers 500
+//   server.set({ cut: 'REPORT' })     -> the answers to this method end in the middle, with status 200 and a length that fits
 //   server.set({ events: [...] })     -> what the feed contains: [{ uid, title, startHours, endHours, location, rrule }]
 //   server.set({ feeds: { mia: { name, events } } })
 //                                     -> more feeds, at server.urlOf('mia'). Their events are written as the sync
@@ -46,6 +47,7 @@ const startCalendarServer = async () => {
   const base = Math.floor(Date.now() / HOUR) * HOUR;
   const state = {
     mode: 'ok',
+    cut: '',
     name: 'Fake Family',
     feeds: {},
     events: [
@@ -62,6 +64,7 @@ const startCalendarServer = async () => {
   });
 
   const server = http.createServer((req, res) => {
+    const send = (text) => res.end(state.cut === req.method ? text.slice(0, text.length / 2) : text);
     req.resume();
     req.on('end', () => {
       if (state.mode === 'fail') {
@@ -71,17 +74,17 @@ const startCalendarServer = async () => {
       if (req.method === 'GET' && req.url === '/feed.ics') {
         stats.feed += 1;
         res.writeHead(200, { 'content-type': 'text/calendar' });
-        return res.end(ownFeed());
+        return send(ownFeed());
       }
       const feed = req.method === 'GET' && state.feeds[req.url.slice(1, -'.ics'.length)];
       if (feed) {
         res.writeHead(200, { 'content-type': 'text/calendar' });
-        return res.end(calendarText({ name: feed.name, events: feed.events.map(fromSync) }));
+        return send(calendarText({ name: feed.name, events: feed.events.map(fromSync) }));
       }
       if (req.method === 'PROPFIND' && req.url.startsWith('/dav/')) {
         stats.propfind += 1;
         res.writeHead(207, { 'content-type': 'application/xml' });
-        return res.end('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+        return send('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
           + '<d:response><d:href>/dav/cal/</d:href><d:propstat><d:prop>'
           + `<d:displayname>${state.name}</d:displayname><d:resourcetype><d:collection/><c:calendar/></d:resourcetype>`
           + '</d:prop></d:propstat></d:response></d:multistatus>');
@@ -89,7 +92,7 @@ const startCalendarServer = async () => {
       if (req.method === 'REPORT' && req.url.startsWith('/dav/cal/')) {
         stats.report += 1;
         res.writeHead(207, { 'content-type': 'application/xml' });
-        return res.end('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+        return send('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
           + '<d:response><d:href>/dav/cal/all.ics</d:href><d:propstat><d:prop>'
           + `<c:calendar-data>${ownFeed()}</c:calendar-data>`
           + '</d:prop></d:propstat></d:response></d:multistatus>');

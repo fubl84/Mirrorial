@@ -6,7 +6,9 @@
 
 const axios = require('axios');
 const { assertSafeOutboundUrl } = require('../security/urlGuard');
+const { PublicError } = require('../security/errors');
 const {
+  INCOMPLETE_CALENDAR_MESSAGE,
   MAX_ICS_BYTES,
   assertSafeRedirectTarget,
   describeFetchError,
@@ -58,7 +60,11 @@ const buildBasicAuthConfig = (username, password = '') => {
   };
 };
 
-const parseXmlResponseBlocks = (xml = '') => {
+// The answer to PROPFIND and to REPORT is one <multistatus>. Without its end some of the calendars or events are missing.
+const parseXmlResponseBlocks = (xml) => {
+  if (!/<\/([\w.-]+:)?multistatus\s*>|<([\w.-]+:)?multistatus\b[^>]*\/>/i.test(xml)) {
+    throw new PublicError(INCOMPLETE_CALENDAR_MESSAGE);
+  }
   const matches = xml.match(/<[^>]*response[^>]*>[\s\S]*?<\/[^>]*response>/gi);
   return matches || [];
 };

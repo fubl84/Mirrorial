@@ -102,6 +102,15 @@ test('looksLikeIcs only needs the header of the file', () => {
   assert.equal(looksLikeIcs(null), false);
 });
 
+test('fetchSubscriptionText refuses a calendar that ends in the middle', async () => {
+  const read = (text) => fetchSubscriptionText({ url: 'https://cal.example.com/a.ics', request: async () => text });
+  await assert.rejects(read(ICS.slice(0, -10)), /incomplete/);
+  await assert.rejects(read(`${ICS}${ICS.slice(0, -10)}`), /incomplete/, 'the second calendar of a file');
+  for (const text of [`${ICS}${ICS}`, `\uFEFF${ICS}`, `${ICS}\n<!-- cached -->`, ICS.replaceAll('\r\n', '\n').toLowerCase()]) {
+    assert.equal((await read(text)).text, text);
+  }
+});
+
 test('redirect targets are checked with the same URL guard', () => {
   assert.doesNotThrow(() => assertSafeRedirectTarget({ protocol: 'https:', hostname: 'cal.example.com', path: '/x.ics' }));
   assert.throws(() => assertSafeRedirectTarget({ protocol: 'http:', hostname: '169.254.169.254', path: '/' }), /blocked/);
