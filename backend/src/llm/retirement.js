@@ -41,15 +41,22 @@ const getState = (model, lastDay, now) => {
   return now >= lastDayMs - NOTICE_DAYS * DAY_MS ? 'retires' : 'ok';
 };
 
-// { model, asked, state: 'ok' | 'retires' | 'retired' | 'not_found', lastDay }. `model` is the one to send.
+// { model, asked, state: 'ok' | 'retires' | 'retired' | 'not_found', lastDay, replacement }.
+// `model` is the one to send, `replacement` the one that takes over (null while nothing is planned).
 const effectiveModel = ({ provider, model, baseUrl }, now) => {
   const asked = `${model || ''}`.trim();
   if (!isOpenAi({ provider, baseUrl }) || asked === REPLACEMENT) {
-    return { model: asked, asked, state: 'ok', lastDay: null };
+    return { model: asked, asked, state: 'ok', lastDay: null, replacement: null };
   }
   const lastDay = LAST_DAYS.get(asked) || null;
   const state = getState(asked, lastDay, now);
-  return { model: ['retired', 'not_found'].includes(state) ? REPLACEMENT : asked, asked, state, lastDay };
+  return {
+    model: ['retired', 'not_found'].includes(state) ? REPLACEMENT : asked,
+    asked,
+    state,
+    lastDay,
+    replacement: state === 'ok' ? null : REPLACEMENT,
+  };
 };
 
 // `model` is the one that was sent.

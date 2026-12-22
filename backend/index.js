@@ -6934,8 +6934,8 @@ app.get('/api/llm/providers', (req, res) => {
 app.get('/api/llm/notice', async (req, res) => {
   try {
     const { services } = await readConfig();
-    const { asked, model, state, lastDay } = effectiveModel(services.llm, Date.now());
-    res.json({ model: asked, used: model, state, lastDay });
+    const { asked, model, state, lastDay, replacement } = effectiveModel(services.llm, Date.now());
+    res.json({ model: asked, used: model, state, lastDay, replacement });
   } catch (error) {
     res.status(statusFor(error)).json({ error: 'Failed to read the model notice', details: safeDetails(error) });
   }

@@ -32,6 +32,7 @@ import MirrorPreview from './components/MirrorPreview';
 import { API_BASE, getBackendOrigin } from './api';
 import { BriefExplain } from './components/BriefExplain';
 import { LlmProviderFields } from './components/LlmProviderFields';
+import { ModelNotice } from './components/ModelNotice';
 import { LlmConnectionTest, LlmTimeoutField } from './components/LlmConnectionTest';
 
 const APP_VERSION = '1.0';
@@ -4557,6 +4558,7 @@ function App() {
                           onChange={(event) => updateServiceConfig('llm', 'enabled', event.target.checked)}
                         />
                       </div>
+                      <ModelNotice llmConfig={llmConfig} onSwitched={(model) => updateServiceConfig('llm', 'model', model)} />
                       <LlmProviderFields
                         llmConfig={llmConfig}
                         onChange={(key, value) => updateServiceConfig('llm', key, value)}

@@ -70,7 +70,7 @@ test('the notice starts 60 days before the last day', () => {
   assert.equal(stateAt('2027-01-14T00:00:00Z'), 'retired');
   assert.deepEqual(
     effectiveModel({ provider: 'openai', model: 'gpt-4o', baseUrl: '' }, DEC_22),
-    { model: 'gpt-4o', asked: 'gpt-4o', state: 'retires', lastDay: '2027-01-14' },
+    { model: 'gpt-4o', asked: 'gpt-4o', state: 'retires', lastDay: '2027-01-14', replacement: 'gpt-6-luna' },
   );
 });
 
@@ -137,12 +137,12 @@ test('GET /api/llm/notice compares the saved model with the one in use and leave
   try {
     const auth = { token: server.token };
     const notice = async () => (await server.request('GET', '/api/llm/notice', auth)).json;
-    assert.deepEqual(await notice(), { model: 'gpt-6-luna', used: 'gpt-6-luna', state: 'ok', lastDay: null }, 'a new installation');
+    assert.deepEqual(await notice(), { model: 'gpt-6-luna', used: 'gpt-6-luna', state: 'ok', lastDay: null, replacement: null }, 'a new installation');
 
     const config = (await server.request('GET', '/api/config', auth)).json;
     config.services.llm.model = 'gpt-5-mini';
     assert.equal((await server.request('POST', '/api/config', { ...auth, body: config })).status, 200);
-    assert.deepEqual(await notice(), { model: 'gpt-5-mini', used: 'gpt-6-luna', state: 'retired', lastDay: '2026-12-11' });
+    assert.deepEqual(await notice(), { model: 'gpt-5-mini', used: 'gpt-6-luna', state: 'retired', lastDay: '2026-12-11', replacement: 'gpt-6-luna' });
     assert.equal(JSON.parse(server.readFile('config.json')).services.llm.model, 'gpt-5-mini');
 
     assert.equal((await server.request('GET', '/api/llm/notice')).status, 401);

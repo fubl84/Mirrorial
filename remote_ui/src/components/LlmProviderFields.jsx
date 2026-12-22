@@ -10,8 +10,8 @@ const FALLBACK_PROVIDERS = {
   custom: { label: 'Custom / local', models: [] },
 };
 
-// Model names that were the defaults of earlier versions. They are replaced when the provider changes.
-const OLD_DEFAULT_MODEL = /^(gpt-5-mini|gpt-4)/;
+// Old OpenAI models that are not in the suggestions any more. They are replaced when the provider changes.
+const OLD_OPENAI_MODEL = /^gpt-(4|5-mini|5-nano|5\.4-nano)/;
 
 // Provider and model fields. The suggestions come from the backend (src/llm/models.js) so there is one
 // place to keep them current. Any model name can still be typed in.
@@ -40,7 +40,7 @@ export const LlmProviderFields = ({ llmConfig, onChange }) => {
       .filter(([id]) => id !== nextProvider)
       .some(([, info]) => (info.models || []).some((model) => model.id === llmConfig.model));
     const first = providers[nextProvider]?.models?.[0]?.id;
-    if (first && (!llmConfig.model || belongsElsewhere || OLD_DEFAULT_MODEL.test(llmConfig.model))) {
+    if (first && (!llmConfig.model || belongsElsewhere || OLD_OPENAI_MODEL.test(llmConfig.model))) {
       onChange('model', first);
     }
   };
