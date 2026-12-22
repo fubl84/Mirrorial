@@ -277,11 +277,13 @@ test('words of the family are never taken for a broken text', () => {
   assert.deepEqual(notes('Mitbringen: {{item}}'), ['15:00 Mia: Fest'], 'a form that nobody has filled in');
 });
 
-test('the old display gets the card as sentences', () => {
+test('the old display gets the card as sentences, one line of the card in each of its own', () => {
   const events = [timed(THURSDAY, '15:00', '15:30', 'Zahnarzt', 'lena', { location: 'Praxis', description: 'Mitbringen: Karte' }), allDay(THURSDAY, 1, 'Tante Rosi', 'birthdays')];
   const { card } = cardAt(events, THURSDAY, '09:00', { routes: { Praxis: { minutes: 20 } } });
   assert.deepEqual(toLegacyBrief(card), {
-    headline: '', householdView: '15:00 Lena: Zahnarzt. Los gegen 14:35. Tante Rosi hat heute Geburtstag.', bullets: [], items: [], source: 'deterministic',
+    headline: '', householdView: '15:00 Lena: Zahnarzt. Los gegen 14:35. Mitnehmen: Karte.', bullets: ['Tante Rosi hat heute Geburtstag.'], items: [], source: 'deterministic',
   });
-  assert.equal(toLegacyBrief({ lines: [], note: null }).householdView, '');
+  const said = (card) => { const { householdView, bullets } = toLegacyBrief(card); return [householdView, bullets]; };
+  assert.deepEqual(said({ lines: [], note: 'Morgen: Karfreitag' }), ['Morgen: Karfreitag.', []]);
+  assert.deepEqual(said({ lines: [], note: null }), ['', []]);
 });

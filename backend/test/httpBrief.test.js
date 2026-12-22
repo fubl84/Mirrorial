@@ -33,7 +33,7 @@ test('what the display gets', async () => {
     schema: 2,
     birthdayContext: null,
     // What a display of the last release draws.
-    brief: { headline: '', householdView: 'Jetzt Restmüll rausstellen. 15:00 Kinderarzt Ben U8. Los gegen 14:30.', bullets: [], items: [], source: 'deterministic' },
+    brief: { headline: '', householdView: 'Jetzt Restmüll rausstellen.', bullets: ['15:00 Kinderarzt Ben U8. Los gegen 14:30.'], items: [], source: 'deterministic' },
     activeTrip: null,
   });
 });

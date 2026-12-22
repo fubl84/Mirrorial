@@ -112,15 +112,15 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   };
 };
 
-// For a display that still draws the text of the old brief.
+// For a display that still draws the text of the old brief. It cuts each text after two or three rows, so every line of the
+// card is a text of its own.
 const toLegacyBrief = ({ lines, note }) => {
-  const sentences = [
-    ...lines.flatMap(({ when, main, detail }) => [[when.day, when.time, main].filter(Boolean).join(' '), ...detail.slice(0, 1)]),
-    ...(note ? [note] : []),
+  const sentence = (text) => (/[.?!]$/.test(text) ? text : `${text}.`);
+  const [householdView = '', ...bullets] = [
+    ...lines.map(({ when, main, detail }) => [[when.day, when.time, main].filter(Boolean).join(' '), ...detail].map(sentence).join(' ')),
+    ...(note ? [sentence(note)] : []),
   ];
-  return {
-    headline: '', householdView: sentences.map((text) => (/[.?!]$/.test(text) ? text : `${text}.`)).join(' '), bullets: [], items: [], source: 'deterministic',
-  };
+  return { headline: '', householdView, bullets, items: [], source: 'deterministic' };
 };
 
 module.exports = { MAX_LINES, composeCard, toLegacyBrief };
