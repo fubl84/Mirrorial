@@ -16,7 +16,8 @@ const PLACEHOLDER = ['parent', 'kid', 'child', 'student', 'adult', 'Eltern', 'Ki
 
 const seriesIdOf = (event) => event.recurringEventId || event.id;
 
-// A rule from the editor of earlier versions has keywords instead of a match.
+// A rule from the editor of earlier versions has keywords instead of a match. That editor began every rule with the car, so
+// "car" does not say that anybody chose it.
 const fromOldRule = (old, members) => {
   const person = members.find((member) => namesOf(member).some((name) => fold(name) === fold(old.personLabel)));
   return {
@@ -29,7 +30,7 @@ const fromOldRule = (old, members) => {
     ...(old.prepNotes && { bring: old.prepNotes }),
     ...(old.locationAddress && { place: old.locationAddress }),
     ...(old.arriveEarlyMinutes > 0 && { early: old.arriveEarlyMinutes }),
-    ...(old.transportMode && old.transportMode !== 'auto' && { mode: old.transportMode }),
+    ...(old.transportMode !== 'car' && { mode: old.transportMode }),
     ...(old.weatherRule && old.weatherRule !== 'none' && { outdoor: true }),
   };
 };

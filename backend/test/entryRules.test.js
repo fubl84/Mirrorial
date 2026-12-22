@@ -20,7 +20,7 @@ const WEEKLY = { isRecurring: true, everyDays: 7 };
 
 // ---- rules from earlier versions ----
 
-const oldRule = (more) => ({ id: 'old', keywords: ['Chor'], enabled: true, transportMode: 'auto', weatherRule: 'none', ...more });
+const oldRule = (more) => ({ id: 'old', keywords: ['Chor'], enabled: true, transportMode: 'car', weatherRule: 'none', ...more });
 const choir = timed(DAY, '18:00', '19:30', 'Chor', 'family');
 
 test('an old event rule: the person', () => {
@@ -42,7 +42,7 @@ test('an old event rule: the way to travel', () => {
   const routes = { 'Beispielweg 3, Hamburg': { minutes: 20, mode: 'walk' } };
   const open = { ...household, travelMode: undefined };
   const at3 = { locationAddress: 'Beispielweg 3, Hamburg' };
-  assert.equal(lineOf(choir, [oldRule(at3)], { routes, household: open }), '18:00 Chor / Los gegen 17:35 zu Fuß');
+  assert.equal(lineOf(choir, [oldRule(at3)], { routes, household: open }), '18:00 Chor / Los gegen 17:35 zu Fuß', 'every old rule says "car", also when nobody chose it');
   assert.equal(lineOf(choir, [oldRule({ ...at3, transportMode: 'walk' })], { routes, household: open }), '18:00 Chor / Los gegen 17:35');
 });
 
