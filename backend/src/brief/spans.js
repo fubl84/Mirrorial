@@ -17,9 +17,7 @@ const distanceKm = (a, b) => {
 
 // The names that mean home at the end of a journey: { town, near: { train, flight } }. `near` holds the cities of the
 // airports around it: a family in Ahrensburg comes home by flying to Hamburg.
-const homeCitiesOf = (home) => {
-  const { name, latitude, longitude } = home?.location || {};
-  if (!name) return { town: [], near: { train: [], flight: [] } };
+const citiesAround = ({ name, latitude, longitude }) => {
   const airports = Number.isFinite(latitude)
     ? [...AIRPORT_BY_CODE.values()].map((airport) => ({ ...airport, km: distanceKm(airport, { lat: latitude, lon: longitude }) }))
     : [];
@@ -28,6 +26,15 @@ const homeCitiesOf = (home) => {
     town: [name, 'Hause', 'home'],
     near: { train: citiesWithin(NEAR_HOME_KM.train), flight: citiesWithin(NEAR_HOME_KM.flight) },
   };
+};
+
+// Every card needs them, and there are thousands of airports.
+const knownAround = new WeakMap(); // by location
+const homeCitiesOf = (home) => {
+  const location = home?.location;
+  if (!location?.name) return { town: [], near: { train: [], flight: [] } };
+  if (!knownAround.has(location)) knownAround.set(location, citiesAround(location));
+  return knownAround.get(location);
 };
 
 const startsWith = (list, start) => start.length > 0 && start.every((word, index) => list[index] === word);

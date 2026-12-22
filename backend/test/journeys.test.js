@@ -5,6 +5,7 @@ const AIRPORTS = require('../src/brief/data/airports.json');
 const { isOnlyJourney, readJourney } = require('../src/brief/journeys');
 const { at, createCalendar, look } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');
+const { cpuTimeOf } = require('./helpers/cpuTime');
 
 const DAY = '2026-03-16';
 const { timed } = createCalendar({ jonas: 'Jonas', lena: 'Lena', family: 'Familie' });
@@ -77,6 +78,12 @@ test('the zone of the destination is known when only one city has the name', () 
   assert.equal(readJourney({ title: 'Flug LH 400 nach New York' }).zone, 'America/New_York');
   assert.equal(readJourney({ title: 'Flug BA 965 nach London' }).zone, null, 'there is a London in Canada');
   assert.equal(readJourney({ title: 'Flug BA 965 HAM - LHR' }).zone, 'Europe/London');
+});
+
+test('a flight that names its city costs no more than one with the codes of the airports', () => {
+  const costOf = (title) => cpuTimeOf(() => { for (let count = 0; count < 100; count += 1) read(title); });
+  const [city, codes] = [costOf('Flug LH 400 nach Wien'), costOf('Flug LH 400 HAM - VIE')];
+  assert.ok(city < 10 * codes, `${city} ms, and ${codes} ms with codes`);
 });
 
 test('a title that names somebody else is not the journey of the calendar owner', () => {

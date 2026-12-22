@@ -5,6 +5,7 @@ const { calendarOf } = require('../src/brief/who');
 const { answer, words } = require('./briefCorpus/attacks');
 const { at, createCalendar, look } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');
+const { cpuTimeOf } = require('./helpers/cpuTime');
 
 const DAY = '2026-03-16';
 const NAMES = { jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena', family: 'Familie', both: 'Eltern' };
@@ -159,6 +160,15 @@ test('the same appointment written down twice does not clash with itself', () =>
   assert.deepEqual(twice({ location: 'Praxis Sommer' }, { title: 'Zahnarzt Lena', location: 'Praxis Sommer, Hamburg' }), ['18:00 Lena: Zahnarzt']);
   assert.doesNotMatch(twice({}, { title: 'Zahnarzt Lena', to: '19:30' }).join(), /Überschneidet/);
   assert.match(twice({}, { title: 'Lena Elternabend' }).join(), /Überschneidet/);
+});
+
+test('titles full of names do not hold up the brief', () => {
+  const costOf = (word) => {
+    const events = Array.from({ length: 60 }, (_, index) => timed(DAY, '18:00', '19:00', `${word.repeat(10)}${index}`, 'family'));
+    return cpuTimeOf(() => readAt(events));
+  };
+  const [names, others] = [costOf('Lena Mia Jonas Ben '), costOf('Kino Chor Garten Tee ')];
+  assert.ok(names < 10 * others, `${names} ms, and ${others} ms for other words`);
 });
 
 test('a calendar has the role the user saved, else the one its owner or its id gives it', () => {

@@ -322,10 +322,14 @@ const clash = (entry, ctx) => {
   const { say, timed } = ctx;
   // The single entry says it, not the weekly one. Without a title it cannot.
   const isSaidByOther = (other) => entry.often && (other.often || other.label);
-  const [found] = entry.busy.flatMap((person) => timed
-    .filter((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN)
-    .filter((other) => !isSaidByOther(other) && !isSameAppointment(entry, other) && !isFrame(entry, other) && !isFrame(other, entry))
-    .map((other) => ({ person, other })));
+  // Only the first one is told, and comparing titles takes long.
+  const found = entry.busy
+    .map((person) => ({
+      person,
+      other: timed.find((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN
+        && !isSaidByOther(other) && !isFrame(entry, other) && !isFrame(other, entry) && !isSameAppointment(entry, other)),
+    }))
+    .find(({ other }) => other);
   if (!found) return null;
   const { person, other } = found;
   const sameDay = workDayOf(entry, ctx);

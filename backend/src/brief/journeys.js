@@ -33,17 +33,17 @@ const AIRPORT_BY_CODE = new Map(Object.entries(AIRPORTS).map(([code, [de, en, la
 const airportOf = (code) => AIRPORT_BY_CODE.get(code) || null;
 
 const cityKey = (name) => words(name).join(' ');
-const CITIES = new Map([...AIRPORT_BY_CODE.values()].flatMap((airport) => [[cityKey(airport.en), airport], [cityKey(airport.de), airport]]));
+// There is a London in Canada too, so nobody knows the zone of London.
+const CITIES = new Map();
+AIRPORT_BY_CODE.forEach((airport) => [airport.en, airport.de].map(cityKey).forEach((key) => {
+  const isClear = !CITIES.has(key) || CITIES.get(key).zone === airport.zone;
+  CITIES.set(key, isClear ? airport : { ...airport, zone: null });
+}));
 
 // The city in the language of the mirror. A place that is not in the table stays as written.
 const cityName = (place, locale) => CITIES.get(cityKey(place))?.[locale === 'de' ? 'de' : 'en'] || place;
 
-// The zone of a city. There is a London in Canada too: then nobody knows.
-const zoneOf = (city) => {
-  const key = city && cityKey(city);
-  const zones = new Set([...AIRPORT_BY_CODE.values()].filter(({ en, de }) => key === cityKey(en) || key === cityKey(de)).map(({ zone }) => zone));
-  return zones.size === 1 ? [...zones][0] : null;
-};
+const zoneOf = (city) => CITIES.get(cityKey(city))?.zone ?? null;
 
 // ---- from where to where ----
 

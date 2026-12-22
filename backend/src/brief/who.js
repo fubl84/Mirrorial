@@ -13,8 +13,15 @@ const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#co
 const firstNameOf = (member) => `${member.name || ''}`.trim().split(/\s+/)[0];
 // "Jonas, Joni": each of them means him in a title, and the mirror prints the first one.
 const nicknamesOf = (member) => `${member.nickname || ''}`.split(',').map((name) => name.trim()).filter(Boolean);
-const isFullName = (name) => words(name).length > 1;
 const namesOf = (member) => [...new Set([member.name, firstNameOf(member), ...nicknamesOf(member)])].filter(Boolean);
+
+// The names of a member as lists of words. Every word of every title is compared with them, so they are taken apart only once.
+const takenApart = new WeakMap();
+const nameWordsOf = (member) => {
+  if (!takenApart.has(member)) takenApart.set(member, namesOf(member).map(words).filter((name) => name.length));
+  return takenApart.get(member);
+};
+const isFullName = (name) => name.length > 1;
 
 const ageOn = (birthdate, today) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate || '')) return null;
@@ -53,13 +60,12 @@ const calendarOf = (calendarId, household, name = '') => {
 };
 
 // "Lena", and with a genitive s "Lenas".
+//   name  a list of words
 const placesOfName = (tokens, name) => {
-  const wanted = words(name);
-  const last = wanted.at(-1);
-  if (!last) return [];
+  const last = name.at(-1);
   return tokens.flatMap((_, from) => {
-    const to = from + wanted.length - 1;
-    const isStart = wanted.slice(0, -1).every((word, offset) => tokens[from + offset]?.word === word);
+    const to = from + name.length - 1;
+    const isStart = name.slice(0, -1).every((word, offset) => tokens[from + offset]?.word === word);
     const genitive = last.length > 2 && tokens[to]?.word === `${last}s`;
     return isStart && (genitive || tokens[to]?.word === last) ? [{ from, to, genitive }] : [];
   });
@@ -74,22 +80,21 @@ const hasFormOfAddress = (text, tokens, { from }) => {
   return FORMS_OF_ADDRESS.includes(before?.word) && /^\.?\s+$/.test(text.slice(before.end, tokens[from].start));
 };
 
-const isNameOrAnd = ({ word }, members) => JOINING.includes(word) || members.some((other) => namesOf(other).some((name) => words(name).includes(word)));
-
 // "Anna-Lena" and "Jonas-Kirche". "Mia-Ben" are two members.
-const isPartOfLongerName = (text, tokens, { from, to }, members) => (
-  (/\p{L}-$/u.test(text.slice(0, tokens[from].start)) && !isNameOrAnd(tokens[from - 1], members))
-  || (/^-\p{L}/u.test(text.slice(tokens[to].end)) && !isNameOrAnd(tokens[to + 1], members)));
+const isPartOfLongerName = (text, tokens, { from, to }, isNameOrAnd) => (
+  (/\p{L}-$/u.test(text.slice(0, tokens[from].start)) && !isNameOrAnd(tokens[from - 1]))
+  || (/^-\p{L}/u.test(text.slice(tokens[to].end)) && !isNameOrAnd(tokens[to + 1])));
 
 // "Geburtstag Lena Vogt" is about another Lena: a first name in mid-title, followed by a capitalised word that is
 // neither the surname of the member nor the name of another member. "Mia und Ben Schwimmen" starts with both names.
-const hasOtherSurname = (text, tokens, { from, to }, member, members) => {
+//   namesAtStart  how many words at the start of the title are names of members
+const hasOtherSurname = (text, tokens, { from, to }, member, { members, namesAtStart }) => {
   const next = tokens[to + 1];
-  return Boolean(next) && !tokens.slice(0, from).every((token) => isNameOrAnd(token, members))
+  return Boolean(next) && from > namesAtStart
     && /^\s+$/.test(text.slice(tokens[to].end, next.start))
     && /^\p{Lu}\p{Ll}+/u.test(next.raw)
     && !words(member.name).includes(next.word)
-    && !members.some((other) => other !== member && namesOf(other).some((name) => words(name)[0] === next.word));
+    && !members.some((other) => other !== member && nameWordsOf(other).some(([first]) => first === next.word));
 };
 
 // "Geschenk für Lena" and "Kino ohne Lena" take nobody's time from Lena.
@@ -100,12 +105,16 @@ const isNotThere = (tokens, { from }) => NOT_THERE.includes(tokens[from - 1]?.wo
 //   everyMention  also those who are named without being there
 const namedIn = (text, members, { fullNameOnly = false, everyMention = false } = {}) => {
   const tokens = tokensOf(text);
-  const isSomebodyElse = (hit, member) => hasFormOfAddress(text, tokens, hit) || hasOtherSurname(text, tokens, hit, member, members);
+  const ofNames = new Set([...JOINING, ...members.flatMap(nameWordsOf).flat()]);
+  const isNameOrAnd = ({ word }) => ofNames.has(word);
+  const firstOther = tokens.findIndex((token) => !isNameOrAnd(token));
+  const around = { members, namesAtStart: firstOther < 0 ? tokens.length : firstOther };
+  const isSomebodyElse = (hit, member) => hasFormOfAddress(text, tokens, hit) || hasOtherSurname(text, tokens, hit, member, around);
   return members.flatMap((member) => {
-    const hits = namesOf(member)
+    const hits = nameWordsOf(member)
       .filter((name) => !fullNameOnly || isFullName(name))
       .flatMap((name) => placesOfName(tokens, name).filter((hit) => isFullName(name) || !isSomebodyElse(hit, member)))
-      .filter((hit) => !isPartOfLongerName(text, tokens, hit, members) && (everyMention || !isNotThere(tokens, hit)));
+      .filter((hit) => !isPartOfLongerName(text, tokens, hit, isNameOrAnd) && (everyMention || !isNotThere(tokens, hit)));
     return hits.length ? [{ member, hits }] : [];
   });
 };
