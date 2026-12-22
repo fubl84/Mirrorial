@@ -10,6 +10,7 @@ const { namedIn, namesOf } = require('./who');
 
 const STRENGTH = { words: 1, series: 2, entry: 3 };
 const SAYS = ['tentative', 'hide', 'pin', 'skip', 'bring', 'early', 'mode', 'outdoor', 'routine', 'journey'];
+const SAYS_AT_ALL = [...SAYS, 'people', 'nobody', 'placeId', 'place'];
 const LISTS = { alwaysShow: { pin: true }, neverShow: { hide: true }, routineHints: { routine: true } };
 // The placeholder of the old keyword field. Many people typed it in.
 const PLACEHOLDER = ['parent', 'kid', 'child', 'student', 'adult', 'Eltern', 'Kind', 'Schüler'].map(fold);
@@ -60,11 +61,9 @@ const collectRules = ({ eventHintRules = [], rules = {}, members = [] }) => [
   ...fromLists(rules),
 ];
 
-const matches = ({ origin, match, routine }, event, calendar) => {
+const matches = ({ origin, match }, event, calendar) => {
   // A keyword says whose entry it is only where the calendar does not.
   if (origin === 'profile' && calendar.role !== 'shared') return false;
-  // The old list of routine words was only ever about repeating entries.
-  if (origin === 'list' && routine && !event.isRecurring) return false;
   switch (match.scope) {
     // The title and the start find the copy of the entry in a second calendar.
     case 'entry': return match.id === event.id
@@ -75,11 +74,21 @@ const matches = ({ origin, match, routine }, event, calendar) => {
   }
 };
 
+// What one rule says about the entry, or null. Words make a routine only of what repeats: a single entry with the same
+// words is an exception, and those are what the mirror is for. Whatever else the rule says holds for both.
+const ruleOn = (rule, event, calendar) => {
+  if (rule.enabled === false || !matches(rule, event, calendar)) return null;
+  if (!rule.routine || rule.match.scope !== 'words' || event.isRecurring) return rule;
+  const { routine, ...rest } = rule;
+  return SAYS_AT_ALL.some((field) => rest[field] !== undefined) ? rest : null;
+};
+
 // Everything the rules say about one entry, or null. Rules for different things add up. For the same thing the
 // narrower one wins, then the newer one. Keywords stay apart in `profile`, because a name in the title beats them.
 const applyRules = (rules, event, calendar) => {
   const hits = rules
-    .filter((rule) => rule.enabled !== false && matches(rule, event, calendar))
+    .map((rule) => ruleOn(rule, event, calendar))
+    .filter(Boolean)
     .sort((a, b) => (STRENGTH[a.match.scope] - STRENGTH[b.match.scope]) || `${a.createdAt || ''}`.localeCompare(`${b.createdAt || ''}`));
   if (!hits.length) {
     return null;

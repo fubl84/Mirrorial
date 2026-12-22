@@ -256,8 +256,9 @@ const createBriefService = ({
     const rule = normalizeEntryRule({ createdAt: new Date(now()).toISOString(), ...raw, id });
     if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.');
     await changeConfig((config) => {
-      // A word of the old lists becomes a rule of its own.
-      const { services, ...rest } = known?.origin === 'list' ? removeRule(config, id) : config;
+      // A word that still stands in the old lists becomes a rule of its own.
+      const isStored = config.services.context.eventHintRules.some((own) => own.id === id);
+      const { services, ...rest } = isStored ? config : removeRule(config, id);
       return { ...rest, services: { ...services, context: { ...services.context, eventHintRules: upsertRule(services.context.eventHintRules, rule) } } };
     });
     await build('rule');

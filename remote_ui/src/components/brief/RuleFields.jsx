@@ -42,7 +42,7 @@ export const WhoField = ({ label, values, change, members, canSkip }) => {
 const KINDS = [
   { field: 'tentative', value: true, label: 'Not fixed yet', help: 'The mirror writes "not fixed yet" behind it and does not warn about it.' },
   { field: 'journey', value: false, label: 'Not a journey', help: 'Nobody goes away for it.' },
-  { field: 'routine', value: true, label: 'Routine', help: 'It stays silent, like something that happens every week.' },
+  { field: 'routine', value: true, label: 'Routine', help: 'It stays silent, like something that happens every week. For words in the title that counts only for entries that repeat.' },
 ];
 
 //   isShort  only what is often needed, and what is set already

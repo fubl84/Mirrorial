@@ -5,6 +5,8 @@ const { safeTimeZone } = require('../time/zone');
 const { TRAVEL_MODES } = require('./household');
 
 const MAX_EARLY = 480; // minutes
+// 'list' is a word of the old lists that was changed, or deleted and brought back. A keyword stays in its profile.
+const STORED_ORIGINS = ['answer', 'list'];
 
 const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
 const textsIn = (value) => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
@@ -52,7 +54,7 @@ const normalizeEntryRule = (rule, fallbackId) => {
   const says = Object.entries(READ).map(([field, read]) => [field, read(rule[field])]).filter(([, value]) => value !== null);
   return match && {
     id: textOf(rule.id) || fallbackId,
-    origin: rule.origin === 'answer' ? 'answer' : 'manual',
+    origin: STORED_ORIGINS.includes(rule.origin) ? rule.origin : 'manual',
     createdAt: textOf(rule.createdAt),
     enabled: rule.enabled !== false,
     match,

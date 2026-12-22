@@ -64,7 +64,7 @@ export const effectTexts = (rule, { members, savedPlaces }) => {
     rule.tentative && 'not fixed yet',
     rule.journey === false && 'not a journey',
     rule.journey && `a trip to ${rule.journey.to}`,
-    rule.routine === true && 'routine, stays silent',
+    rule.routine === true && (rule.match?.scope === 'words' ? 'stays silent when it repeats' : 'routine, stays silent'),
     rule.routine === false && 'not routine',
     rule.pin && 'always shown',
     place && `at ${place}`,

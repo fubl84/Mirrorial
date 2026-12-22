@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
 const { createCalendar, textOf } = require('./briefCorpus/helper');
 const { eventually, startWeekMirror } = require('./helpers/weekMirror');
@@ -142,7 +143,7 @@ test('a word of the old lists is a rule as well: changed or deleted, it leaves t
   const lists = () => JSON.parse(mirror.readFile('config.json')).services.context.rules;
   const stored = JSON.parse(mirror.readFile('config.json'));
   stored.services.context.rules.neverShow = ['Kino', 'Friseur'];
-  require('node:fs').writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
+  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
   await mirror.post('/api/config', settings);
 
   const [cinema, hairdresser] = (await mirror.get('/api/brief/rules')).rules;
@@ -153,6 +154,33 @@ test('a word of the old lists is a rule as well: changed or deleted, it leaves t
   assert.deepEqual(rules.map(({ match, hide, pin }) => [match.words, hide, pin]), [[['Kino'], undefined, true]]);
   assert.deepEqual(lists().neverShow, []);
   await mirror.remove(`/api/brief/rules/${encodeURIComponent(cinema.id)}`);
+});
+
+test('an old word for what is routine never silences a single entry, also after it was switched off or deleted and came back', async () => {
+  await goTo('19:00');
+  const settings = await mirror.get('/api/config');
+  const stored = JSON.parse(mirror.readFile('config.json'));
+  stored.services.context.rules.routineHints = ['Elternabend'];
+  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
+  await mirror.post('/api/config', settings);
+  await mirror.shows(EVENING);
+
+  const save = (rule) => mirror.post('/api/brief/rules', { rule });
+  const [{ hits, ...rule }] = (await mirror.get('/api/brief/rules')).rules;
+  assert.deepEqual([rule.origin, rule.routine, hits], ['list', true, 0]);
+  await save({ ...rule, enabled: false });
+  const other = { id: 'other', origin: 'manual', createdAt: '', enabled: true, match: { scope: 'words', words: ['Zoo'] }, pin: true };
+  await save(other);
+  const switchedOn = await save({ ...rule, enabled: true });
+  assert.deepEqual([textOf(switchedOn.after), await mirror.cardText()], [EVENING, EVENING]);
+  assert.deepEqual(switchedOn.rules, [{ ...rule, hits }, { ...other, hits: 0 }], 'it is still known as an old word, and stands where it stood');
+  await mirror.remove('/api/brief/rules/other');
+
+  await mirror.remove(`/api/brief/rules/${encodeURIComponent(rule.id)}`);
+  const undone = await save(rule);
+  assert.deepEqual([textOf(undone.after), await mirror.cardText()], [EVENING, EVENING]);
+  assert.deepEqual(undone.rules, [{ ...rule, hits }]);
+  await mirror.remove(`/api/brief/rules/${encodeURIComponent(rule.id)}`);
 });
 
 test('a keyword of a profile is deleted in the profile', async () => {

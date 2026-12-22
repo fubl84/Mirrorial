@@ -117,6 +117,16 @@ test('what a rule can say about an entry', () => {
   assert.deepEqual(linesOf([daily], { answers: [answer(words('Sommerfest'), { routine: false })] }), ['18:00 Sommerfest']);
 });
 
+test('words call only what repeats a routine, an answer about one entry or a series means just that', () => {
+  const monthly = { ...choir, isRecurring: true, everyDays: 30 };
+  const routine = (match, more) => [answer(match, { routine: true, ...more })];
+  assert.deepEqual([lineOf(monthly, routine(words('Chor'))), lineOf(choir, routine(words('Chor')))], [undefined, '18:00 Chor']);
+  assert.equal(lineOf(choir, routine({ scope: 'entry', id: choir.id, title: 'Chor', start: choir.start })), undefined);
+  assert.equal(lineOf(monthly, routine({ scope: 'series', uid: choir.id, title: 'Chor' })), undefined);
+  assert.equal(lineOf(choir, routine(words('Chor'), { people: ['m2'] })), '18:00 Lena: Chor', 'what else the rule says holds for a single entry too');
+  assert.equal(lineOf(choir, routine(words('Chor'), { hide: true })), undefined);
+});
+
 test('a train number that is none can be taken back', () => {
   const event = timed(DAY, '18:00', '19:30', 'RE 7 nach Kiel', 'family');
   assert.equal(lineOf(event, [answer(words('Kiel'), { journey: false })]), '18:00 RE 7 nach Kiel');
