@@ -24,6 +24,7 @@ const { wallTime } = require('./entries');
 const { checkLlmPreconditions, fieldsForModel } = require('./gate');
 const { createMask, isReadable } = require('./privacy');
 const { CHECKS, SCHEMA, SYSTEM, buildReadingRequest, readAnswer } = require('./reading');
+const { fold } = require('./text');
 const { calendarOf } = require('./who');
 
 const MIN = 60000;
@@ -70,6 +71,9 @@ const createReader = ({ generateJson, store, now, log }) => {
   const stored = store.read();
   let readings = Object.fromEntries(Object.entries(recordsIn(stored?.readings)).filter(([, reading]) => isReading(reading)));
   let model = isObject(stored?.model) ? stored.model : {};
+  // Key -> how often it was in a question whose answer was of no use. One note that a model refuses must not keep it from
+  // the others for ever, and anybody who sends an invitation can write such a note.
+  const suspects = new Map();
 
   const save = () => {
     const kept = Object.entries(readings).filter(([, { usedAt }]) => usedAt > now() - KEEP_UNUSED).sort(([, a], [, b]) => b.usedAt - a.usedAt).slice(0, MOST_KEPT);
@@ -110,17 +114,22 @@ const createReader = ({ generateJson, store, now, log }) => {
     // One invitation in two calendars has the same id twice.
     const withId = new Map();
     events.forEach((event) => withId.set(event.id, [...(withId.get(event.id) || []), event]));
+    // What stands in a calendar of work as well is work, wherever the copy is.
+    const contentOf = ({ title, start }) => `${Date.parse(start)} ${fold(title)}`;
+    const atWork = new Set(events.filter((event) => calendarOf(event.calendarId, setup.household, event.calendarSummary).work).map(contentOf));
     const hasNotes = (event) => Boolean(textsOf(event, setup).notes?.trim());
     const isWorthIt = (entry) => entry.label && !entry.hide && !entry.cancelled && !entry.nobody && !['info', 'ignore'].includes(entry.role)
       && entry.end > now() && entry.start < now() + READ_WITHIN;
     const byKey = new Map();
     entries.filter(isWorthIt).forEach((entry) => entry.ids.flatMap((id) => withId.get(id) || []).forEach((event) => {
       const { role } = calendarOf(event.calendarId, setup.household, event.calendarSummary);
-      if (!mayBeSent(event, setup) || !(hasNotes(event) || (role === 'shared' && !entry.about.length && entry.kind.value !== 'bins'))) return;
+      if (!mayBeSent(event, setup) || atWork.has(contentOf(event)) || !(hasNotes(event) || (role === 'shared' && !entry.about.length && entry.kind.value !== 'bins'))) return;
       const key = keyOf(event, setup);
       if (!readings[key] && !byKey.has(key)) byKey.set(key, event);
     }));
-    return [...byKey].slice(0, MOST_PER_CALL);
+    const fresh = [...byKey].filter(([key]) => !suspects.has(key));
+    if (fresh.length) return fresh.slice(0, MOST_PER_CALL);
+    return [...byKey].sort(([a], [b]) => suspects.get(a) - suspects.get(b)).slice(0, 1);
   };
 
   // One question to the model -> a reading per event.
@@ -155,6 +164,7 @@ const createReader = ({ generateJson, store, now, log }) => {
     const wanted = mayAsk(setup) ? unread({ events, entries, ...setup }) : [];
     if (!wanted.length) return false;
     const answer = await ask(wanted.map(([, event]) => event), setup, events).catch(() => null);
+    if (!answer && model.error.kind === 'format') wanted.forEach(([key]) => suspects.set(key, (suspects.get(key) ?? 0) + 1));
     answer?.forEach((reading, index) => { readings[wanted[index][0]] = { ...reading, usedAt: now() }; });
     await save();
     return answer !== null;
