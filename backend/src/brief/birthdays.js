@@ -2,6 +2,7 @@
 
 const { addDaysToKey, dayKeyDiff, getLocalDateKey } = require('../time/zone');
 const { wallTime } = require('./entries');
+const { nicknamesOf } = require('./who');
 
 // On 29 February somebody is born who celebrates on 1 March in most years.
 const dayInYear = (birthdate, year) => addDaysToKey(`${year}${birthdate.slice(4, 10)}`, 0);
@@ -15,7 +16,7 @@ const buildBirthdayContext = (household, { now, timeZone, lookaheadDays }) => {
       const day = [year, year + 1].map((each) => dayInYear(member.birthdate, each)).find((each) => each >= today);
       return {
         memberId: member.id,
-        memberName: member.nickname || member.name,
+        memberName: nicknamesOf(member)[0] || member.name,
         legalName: member.name,
         birthdate: member.birthdate,
         nextOccurrence: new Date(wallTime(day, '00:00', timeZone)).toISOString(),

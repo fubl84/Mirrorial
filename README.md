@@ -321,7 +321,7 @@ Everything on it comes from the calendars, from an answer of the family, or from
 
 No AI takes part in this. The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, or one of them never, the note says so.
 
-**Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
+**Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts, and so does a nickname. Several nicknames are separated by commas: with "Jonas, Joni" both name him, and the mirror prints the first. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
 
 **Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, hide or pin an entry, give a place, things to take along or a means of travel. The word lists of earlier versions (always show, never show, routine) and the keywords in a profile are read as rules as well. `/api/brief/rules` lists, changes and deletes them. Saving the settings page does not touch them.
 

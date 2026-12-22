@@ -89,6 +89,7 @@ test('the animation gets the next birthday, as before', () => {
     memberId: 'm2', memberName: 'Leni', legalName: 'Lena', birthdate: '1986-03-18', nextOccurrence: '2026-03-17T23:00:00.000Z',
     daysUntil: 1, turning: 40, allowAgeReveal: true, isToday: false, isTomorrow: true,
   });
+  assert.equal(birthdayOn(DAY, [{ ...lena, nickname: 'Leni, Lenchen' }]).memberName, 'Leni', 'the first of several nicknames');
   assert.equal(birthdayOn('2026-03-18', [jonas, lena], { time: '00:05' }).isToday, true, 'from midnight on');
   assert.equal(birthdayOn(DAY, [jonas], { lookaheadDays: 4 }), null);
   assert.equal(birthdayOn(DAY, [{ ...lena, shareInBrief: false }]), null);

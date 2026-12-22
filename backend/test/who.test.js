@@ -116,6 +116,17 @@ test('the mirror uses the nickname', () => {
   assert.equal(line('Yoga', 'lena', { household: withMember('m2', { nickname: 'Leni' }) }), '18:00 Leni: Yoga');
 });
 
+test('several nicknames are separated by commas: each names the person in a title, and the mirror uses the first', () => {
+  const several = withMember('m1', { nickname: 'Jonas, Joni,Onkel Jo ,' });
+  ['Zahnarzt Joni', 'Jonis Zahnarzt', 'Zahnarzt Onkel Jo', 'Zahnarzt Jonas'].forEach((title) => (
+    assert.deepEqual(people(title, 'family', { household: several }), { about: 'm1', busy: 'm1' }, title)));
+  assert.equal(line('Zahnarzt Joni', 'family', { household: several }), '18:00 Jonas: Zahnarzt');
+  assert.equal(line('Joni: Zahnarzt', 'family', { household: several }), '18:00 Jonas: Zahnarzt');
+  assert.equal(line('Zahnarzt Jonathan', 'family', { household: several }), '18:00 Zahnarzt Jonathan');
+  assert.equal(line('Yoga', 'jonas', { household: withMember('m1', { nickname: 'Joni, Jo' }) }), '18:00 Joni: Yoga');
+  assert.equal(line('Yoga', 'jonas', { household: withMember('m1', { nickname: ' , ' }) }), '18:00 Jonas: Yoga', 'commas alone are no nickname');
+});
+
 test('a member is a child until 14, or when a keyword says so', () => {
   const isChild = (change) => readAt([timed(DAY, '18:00', '19:00', 'Kino Ben', 'family')], { household: withMember('m4', change) }).entries[0].about[0].child;
   assert.equal(isChild({ birthdate: '2012-03-17' }), true);

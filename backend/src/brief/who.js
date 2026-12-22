@@ -11,8 +11,10 @@ const WORK_NAMES = ['Arbeit', 'Work', 'Büro', 'Office', 'Job', 'Dienst', 'Busin
 const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays']];
 
 const firstNameOf = (member) => `${member.name || ''}`.trim().split(/\s+/)[0];
+// "Jonas, Joni": each of them means him in a title, and the mirror prints the first one.
+const nicknamesOf = (member) => `${member.nickname || ''}`.split(',').map((name) => name.trim()).filter(Boolean);
 const isFullName = (name) => words(name).length > 1;
-const namesOf = (member) => [...new Set([member.name, firstNameOf(member), member.nickname])].filter(Boolean);
+const namesOf = (member) => [...new Set([member.name, firstNameOf(member), ...nicknamesOf(member)])].filter(Boolean);
 
 const ageOn = (birthdate, today) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthdate || '')) return null;
@@ -28,7 +30,7 @@ const membersOf = (household, now, timeZone) => {
     const taggedAsChild = CHILD_TAGS.some((tag) => (member.tags || []).some((own) => hasPhrase(own, tag)));
     return {
       ...member,
-      shortName: member.nickname || firstNameOf(member),
+      shortName: nicknamesOf(member)[0] || firstNameOf(member),
       child: age === null ? taggedAsChild : age < CHILD_UNTIL,
       small: age !== null && age < SMALL_UNTIL,
       isPrivate: member.shareInBrief === false,
@@ -149,4 +151,4 @@ const resolvePeople = (event, { members, calendar, rule, reading }) => {
   return { about, busy: unique(busy) };
 };
 
-module.exports = { calendarOf, membersOf, namedIn, namesOf, resolvePeople };
+module.exports = { calendarOf, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople };
