@@ -33,6 +33,7 @@ const { isShown, windowFor } = require('./src/calendar/window');
 const { keepPreviousOnError } = require('./src/calendar/merge');
 const { NO_TITLE } = require('./src/calendar/noTitle');
 const { createCoalescedRunner } = require('./src/runtime/coalesce');
+const { createQueue } = require('./src/runtime/queue');
 const { writeJsonFileAtomic } = require('./src/runtime/atomicWrite');
 const {
   effectiveModel,
@@ -401,23 +402,19 @@ const writeSecrets = async (secrets) => {
 
 // One change of config.json at a time: a settings page that is being saved must not undo an answer that is being saved.
 //   change  (stored config) -> the new one
-let lastConfigSave = Promise.resolve();
-const saveConfig = (change) => {
-  const save = lastConfigSave.then(async () => {
-    const [storedSecrets, previousConfig] = await Promise.all([readSecrets(), readConfig()]);
-    const nextConfig = validateConfigForSave(normalizeConfig(change(clone(previousConfig))));
-    // Stored keys/tokens only stay valid for the endpoint they were entered for.
-    const currentSecrets = bindSecretsToEndpoints({ previousConfig, nextConfig, secrets: storedSecrets });
-    restoreHomeAssistantToken(nextConfig, previousConfig, sameUrlOrigin);
-    const { config, secrets } = extractSecretsFromConfig(nextConfig, currentSecrets);
-    await writeSecrets(secrets);
-    await writeJsonFileAtomic(CONFIG_PATH, config, { spaces: 2, mode: 0o600 });
-    await fs.chmod(CONFIG_PATH, 0o600).catch(() => {});
-    return sanitizeConfigForClient(config, secrets);
-  });
-  lastConfigSave = save.catch(() => {});
-  return save;
-};
+const configInTurn = createQueue();
+const saveConfig = (change) => configInTurn(async () => {
+  const [storedSecrets, previousConfig] = await Promise.all([readSecrets(), readConfig()]);
+  const nextConfig = validateConfigForSave(normalizeConfig(change(clone(previousConfig))));
+  // Stored keys/tokens only stay valid for the endpoint they were entered for.
+  const currentSecrets = bindSecretsToEndpoints({ previousConfig, nextConfig, secrets: storedSecrets });
+  restoreHomeAssistantToken(nextConfig, previousConfig, sameUrlOrigin);
+  const { config, secrets } = extractSecretsFromConfig(nextConfig, currentSecrets);
+  await writeSecrets(secrets);
+  await writeJsonFileAtomic(CONFIG_PATH, config, { spaces: 2, mode: 0o600 });
+  await fs.chmod(CONFIG_PATH, 0o600).catch(() => {});
+  return sanitizeConfigForClient(config, secrets);
+});
 
 const withSelectedCalendars = (config, selectedCalendarIds) => ({
   ...config, services: { ...config.services, google: { ...config.services.google, selectedCalendarIds } },
@@ -684,7 +681,11 @@ const writeHousehold = async (household) => {
   return household;
 };
 
-const saveHousehold = async (rawHousehold) => {
+// One change of household.json at a time, for the same reason as with config.json.
+const householdInTurn = createQueue();
+const changeHousehold = (change) => householdInTurn(async () => writeHousehold(normalizeHousehold(change(await readHousehold()))));
+
+const saveHousehold = (rawHousehold) => householdInTurn(async () => {
   const household = normalizeHousehold(rawHousehold);
   const geocodeCache = await readGeocodeCache();
 
@@ -714,7 +715,7 @@ const saveHousehold = async (rawHousehold) => {
   await ensureRuntimePaths();
   await writeGeocodeCache(geocodeCache);
   return writeHousehold(household);
-};
+});
 
 const getGoogleSettings = async (req = null) => {
   const [config, secrets] = await Promise.all([readConfig(), readSecrets()]);
@@ -1751,7 +1752,7 @@ const briefService = createBriefService({
   loadHousehold: readHousehold,
   loadSecrets: readSecrets,
   changeConfig: saveConfig,
-  changeHousehold: async (change) => writeHousehold(normalizeHousehold(change(await readHousehold()))),
+  changeHousehold,
 });
 
 const escapeHtml = (value) => `${value ?? ''}`

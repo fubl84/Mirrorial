@@ -157,6 +157,16 @@ test('a keyword of a profile is deleted in the profile', async () => {
   assert.deepEqual(await mirror.cardText(), EVENING);
 });
 
+test('keywords that are deleted at the same moment are all gone', async () => {
+  const household = await mirror.get('/api/household');
+  household.members[0].tags = ['Volleyball', 'Werkstatt', 'Skat', 'Chor'];
+  await mirror.post('/api/household', household);
+  const { rules } = await mirror.get('/api/brief/rules');
+  assert.equal(rules.length, 4);
+  await Promise.all(rules.map(({ id }) => mirror.remove(`/api/brief/rules/${encodeURIComponent(id)}`)));
+  assert.deepEqual((await mirror.get('/api/household')).members[0].tags, []);
+});
+
 test('a rule that nobody can read is refused, and the key of the model stays where it is', async () => {
   const settings = await mirror.get('/api/config');
   settings.services.llm.apiKey = 'sk-KEEP-ME-123456';
