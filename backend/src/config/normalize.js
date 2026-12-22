@@ -688,15 +688,12 @@ const normalizeEventHintRules = (rawRules = []) => (Array.isArray(rawRules) ? ra
   .filter(Boolean);
 
 module.exports = {
-  DEFAULT_CONTEXT_REFRESH_MINUTES,
   assertOptionalHttpUrl,
   clone,
   getAllModules,
   normalizeConfig,
-  normalizeEventHintRuleCategory,
   normalizeEventHintRules,
   normalizeHomeAssistantModuleConfig,
-  resolveContextRefreshMinutes,
   resolveLlmTimeoutMs,
   sanitizeHomeAssistantUrl,
   validateConfigForSave,

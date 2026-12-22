@@ -1,7 +1,25 @@
-const { COMPOSER_JSON_SCHEMA } = require('../../src/brief/composer');
 const { generateJson } = require('../../src/llm/providers');
 
 // Fakes for the provider layer tests: a queue of canned answers instead of real network calls.
+
+// A schema with everything the adapters treat differently: bounds of a list, nested objects, an enum.
+const NOTES_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['bullets'],
+  properties: {
+    bullets: {
+      type: 'array',
+      maxItems: 6,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['text', 'urgency'],
+        properties: { text: { type: 'string' }, urgency: { type: 'string', enum: ['high', 'normal', 'low'] } },
+      },
+    },
+  },
+};
 
 const GOOD = JSON.stringify({ bullets: [] });
 
@@ -41,11 +59,12 @@ const googleAnswer = (text = GOOD, finishReason = 'STOP') => ({
   usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 10 },
 });
 
-const base = { apiKey: 'k', prompt: 'p', system: 's', schema: COMPOSER_JSON_SCHEMA, sleep: async () => {} };
+const base = { apiKey: 'k', prompt: 'p', system: 's', schema: NOTES_SCHEMA, sleep: async () => {} };
 const call = (options, http) => generateJson({ ...base, ...options, http });
 
 module.exports = {
   GOOD,
+  NOTES_SCHEMA,
   anthropicAnswer,
   call,
   fakeHttp,

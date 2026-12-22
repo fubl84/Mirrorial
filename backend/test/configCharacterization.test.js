@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const os = require('os');
+const fs = require('fs');
 const path = require('path');
 
 // Characterization test: normalizeConfig() and validateConfigForSave() must keep giving exactly the results
@@ -10,11 +10,7 @@ const path = require('path');
 // If a change is MEANT to alter the result, regenerate the snapshot on purpose and read the diff:
 //   UPDATE_SNAPSHOT=1 node --test test/configCharacterization.test.js
 
-process.env.MIRRORIAL_DATA_DIR = path.join(os.tmpdir(), 'mirrorial-characterization-data');
-process.env.MIRRORIAL_CONFIG_PATH = path.join(os.tmpdir(), 'mirrorial-characterization-config.json');
-
-const fs = require('fs');
-const { normalizeConfig, validateConfigForSave } = require('../index');
+const { normalizeConfig, validateConfigForSave } = require('../src/config/normalize');
 const { cases } = require('./helpers/configCases');
 
 const SNAPSHOT_PATH = path.join(__dirname, 'fixtures', 'normalizeConfig.snapshot.json');

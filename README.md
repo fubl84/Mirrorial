@@ -311,38 +311,38 @@ The recommended way is a **calendar subscription link**, which works with any pr
 
 CalDAV accounts (Nextcloud, iCloud, Fastmail, ...) are available as well. The direct Google connection is kept as an optional advanced setup.
 
-Treat a subscription link like a password: anyone with it can read the calendar. Mirrorial stores it on the device and shows it in the Remote UI and to the display app (as the event link). It is not part of what is sent to the AI provider, but it is not hidden from anyone who has the access token.
+Treat a subscription link like a password: anyone with it can read the calendar. Mirrorial stores it on the device and shows it in the Remote UI and to the display app (as the event link). It is not hidden from anyone who has the access token.
 
-## Controlling what the daily brief mentions
+## The daily brief
 
-Under **Integrations > LLM Context** you can add words for three lists: always show, never show, and repeating events that count as routine. Matching ignores upper/lower case and accents (`Fußball` finds `fussball`). Schedule changes (Ersatz, entfällt, verschoben, cancelled, moved) and doctor or therapy appointments are always shown, even when they repeat, unless you list a word from them under "never show".
+The brief shows at most three lines and one dim note. Each line is one calendar entry that somebody has to act on: a single appointment, a clash, a pick-up that nobody is free for, a journey, the bins. What repeats every week is routine and stays silent until something about it changes. When there is nothing to say, the card is empty.
 
-**Why is this shown?** Below the word lists, the same page lists every upcoming event of the next days with the rule that decided it, in plain words ("Hidden: a repeating routine entry", "Shown: it looks like a doctor or therapy appointment", "Its calendar is not part of the brief"). Each row has a button: **Mute** adds the event title to *never show*, **Pin** adds it to *always show*. Pinning an event that a *never show* word is hiding removes that word, because *never show* wins over *always show* and the pin would otherwise do nothing; the page tells you which word was removed. Events from a calendar that is not part of the brief cannot be pinned (change the *Brief calendars* setting instead). The buttons only change the word lists, so you can see and edit the result there. Muting by title also hides other events with the same words in their title.
+Everything on it comes from the calendars, from an answer of the family, or from a live source whose answer is still fresh. Mirrorial does not guess. Whose entry it is, where it takes place and whether it is a journey is only said when the calendar, its owner or a rule says so. A time to leave appears only when the address was found with street and number, and an exact minute only with live data. A line disappears when it is over, and a delay or a countdown when it is too old.
 
-If the household members have calendars assigned, two appointments in different people's calendars are not reported as colliding. Without any assignment every overlap is reported.
+No AI takes part in this. The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, the note says so.
 
+**Who an entry is about.** Assign the calendars to the members of the household. In a shared calendar a name in the title counts. An entry in a calendar of nobody stays without a name. When an answer would change the card, `GET /api/brief/questions` asks for it.
 
+**Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, hide or pin an entry, give a place, things to take along or a means of travel. The word lists of earlier versions (always show, never show, routine) and the keywords in a profile are read as rules as well. `/api/brief/rules` lists, changes and deletes them. Saving the settings page does not touch them.
 
-## How the AI notes are made
+**Why is this here?** `GET /api/brief/explain` returns for each line what it rests on, and for every other entry of today and tomorrow why it is not shown.
 
-The mirror's notes are built in two steps so the AI cannot invent anything:
+### What is asked outside
 
-1. **Mirrorial works out the facts itself:** what is on today and tomorrow, overlapping appointments, little time between two places, schedule changes, medical appointments without a location, an early start tomorrow, a busy day, leave-by times and rain on days someone leaves the house. Calendar text is treated as data, never as instructions.
+| Question | Asked at | With the privacy mode |
+|---|---|---|
+| Weather, official warnings, holidays | Open-Meteo, Bright Sky (DWD), OpenHolidays. The position of the home is rounded to about a kilometre | every mode |
+| Where an address is that you typed for the home or a saved place, and the way there | Transitous, or Google Routes and openrouteservice with your key | all but *local only* |
+| Trains and flights by their number, and their stations | Transitous, or aviationstack with your key | *Cloud redacted*, *Full context* |
+| Addresses in calendar entries, and the way there | as above | *Full context* |
 
-   Two of these are deliberately careful:
-   - **Leave-by times** exist only for events that have an *event hint rule* with an address (Integrations > LLM Context), and only when a routing provider answered. A duration that is just a straight-line guess is shown as a rough estimate and never turned into "leave at 10:30". When the departure time has already passed but the appointment has not started, the note says "leave now"; once it has started, nothing is said.
-   - **Rain at an outdoor plan.** An event with words like barbecue/grillen, picnic, zoo, park, Spielplatz, Wanderung gets its own warning when rain or snow is forecast for that day. The forecast is for the whole day at home, not for the hour of the event, so the note says "forecast for today". It replaces the general weather note for that day. Clear weather gives no note.
-2. **The AI only phrases them.** Each note has to name the facts it is based on. Notes that cite nothing, contain a link, or mention a time, duration or temperature that is not in those facts are discarded. Overlaps, schedule changes and tight transitions the AI left out are added by Mirrorial itself, so they cannot go missing, even when the AI provider is down.
-
-On a quiet day there is nothing to say and the AI is not called. In the evening (from 18:00) the focus moves to tomorrow. Under **Integrations > LLM Context** the *Brief engine* can be switched back to the previous engine for one release.
+Titles, notes and names are not sent to any of them.
 
 ### Choosing an AI provider
 
 Under **Integrations > LLM Context** pick OpenAI, Anthropic, Google, or *Custom / local* (anything that speaks the OpenAI chat protocol, e.g. Ollama or LM Studio; set its Base URL). The model field suggests current model names, and you can type any other. Press **Test connection** after entering the key: it sends one tiny request with what is on screen, says in plain words what is wrong (wrong key, unknown model, no credit, unreachable server), and shows whether the provider returned structured JSON and how many tokens it used.
 
-Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models). Temporary provider errors (rate limit, overload, timeouts) are retried up to three times. The debug view of the Daily Brief shows how the model was reached (`call`: mode, tokens, requests). The notes are checked by Mirrorial in every case, so a weaker model can only make the AI part fall back to the built-in notes, not show wrong facts.
-
-What leaves the device in *Cloud redacted* mode: titles, places and times of today's and tomorrow's events plus the computed facts. Event notes, prep notes and addresses are only sent in *Full context*, and nothing is sent in *Off*.
+Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models). Temporary provider errors (rate limit, overload, timeouts) are retried up to three times. The connection test is the only thing that is sent: the brief does not use the model.
 
 ## Security model
 

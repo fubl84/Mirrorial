@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
 // Characterization test for the secret handling: what a Save does with API keys, what the browser may see, and
@@ -12,14 +11,12 @@ const path = require('path');
 // cannot quietly accept a leak:
 //   UPDATE_SNAPSHOT=1 node --test test/secretsCharacterization.test.js   (then read the diff)
 
-process.env.MIRRORIAL_DATA_DIR = path.join(os.tmpdir(), 'mirrorial-secrets-char-data');
-process.env.MIRRORIAL_CONFIG_PATH = path.join(os.tmpdir(), 'mirrorial-secrets-char-config.json');
-
-const index = require('../index');
+const { normalizeConfig } = require('../src/config/normalize');
+const secrets = require('../src/config/secrets');
 const { runAll } = require('./helpers/secretRun');
 
 const SNAPSHOT_PATH = path.join(__dirname, 'fixtures', 'secrets.snapshot.json');
-const actual = runAll(index);
+const actual = runAll({ normalizeConfig, ...secrets });
 if (process.env.UPDATE_SNAPSHOT === '1') {
   fs.writeFileSync(SNAPSHOT_PATH, `${JSON.stringify(actual, null, 1)}\n`);
 }

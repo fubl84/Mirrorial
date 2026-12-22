@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { resolveTimeZone, getLocalDateKey, getTimeOfDay } = require('../src/time/zone');
+const { resolveTimeZone, getLocalDateKey } = require('../src/time/zone');
 
 const BERLIN = { systemTimeZone: 'Europe/Berlin' };
 const UTC_DEVICE = { systemTimeZone: 'UTC' };
@@ -36,9 +36,9 @@ test('an invalid device zone still yields a usable zone', () => {
   assert.equal(resolveTimeZone('', { systemTimeZone: 'Not/AZone' }), 'UTC');
 });
 
-test('the result is what the brief needs: local day and time of day follow the resolved zone', () => {
+test('the local day follows the resolved zone', () => {
   const evening = Date.parse('2026-04-10T22:30:00Z'); // 00:30 on 11 April in Berlin
   assert.equal(getLocalDateKey(evening, resolveTimeZone('UTC', BERLIN)), '2026-04-11');
   assert.equal(getLocalDateKey(evening, 'Etc/UTC'), '2026-04-10');
-  assert.equal(getTimeOfDay(Date.parse('2026-04-10T16:30:00Z'), resolveTimeZone('UTC', BERLIN)), 'evening');
+  assert.equal(getLocalDateKey(evening, 'Not/AZone'), '2026-04-10', 'an invalid zone counts as UTC');
 });

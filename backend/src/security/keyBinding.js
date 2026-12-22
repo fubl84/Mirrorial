@@ -71,5 +71,4 @@ module.exports = {
   bindSecretsToEndpoints,
   getLlmEndpoint,
   getRoutingEndpoint,
-  shouldDropStoredSecret,
 };

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { prepareSchema } = require('../src/llm/schema');
-const { COMPOSER_JSON_SCHEMA } = require('../src/brief/composer');
+const { NOTES_SCHEMA } = require('./helpers/fakeLlm');
 
 const walk = (node, visit) => {
   if (Array.isArray(node)) {
@@ -17,7 +17,7 @@ const walk = (node, visit) => {
 
 test('anthropic and openai schemas drop array bounds and close every object', () => {
   ['anthropic', 'openai-strict'].forEach((target) => {
-    const prepared = prepareSchema(COMPOSER_JSON_SCHEMA, target);
+    const prepared = prepareSchema(NOTES_SCHEMA, target);
     assert.equal('maxItems' in prepared.properties.bullets, false);
     walk(prepared, (node) => {
       if (node.type === 'object' && node.properties) {
@@ -48,7 +48,7 @@ test('anthropic keeps the required list of the original schema', () => {
 });
 
 test('google gets upper case types and no additionalProperties', () => {
-  const prepared = prepareSchema(COMPOSER_JSON_SCHEMA, 'google');
+  const prepared = prepareSchema(NOTES_SCHEMA, 'google');
   assert.equal(prepared.type, 'OBJECT');
   assert.equal(prepared.properties.bullets.type, 'ARRAY');
   walk(prepared, (node) => assert.equal('additionalProperties' in node, false));
@@ -62,10 +62,10 @@ test('legacy upper case schemas are accepted for every target', () => {
 });
 
 test('the input schema is not modified', () => {
-  const copy = JSON.parse(JSON.stringify(COMPOSER_JSON_SCHEMA));
-  prepareSchema(COMPOSER_JSON_SCHEMA, 'openai-strict');
-  prepareSchema(COMPOSER_JSON_SCHEMA, 'google');
-  assert.deepEqual(COMPOSER_JSON_SCHEMA, copy);
+  const copy = JSON.parse(JSON.stringify(NOTES_SCHEMA));
+  prepareSchema(NOTES_SCHEMA, 'openai-strict');
+  prepareSchema(NOTES_SCHEMA, 'google');
+  assert.deepEqual(NOTES_SCHEMA, copy);
 });
 
 test('an unknown target is a programming error', () => {

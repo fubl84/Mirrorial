@@ -62,7 +62,7 @@ const holidays = (ctx) => {
 
 // The next single entry, on a day that has no lines yet.
 const nextEntry = (ctx) => {
-  const { entries, lines, away: trips, today, evening, say, clock, dayOf, locale } = ctx;
+  const { entries, lines, away: trips, today, evening, clock, dayOf, locale } = ctx;
   if (lines.length) return [];
   const isAway = (entry) => trips.some((trip) => entry.about.some(({ id }) => id === trip.person.id) && entry.start < trip.last && entry.end > trip.start);
   const isWork = (entry) => entry.work && !entry.allDay && !entry.journey;

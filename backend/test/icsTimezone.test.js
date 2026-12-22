@@ -5,11 +5,11 @@ const path = require('node:path');
 
 // parseIcsEvents depends on the time zone of the process, so every case runs in a child process with an
 // explicit TZ. That is the only honest way to prove the result does not depend on where the backend runs.
-const INDEX = path.join(__dirname, '..', 'index.js');
+const PARSER = path.join(__dirname, '..', 'src', 'calendar', 'icsParser.js');
 
 const parseIn = (serverTz, lines, window = ['2026-03-01T00:00:00Z', '2026-12-31T00:00:00Z']) => {
   const script = `
-    const { parseIcsEvents } = require(${JSON.stringify(INDEX)});
+    const { parseIcsEvents } = require(${JSON.stringify(PARSER)});
     const events = parseIcsEvents({
       sourceId: 's', calendarId: 'c', calendarSummary: 'x',
       text: ${JSON.stringify(lines.join('\r\n'))},

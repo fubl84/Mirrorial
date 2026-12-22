@@ -1,6 +1,6 @@
 // Finds clock times in free text so a generated sentence can be checked against the times the software
 // actually knows. The check only has to be safe, not complete: a time that is not recognised is simply not
-// checked, while a recognised time that is not in the dossier gets the sentence rejected.
+// checked, while a recognised time that is not in the entry gets the sentence rejected.
 
 const pad = (value) => String(value).padStart(2, '0');
 

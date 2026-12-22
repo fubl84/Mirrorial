@@ -1,7 +1,7 @@
 // Why an entry gets a line on the mirror. One line is one entry and one reason. Every entry that gets none is told why.
 
 const { addDaysToKey } = require('../time/zone');
-const { takesTime, wallTime, withoutCodes } = require('./entries');
+const { wallTime, withoutCodes } = require('./entries');
 const { lookupKeyOf, minutesLate } = require('./journeyState');
 const { cityName } = require('./journeys');
 const { bufferOf, chosenMode, goalOf, leaveTime, previousOf } = require('./routes');

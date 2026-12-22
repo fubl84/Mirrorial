@@ -119,7 +119,7 @@ Mirrorial stores runtime data outside the repo:
 - secrets: `~/.config/mirrorial/secrets.json`
 - connected Google account: `~/.config/mirrorial/accounts/google-account.json`
 - synced calendar cache: `~/.config/mirrorial/cache/calendar-events.json`
-- derived context cache: `~/.config/mirrorial/cache/context.json`
+- what the daily brief remembers: `~/.config/mirrorial/cache/brief-seen.json`, `brief-live.json` and `places.json`
 
 ## 6. Future production roadmap
 

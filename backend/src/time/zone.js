@@ -1,5 +1,4 @@
-// Small time-zone helpers built on Intl (no dependency). Phase 5 extends this module; Phase 2 only needs
-// "which local calendar day is this" so that horizon rules work in the mirror's timezone, not the server's.
+// Small time-zone helpers built on Intl (no dependency), so that "today" is the day of the mirror, not of the server.
 
 const safeTimeZone = (timeZone) => {
   const candidate = typeof timeZone === 'string' ? timeZone.trim() : '';
@@ -149,37 +148,8 @@ const getEventDayKey = (event, timeZone = 'UTC') => {
   return Number.isNaN(ms) ? '' : getLocalDateKey(ms, timeZone);
 };
 
-// 0 = today, 1 = tomorrow, negative = started on an earlier day. null when the start is unknown.
-const getEventDayOffset = (event, now = Date.now(), timeZone = 'UTC') => {
-  const eventKey = getEventDayKey(event, timeZone);
-  return eventKey ? dayKeyDiff(getLocalDateKey(now, timeZone), eventKey) : null;
-};
-
 // "14:30" in the given zone (24 h, zero padded).
 const formatLocalTime = (ms, timeZone = 'UTC') => getTimeFormatter(safeTimeZone(timeZone)).format(new Date(ms));
-
-const getLocalHour = (ms, timeZone = 'UTC') => Number(new Intl.DateTimeFormat('en-GB', {
-  timeZone: safeTimeZone(timeZone),
-  hour: '2-digit',
-  hourCycle: 'h23',
-}).format(new Date(ms)));
-
-// night 00-04, morning 05-11, afternoon 12-16, evening 17-23
-const getTimeOfDay = (ms, timeZone = 'UTC') => {
-  const hour = getLocalHour(ms, timeZone);
-  if (hour < 5) return 'night';
-  if (hour < 12) return 'morning';
-  if (hour < 17) return 'afternoon';
-  return 'evening';
-};
-
-// "Thu 16 Apr"
-const formatWeekdayDate = (ms, timeZone = 'UTC') => new Intl.DateTimeFormat('en-GB', {
-  timeZone: safeTimeZone(timeZone),
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-}).format(new Date(ms));
 
 // Shifts a "YYYY-MM-DD" key by whole days (calendar arithmetic, immune to DST).
 const addDaysToKey = (key, days) => {
@@ -192,13 +162,9 @@ module.exports = {
   addDaysToKey,
   dayKeyDiff,
   formatLocalTime,
-  formatWeekdayDate,
   getEventDayKey,
-  getEventDayOffset,
   getLocalDateKey,
-  getLocalHour,
   getSystemTimeZone,
-  getTimeOfDay,
   getZoneOffsetMs,
   resolveTimeZone,
   safeTimeZone,

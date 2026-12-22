@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { parseIcsEvents } = require('../index.js');
+const { parseIcsEvents } = require('../src/calendar/icsParser');
 
 const lines = (...rows) => rows.join('\r\n');
 const parse = (text, extra = {}) => parseIcsEvents({
@@ -222,4 +222,133 @@ test('hundreds of old open-ended series do not hold up the sync', () => {
   assert.equal(parse(text).length, 900, 'three Tuesdays in the window for each');
   const ms = performance.now() - began;
   assert.ok(ms < 1000, `${Math.round(ms)} ms`);
+});
+
+test('parseIcsEvents expands weekly RRULE events inside the sync window', () => {
+  const events = parseIcsEvents({
+    sourceId: 'ics_work',
+    calendarId: 'ics_work:https://example.com/work.ics',
+    calendarSummary: 'Work',
+    text: [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:teaching-1@example.com',
+      'DTSTART:20260401T100000',
+      'DTEND:20260401T113000',
+      'RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20260430T215959Z',
+      'SUMMARY:Teaching Seminar',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\n'),
+    timeMin: '2026-04-14T00:00:00.000Z',
+    timeMax: '2026-04-22T23:59:59.000Z',
+  });
+
+  assert.deepEqual(events.map((event) => event.start), [
+    '2026-04-15T10:00:00',
+    '2026-04-22T10:00:00',
+  ]);
+  assert.equal(events.every((event) => event.isRecurring), true);
+});
+
+test('parseIcsEvents applies EXDATE and recurrence overrides', () => {
+  const events = parseIcsEvents({
+    sourceId: 'ics_family',
+    calendarId: 'ics_family:https://example.com/family.ics',
+    calendarSummary: 'Family',
+    text: [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:family-1@example.com',
+      'DTSTART:20260401T170000',
+      'DTEND:20260401T180000',
+      'RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=4',
+      'EXDATE:20260415T170000',
+      'SUMMARY:Family recurring',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:family-1@example.com',
+      'RECURRENCE-ID:20260422T170000',
+      'DTSTART:20260422T190000',
+      'DTEND:20260422T200000',
+      'SUMMARY:Family moved',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\n'),
+    timeMin: '2026-04-14T00:00:00.000Z',
+    timeMax: '2026-04-24T23:59:59.000Z',
+  });
+
+  assert.deepEqual(events.map((event) => `${event.title}:${event.start}`), [
+    'Family moved:2026-04-22T19:00:00',
+  ]);
+});
+
+test('parseIcsEvents does not resurrect old COUNT-based weekly series', () => {
+  const events = parseIcsEvents({
+    sourceId: 'ics_family',
+    calendarId: 'ics_family:https://example.com/family.ics',
+    calendarSummary: 'Family',
+    text: [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:old-cleaner@example.com',
+      'DTSTART:20230106T130000',
+      'DTEND:20230106T150000',
+      'RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=10',
+      'SUMMARY:Reinigung',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\n'),
+    timeMin: '2026-04-14T00:00:00.000Z',
+    timeMax: '2026-04-22T23:59:59.000Z',
+  });
+
+  assert.equal(events.length, 0);
+});
+
+test('parseIcsEvents keeps an open-ended series that began long ago', () => {
+  const events = parseIcsEvents({
+    sourceId: 'ics_family',
+    calendarId: 'ics_family:https://example.com/family.ics',
+    calendarSummary: 'Family',
+    text: [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:old-physio@example.com',
+      'DTSTART:20220107T130000',
+      'DTEND:20220107T140000',
+      'RRULE:FREQ=WEEKLY;BYDAY=FR',
+      'SUMMARY:Physiotherapie',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\n'),
+    timeMin: '2026-04-14T00:00:00.000Z',
+    timeMax: '2026-04-22T23:59:59.000Z',
+  });
+
+  assert.deepEqual(events.map((event) => event.start), ['2026-04-17T13:00:00']);
+});
+
+test('parseIcsEvents keeps recent indefinite recurring events', () => {
+  const events = parseIcsEvents({
+    sourceId: 'ics_work',
+    calendarId: 'ics_work:https://example.com/work.ics',
+    calendarSummary: 'Work',
+    text: [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:current-teaching@example.com',
+      'DTSTART:20260403T130000',
+      'DTEND:20260403T143000',
+      'RRULE:FREQ=WEEKLY;BYDAY=FR',
+      'SUMMARY:Teaching',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\n'),
+    timeMin: '2026-04-14T00:00:00.000Z',
+    timeMax: '2026-04-22T23:59:59.000Z',
+  });
+
+  assert.deepEqual(events.map((event) => event.start), ['2026-04-17T13:00:00']);
 });
