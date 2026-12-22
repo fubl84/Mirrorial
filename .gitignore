@@ -10,6 +10,9 @@ dev_plan.md
 adjustments/
 custom_scripts/
 
+# The pages that backend/scripts/briefTrial.js --words writes
+brief-trial/
+
 # Node.js / React
 node_modules/
 dist/
