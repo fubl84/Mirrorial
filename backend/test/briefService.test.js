@@ -58,6 +58,7 @@ const setup = ({ events = [], household = { ...households.assigned, home: HOME }
       await service.build('test');
     },
     restart: () => { service = start(); },
+    overwrite: (file, data) => fs.writeFileSync(path.join(dir, file), JSON.stringify(data)),
     memory: () => fs.readFileSync(path.join(dir, 'seen.json'), 'utf8'),
   };
 };
@@ -90,6 +91,22 @@ test('an entry has moved when two reads of the calendar say so, also over a rest
   assert.deepEqual(await text(), moved);
   restart();
   assert.deepEqual(await text(), moved);
+});
+
+test('a damaged file of the brief counts as an empty one', async () => {
+  const files = { 'seen.json': ['starts', 'workDayEnds', 'moved', 'journeys'], 'live.json': ['asks', 'sources'], 'places.json': ['place:x'] };
+  for (const [file, parts] of Object.entries(files)) {
+    for (const damaged of [null, 7, [null], { x: null }]) {
+      const { sync, text, service, restart, overwrite } = setup();
+      overwrite(file, Object.fromEntries(parts.map((part) => [part, damaged])));
+      restart();
+      await sync([cinema('20:00')]);
+      const what = `${file} ${JSON.stringify(damaged)}`;
+      assert.deepEqual(await text(), ['20:00 Lena: Kino'], what);
+      assert.equal((await service().explain({})).lines.length, 1, what);
+      await eventually(() => assert.ok(service().sources(), what));
+    }
+  }
 });
 
 test('what a broken source delivered earlier is no second read', async () => {

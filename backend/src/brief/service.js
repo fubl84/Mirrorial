@@ -24,7 +24,7 @@ const { applyRules, parseAnswer, removeKeyword, removeRule, upsertRule } = requi
 const { evidenceOf } = require('./evidence');
 const { buildQuestions } = require('./questions');
 const { planLookups } = require('./routes');
-const { updateJourneys, updateSeen } = require('./seen');
+const { readSeen, updateJourneys, updateSeen } = require('./seen');
 const { localeOf, readSettings } = require('./settings');
 const { workDays } = require('./spans');
 const { askForSpots, knownSpots, withKnownHome } = require('./spots');
@@ -58,7 +58,7 @@ const createBriefService = ({
 
   const complain = (what) => (error) => log(`[brief] ${what}: ${error.message}`);
   const seenStore = createJsonStore(paths.seen);
-  let seen = { journeys: {}, moved: {}, ...seenStore.read() };
+  let seen = readSeen(seenStore.read());
   const remember = (more) => {
     seen = { ...seen, ...more };
     return seenStore.write(seen).catch(complain('could not write what was seen'));

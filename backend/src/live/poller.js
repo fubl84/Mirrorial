@@ -1,5 +1,6 @@
 const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
+const { recordsIn } = require('../runtime/jsonStore');
 const { getLocalDateKey } = require('../time/zone');
 const { isStanding, nextPoll, planPolls, validUntil, withinBudget } = require('./pace');
 
@@ -38,7 +39,8 @@ const isSameQuestion = (a, b) => a.kind === b.kind && isDeepStrictEqual(known(a.
 const markOf = (key) => createHash('sha256').update(JSON.stringify(key)).digest('hex').slice(0, 12);
 
 const createPoller = ({ providers, store, now, timeZone, log }) => {
-  const state = { asks: {}, sources: {}, ...store.read() };
+  const stored = store.read();
+  const state = { asks: recordsIn(stored?.asks), sources: recordsIn(stored?.sources) };
 
   const sourceOf = (id) => {
     state.sources[id] ??= {};

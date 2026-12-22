@@ -33,6 +33,7 @@ const { isShown, windowFor } = require('./src/calendar/window');
 const { keepPreviousOnError } = require('./src/calendar/merge');
 const { titleOf } = require('./src/calendar/title');
 const { createCoalescedRunner } = require('./src/runtime/coalesce');
+const { isObject } = require('./src/runtime/jsonStore');
 const { createQueue } = require('./src/runtime/queue');
 const { writeJsonFileAtomic } = require('./src/runtime/atomicWrite');
 const {
@@ -1686,7 +1687,7 @@ const runCalendarSync = async () => {
     readSecrets(),
     readCalendarSources(),
   ]);
-  const previousCalendarCache = await readRuntimeJsonIfExists(CALENDAR_CACHE_PATH, DEFAULT_CALENDAR_CACHE);
+  const previousCalendarCache = await loadCalendarCache();
   let googleBundle = null;
   let googleSource = null;
   try {
@@ -1743,7 +1744,12 @@ const calendarSyncRunner = createCoalescedRunner(runCalendarSync, {
 });
 const syncCalendarData = () => calendarSyncRunner.request();
 
-const loadCalendarCache = async () => readRuntimeJsonIfExists(CALENDAR_CACHE_PATH, DEFAULT_CALENDAR_CACHE);
+// What is no event or no source in the cache is left out: the next sync writes everything again.
+const loadCalendarCache = async () => {
+  const stored = await readRuntimeJsonIfExists(CALENDAR_CACHE_PATH, {});
+  const listOf = (part) => (Array.isArray(stored?.[part]) ? stored[part].filter(isObject) : []);
+  return { ...DEFAULT_CALENDAR_CACHE, ...stored, calendars: listOf('calendars'), events: listOf('events'), sources: listOf('sources') };
+};
 
 const briefService = createBriefService({
   paths: { seen: BRIEF_SEEN_PATH, live: BRIEF_LIVE_PATH, places: PLACES_PATH },

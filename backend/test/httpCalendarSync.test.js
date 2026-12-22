@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
 
 const { startServer } = require('./helpers/server');
 const { startCalendarServer } = require('./helpers/calendarServer');
@@ -92,6 +93,16 @@ test('a feed that arrives cut short is a failed read: no event is lost, and the 
   calendar.set({ cut: '' });
   await getCalendars();
   assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin', 'Noch ein Termin']);
+});
+
+test('a damaged calendar cache counts as an empty one, and the next sync repairs it', async () => {
+  for (const damaged of [null, 7, [], { events: null, sources: null, calendars: null }, { events: [null], sources: [null], calendars: [null] }]) {
+    fs.writeFileSync(app.dataFile('cache/calendar-events.json'), JSON.stringify(damaged));
+    assert.deepEqual(await displayEvents(), [], JSON.stringify(damaged));
+    assert.equal((await app.request('GET', '/api/display/context', auth())).status, 200, JSON.stringify(damaged));
+    assert.equal((await getCalendars()).status, 200, JSON.stringify(damaged));
+    assert.equal((await displayEvents()).length, 2, JSON.stringify(damaged));
+  }
 });
 
 test('a source that never worked has no stale events to fall back to', async () => {

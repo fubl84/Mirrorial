@@ -1,11 +1,21 @@
 // What was said before: which entries have moved, when the working days of last week ended, and what a live source knew
 // about a journey.
 
+const { recordsIn } = require('../runtime/jsonStore');
 const { KEEP_JOURNEYS } = require('./entries');
 const { seriesIdOf } = require('./entryRules');
 const { lookupKeyOf, minutesLate } = require('./journeyState');
 
 const KEEP = 14 * 24 * 3600000;
+
+// What was written down -> { starts, workDayEnds, moved, journeys, readAt }, also from a file that is damaged or missing.
+const readSeen = (stored) => ({
+  starts: recordsIn(stored?.starts),
+  workDayEnds: { ...stored?.workDayEnds },
+  moved: recordsIn(stored?.moved),
+  journeys: recordsIn(stored?.journeys),
+  readAt: stored?.readAt,
+});
 
 // An entry of a feed gets a new id when it moves. Its series and the day find it again, if the series has only one
 // entry that day.
@@ -64,4 +74,4 @@ const updateJourneys = (journeys, entries, live, now) => {
   return Object.fromEntries([...kept, ...told]);
 };
 
-module.exports = { updateJourneys, updateSeen };
+module.exports = { readSeen, updateJourneys, updateSeen };

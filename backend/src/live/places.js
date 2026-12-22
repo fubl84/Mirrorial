@@ -1,3 +1,4 @@
+const { recordsIn } = require('../runtime/jsonStore');
 const { ProviderError } = require('./errors');
 
 // Finds the spot a text stands for, or says that nobody knows. The first hit of a geocoder is never enough: "Lena" is
@@ -151,7 +152,7 @@ const areasOf = (hit) => (hit.type === 'ADDRESS'
   : {});
 
 const createPlaces = ({ http, store, now }) => {
-  const cache = new Map(Object.entries(store.read() ?? {}));
+  const cache = new Map(Object.entries(recordsIn(store.read())));
   let quietUntil = 0;
 
   const isFresh = ({ at, place }) => now() - at < (place ? KEEP_FOUND : KEEP_MISSING);
