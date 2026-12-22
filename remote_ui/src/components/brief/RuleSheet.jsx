@@ -6,7 +6,7 @@ import { PlaceField } from './PlaceField';
 import { KindField, MoreFields, OwnWordsField, ScopeField, WhoField } from './RuleFields';
 import { entryMatch, isHitBy, ruleFor, saysSomething, seriesMatch, wordsMatch, wordsOfTitle } from './rules';
 import { Sheet } from './Sheet';
-import { dayText, repeatText, ruleText, whenText } from './texts';
+import { dayText, matchText, repeatText, ruleText, whenText } from './texts';
 import { useRun } from './useRun';
 
 const KINDS = {
@@ -29,6 +29,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
   const [scope, setScope] = useState(rule?.match.scope ?? about.scope ?? (event ? (event.isRecurring ? 'series' : 'entry') : 'words'));
   const [words, setWords] = useState(rule?.match.words?.join(', ') ?? wordsOfTitle((event ?? rule?.match)?.title ?? ''));
   const [changes, setChanges] = useState({}); // what was chosen here, undefined = taken away
+  const [openPlace, setOpenPlace] = useState({}); // which field -> what was typed there without choosing a place
   const { busy, problem, outcome, run, setProblem } = useRun();
 
   // A rule keeps its own match as long as nobody chooses another one.
@@ -40,8 +41,13 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
   const touch = (step) => (...args) => { setProblem(''); step(...args); };
   const change = touch((more) => setChanges((current) => ({ ...current, ...more })));
 
+  const typePlace = (field) => touch((text) => setOpenPlace((current) => ({ ...current, [field]: text })));
+
   const save = () => {
+    const typed = Object.values(openPlace).find(Boolean);
     if (scope === 'words' && !match.words.length) setProblem('Write the words that stand in the title of the entries.');
+    else if (typed) setProblem(`You typed "${typed}", but no place is chosen yet. ${family.canSearch ? 'Choose one with "Search"' : 'Press the button below the field'}, or empty the field.`);
+    else if (!saysSomething(values) && changes.note) setProblem('Press "Read" under your own words, or choose what the mirror should do.');
     else if (!saysSomething(values)) setProblem('Choose first what the mirror should do, for example a person.');
     else run('save', () => onSave(match, kind === 'add' ? { ...changes, origin: 'manual' } : changes, rule));
   };
@@ -63,6 +69,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
   return (
     <Sheet
       title={title}
+      isBusy={busy !== ''}
       onClose={onClose}
       footer={(
         <>
@@ -84,6 +91,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
           {shown && <div className="mt-2 text-slate-300">On the mirror: {shown}</div>}
         </div>
       )}
+      {rule && !event && scope !== 'words' && <p className="break-words text-sm font-semibold text-white">{matchText(rule.match)}</p>}
       {known && !rule && <p className="text-sm text-slate-300">There is a rule for this already, and you change it here. {ruleText(known, family)}</p>}
 
       {(kind === 'trip' || values.journey) && (
@@ -94,6 +102,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
           canSearch={family.canSearch}
           onPick={(hit) => change({ journey: { to: hit.typed ?? hit.name, zone: hit.timezone ?? '' } })}
           onClear={() => change({ journey: undefined })}
+          onText={typePlace('trip')}
         />
       )}
       <WhoField label={kind === 'add' || kind === 'edit' ? 'Who are the entries about?' : 'Who is it about?'} values={values} change={change} members={family.members} canSkip={kind === 'question' || kind === 'trip'} />
@@ -108,6 +117,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
         onPickSaved={({ id }) => change({ placeId: id, place: undefined })}
         onPick={(hit) => change({ placeId: undefined, place: hit.typed ?? hit.address })}
         onClear={() => change({ placeId: undefined, place: undefined })}
+        onText={typePlace('place')}
       />
       <Field label="Things to take along">
         {(control) => (

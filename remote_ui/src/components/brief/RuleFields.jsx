@@ -10,7 +10,8 @@ import { TRAVEL_MODES, effectTexts, listText, nameOf } from './texts';
 //   change  (fields) -> void, undefined takes a field away
 
 export const WhoField = ({ label, values, change, members, canSkip }) => {
-  const people = values.people || [];
+  // Somebody who is not in the household any more has no button here, and goes with the next choice.
+  const people = (values.people || []).filter((id) => members.some((member) => member.id === id));
   const toggle = (id) => {
     const next = people.includes(id) ? people.filter((each) => each !== id) : [...people, id];
     change(answerWho({ people: next.length ? next : undefined }));

@@ -9,9 +9,14 @@ const HIT_CLASS = 'block min-h-[44px] w-full rounded-xl border border-slate-700 
 //   savedPlaces, onPickSaved   leave them out where only the search makes sense
 //   canSearch  false in the privacy mode in which nothing is looked up
 //   onPick     (hit of the search) or ({ typed }) -> void
-export const PlaceField = ({ label, help, value, savedPlaces = [], canSearch, onPickSaved, onPick, onClear }) => {
+//   onText     (text) -> void, what stands in the field and is no place yet
+export const PlaceField = ({ label, help, value, savedPlaces = [], canSearch, onPickSaved, onPick, onClear, onText }) => {
   const id = useId();
   const [text, setText] = useState('');
+  const write = (next) => {
+    setText(next);
+    onText?.(next.trim());
+  };
   const [search, setSearch] = useState(null); // { text, hits } | { text, problem } | { text, isBusy }
 
   const results = useRef(null);
@@ -32,7 +37,7 @@ export const PlaceField = ({ label, help, value, savedPlaces = [], canSearch, on
   };
   const pick = (choose) => {
     choose();
-    setText('');
+    write('');
     setSearch(null);
   };
 
@@ -65,7 +70,7 @@ export const PlaceField = ({ label, help, value, savedPlaces = [], canSearch, on
           autoComplete="off"
           value={text}
           aria-describedby={`${id}-help`}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => write(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
