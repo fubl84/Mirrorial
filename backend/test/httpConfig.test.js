@@ -98,3 +98,28 @@ test('no temp files are left next to config.json and the file is private', async
   assert.deepEqual(leftovers, []);
   assert.equal(fs.statSync(`${server.dir}/config.json`).mode & 0o777, 0o600);
 });
+
+test('a household, a secrets file and a config with broken parts still load, and saving repairs them', async () => {
+  fs.writeFileSync(server.dataFile('household.json'), JSON.stringify({ home: null, members: [null, { name: 'Lena', tags: 'Physio' }], calendarRoles: 'none' }));
+  fs.writeFileSync(server.dataFile('secrets.json'), 'null');
+  fs.writeFileSync(`${server.dir}/config.json`, JSON.stringify({ services: { context: null, llm: 'off' }, theme: null }));
+
+  const household = (await server.request('GET', '/api/household', auth())).json;
+  assert.deepEqual(household.members.map(({ name }) => name), ['Lena']);
+  assert.equal(household.home.label, 'Home');
+  const saved = await saveConfig(await getConfig());
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.config.services.llm.apiKeyConfigured, false);
+  assert.deepEqual(JSON.parse(server.readFile('config.json')).services.context.eventHintRules, []);
+});
+
+test('whose calendar is whose, the addresses of a member and the usual way to travel survive a save', async () => {
+  const household = {
+    members: [{ id: 'm1', name: 'Jonas', emails: ['jonas@example.org'], calendarIds: ['jonas'] }],
+    calendarRoles: { jonas: { role: 'person', info: null, work: true } },
+    travelMode: 'bike',
+  };
+  assert.equal((await server.request('POST', '/api/household', { ...auth(), body: household })).status, 200);
+  const { members, calendarRoles, travelMode } = (await server.request('GET', '/api/household', auth())).json;
+  assert.deepEqual({ emails: members[0].emails, calendarRoles, travelMode }, { emails: household.members[0].emails, calendarRoles: household.calendarRoles, travelMode: 'bike' });
+});

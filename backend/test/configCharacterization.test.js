@@ -61,6 +61,12 @@ test('normalizing does not modify its input', () => {
   });
 });
 
-test('known quirks stay visible: a hand-edited config with "services": null makes normalizeConfig throw', () => {
-  assert.deepEqual(snapshot.garbageServicesNull, { throws: 'TypeError' });
+test('a section that is no object counts as missing, so a hand-edited config still loads', () => {
+  const { services, system, theme } = snapshot.empty.normalized;
+  assert.deepEqual(snapshot.garbageServicesNull.normalized.services, services);
+  assert.deepEqual(snapshot.garbageSystem.normalized.system, system);
+  assert.deepEqual(snapshot.garbageTheme.normalized.theme, theme);
+  [{ services: { context: null } }, { services: { llm: 7, google: null } }].forEach((broken) => {
+    assert.deepEqual(normalizeConfig(broken).services, services);
+  });
 });

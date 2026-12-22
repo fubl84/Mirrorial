@@ -70,7 +70,6 @@ const {
   DEFAULT_CONTEXT_REFRESH_MINUTES,
   assertOptionalHttpUrl,
   clone,
-  deepMerge,
   getAllModules,
   normalizeConfig,
   normalizeEventHintRuleCategory,
@@ -81,6 +80,7 @@ const {
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
 } = require('./src/config/normalize');
+const { normalizeHousehold } = require('./src/config/household');
 const {
   attachCalendarSourceStatuses,
   extractSecretsFromConfig,
@@ -135,16 +135,6 @@ const EVENT_HINT_ACTIVE_WINDOW_HOURS = 24;
 const getConfigTimeZone = (config) => resolveTimeZone(config?.system?.timezone);
 // For code that has no config at hand (event timing helpers). Refreshed by readConfig().
 let runtimeTimeZone = getSystemTimeZone();
-
-const DEFAULT_HOUSEHOLD = {
-  home: {
-    label: 'Home',
-    address: '',
-    location: null,
-  },
-  members: [],
-  savedPlaces: [],
-};
 
 const DEFAULT_CALENDAR_SOURCE_STORE = {
   sources: [],
@@ -445,58 +435,6 @@ const readConfig = async () => {
   return normalized;
 };
 
-const normalizeHousehold = (rawHousehold = {}) => {
-  const household = deepMerge(clone(DEFAULT_HOUSEHOLD), rawHousehold);
-
-  household.home = household.home && typeof household.home === 'object'
-    ? {
-      label: household.home.label || 'Home',
-      address: household.home.address || '',
-      location: household.home.location || null,
-    }
-    : clone(DEFAULT_HOUSEHOLD.home);
-
-  household.members = Array.isArray(household.members) ? household.members : [];
-  household.members = household.members.map((member, index) => ({
-    id: member.id || `member_${index + 1}`,
-    name: member.name || '',
-    nickname: member.nickname || '',
-    birthdate: member.birthdate || '',
-    calendarIds: Array.isArray(member.calendarIds) ? member.calendarIds.filter(Boolean) : [],
-    tags: Array.isArray(member.tags) ? member.tags.filter(Boolean) : [],
-    shareInBrief: member.shareInBrief !== false,
-    allowAgeReveal: member.allowAgeReveal === true,
-    commute: {
-      mode: member.commute?.mode || 'auto',
-    },
-    places: {
-      work: {
-        label: member.places?.work?.label || 'Work',
-        address: member.places?.work?.address || '',
-        location: member.places?.work?.location || null,
-      },
-      school: {
-        label: member.places?.school?.label || 'School',
-        address: member.places?.school?.address || '',
-        location: member.places?.school?.location || null,
-      },
-    },
-  }));
-
-  household.savedPlaces = Array.isArray(household.savedPlaces) ? household.savedPlaces : [];
-  household.savedPlaces = household.savedPlaces.map((place, index) => ({
-    id: place.id || `place_${index + 1}`,
-    name: place.name || '',
-    address: place.address || '',
-    category: place.category || 'general',
-    indoor: place.indoor === true,
-    tags: Array.isArray(place.tags) ? place.tags.filter(Boolean) : [],
-    location: place.location || null,
-  }));
-
-  return household;
-};
-
 const readGeocodeCache = async () => {
   const cache = await readRuntimeJsonIfExists(GEOCODE_CACHE_PATH, { entries: {} });
   return {
@@ -508,16 +446,17 @@ const writeGeocodeCache = async (cache) => {
   await writeJsonAtomic(GEOCODE_CACHE_PATH, cache, { spaces: 2, mode: 0o600 });
 };
 
-const readHousehold = async () => normalizeHousehold(await readJsonIfExists(HOUSEHOLD_PATH, DEFAULT_HOUSEHOLD));
+const readHousehold = async () => normalizeHousehold(await readJsonIfExists(HOUSEHOLD_PATH, {}));
 
 const readSecrets = async () => {
-  const secrets = await readJsonIfExists(SECRETS_PATH, { google: {}, llm: {}, transport: {}, routing: {}, calendarSources: {} });
+  const secrets = await readJsonIfExists(SECRETS_PATH, {});
+  const section = (name) => (secrets?.[name] && typeof secrets[name] === 'object' ? secrets[name] : {});
   return {
-    google: secrets.google || {},
-    llm: secrets.llm || {},
-    transport: secrets.transport || {},
-    routing: secrets.routing || {},
-    calendarSources: secrets.calendarSources || {},
+    google: section('google'),
+    llm: section('llm'),
+    transport: section('transport'),
+    routing: section('routing'),
+    calendarSources: section('calendarSources'),
   };
 };
 

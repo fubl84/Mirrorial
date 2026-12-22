@@ -7,6 +7,7 @@
 
 const { PublicError, assertSafeOutboundUrl } = require('../security');
 const { normalizeContextRules } = require('../brief/rules');
+const { normalizeEntryRule } = require('./entryRule');
 
 const SHARED_MODULE_TYPES = new Set(['clock', 'weather', 'home_assistant', 'calendar', 'daily_brief', 'travel_time']);
 
@@ -239,7 +240,8 @@ const deepMerge = (base, override) => {
       result[key] = source[key];
       return;
     }
-    if (source[key] && typeof source[key] === 'object' && base[key] && typeof base[key] === 'object' && !Array.isArray(base[key])) {
+    // A section that is no object any more ("services": null in a hand-edited file) counts as missing.
+    if (base[key] && typeof base[key] === 'object' && !Array.isArray(base[key])) {
       result[key] = deepMerge(base[key], source[key]);
       return;
     }
@@ -646,8 +648,12 @@ const normalizeEventHintAlternativeTransportOptions = (value) => (Array.isArray(
   })
   .filter(Boolean);
 
+// Answers and rules of the brief have a `match`. The others are from the editor of earlier versions.
 const normalizeEventHintRules = (rawRules = []) => (Array.isArray(rawRules) ? rawRules : [])
   .map((rule, index) => {
+    if (rule && typeof rule === 'object' && rule.match) {
+      return normalizeEntryRule(rule, `event_hint_${index + 1}`);
+    }
     const arriveEarlyMinutes = Number(rule?.arriveEarlyMinutes);
     const prepNotes = typeof rule?.prepNotes === 'string' && rule.prepNotes.trim()
       ? rule.prepNotes.trim()
@@ -678,13 +684,13 @@ const normalizeEventHintRules = (rawRules = []) => (Array.isArray(rawRules) ? ra
       originAddress: typeof rule?.originAddress === 'string' ? rule.originAddress.trim() : '',
       transportMode: normalizeEventHintRuleRouteMode(rule?.transportMode),
     };
-  });
+  })
+  .filter(Boolean);
 
 module.exports = {
   DEFAULT_CONTEXT_REFRESH_MINUTES,
   assertOptionalHttpUrl,
   clone,
-  deepMerge,
   getAllModules,
   normalizeConfig,
   normalizeEventHintRuleCategory,
