@@ -140,6 +140,20 @@ test('a refused key: the next source is asked at once, and the first one again o
   assert.equal(poller.sources()[0].state, 'works');
 });
 
+test('a key that is saved while the old one is being refused is not refused with it', async () => {
+  const source = fakeSource('a', () => {
+    if (source.typedKey === 'old-key') {
+      source.typedKey = 'new-key';
+      return failure('auth');
+    }
+    return takes(45);
+  }, { secret: {}, typedKey: 'old-key' });
+  const { poller } = setup([source]);
+  poller.setLookups([drive('x', NOON + HOUR)]);
+  await poller.tick();
+  assert.equal(poller.values()['route:x'].value.minutes, 45);
+});
+
 test('a source without a key that refuses us is not given up for ever', async () => {
   const source = fakeSource('a', failure('auth'));
   const { poller, wait } = setup([source]);
@@ -303,6 +317,17 @@ test('a restart loses neither the count, nor the answers, nor a refused key', as
   assert.deepEqual(after.poller.sources().map(({ callsToday }) => callsToday), [1, 2]);
 });
 
+test('a detail that is not known does not make it another question after a restart', async () => {
+  const source = fakeSource('a', late(12));
+  const lookups = [train('ICE 905', NOON + HOUR, { to: undefined })];
+  const before = setup([source]);
+  before.poller.setLookups(lookups);
+  await before.poller.tick();
+  const after = setup([source], { store: before.store });
+  after.poller.setLookups(lookups);
+  assert.equal(after.poller.values()['train:ICE 905'].value.delayMinutes, 12);
+});
+
 test('the list of sources for the admin', async () => {
   const keyless = fakeSource('keyless', late(0), { attribution: { text: 'Volunteers', url: 'https://example.org' } });
   const keyed = fakeSource('keyed', late(0), { secret: {} });
@@ -340,7 +365,7 @@ test('an answer in a new format is logged with its beginning, without the key', 
   const secrets = { transport: { apiKey: 'flight-key' } };
   const services = { transport: { enabled: true, provider: 'aviationstack' } };
   // The key stands across the place where the sample is cut.
-  const http = fakeHttp({ text: 'x'.repeat(180), access_key: 'flight-key', more: 'x'.repeat(500) });
+  const http = fakeHttp({ text: 'x'.repeat(170), access_key: 'flight-key', more: 'x'.repeat(500) });
   const { poller, logged } = setup(createProviders({ http, secrets: () => secrets, services: () => services }));
   poller.setLookups([{ key: 'flight:LH 400', entryId: 'x', kind: 'flight', eventAt: NOON + HOUR, params: { number: 'LH 400' } }]);
   await poller.tick();

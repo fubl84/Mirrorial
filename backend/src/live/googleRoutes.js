@@ -15,6 +15,10 @@ const compute = async ({ params: { from, to } }, { http, key, signal }, fields, 
   const { routes } = await http.postJson(ENDPOINT, { origin: waypoint(from), destination: waypoint(to), ...body }, {
     signal,
     headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': fields },
+  }).catch((error) => {
+    throw error.status === 400 && /API_KEY_INVALID|API key not valid/.test(error.sample)
+      ? new ProviderError('auth', 'HTTP 400, the key is not valid')
+      : error;
   });
   if (!routes?.length) {
     throw new ProviderError('not_found', 'no way');

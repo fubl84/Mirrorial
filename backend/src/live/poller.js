@@ -28,7 +28,9 @@ const TIMEOUT_MS = 10 * 1000;
 const WAITS = [5 * MIN, 15 * MIN, 60 * MIN];
 const LIMIT_WAIT = 60 * MIN;
 
-const isSameQuestion = (a, b) => a.kind === b.kind && isDeepStrictEqual(a.params, b.params)
+// A detail that is undefined is gone after a restart, so it must not count.
+const known = (params) => Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined));
+const isSameQuestion = (a, b) => a.kind === b.kind && isDeepStrictEqual(known(a.params), known(b.params))
   && (isStanding(a) || a.eventAt === b.eventAt);
 
 // Recognises a refused key without writing it down.
@@ -89,11 +91,11 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
     return ask && isSameQuestion(ask.lookup, lookup) ? ask : null;
   };
 
-  const noteFailure = (provider, error, at) => {
+  const noteFailure = (provider, error, at, keyMark) => {
     const source = sourceOf(provider.id);
     source.error = { kind: error.kind, at };
     if (error.kind === 'auth' && provider.secret) {
-      source.refusedKey = markOf(provider.key());
+      source.refusedKey = keyMark;
     } else if (error.kind === 'auth' || error.kind === 'limit') {
       source.waitUntil = at + Math.max(LIMIT_WAIT, error.retryAfterMs);
     } else {
@@ -109,6 +111,8 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
   };
 
   const request = async (provider, lookup, at) => {
+    // Taken before the answer: meanwhile the user may save another key, and that one was not refused.
+    const keyMark = provider.secret && markOf(provider.key());
     try {
       const answer = await provider.fetch(lookup, {
         now: at, signal: AbortSignal.timeout(TIMEOUT_MS), onRequest: () => countCall(provider.id, at),
@@ -119,7 +123,7 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
       if (error.kind === 'not_found') {
         noteAnswer(provider, at);
       } else {
-        noteFailure(provider, error, at);
+        noteFailure(provider, error, at, keyMark);
       }
       return { error: error.kind };
     }

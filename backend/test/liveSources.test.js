@@ -183,6 +183,12 @@ test('Google by bus and train: from leaving home until the arrival, never live',
   assert.equal(http.requests[0].body.arrivalTime, '2026-12-23T09:00:00.000Z');
 });
 
+test('Google says "400" to a wrong key', async () => {
+  const refused = (sample) => google(new ProviderError('format', 'HTTP 400', { status: 400, sample }), { mode: 'car' }).answer;
+  await assert.rejects(refused('{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","details":[{"reason":"API_KEY_INVALID"}]}}'), { kind: 'auth' });
+  await assert.rejects(refused('{"error":{"code":400,"message":"Request contains an invalid argument."}}'), { kind: 'format' });
+});
+
 test('OpenRouteService knows no traffic, and its key goes only to the server it was entered for', async () => {
   const answer = { features: [{ properties: { summary: { duration: 1210, distance: 9000 } } }] };
   const services = { routing: { enabled: true, provider: 'openrouteservice', baseUrl: 'https://routes.example.org/' } };
