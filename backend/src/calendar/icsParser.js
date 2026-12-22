@@ -85,8 +85,8 @@ const parseIcsRrule = (value = '') => value.split(';').reduce((rule, segment) =>
       .map((match) => ({ n: match[1] ? Number.parseInt(match[1], 10) : 0, day: match[2].toUpperCase() }));
     return rule;
   }
-  if (key === 'BYMONTHDAY') {
-    rule.byMonthDay = normalizedValue.split(',').map((entry) => Number.parseInt(entry, 10)).filter((day) => Number.isInteger(day) && day !== 0);
+  if (key === 'BYMONTHDAY' || key === 'BYSETPOS') {
+    rule[key === 'BYSETPOS' ? 'bySetPos' : 'byMonthDay'] = normalizedValue.split(',').map((entry) => Number.parseInt(entry, 10)).filter((number) => Number.isInteger(number) && number !== 0);
     return rule;
   }
   rule[key.toLowerCase()] = normalizedValue;

@@ -110,6 +110,15 @@ test('a two-weekly series from 2019 stays in its own weeks', () => {
   ]);
 });
 
+test('an old series falls on its own days only, however its rule is written', () => {
+  const days = (dtstart, rrule) => parse(series(dtstart, rrule), { timeMax: '2026-05-31T00:00:00Z' }).map((event) => event.start.slice(5, 10));
+  assert.deepEqual(days('20190902T080000Z', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR').slice(0, 5), ['04-09', '04-10', '04-13', '04-14', '04-15']);
+  assert.deepEqual(days('20190930T080000Z', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1'), ['04-30', '05-29'], 'last workday of the month');
+  assert.deepEqual(days('20190512T080000Z', 'FREQ=YEARLY;BYMONTH=5;BYDAY=2SU'), ['05-10'], 'second Sunday in May');
+  assert.deepEqual(days('20190512T080000Z', 'FREQ=YEARLY;BYMONTH=5;BYDAY=SU;BYSETPOS=2'), ['05-10'], 'the same, as Outlook writes it');
+  assert.deepEqual(days('20190512T080000Z', 'FREQ=YEARLY;INTERVAL=2;BYMONTH=5;BYDAY=2SU'), [], 'odd years only');
+});
+
 test('every occurrence of a series says after how many days it repeats', () => {
   const everyDays = (rrule) => Array.from(new Set(parse(series('20260407T140000Z', rrule), { timeMax: '2028-05-01T00:00:00Z' })
     .map((event) => event.everyDays)));

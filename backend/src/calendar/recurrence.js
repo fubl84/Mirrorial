@@ -91,18 +91,38 @@ const monthDays = ({ year, month, ordinals, monthDays: byMonthDay }) => {
 // Whole days between two wall dates, independent of DST.
 const wallDayNumber = (fields) => Math.round(Date.UTC(fields.year, fields.month, fields.day) / DAY_MS);
 
-// startMs / windowStartMs / windowEndMs / untilMs are instants. rule: { freq, interval, count, byDay[], wkst }.
+// Two rules are another way to write one that is expanded below: "daily on MO-FR" is weekly on these days, and
+// "every year, second Sunday in May" is that Sunday of every twelfth month.
+const simplifyRule = (rule, start) => {
+  const freq = `${rule.freq || ''}`.toUpperCase();
+  const interval = Math.max(1, Number(rule.interval) || 1);
+  if (freq === 'DAILY' && interval === 1 && rule.byDay?.length) {
+    return { ...rule, freq: 'WEEKLY', interval };
+  }
+  if (freq === 'YEARLY' && rule.byDayOrdinals?.length && Number(rule.bymonth) === start.month + 1) {
+    return { ...rule, freq: 'MONTHLY', interval: 12 * interval };
+  }
+  return { ...rule, freq, interval };
+};
+
+// BYSETPOS picks from the days of a month: 2 the second of them, -1 the last.
+const pickPositions = (days, positions) => (positions?.length
+  ? days.filter((day, index) => positions.includes(index + 1) || positions.includes(index - days.length))
+  : days);
+
+// startMs / windowStartMs / windowEndMs / untilMs are instants.
+// rule: { freq, interval, count, byDay[], byDayOrdinals[], byMonthDay[], bySetPos[], bymonth, wkst }.
 // Returns instants (ms), ascending.
-const expandRecurrence = ({ startMs, rule, windowStartMs, windowEndMs, untilMs = null, timeZone = null }) => {
+const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEndMs, untilMs = null, timeZone = null }) => {
   if (!Number.isFinite(startMs)) {
     return [];
   }
   const calendar = createCalendar(timeZone);
-  const freq = `${rule.freq || ''}`.toUpperCase();
-  const interval = Math.max(1, Number(rule.interval) || 1);
+  const start = calendar.fieldsOf(startMs);
+  const rule = simplifyRule(writtenRule, start);
+  const { freq, interval } = rule;
   const count = Number(rule.count) || Infinity;
   const hardEnd = untilMs !== null && untilMs < windowEndMs ? untilMs : windowEndMs;
-  const start = calendar.fieldsOf(startMs);
   const starts = [];
 
   const withDate = (overrides) => calendar.msOf({ ...start, ...overrides });
@@ -167,12 +187,12 @@ const expandRecurrence = ({ startMs, rule, windowStartMs, windowEndMs, untilMs =
     for (let monthStep = 0; monthStep < MAX_MONTHS && starts.length < MAX_STARTS && sequenceIndex < count; monthStep += interval) {
       const firstOfMonth = new Date(Date.UTC(start.year, start.month + monthStep, 1));
       if (firstOfMonth.getTime() > hardEnd + (32 * DAY_MS)) break;
-      const days = monthDays({
+      const days = pickPositions(monthDays({
         year: firstOfMonth.getUTCFullYear(),
         month: firstOfMonth.getUTCMonth(),
         ordinals: rule.byDayOrdinals || [],
         monthDays: rule.byMonthDay || [],
-      });
+      }), rule.bySetPos);
       for (const day of days) {
         const candidate = calendar.msOf({ ...start, year: firstOfMonth.getUTCFullYear(), month: firstOfMonth.getUTCMonth(), day });
         if (candidate === null || candidate < startMs) {
