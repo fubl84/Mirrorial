@@ -244,9 +244,11 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
   };
 
   const isPrivate = (id) => members.find((member) => member.id === id)?.isPrivate;
+  // "Geschenk für Lena" is about nobody, but it names her.
+  const namesPrivate = (event, calendar) => namedIn(event.title, members, { fullNameOnly: calendar.work, everyMention: true }).some(({ member }) => member.isPrivate);
   const read = events.filter((event) => !event.declined && event.status !== 'cancelled').flatMap((event) => {
     const calendar = calendarOf(event.calendarId, household, event.calendarSummary);
-    const entry = calendar.owners.some(isPrivate) ? null : readEvent(event, calendar);
+    const entry = calendar.owners.some(isPrivate) || namesPrivate(event, calendar) ? null : readEvent(event, calendar);
     return entry && !entry.about.some((person) => isPrivate(person.id))
       ? [{ ...entry, busy: entry.busy.filter((person) => !isPrivate(person.id)) }]
       : [];

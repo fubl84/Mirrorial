@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { calendarOf } = require('../src/brief/who');
+const { answer, words } = require('./briefCorpus/attacks');
 const { at, createCalendar, look } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');
 
@@ -58,6 +59,26 @@ test('a first name in front of another surname is a stranger', () => {
   assert.equal(line('Zahnarzt Lena Bergmann', 'family', { household: withSurname }), '18:00 Lena: Zahnarzt');
 });
 
+test('a form of address in front of a name means somebody else', () => {
+  ['Termin Frau Jonas', 'Telefonat Dr. Ben', 'Besuch bei Tante Mia', 'Laternenumzug St. Jonas', 'Dinner with Mrs Jonas', 'Aunt Mia visits'].forEach((title) => {
+    assert.deepEqual(people(title), { about: '', busy: '' }, title);
+    assert.equal(line(title), `18:00 ${title}`);
+  });
+  assert.equal(people('Familie: Lena zum Zahnarzt').about, 'm2', 'a colon ends the form of address');
+  assert.equal(people('Kaffee mit Oma Lena', 'family', { household: withMember('m2', { nickname: 'Oma Lena' }) }).about, 'm2', 'the family calls her that');
+});
+
+test('a name that is part of a longer name is somebody or something else', () => {
+  ['Zahnarzt Anna-Lena', 'Jonas-Kirche Basar', 'Treffpunkt Ben-Gurion-Platz'].forEach((title) => assert.equal(line(title), `18:00 ${title}`));
+  assert.equal(line('Zahnarzt Mia-Ben'), '18:00 Mia und Ben: Zahnarzt');
+});
+
+test('who is missing or replaced is not there', () => {
+  const yoga = timed(DAY, '18:00', '19:00', 'Yoga', 'lena', { isRecurring: true });
+  ['Kino ohne Lena', 'Dinner without Lena', 'Elternabend Jonas statt Lena'].forEach((title) => (
+    assert.doesNotMatch(readAt([timed(DAY, '18:00', '19:00', title, 'family'), yoga]).text.join(), /Überschneidet/, title)));
+});
+
 test('in a work calendar only the full name is a member', () => {
   const withSurname = withMember('m2', { name: 'Lena Bergmann' });
   assert.equal(people('Gespräch Lena', 'jonas_work', { household: withSurname }).about, 'm1');
@@ -102,6 +123,8 @@ test('a member who does not want to be in the brief is not in it', () => {
   assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', 'Yoga', 'lena')], { household: quiet }).text, []);
   assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', 'Zahnarzt Lena', 'family')], { household: quiet }).text, []);
   assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', 'Kino Mia', 'lena')], { household: quiet }).text, [], 'her calendar stays private');
+  ['Geschenk für Lena', 'Kino ohne Lena', 'Auto von Lena holen'].forEach((title) => (
+    assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', title, 'jonas')], { household: quiet, answers: [answer(words('Auto'), { people: ['m1'] })] }).text, [], title)));
 });
 
 test('nobody is said to be busy when the time of one adult is unknown', () => {

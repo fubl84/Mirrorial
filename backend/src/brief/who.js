@@ -63,29 +63,47 @@ const placesOfName = (tokens, name) => {
   });
 };
 
+// Words that go with the name of somebody else: "Frau Jonas", "Tante Mia", "St. Martin".
+const FORMS_OF_ADDRESS = ['frau', 'herr', 'herrn', 'dr', 'prof', 'professor', 'familie', 'fam', 'mr', 'mrs', 'ms', 'miss', 'family', 'tante', 'onkel',
+  'oma', 'opa', 'cousin', 'cousine', 'aunt', 'auntie', 'uncle', 'grandma', 'grandpa', 'granny', 'pastor', 'pfarrer', 'st', 'sankt', 'saint'];
+
+const hasFormOfAddress = (text, tokens, { from }) => {
+  const before = tokens[from - 1];
+  return FORMS_OF_ADDRESS.includes(before?.word) && /^\.?\s+$/.test(text.slice(before.end, tokens[from].start));
+};
+
+const isNameOrAnd = ({ word }, members) => JOINING.includes(word) || members.some((other) => namesOf(other).some((name) => words(name).includes(word)));
+
+// "Anna-Lena" and "Jonas-Kirche". "Mia-Ben" are two members.
+const isPartOfLongerName = (text, tokens, { from, to }, members) => (
+  (/\p{L}-$/u.test(text.slice(0, tokens[from].start)) && !isNameOrAnd(tokens[from - 1], members))
+  || (/^-\p{L}/u.test(text.slice(tokens[to].end)) && !isNameOrAnd(tokens[to + 1], members)));
+
 // "Geburtstag Lena Vogt" is about another Lena: a first name in mid-title, followed by a capitalised word that is
 // neither the surname of the member nor the name of another member. "Mia und Ben Schwimmen" starts with both names.
 const hasOtherSurname = (text, tokens, { from, to }, member, members) => {
   const next = tokens[to + 1];
-  const isNameOrAnd = ({ word }) => JOINING.includes(word) || members.some((other) => namesOf(other).some((name) => words(name).includes(word)));
-  return Boolean(next) && !tokens.slice(0, from).every(isNameOrAnd)
+  return Boolean(next) && !tokens.slice(0, from).every((token) => isNameOrAnd(token, members))
     && /^\s+$/.test(text.slice(tokens[to].end, next.start))
     && /^\p{Lu}\p{Ll}+/u.test(next.raw)
     && !words(member.name).includes(next.word)
     && !members.some((other) => other !== member && namesOf(other).some((name) => words(name)[0] === next.word));
 };
 
-// "Geschenk für Lena" takes nobody's time from Lena.
-const isForThem = (tokens, { from }) => ['fur', 'for'].includes(tokens[from - 1]?.word);
+// "Geschenk für Lena" and "Kino ohne Lena" take nobody's time from Lena.
+const NOT_THERE = ['fur', 'for', 'ohne', 'without', 'statt'];
+const isNotThere = (tokens, { from }) => NOT_THERE.includes(tokens[from - 1]?.word);
 
 // The members a text names: [{ member, hits: [{ from, to, genitive }] }], where a hit is a range of tokensOf(text).
-const namedIn = (text, members, { fullNameOnly = false } = {}) => {
+//   everyMention  also those who are named without being there
+const namedIn = (text, members, { fullNameOnly = false, everyMention = false } = {}) => {
   const tokens = tokensOf(text);
+  const isSomebodyElse = (hit, member) => hasFormOfAddress(text, tokens, hit) || hasOtherSurname(text, tokens, hit, member, members);
   return members.flatMap((member) => {
     const hits = namesOf(member)
       .filter((name) => !fullNameOnly || isFullName(name))
-      .flatMap((name) => placesOfName(tokens, name).filter((hit) => isFullName(name) || !hasOtherSurname(text, tokens, hit, member, members)))
-      .filter((hit) => !isForThem(tokens, hit));
+      .flatMap((name) => placesOfName(tokens, name).filter((hit) => isFullName(name) || !isSomebodyElse(hit, member)))
+      .filter((hit) => !isPartOfLongerName(text, tokens, hit, members) && (everyMention || !isNotThere(tokens, hit)));
     return hits.length ? [{ member, hits }] : [];
   });
 };
