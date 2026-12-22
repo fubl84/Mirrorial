@@ -43,6 +43,23 @@ test('models that are already gone are replaced today, also with their date suff
   }
 });
 
+test('every model goes on the day OpenAI announced', () => {
+  const lastDays = {
+    'gpt-5-mini': '2026-12-11',
+    'gpt-5-nano': '2026-12-11',
+    'gpt-4.1-mini': '2027-01-14',
+    'gpt-4o': '2027-01-14',
+    'gpt-4o-mini': '2027-01-14',
+    'gpt-4o-mini-2024-07-18': '2027-01-14',
+    'gpt-5.4-nano': '2027-04-01',
+  };
+  for (const [model, lastDay] of Object.entries(lastDays)) {
+    const switchOff = at(`${lastDay}T00:00:00Z`);
+    assert.equal(effectiveModel({ provider: 'openai', model }, switchOff - 1).model, model, model);
+    assert.equal(effectiveModel({ provider: 'openai', model }, switchOff).model, 'gpt-6-luna', model);
+  }
+});
+
 test('a model that is not in the table is left alone, however similar its name is', async () => {
   for (const model of ['gpt-6-astra', 'gpt-5.4-mini', 'gpt-4o-search']) {
     assert.deepEqual(await askOnce({ model, now: at('2030-01-01T00:00:00Z') }), [model]);
@@ -104,7 +121,7 @@ test('no endless replacing: an unknown replacement is an error, and so is a 404 
   const luna = fakeHttp([missingModel()]);
   await assert.rejects(call({ provider: 'openai', model: 'gpt-6-luna', now: DEC_22 }, luna), /HTTP 404/);
   assert.equal(luna.requests.length, 1);
-  assert.equal(effectiveModel({ provider: 'openai', model: 'gpt-6-luna', baseUrl: '' }, DEC_22).state, 'ok');
+  assert.equal(effectiveModel({ provider: 'openai', model: 'gpt-6-luna', baseUrl: '', apiKey: 'k' }, DEC_22).state, 'ok');
 
   const endpoint = fakeHttp([httpError(404, 'Not found')]);
   await assert.rejects(call({ provider: 'openai', model: 'gpt-6-astra', now: DEC_22 }, endpoint), /HTTP 404/);
