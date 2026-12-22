@@ -1,7 +1,7 @@
 // What needs more than one entry: when somebody is away, and when somebody's working day starts and ends.
 
-const { AIRPORT_BY_CODE } = require('./journeys');
-const { fold, words } = require('./text');
+const { AIRPORT_BY_CODE, cityName } = require('./journeys');
+const { words } = require('./text');
 
 const DAY = 24 * 3600000;
 const NEAR_HOME_KM = 100;
@@ -29,9 +29,14 @@ const startsWith = (list, start) => start.length > 0 && start.every((word, index
 // "Hamburg Hbf" and "Hamburg-Altona" are Hamburg, and "Frankfurt" is Frankfurt am Main.
 const isCity = (place, cities) => cities.some((city) => startsWith(words(place), words(city)) || startsWith(words(city), words(place)));
 
+const isHome = (place, { town, near }) => isCity(place, town) || isCity(place, near);
+const isSameCity = (a, b) => isCity(cityName(a, 'de'), [cityName(b, 'de')]);
+
 // Does the journey end at home? From Cologne to Düsseldorf it does not, although Düsseldorf has the airport of Cologne.
 // And from Hamburg Hbf to Hamburg-Altona nobody comes home.
 const isHomeward = ({ from, to }, { town, near }) => !isCity(from, town) && (isCity(to, town) || isCity(to, near));
+
+const LAST_LEG_WITHIN = 2 * DAY;
 
 // Away = { person, start, arrived, place, zone, back, home, last, ids }
 //   from `arrived` to `back` the person is at the place, from `start` to `last` not at home.
@@ -42,25 +47,26 @@ const tripsOf = (person, legs, homeCities) => {
   legs.forEach((leg) => {
     const { from, to, zone } = leg.journey;
     const goesHome = isHomeward(leg.journey, homeCities);
-    if (trip?.back && goesHome && trip.home === null) {
+    const goesOn = Boolean(trip) && (!from || isSameCity(from, trip.at));
+    if (trip?.back && trip.home === null && goesHome && goesOn && leg.start - trip.last <= LAST_LEG_WITHIN) {
       Object.assign(trip, { home: leg.end, last: leg.end, ids: [...trip.ids, leg.id] });
       return;
     }
-    if (!trip || trip.back) {
-      trip = goesHome ? null : { person, start: leg.start, arrived: leg.end, place: to, zone, back: null, home: null, last: leg.end, ids: [leg.id], cameThrough: [from] };
+    // Who starts somewhere else has travelled in between. The calendar does not say when, so that trip is unknown.
+    if (!trip || trip.back || !goesOn) {
+      trip = goesHome ? null : { person, start: leg.start, arrived: leg.end, place: to, at: to, zone, back: null, home: null, last: leg.end, ids: [leg.id], cameThrough: [from] };
       if (trip) trips.push(trip);
       return;
     }
-    trip.ids.push(leg.id);
-    trip.last = leg.end;
-    if (goesHome || trip.cameThrough.some((place) => place && fold(place) === fold(to))) {
+    Object.assign(trip, { at: to, last: leg.end, ids: [...trip.ids, leg.id] });
+    if (goesHome || trip.cameThrough.some((place) => place && isSameCity(place, to))) {
       Object.assign(trip, { back: leg.start, home: goesHome ? leg.end : null });
       return;
     }
     trip.cameThrough.push(from);
     Object.assign(trip, { arrived: leg.end, place: to, zone });
   });
-  return trips.filter((each) => each.back).map(({ cameThrough, ...away }) => away);
+  return trips.filter((each) => each.back).map(({ cameThrough, at, ...away }) => away);
 };
 
 // The user said where the trip goes. The entry does not say at what time it starts and ends, so on the first and on the
@@ -101,4 +107,4 @@ const workDays = (entries, days) => {
   return [...found.values()].filter((day) => day.ids.length >= WORK_DAY_FROM);
 };
 
-module.exports = { awaySpans, homeCitiesOf, isHomeward, workDays };
+module.exports = { awaySpans, homeCitiesOf, isHome, isHomeward, workDays };

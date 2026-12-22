@@ -51,6 +51,30 @@ test('without a journey that ends at home only the day is known', () => {
   assert.deepEqual(textAt(events, '2026-03-17', '12:00'), ['~ Lena ist in New York, zurück Donnerstag, dort ist es 07:00']);
 });
 
+test('a way back that is missing in the calendar is not made up from another journey', () => {
+  const there = timed('2026-03-10', '10:00', '11:30', 'EW 254 HAM - VIE', 'jonas');
+  const fromBerlin = timed('2026-03-20', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas');
+  assert.doesNotMatch(textAt([there, fromBerlin], '2026-03-16', '07:00').join(), /ist in/, 'nobody comes home from Vienna by leaving Berlin');
+  const toBerlin = timed('2026-03-18', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas');
+  const cinema = timed('2026-03-16', '18:00', '19:00', 'Kino', 'jonas');
+  assert.deepEqual(textAt([there, toBerlin, fromBerlin, cinema], '2026-03-16', '07:00'), ['18:00 Jonas: Kino'], 'who leaves from home was at home');
+  assert.deepEqual(textAt([there, toBerlin, fromBerlin], '2026-03-19', '12:00'), ['~ Jonas ist in Berlin, zurück morgen 19:26']);
+});
+
+test('a later journey home is not the end of a trip that is over', () => {
+  const events = [
+    timed('2026-03-10', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'), timed('2026-03-13', '20:55', '23:30', 'LH 401 JFK - FRA', 'lena'),
+    timed('2026-03-30', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'lena'), timed('2026-03-16', '18:00', '19:00', 'Kino', 'lena'),
+  ];
+  assert.deepEqual(textAt(events, '2026-03-12', '12:00'), ['~ Lena ist in New York, zurück morgen, dort ist es 07:00']);
+  assert.deepEqual(textAt(events, '2026-03-16', '07:00'), ['18:00 Lena: Kino']);
+});
+
+test('the same city in both languages is one city', () => {
+  const events = [timed('2026-03-16', '10:00', '11:30', 'EW 254 HAM - VIE', 'jonas'), timed('2026-03-18', '19:00', '20:30', 'Flight EW 257 from Vienna to Hamburg', 'jonas')];
+  assert.deepEqual(textAt(events, '2026-03-17', '12:00'), ['~ Jonas ist in Wien, zurück morgen 20:30']);
+});
+
 test('what somebody does while away is no news at home', () => {
   const events = [
     timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas'),

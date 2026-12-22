@@ -2,6 +2,7 @@
 
 const { takesTime } = require('./entries');
 const { airportOf } = require('./journeys');
+const { homeCitiesOf, isHome, isHomeward } = require('./spans');
 const { fold } = require('./text');
 
 const MIN = 60000;
@@ -11,6 +12,7 @@ const NOT_LIVE_STEP = 5 * MIN;
 const CAR_WITHOUT_TRAFFIC = 1.3;
 const STRAIGHT_FROM_THERE = 90 * MIN;
 const LOOK_AHEAD = 48 * HOUR;
+const STILL_THERE = 24 * HOUR;
 
 // Minutes to spare between the arrival and the start.
 const bufferOf = ({ early, journey }) => early ?? ({ flight: 90, train: 10 }[journey?.mode] ?? 5);
@@ -37,6 +39,18 @@ const previousOf = (entry, entries) => entries
     && other.busy.some((person) => entry.busy.some(({ id }) => id === person.id)))
   .sort((a, b) => a.end - b.end)
   .at(-1) || null;
+
+// Lena changes planes in Frankfurt: her second flight does not start at home. The same holds for a dinner on the day of
+// a journey without a way back.
+const startsAtHome = (entry, entries, homeCities) => {
+  const last = entries
+    .filter((other) => other !== entry && other.journey?.to && other.journey.evidence !== 'user' && !other.cancelled && other.end <= entry.start
+      && other.busy.some((person) => entry.busy.some(({ id }) => id === person.id)))
+    .sort((a, b) => a.end - b.end)
+    .at(-1);
+  if (!last || isHomeward(last.journey, homeCities)) return true;
+  return entry.journey?.from ? isHome(entry.journey.from, homeCities) : entry.start - last.end > STILL_THERE;
+};
 
 // The names of the settings page. 'auto' means that nobody chose.
 const MODES = { car: 'car', bike: 'bike', walk: 'walk', train: 'public_transport', public_transport: 'public_transport' };
@@ -79,6 +93,7 @@ const planLookups = ({ entries, household, places = new Map(), privacyMode, now 
   const home = { lat: latitude, lon: longitude };
   const nearHome = { lat: Number(latitude.toFixed(2)), lon: Number(longitude.toFixed(2)) };
   const state = GERMAN_STATES[fold(admin1)];
+  const homeCities = homeCitiesOf(household.home);
 
   const maySend = (evidence) => MAY_SEND[evidence]?.includes(privacyMode);
   const pointOf = ({ value, evidence }) => {
@@ -88,7 +103,9 @@ const planLookups = ({ entries, household, places = new Map(), privacyMode, now 
   };
 
   const wayTo = (entry) => {
+    if (entry.journey && isHomeward(entry.journey, homeCities)) return [];
     const previous = previousOf(entry, entries);
+    if (!previous && !startsAtHome(entry, entries, homeCities)) return [];
     const from = previous ? pointOf(previous.place) : home;
     const to = pointOf(entry.place);
     if (!from || !to || (from.lat === to.lat && from.lon === to.lon)) return [];

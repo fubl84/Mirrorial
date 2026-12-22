@@ -182,6 +182,18 @@ test('the way starts at the entry before, when that has just ended', () => {
   assert.equal(from(timed(DAY, '13:00', '14:00', 'Training', 'lena', { location: 'Halle Nord' })), undefined, 'nobody knows where that is');
 });
 
+test('nobody starts at home while on a journey', () => {
+  const routesOf = (events) => keysOf(events).filter((key) => key.startsWith('route:'));
+  const first = timed(DAY, '09:00', '10:05', 'LH 1 HAM - FRA', 'lena');
+  const second = timed(DAY, '12:00', '20:00', 'LH 400 FRA - JFK', 'lena');
+  const later = timed('2026-03-17', '20:00', '23:00', 'LH 401 JFK - FRA', 'lena');
+  assert.deepEqual(routesOf([first, second, later]), [`route:${first.id}`]);
+  assert.deepEqual(routesOf([second]), [`route:${second.id}`], 'without another journey the way to Frankfurt starts at home');
+  const dinner = timed(DAY, '19:00', '20:00', 'Kaffee', 'jonas', { location: PRACTICE });
+  assert.deepEqual(routesOf([timed(DAY, '09:00', '11:00', 'ICE 905 Hamburg - Berlin', 'jonas'), dinner]).includes(`route:${dinner.id}`), false);
+  assert.deepEqual(routesOf([timed(DAY, '09:00', '11:00', 'ICE 802 Berlin - Hamburg', 'jonas'), dinner]).includes(`route:${dinner.id}`), true);
+});
+
 test('an old answer is no answer', () => {
   const now = at(DAY, '08:00');
   const { entries } = look({ events: [dentist], household, now });
