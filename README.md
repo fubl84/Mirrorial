@@ -358,7 +358,7 @@ The model never writes for the mirror. It copies words, and only words that stan
 
 In every mode:
 
-- Calendars marked as work, and those that are only shown as information, are not read. An entry that is in a work calendar as well is not read either.
+- Calendars marked as work, and those that are only shown as information, are not read. An entry that is in a work calendar as well is not read either. Until you have said whose a calendar is, it counts as work when a word in its name begins like *Arbeit*, *Dienst*, *Büro*, *Praxis*, *Schicht*, *Work*, *Office*, *Job*, *Business* or *Shift*.
 - The members are called M1, M2 and so on, wherever their names or nicknames stand, also inside a longer word. People named with Frau, Herr, Familie, Dr., Mr and the like are called P1, P2 and so on.
 - Mail addresses, links, phone numbers, booking codes, passwords and numbers with five or more digits are cut out.
 - **Not covered:** the name of somebody else without such a word in front ("Party bei Karl", "Tante Rosi"), "Fr Kaiser" without a full stop (Fr is also Friday), a name of three letters that is glued to the end of an unusual word ("omamia"), and what a sentence says about your life. If that is too much, switch the model off or run one on this device.

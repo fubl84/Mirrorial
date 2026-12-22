@@ -3,7 +3,7 @@
 
 const fold = (text) => `${text ?? ''}`.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const wordsIn = (text) => ` ${(fold(text).match(/[\p{L}\p{N}]+/gu) || []).join(' ')} `;
-export const hasWords = (text, phrase) => wordsIn(phrase).trim() !== '' && wordsIn(text).includes(wordsIn(phrase));
+const hasWords = (text, phrase) => wordsIn(phrase).trim() !== '' && wordsIn(text).includes(wordsIn(phrase));
 const isSameText = (a, b) => fold(a) === fold(b);
 
 export const entryMatch = ({ id, title, start }) => ({ scope: 'entry', id, title, start });

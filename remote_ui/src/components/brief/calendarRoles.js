@@ -1,8 +1,6 @@
-import { hasWords } from './rules';
-
 // Whose calendar is whose. Until the family has said it, the mirror guesses in the same way (backend/src/brief/who.js).
+// Whether the name of a calendar sounds like work, the mirror says itself.
 
-const WORK_NAMES = ['Arbeit', 'Work', 'Büro', 'Office', 'Job', 'Dienst', 'Business'];
 const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays']];
 
 export const INFO_KINDS = { birthdays: 'Birthdays', holidays: 'Public holidays', school_holidays: 'School holidays', bins: 'Bins', other: 'Something else' };
@@ -22,7 +20,7 @@ const savedRoles = ({ calendarRoles }, calendars, context) => (Object.keys(calen
 export const readRoles = (household, calendars, context) => {
   const saved = savedRoles(household, calendars, context);
   return calendars.map((calendar) => {
-    const { id, summary } = calendar;
+    const { id, looksLikeWork } = calendar;
     const googleInfo = GOOGLE_INFO.find(([ending]) => id.endsWith(ending))?.[1];
     const owners = household.members.filter((member) => member.calendarIds.includes(id)).map((member) => member.id);
     const role = saved[id]?.role ?? ((googleInfo && 'info') || (owners.length ? 'person' : 'shared'));
@@ -31,7 +29,7 @@ export const readRoles = (household, calendars, context) => {
       role,
       owners: role === 'person' ? owners : [],
       info: role === 'info' ? saved[id]?.info ?? googleInfo ?? 'other' : null,
-      work: saved[id]?.work ?? WORK_NAMES.some((word) => hasWords(summary, word)),
+      work: saved[id]?.work ?? looksLikeWork,
       isOpen: !saved[id] && role === 'shared',
     };
   });

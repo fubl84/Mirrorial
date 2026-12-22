@@ -68,6 +68,7 @@ const {
 } = require('./src/config/secrets');
 const { createBriefService } = require('./src/brief/service');
 const { registerBriefRoutes } = require('./src/brief/routesHttp');
+const { looksLikeWork } = require('./src/brief/who');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -2143,7 +2144,7 @@ app.get('/api/calendars', limitExpensive, async (req, res) => {
   try {
     const cache = await syncCalendarData();
     res.json({
-      calendars: cache?.calendars || [],
+      calendars: (cache?.calendars || []).map((calendar) => ({ ...calendar, looksLikeWork: looksLikeWork(calendar.summary) })),
       selectedCalendarIds: cache?.selectedCalendarIds || [],
       sources: cache?.sources || [],
       lastSyncedAt: cache?.syncedAt || null,

@@ -7,7 +7,11 @@ const CHILD_UNTIL = 14; // years
 const SMALL_UNTIL = 11;
 const CHILD_TAGS = ['kid', 'child', 'Kind'];
 
-const WORK_NAMES = ['Arbeit', 'Work', 'Büro', 'Office', 'Job', 'Dienst', 'Business'];
+// How the words in the name of a work calendar begin, as words() folds them: "Arbeit", "Dienstplan", "Bürotermine". Nothing
+// of such a calendar goes to the AI, so in doubt it is work.
+const WORK = ['arbeit', 'work', 'buro', 'buero', 'office', 'job', 'dienst', 'business', 'praxis', 'schicht', 'shift'];
+// Begins in the same way and is something else.
+const NOT_WORK = ['arbeiter', 'burokrat', 'burow', 'dienstag', 'jobst', 'workout', 'workshop'];
 const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays']];
 
 const firstNameOf = (member) => `${member.name || ''}`.trim().split(/\s+/)[0];
@@ -45,6 +49,9 @@ const membersOf = (household, now, timeZone) => {
   });
 };
 
+const looksLikeWork = (calendarName) => words(calendarName)
+  .some((word) => WORK.some((start) => word.startsWith(start)) && !NOT_WORK.some((start) => word.startsWith(start)));
+
 // What a calendar says about its entries. Until the user has saved it, the work mark comes from the calendar's name.
 const calendarOf = (calendarId, household, name = '') => {
   const saved = household.calendarRoles?.[calendarId];
@@ -55,7 +62,7 @@ const calendarOf = (calendarId, household, name = '') => {
     role,
     owners,
     info: role === 'info' ? saved?.info || googleInfo || 'other' : null,
-    work: saved?.work ?? WORK_NAMES.some((word) => hasPhrase(name, word)),
+    work: saved?.work ?? looksLikeWork(name),
   };
 };
 
@@ -160,4 +167,4 @@ const resolvePeople = (event, { members, calendar, rule, reading }) => {
   return { about, busy: unique(busy) };
 };
 
-module.exports = { calendarOf, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople };
+module.exports = { calendarOf, looksLikeWork, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople };

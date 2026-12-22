@@ -9,7 +9,7 @@ const { eventually, startWeekMirror } = require('./helpers/weekMirror');
 
 const MODEL_URL = 'https://api.anthropic.com/v1/messages';
 const TUESDAY = '2026-03-17';
-const { timed } = createCalendar({ family: 'Familie', jonas_work: 'Jonas Arbeit', lena: 'Lena' });
+const { timed } = createCalendar({ family: 'Familie', jonas_work: 'Jonas Arbeit', lena: 'Lena', roster: 'Dienstplan' });
 const NOTED = {
   family: [
     timed(TUESDAY, '17:00', '18:30', 'MIAs Judo-Prüfung', 'family', {
@@ -20,7 +20,9 @@ const NOTED = {
   jonas_work: [timed(TUESDAY, '11:00', '12:00', 'Projekt Nordlicht', 'jonas_work', { description: 'Bitte Vertragsentwurf mitbringen', location: 'Turmzimmer' })],
   lena: [timed(TUESDAY, '14:00', '15:00', 'Mittag mit Mr. Smith', 'lena', { description: 'Lena und Jürgen reservieren bei Bergmannstraße 3' })],
 };
-const PRIVATE = /jonas|lena|mia|\bben|bens|juergen|jürgen|bergmann|papa|kaiser|smith|wolf|sommer|0171|1234567|qx7rt2|https?:|verein|abc|nordlicht|vertragsentwurf|turmzimmer|kundengespräch|quartalsplanung|workshop|daily|renate/i;
+// Nobody has said yet whose calendar this is.
+const ROSTER = [timed(TUESDAY, '13:00', '14:00', 'Übergabe Zimmer Zwölf', 'roster', { description: 'Bitte Akten mitbringen' })];
+const PRIVATE = /jonas|lena|mia|\bben|bens|juergen|jürgen|bergmann|papa|kaiser|smith|wolf|sommer|0171|1234567|qx7rt2|https?:|verein|abc|nordlicht|vertragsentwurf|turmzimmer|kundengespräch|quartalsplanung|workshop|daily|renate|übergabe|akten/i;
 
 let mirror;
 const questionIn = (body) => JSON.parse(JSON.parse(body).messages[0].content);
@@ -41,7 +43,9 @@ const useModel = async (llm) => {
 test.before(async () => {
   mirror = await startWeekMirror();
   const feeds = mirror.calendars.feeds();
-  mirror.calendars.set({ feeds: { ...feeds, ...Object.fromEntries(Object.entries(NOTED).map(([name, events]) => [name, { ...feeds[name], events: [...feeds[name].events, ...events] }])) } });
+  mirror.calendars.set({ feeds: { ...feeds, roster: { name: 'Dienstplan', events: ROSTER }, ...Object.fromEntries(Object.entries(NOTED).map(([name, events]) => [name, { ...feeds[name], events: [...feeds[name].events, ...events] }])) } });
+  const { sources } = await mirror.get('/api/calendar-sources');
+  await mirror.post('/api/calendar-sources', { sources: [...sources, { id: 'roster', type: 'ics', url: mirror.calendars.urlOf('roster') }] });
   const household = await mirror.get('/api/household');
   const [jonas, ...others] = household.members;
   await mirror.post('/api/household', { ...household, members: [{ ...jonas, name: 'Jonas Bergmann', nickname: 'Papa, Jürgen' }, ...others] });
@@ -65,6 +69,11 @@ test('no name, no code, no address and nothing of work leaves the house, in no m
   const others = mirror.network.requests.filter(({ url }) => url !== MODEL_URL);
   assert.ok(others.length > 0);
   assert.doesNotMatch(JSON.stringify(others), /Judo|Kaiser|QX7RT2|Nordlicht|Turmzimmer/);
+});
+
+test('the settings page hears which calendars are taken for work', async () => {
+  const { calendars } = await mirror.get('/api/calendars');
+  assert.deepEqual(calendars.filter(({ looksLikeWork }) => looksLikeWork).map(({ summary }) => summary), ['Jonas Arbeit', 'Dienstplan']);
 });
 
 test('what it finds is on the card of the display, and the admin sees how it is doing', async () => {

@@ -193,8 +193,9 @@ test('a calendar has the role the user saved, else the one its owner or its id g
 
 test('a calendar whose name says work is a work calendar until the user says otherwise', () => {
   const isWork = (name, roles) => calendarOf('jonas', { ...household, calendarRoles: roles }, name).work;
-  assert.equal(isWork('Büro'), true);
-  assert.equal(isWork('Jonas Arbeit'), true);
-  assert.equal(isWork('Dienstagsgruppe'), false);
+  ['Büro', 'Buero', 'Jonas Arbeit', 'Arbeitskalender', 'Arbeits-Kalender', 'Dienstplan', 'Dienste Lena', 'Bürotermine', 'Praxiskalender', 'Schichtplan', 'Workcalendar', 'Jobs', 'My shifts']
+    .forEach((name) => assert.equal(isWork(name), true, name));
+  ['Dienstag', 'Dienstagsgruppe', 'Dienstags Turnen', 'Jobst', 'Familie Burow', 'Workshop Urlaub', 'Workout', 'Bürokratie', 'Arbeiterwohlfahrt', 'Klassenarbeiten', 'Gottesdienst', 'Familie', '']
+    .forEach((name) => assert.equal(isWork(name), false, name));
   assert.equal(isWork('Jonas Arbeit', { jonas: { role: 'person', work: false } }), false);
 });
