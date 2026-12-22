@@ -2,6 +2,7 @@
 
 const { NO_TITLE } = require('../calendar/noTitle');
 const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
+const { readBirthday } = require('./birthdayTitle');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
 const { JOINING, hasPhrase, tokensOf, words } = require('./text');
@@ -89,9 +90,11 @@ const isBins = (event) => {
 const isPickup = (event) => words(event.title).some((word) => PICKUP.includes(word)) || /\bpick up\b/i.test(event.title);
 const isCancelled = (event) => CANCELLED.test(words(event.title).join(' '));
 
-const readKind = (event, calendar, journey) => {
+//   days  how many days the event lasts
+const readKind = (event, { calendar, journey, days }) => {
   if (journey) return { value: 'journey', evidence: journey.evidence };
   if (calendar.info && calendar.info !== 'other') return { value: calendar.info, evidence: 'calendar' };
+  if (event.isAllDay && days === 1 && calendar.role !== 'ignore' && readBirthday(event.title)) return { value: 'birthdays', evidence: 'title' };
   if (isBins(event)) return { value: 'bins', evidence: 'title' };
   if (isPickup(event)) return { value: 'pickup', evidence: 'title' };
   return UNKNOWN;
@@ -210,17 +213,19 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
     // Notes of a work calendar are never sent to a model.
     const reading = calendar.work ? undefined : readings.get(event.id);
     const journey = readJourney(event, { rule, names });
-    const kind = readKind(event, calendar, journey);
+    const day = event.isAllDay ? event.start.slice(0, 10) : getLocalDateKey(Date.parse(event.start), timeZone);
+    const days = event.isAllDay ? Math.max(1, dayKeyDiff(day, event.end.slice(0, 10))) : 1;
+    const kind = readKind(event, { calendar, journey, days });
+    // A birthday is nobody's time, in whatever calendar it stands.
+    const role = kind.value === 'birthdays' ? 'info' : calendar.role;
 
     const found = resolvePeople(event, { members, calendar, rule, reading });
     // "Flug Oma LH 123" in the calendar of Jonas is not his flight.
     const isOfSomebodyElse = journey && journey.evidence !== 'user'
       && found.about.every((person) => person.evidence === 'calendar') && !isOnlyJourney(withoutCodes(event.title), journey);
-    const { about, busy } = isOfSomebodyElse ? { about: [], busy: [] } : found;
+    const { about, busy } = isOfSomebodyElse || kind.value === 'birthdays' ? { about: [], busy: [] } : found;
 
-    const day = event.isAllDay ? event.start.slice(0, 10) : getLocalDateKey(Date.parse(event.start), timeZone);
     const start = event.isAllDay ? wallTime(day, '00:00', timeZone) : Date.parse(event.start);
-    const days = event.isAllDay ? Math.max(1, dayKeyDiff(day, event.end.slice(0, 10))) : 1;
     const end = event.isAllDay ? wallTime(addDaysToKey(day, days), '00:00', timeZone) : Date.parse(event.end);
     const place = readPlace(event, { rule, journey, household });
     return {
@@ -234,11 +239,11 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
       day,
       days,
       often: rule?.routine ?? (event.isRecurring === true && daysBetween(event) <= ROUTINE_DAYS),
-      role: calendar.role,
+      role,
       info: calendar.info,
       work: calendar.work,
       about,
-      busy: busy.filter((person) => calendar.role !== 'info' && !(kind.value === 'pickup' && person.child)),
+      busy: busy.filter((person) => role !== 'info' && !(kind.value === 'pickup' && person.child)),
       kind,
       journey,
       place,

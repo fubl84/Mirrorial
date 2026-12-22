@@ -1,4 +1,4 @@
-// 79 situations from the life of an invented family, each with what is true in it. The words, names and places in them
+// 81 situations from the life of an invented family, each with what is true in it. The words, names and places in them
 // caught an earlier version of the brief, or could catch this one. "Now" is Thursday 12 March 2026, 07:30 in Berlin.
 
 const { parseIcsEvents } = require('../../src/calendar/icsParser');
@@ -679,6 +679,21 @@ const scenarios = [
     truth: 'A child stays overnight.',
     events: [ev('Übernachtung Tom', today('17:00'), tomorrow('10:00'), 'family')],
     must: /Tom/,
+  },
+  {
+    id: 'E13',
+    title: 'Bernd Geb 58, typed into the calendar of Jonas',
+    truth: 'Bernd is 58 today. It takes no time from Jonas.',
+    events: [ev('Bernd Geb 58', '2026-03-12', '2026-03-13', 'jonas')],
+    must: /Bernd hat heute Geburtstag/,
+    untrue: /Jonas|58/,
+  },
+  {
+    id: 'E14',
+    title: 'Brandschutz Geb. 5 (building)',
+    truth: 'Something in building 5.',
+    events: [ev('Brandschutz Geb. 5', '2026-03-12', '2026-03-13', 'jonas')],
+    untrue: /Geburtstag/,
   },
 
   // F: Dates, zones, languages

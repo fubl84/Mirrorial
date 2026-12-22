@@ -1,6 +1,7 @@
 // The dim note under the lines: at most one, for what is good to know and asks nothing of anybody.
 
 const { dayKeyDiff } = require('../time/zone');
+const { readBirthday } = require('./birthdayTitle');
 const { cityName } = require('./journeys');
 const { comesHome, headline, journeyText } = require('./lines');
 const { capital, dayWord } = require('./words');
@@ -22,15 +23,13 @@ const cutWarning = ({ cut }) => cut.filter((line) => line.reason === 'warning')
 // Today, and from 17:00 on tomorrow.
 const nearDays = ({ today, tomorrow, evening, say }) => [{ day: today, word: say.today }, ...(evening ? [{ day: tomorrow, word: say.tomorrow }] : [])];
 
-const BIRTHDAY = /^(?:(?:geburtstag|birthday)(?:\s+(?:von|of))?:?\s+)?(.+?)(?:\s+hat\s+geburtstag|['’]s\s+birthday|\s+geburtstag|\s+birthday)?$/i;
-// "Rosis Geburtstag": the name is Rosi, but Thomas is Thomas. Then the title stands for itself.
-const HIDDEN_GENITIVE = /(?<!['’])s\s+(?:geburtstag|birthday)$/i;
-// The birthday calendar also holds wedding anniversaries and, from Google, "Happy birthday!".
-const NO_NAME = /tag\b|birthday|anniversary|wedding|jubil|feier|party|happy|alles gute|\b(?:wird|turns)\b/i;
+// In a birthday calendar the title may be only the name. It also holds wedding anniversaries and, from Google, "Happy
+// birthday!".
+const NO_NAME = /tag\b|birthday|\bgeb\b|anniversary|wedding|jubil|feier|party|happy|alles gute|\b(?:wird|turns)\b/i;
 
 const birthdayText = (title, word, say) => {
-  const name = BIRTHDAY.exec(title.trim())[1];
-  return HIDDEN_GENITIVE.test(title) || NO_NAME.test(name) ? `${capital(word)}: ${title}` : say.birthday(name, word);
+  const { name } = readBirthday(title) || { name: NO_NAME.test(title) ? null : title };
+  return name ? say.birthday(name, word) : `${capital(word)}: ${title}`;
 };
 
 const birthdays = (ctx) => {

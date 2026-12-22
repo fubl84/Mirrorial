@@ -77,7 +77,8 @@ test('bins, pick-ups, cancelled entries and a child\'s weekly routine ask nothin
   ], { house: household }), []);
 });
 
-test('an entry without a title asks nothing', () => {
+test('a birthday and an entry without a title ask nothing', () => {
+  assert.deepEqual(asked([allDay('2026-03-17', 1, 'Bernd Geb 58', 'family')], { house: household }), []);
   assert.deepEqual(asked([timed('2026-03-17', '18:00', '19:00', '(No title)', 'family')], { house: household }), []);
 });
 

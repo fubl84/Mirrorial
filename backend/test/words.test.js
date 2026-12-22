@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const { toLegacyBrief } = require('../src/brief/card');
 const { WARNINGS, WORDS, dayWord } = require('../src/brief/words');
+const { answer, words } = require('./briefCorpus/attacks');
 const { HOUR, at, createCalendar, hours, look } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');
 
@@ -78,6 +79,33 @@ test('a birthday comes from the birthday calendar or a profile, tomorrow from 17
   assert.deepEqual(textAt(birthday('Tante Rosi', '2026-03-13'), THURSDAY, '16:59'), []);
   assert.deepEqual(textAt(birthday('Tante Rosi', '2026-03-13'), THURSDAY, '17:00'), ['~ Tante Rosi hat morgen Geburtstag']);
   assert.deepEqual(textAt([], '2026-09-01', '09:00'), ['~ Mia hat heute Geburtstag']);
+});
+
+test('a birthday that somebody typed into an ordinary calendar', () => {
+  const said = (title, options = {}) => textAt([allDay(THURSDAY, 1, title, 'jonas')], THURSDAY, '09:00', options);
+  ['Bernd Geb 58', 'Bernd Geb. 58', 'Bernd, geb. 12.3.1968', 'Geb. Bernd', 'Bernd 58. Geburtstag', 'Bernd (58) Geburtstag', '58. Geburtstag von Bernd', 'Geburtstag: Bernd'].forEach((title) => (
+    assert.deepEqual(said(title), ['~ Bernd hat heute Geburtstag'], title)));
+  assert.deepEqual(said("Bernd's 58th birthday", { locale: 'en' }), ["~ It is Bernd's birthday today"]);
+  assert.deepEqual(said('Tante Rosi Vogt Geb 80'), ['~ Tante Rosi Vogt hat heute Geburtstag']);
+  assert.deepEqual(said('Max K. Vogt Geb 40'), ['~ Max K. Vogt hat heute Geburtstag']);
+  assert.deepEqual(said('Thomas Geb 40'), ['~ Thomas hat heute Geburtstag']);
+  assert.deepEqual(said('Bernds 58. Geburtstag'), ['~ Heute: Bernds 58. Geburtstag'], 'nobody is called Bernds');
+  assert.deepEqual(said('Omas Geb 80'), ['~ Heute: Omas Geb 80']);
+  assert.deepEqual(textAt([allDay('2026-03-13', 1, 'Bernd Geb 58', 'birthdays')], THURSDAY, '19:00'), ['~ Bernd hat morgen Geburtstag'], 'also in the birthday calendar');
+});
+
+test('what only has to do with a birthday stays an entry', () => {
+  ['Geschenk Geburtstag Bernd', 'Geburtstag Bernd vorbereiten', 'Geburtstagsfeier Bernd', 'Kindergeburtstag Mats', 'Kinder Geburtstag', 'Happy Birthday Bernd', 'Bernd und Rosi Geburtstag', 'Geburtstag', 'Party - Bernd Geburtstag',
+    'Anna Berg geb. Vogt', 'Geb 58', 'Wartung Geb. 12', 'Sommerfest Geb 4', 'Todestag Opa Geb. 1940', 'EDV Geb 5', 'Geb. 5 Umzug', 'Gebühr Bernd', 'Bernd Gebhard'].forEach((title) => (
+    assert.deepEqual(textAt([allDay(THURSDAY, 1, title, 'family')], THURSDAY, '09:00'), [`Heute ${title}`], title)));
+  assert.deepEqual(textAt([timed(THURSDAY, '15:00', '18:00', 'Geburtstag Bernd', 'jonas')], THURSDAY, '09:00'), ['15:00 Jonas: Geburtstag Bernd']);
+  assert.deepEqual(textAt([allDay(THURSDAY, 3, 'Geburtstag Bernd', 'jonas')], THURSDAY, '09:00'), ['Heute Jonas: Geburtstag Bernd / Bis Samstag'], 'nobody has three birthdays');
+});
+
+test('a birthday that is hidden, or in a calendar that is left out, is not said', () => {
+  const event = allDay(THURSDAY, 1, 'Bernd Geb 58', 'family');
+  assert.deepEqual(textAt([event], THURSDAY, '09:00', { answers: [answer(words('Bernd'), { hide: true })] }), []);
+  assert.deepEqual(textAt([event], THURSDAY, '09:00', { household: { ...household, calendarRoles: { family: { role: 'ignore' } } } }), []);
 });
 
 // ---- entries without a title ----
