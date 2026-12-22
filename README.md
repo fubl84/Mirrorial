@@ -337,7 +337,7 @@ No AI takes part in this. The card is built after every calendar sync and answer
 | Trains and flights by their number, and their stations | Transitous, or aviationstack with your key | *Cloud redacted*, *Full context* |
 | Addresses in calendar entries, and the way there | as above | *Full context* |
 
-Titles, notes and names are not sent to any of them.
+Titles, notes and names are not sent to any of them. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
 
 ### Choosing an AI provider
 
