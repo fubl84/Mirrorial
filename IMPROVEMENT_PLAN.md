@@ -142,10 +142,14 @@ Gaps to close:
 |---|---|
 | Token auth locks the owner out of the remote UI | Token is stored in `~/.config/mirrorial/access-token` and printed on first start; README documents recovery; loopback stays open |
 | Reverse proxy makes every request look like loopback | Requests carrying `X-Forwarded-*` headers are never treated as loopback |
-| New pipeline is worse than the old one | `legacy` pipeline stays selectable for one release; golden tests from real data |
+| New pipeline is worse than the old one | Tests with the cards of an invented week (the old one was deleted in December 2026) |
 | Provider API changes | Per-provider adapters and defaults in one file; "Test connection" button |
 
 ## Progress log
+
+Each entry says how things were when it was written. The brief that phases 2 to 8 talk about was replaced in December 2026: rules
+write its lines, not a model. Both pipelines, their files in `src/brief/` (`dossier`, `composer`, `validate`, `explain`, `leaveBy`,
+`people`, `freshness` and the others), their debug routes and `BriefExplain.jsx` are deleted. README, "The daily brief", describes what is there now.
 
 - [x] Phase 1 – access token, Host/Origin checks, CORS allow-list, rate limits, OAuth hardening (expiring single-use state,
   escaped popup, targeted postMessage), URL guard, key/token binding, HA token no longer sent to the browser,
@@ -254,7 +258,6 @@ Gaps to close:
   - `BYSETPOS`, `BYWEEKNO`, `BYYEARDAY`, and `BYMONTHDAY` with FREQ=YEARLY are still not expanded (the ical.js comparison did not
     cover them either). Windows zone names ("W. Europe Standard Time") are not mapped and keep the old behaviour.
   - Coalescing state is in memory: a restart forgets a queued follow-up (the next display poll starts a new one).
-  - Forced refresh (`/api/debug/daily-brief/rebuild`) still calls the model by design.
 - [x] Phase 6 – display app. `flutter analyze` clean, 29 Dart tests + 293 backend tests green. Live run of the real `BackendClient`
   against the real backend (mock calendar/model): without token on the local machine, with `MIRRORIAL_TRUST_LOCAL=false` no token and
   a wrong token -> auth error, right token -> ok; unreachable backend -> error in ~10 ms.
@@ -312,14 +315,15 @@ Gaps to close:
   Known limits / open:
   - `index.js` is still 8100 lines. The routes, the config/secrets code, the travel/transport code and the legacy brief pipeline were
     NOT moved: they were not touched by earlier phases, have no tests that pin their behaviour down, and moving 5000 lines
-    on that footing is more likely to break the mirror than to help. Next candidates, in order of safety: the legacy brief pipeline
-    (can be deleted once nobody uses `pipeline: "legacy"`), the calendar source fetchers (CalDAV/ICS), then the routes.
+    on that footing is more likely to break the mirror than to help. Since then the brief pipelines were deleted, and the calendar
+    source fetchers and the config/secrets code moved out. The next candidate is the routes.
   - The new context/sync runners (Phase 5) are still only covered by the live script, not by an HTTP test with a fake calendar server.
   - CI uses Node 20 (what is installed here) and `flutter-action` with the stable channel; the Pi installer's Node version was not checked.
   - The `useEffect` dependency warnings can hide stale-closure bugs in the remote UI; nobody has reproduced one.
 - [x] Phase 8 (partly, see "Not done"). 370 backend tests, 29 Dart tests, `flutter analyze` clean, remote UI lint 0 errors, build ok.
   - **8.1 "Why is this shown?" + pin/mute** (`src/brief/explain.js`, `applyRuleAction` in `src/brief/rules.js`, `GET /api/brief/explain`,
-    `POST /api/brief/rules`, `remote_ui/src/components/BriefExplain.jsx`, shown under the word lists in Integrations > LLM Context).
+    `POST /api/brief/rules`, `remote_ui/src/components/BriefExplain.jsx`, then under the word lists in Integrations > LLM Context.
+    Both routes answer differently now, and the view is the page "Daily brief": `remote_ui/src/components/brief/`).
     Every upcoming event of the next 3 days with the rule that decided it, in plain words (all 18 reason codes have a text, tested).
     Mute -> `neverShow`, Pin -> `alwaysShow`, both through the normal config save (checked: an API key in the secrets file survives
     and never lands in `config.json`). Pinning an event that a never-show word hides removes that word and says so, because never-show
@@ -379,22 +383,8 @@ Gaps to close:
     `secrets.transport`/`secrets.routing` slots as the transport/routing pages (last one saved wins); without the secret sections the
     function throws (`readSecrets()` always fills them, so the app never hits it).
   Not done:
-  - **Deleting the legacy brief pipeline.** Deliberately NOT done. The plan promised `pipeline: "legacy"` stays selectable for one
-    release, and the new pipeline has never run against a real provider on the Pi; removing the fallback before that has been seen
-    working would take away the only way back. Delete it once the new one has run on the Pi for a while.
-  - **Rules editor as a separate screen.** The existing three word lists plus the new view cover the plan's "rules editor"; a richer
-    editor (per-calendar rules, time windows, test-a-word preview) was not built.
-  - **Leave-by and rain are not shown on the mirror as separate elements.** They are facts for the brief: the model phrases them, and
-    the display shows them as notes (with the urgency/time from Phase 6). "Conflict warnings on the mirror" are the same: they appear
-    as high-urgency notes. There is no dedicated widget.
-  - **Leave-by for every event with a location.** It still needs an event hint rule with an address (an existing mechanism). Without
-    it there is no leave-by, by design: guessing a route for any address string would produce wrong departure times.
-  - **Preview brief now.** `Force Context Refresh` already existed; a preview that does not store anything was not added.
+  - Done since, with the new brief: the legacy pipeline is deleted. The page "Daily brief" has a list of all rules with an editor, and
+    shows the card of any moment without storing anything. The time to leave and the rain are clauses of a line, a clash is a line of its
+    own, and a time to leave no longer needs an event hint rule.
   - **Not verified:** the whole remote UI page (the new panel was rendered in isolation with the real component and backend, not
     inside the full settings page); real routing/forecast providers (mocks and unit tests only); the live display.
-  Known limits:
-  - Mute/Pin match by TITLE words, so muting "Yoga" also hides every other event with "Yoga" in its title. The README says so.
-  - The explain view uses the calendar cache as it is: after a rule change the list reloads from it at once, but the brief itself is
-    rebuilt in the background (a few seconds, plus a model call when the dossier changed).
-  - The outdoor words are German and English only.
-
