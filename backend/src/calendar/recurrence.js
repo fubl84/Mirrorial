@@ -91,8 +91,9 @@ const monthDays = ({ year, month, ordinals, monthDays: byMonthDay }) => {
 // Whole days between two wall dates, independent of DST.
 const wallDayNumber = (fields) => Math.round(Date.UTC(fields.year, fields.month, fields.day) / DAY_MS);
 
-// Two rules are another way to write one that is expanded below: "daily on MO-FR" is weekly on these days, and
-// "every year, second Sunday in May" is that Sunday of every twelfth month.
+// Three rules are another way to write one that is expanded below: "daily on MO-FR" is weekly on these days,
+// "every year, second Sunday in May" is that Sunday of every twelfth month, and "monthly" means the day of the
+// month on which the series began.
 const simplifyRule = (rule, start) => {
   const freq = `${rule.freq || ''}`.toUpperCase();
   const interval = Math.max(1, Number(rule.interval) || 1);
@@ -101,6 +102,9 @@ const simplifyRule = (rule, start) => {
   }
   if (freq === 'YEARLY' && rule.byDayOrdinals?.length && Number(rule.bymonth) === start.month + 1) {
     return { ...rule, freq: 'MONTHLY', interval: 12 * interval };
+  }
+  if (freq === 'MONTHLY' && !rule.byDayOrdinals?.length && !rule.byMonthDay?.length) {
+    return { ...rule, freq, interval, byMonthDay: [start.day] };
   }
   return { ...rule, freq, interval };
 };
@@ -152,6 +156,7 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
     const byDays = (Array.isArray(rule.byDay) && rule.byDay.length ? rule.byDay : null)
       ?.map((day) => WEEKDAY_INDEX[day])
       .filter((day) => day !== undefined) || [start.dow];
+    const dayOffsets = byDays.map((day) => (day - weekStartsOn + 7) % 7).sort((left, right) => left - right);
     // The wall date on which the first week begins; weeks are then counted in whole 7-day steps.
     const firstWeekDay = start.day - ((start.dow - weekStartsOn + 7) % 7);
     // Only COUNT needs the weeks before the window. Walking them all for a series from 2015 costs thousands of
@@ -163,8 +168,7 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
       const weekFirstMs = withDate({ day: firstWeekDay + (weekIndex * 7) });
       if (weekFirstMs === null || weekFirstMs > hardEnd) break;
       if (weekIndex % interval === 0) {
-        for (const day of byDays) {
-          const dayOffset = (day - weekStartsOn + 7) % 7;
+        for (const dayOffset of dayOffsets) {
           const candidate = withDate({ day: firstWeekDay + (weekIndex * 7) + dayOffset });
           if (candidate !== null && candidate >= startMs) {
             pushIfInWindow(candidate, sequenceIndex);
@@ -180,7 +184,7 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
     return starts.sort((left, right) => left - right);
   }
 
-  if (freq === 'MONTHLY' && (rule.byDayOrdinals?.length || rule.byMonthDay?.length)) {
+  if (freq === 'MONTHLY') {
     // "second Tuesday", "last Friday", "the 15th": the days of each month are computed, not carried over from
     // the start date (which put "BYDAY=2TU" on the day-of-month of the first occurrence).
     let sequenceIndex = 0;
@@ -208,14 +212,13 @@ const expandRecurrence = ({ startMs, rule: writtenRule, windowStartMs, windowEnd
     return starts.sort((left, right) => left - right);
   }
 
-  if (freq === 'MONTHLY' || freq === 'YEARLY') {
+  if (freq === 'YEARLY') {
     let sequenceIndex = 0;
     let candidate = startMs;
     while (candidate !== null && candidate <= hardEnd && sequenceIndex < count && starts.length < MAX_STARTS) {
       pushIfInWindow(candidate, sequenceIndex);
       sequenceIndex += 1;
-      const step = sequenceIndex * interval;
-      candidate = freq === 'MONTHLY' ? withDate({ month: start.month + step }) : withDate({ year: start.year + step });
+      candidate = withDate({ year: start.year + (sequenceIndex * interval) });
     }
     return starts;
   }

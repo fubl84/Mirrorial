@@ -55,6 +55,22 @@ test('plain monthly and yearly series keep working and clamp to the window', () 
   );
 });
 
+test('a monthly series from the 31st, written without BYMONTHDAY, skips the short months', () => {
+  assert.deepEqual(
+    expand('2019-01-31T10:00:00Z', { freq: 'MONTHLY' }, { zone: 'UTC', from: '2026-01-15T00:00:00Z', to: '2026-06-15T00:00:00Z' }),
+    ['2026-01-31T10:00:00Z', '2026-03-31T10:00:00Z', '2026-05-31T10:00:00Z'],
+    'not on 3 March and 1 May',
+  );
+});
+
+test('COUNT follows the calendar, not the order in which the weekdays are written', () => {
+  // 2 March 2026 is a Monday; the week begins on Monday, so its Sunday is the 8th.
+  assert.deepEqual(
+    expand('2026-03-02T10:00:00Z', { freq: 'WEEKLY', count: 3, byDay: ['SU', 'MO'] }, { zone: 'UTC' }),
+    ['2026-03-02T10:00:00Z', '2026-03-08T10:00:00Z', '2026-03-09T10:00:00Z'],
+  );
+});
+
 test('UNTIL cuts the series, COUNT counts occurrences from the very first one', () => {
   assert.deepEqual(
     expand('2026-04-01T09:00:00Z', { freq: 'DAILY' }, { zone: 'UTC', to: '2026-04-30T00:00:00Z', until: '2026-04-03T09:00:00Z' }),
