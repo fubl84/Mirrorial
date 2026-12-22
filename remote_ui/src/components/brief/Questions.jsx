@@ -83,8 +83,9 @@ const Question = ({ question, event, family, busy, onAnswer, onMore }) => {
 //   onMore     (what the sheet is about) -> void
 export const Questions = ({ questions: { data: questions, problem, loading, reload }, events, family, answers, onMore }) => {
   const { busy, problem: answerProblem, outcome, run, close } = useRun();
-  const eventOf = ({ eventId, title, start, calendar, repeats }) => events.find(({ id }) => id === eventId)
-    ?? { id: eventId, title, start: new Date(start).toISOString(), calendarSummary: calendar, isRecurring: repeats };
+  // The entries come from another route and may be later than the question.
+  const eventOf = ({ eventId, title, start, calendar, repeats, match }) => events.find(({ id }) => id === eventId)
+    ?? { id: eventId, title, start: match.start ?? new Date(start).toISOString(), calendarSummary: calendar, isRecurring: repeats, recurringEventId: match.uid };
 
   return (
     <Panel

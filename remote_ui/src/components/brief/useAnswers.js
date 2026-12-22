@@ -1,16 +1,32 @@
 import { useMemo } from 'react';
-import { deleteRule, fetchRules, saveRule, saveWords } from './briefApi';
+import { isSame } from '../../merge';
+import { deleteRule, fetchCard, fetchRules, saveRule, saveWords } from './briefApi';
 import { newRuleId, ruleFor } from './rules';
 import { matchText, ruleText } from './texts';
+
+// The mirror compares the evening before an entry and its first morning. A trip often shows itself on its second morning.
+const secondMorning = ({ start }) => {
+  const time = new Date(start);
+  time.setDate(time.getDate() + 1);
+  time.setHours(7, 0, 0, 0);
+  return time;
+};
+// null: not known. The answer itself does not depend on it.
+const cardAt = (at) => fetchCard({ at }).then(({ card }) => card, () => null);
 
 // Saves what the family says about entries. Every step answers with an outcome: what was done, how the card looked before
 // and after, and the way back.
 //   adopt  ({ eventHintRules, household? }) takes over what the mirror has now
 export const useAnswers = ({ family, adopt }) => useMemo(() => {
   const post = async (rule) => {
+    const later = rule.journey && rule.match.start ? secondMorning(rule.match) : null;
+    const laterBefore = later > Date.now() ? await cardAt(later) : null;
     const { at, before, after, ...stored } = await saveRule(rule);
     adopt(stored);
-    return { at, before, after };
+    const laterAfter = laterBefore && isSame(before, after) ? await cardAt(later) : null;
+    return laterAfter && !isSame(laterBefore, laterAfter)
+      ? { at: later, before: laterBefore, after: laterAfter }
+      : { at, before, after };
   };
   const drop = async (id) => adopt(await deleteRule(id));
   const plain = ({ hits, ...rule }) => rule;
@@ -45,7 +61,7 @@ export const useAnswers = ({ family, adopt }) => useMemo(() => {
     }),
 
     remove: async (rule) => {
-      const text = `The rule is deleted. ${ruleText(rule, family)}`;
+      const text = `This rule is deleted: ${ruleText(rule, family)}`;
       if (rule.origin !== 'profile') {
         await drop(rule.id);
         return { text, undo: () => post(plain(rule)) };
