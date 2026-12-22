@@ -1,7 +1,8 @@
 // Reads iCalendar (.ics) text into Mirrorial events.
 //
 // Pure functions, no I/O. What it does that a plain split-on-lines parser does not:
-//   - DTSTART;TZID=Europe/Berlin is converted to a real instant (floating times stay floating, all-day dates stay dates)
+//   - DTSTART;TZID=Europe/Berlin is converted to a real instant (floating times stay floating, all-day dates stay dates);
+//     the Windows zone names of Outlook count as well
 //   - repeating events are expanded in the zone of the event (see recurrence.js), with EXDATE and edited occurrences
 //   - declined events are marked, alarms are ignored, cancelled events are dropped
 //   - indefinite repeating series that began long ago are dropped unless they look like birthdays, holidays and the like
@@ -9,6 +10,7 @@
 const { expandRecurrence } = require('./recurrence');
 const { isDeclinedForOwner, splitIcsContentLine } = require('./icsMeta');
 const { RECURRING_ALWAYS_KEEP_PATTERNS } = require('../brief/householdPatterns');
+const { ianaFromWindows } = require('../time/windowsZones');
 const { zonedWallTimeToMs } = require('../time/zone');
 
 const decodeIcsText = (value = '') => value
@@ -53,6 +55,10 @@ const parseIcsBlockProps = (block) => {
     if (!parsed) {
       return;
     }
+    const iana = ianaFromWindows(parsed.params.TZID);
+    if (iana) {
+      parsed.params.TZID = iana;
+    }
     if (!props[parsed.key]) {
       props[parsed.key] = [];
     }
@@ -91,8 +97,7 @@ const parseIcsRrule = (value = '') => value.split(';').reduce((rule, segment) =>
 const ICS_LOCAL_DATE_TIME = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/;
 
 // `tzid` is the TZID parameter of the property. Only a date-time with a known IANA zone is converted;
-// UTC values (trailing Z), all-day dates and unknown zone names (Outlook's "W. Europe Standard Time") keep
-// the behaviour they had before.
+// UTC values (trailing Z), all-day dates and unknown zone names keep the behaviour they had before.
 const parseIcsDateToDate = (value, isAllDay = false, tzid = '') => {
   const zoned = !isAllDay && tzid ? ICS_LOCAL_DATE_TIME.exec(`${value || ''}`.trim()) : null;
   if (zoned) {

@@ -41,9 +41,33 @@ test('UTC and floating values behave as before', () => {
   assert.equal(floating.start, '2026-04-15T09:00:00', 'floating time stays floating (the device zone)');
 });
 
-test('an unknown TZID (Outlook style) is not misread: it keeps the previous behaviour', () => {
-  const event = parseIn('Europe/Berlin', single('DTSTART;TZID=W. Europe Standard Time:20260415T090000', 'DTEND;TZID=W. Europe Standard Time:20260415T100000'))[0];
+test('an unknown TZID is not guessed: the time stays floating', () => {
+  const event = parseIn('Europe/Berlin', single('DTSTART;TZID=Customized Time Zone:20260415T090000', 'DTEND;TZID=Customized Time Zone:20260415T100000'))[0];
   assert.equal(event.start, '2026-04-15T09:00:00');
+});
+
+test('a Windows zone name (Outlook) is the right instant in winter and in summer', () => {
+  const at = (day) => parseIn('Europe/Berlin', single(`DTSTART;TZID=Eastern Standard Time:${day}T090000`, `DTEND;TZID="Eastern Standard Time":${day}T100000`))[0];
+  const winter = at('20261215');
+  assert.deepEqual([winter.start, winter.end], ['2026-12-15T14:00:00Z', '2026-12-15T15:00:00Z']);
+  const summer = at('20260715');
+  assert.deepEqual([summer.start, summer.end], ['2026-07-15T13:00:00Z', '2026-07-15T14:00:00Z']);
+});
+
+test('a series with a Windows zone name keeps its wall time, its exceptions and its end', () => {
+  const lines = [
+    'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:weekly',
+    'DTSTART;TZID=W. Europe Standard Time:20260318T090000', 'DTEND;TZID=W. Europe Standard Time:20260318T100000',
+    'RRULE:FREQ=WEEKLY;UNTIL=20260415T070000Z', 'EXDATE;TZID=W. Europe Standard Time:20260325T090000', 'SUMMARY:Standup', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:weekly', 'RECURRENCE-ID;TZID=W. Europe Standard Time:20260408T090000',
+    'DTSTART;TZID=W. Europe Standard Time:20260408T110000', 'DTEND;TZID=W. Europe Standard Time:20260408T120000',
+    'SUMMARY:Standup', 'END:VEVENT', 'END:VCALENDAR',
+  ];
+  ['Europe/Berlin', 'America/New_York'].forEach((tz) => {
+    assert.deepEqual(parseIn(tz, lines, ['2026-03-01T00:00:00Z', '2026-05-30T00:00:00Z']).map((event) => event.start), [
+      '2026-03-18T08:00:00Z', '2026-04-01T07:00:00Z', '2026-04-08T09:00:00Z', '2026-04-15T07:00:00Z',
+    ], `server zone ${tz}`);
+  });
 });
 
 test('all-day events ignore TZID and stay a plain date', () => {

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { zonedWallTimeToMs } = require('../src/time/zone');
+const { ianaFromWindows } = require('../src/time/windowsZones');
 
 const iso = (ms) => new Date(ms).toISOString();
 const at = (year, month, day, hour, minute, zone) => zonedWallTimeToMs({ year, month, day, hour, minute }, zone);
@@ -61,6 +62,15 @@ test('an unknown or empty zone returns null instead of guessing', () => {
   assert.equal(at(2026, 4, 15, 9, 0, 'Mars/Olympus'), null);
   assert.equal(at(2026, 4, 15, 9, 0, ''), null);
   assert.equal(at(2026, 4, 15, 9, 0, undefined), null);
-  // Outlook writes Windows names; they are not IANA zones and must not be silently misread.
+  // Windows names are translated by ianaFromWindows() while a feed is read; here they are no zone.
   assert.equal(at(2026, 4, 15, 9, 0, 'W. Europe Standard Time'), null);
+});
+
+test('Windows zone names lead to IANA zones, anything else to null', () => {
+  assert.equal(ianaFromWindows('Eastern Standard Time'), 'America/New_York');
+  assert.equal(ianaFromWindows('W. Europe Standard Time'), 'Europe/Berlin');
+  assert.equal(ianaFromWindows('India Standard Time'), 'Asia/Calcutta');
+  assert.equal(ianaFromWindows('Europe/Berlin'), null);
+  assert.equal(ianaFromWindows('constructor'), null);
+  assert.equal(ianaFromWindows(undefined), null);
 });
