@@ -83,7 +83,7 @@ const GERMAN_STATES = {
 const isDefined = ([, value]) => value !== null && value !== undefined;
 const present = (object) => Object.fromEntries(Object.entries(object).filter(isDefined));
 
-const canBecomeLine = (entry, now) => takesTime(entry) && entry.start - now <= LOOK_AHEAD
+const canBecomeLine = (entry, now) => entry.label && takesTime(entry) && entry.start - now <= LOOK_AHEAD
   && (entry.journey ? entry.end > now : entry.start > now && (entry.pin || !entry.often));
 
 //   places  Map: text of a place -> { lat, lon }, already looked up. What is not in it is unknown.

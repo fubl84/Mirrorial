@@ -44,6 +44,7 @@ const { decideLlmReuse, fingerprintDossier } = require('./src/brief/freshness');
 const { getConflictPredicate } = require('./src/brief/people');
 const { keepPreviousOnError } = require('./src/calendar/merge');
 const { parseIcsEvents } = require('./src/calendar/icsParser');
+const { NO_TITLE } = require('./src/calendar/noTitle');
 const { createCoalescedRunner } = require('./src/runtime/coalesce');
 const { writeJsonFileAtomic } = require('./src/runtime/atomicWrite');
 const {
@@ -896,7 +897,7 @@ const normalizeEvent = (event, calendar) => {
   return {
     id: event.id,
     status: event.status,
-    title: event.summary || '(No title)',
+    title: event.summary || NO_TITLE,
     description: event.description || '',
     location: event.location || '',
     start: startValue,

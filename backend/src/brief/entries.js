@@ -1,5 +1,6 @@
 // Calendar events -> entries. Everything read from an event carries its evidence. What nobody said stays unknown.
 
+const { NO_TITLE } = require('../calendar/noTitle');
 const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
@@ -151,7 +152,18 @@ const rhythmOf = (events) => {
   return (event) => event.everyDays ?? smallestGap.get(seriesKey(event));
 };
 
+// ---- entries without a title ----
+
+const withoutPlaceholder = (event) => (event.title === NO_TITLE ? { ...event, title: '' } : event);
+
+// A calendar that shares only when somebody is busy delivers an appointment once more, without its title.
+const withoutBusyCopies = (entries) => entries.filter((entry) => entry.label || !entries.some((other) => (
+  other.label && other.start === entry.start && other.end === entry.end && other.busy.some(({ id }) => entry.busy.some((person) => person.id === id)))));
+
 // ---- putting it together ----
+
+// Does it fill somebody's time? Known and unknown people alike.
+const takesTime = (entry) => !entry.allDay && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role);
 
 // The same appointment in two calendars, or once per person. Different places are different appointments.
 const joinSame = (entries, names) => {
@@ -249,20 +261,17 @@ const readEntries = ({ events, household, rules, readings = new Map(), moved = n
   const isPrivate = (id) => members.find((member) => member.id === id)?.isPrivate;
   // "Geschenk für Lena" is about nobody, but it names her.
   const namesPrivate = (event, calendar) => namedIn(event.title, members, { fullNameOnly: calendar.work, everyMention: true }).some(({ member }) => member.isPrivate);
-  const read = events.filter((event) => !event.declined && event.status !== 'cancelled').flatMap((event) => {
+  const read = events.map(withoutPlaceholder).filter((event) => !event.declined && event.status !== 'cancelled').flatMap((event) => {
     const calendar = calendarOf(event.calendarId, household, event.calendarSummary);
     const entry = calendar.owners.some(isPrivate) || namesPrivate(event, calendar) ? null : readEvent(event, calendar);
-    // A title that was nothing but a booking code leaves nothing to say.
-    return entry?.label && !entry.about.some((person) => isPrivate(person.id))
+    // A title that was nothing but a booking code leaves nothing to say. Without any title an entry still takes time.
+    return entry && (entry.label || (!event.title && takesTime(entry))) && !entry.about.some((person) => isPrivate(person.id))
       ? [{ ...entry, busy: entry.busy.filter((person) => !isPrivate(person.id)) }]
       : [];
   });
-  return joinSame(mergeCopies(read), names)
+  return joinSame(mergeCopies(withoutBusyCopies(read)), names)
     .filter((entry) => entry.end > now - (entry.journey ? KEEP_JOURNEYS : KEEP_ENDED))
     .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
 };
-
-// Does it fill somebody's time? Known and unknown people alike.
-const takesTime = (entry) => !entry.allDay && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role);
 
 module.exports = { readEntries, takesTime, wallTime, withoutCodes };

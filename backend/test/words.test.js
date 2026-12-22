@@ -80,6 +80,28 @@ test('a birthday comes from the birthday calendar or a profile, tomorrow from 17
   assert.deepEqual(textAt([], '2026-09-01', '09:00'), ['~ Mia hat heute Geburtstag']);
 });
 
+// ---- entries without a title ----
+
+test('an entry without a title is never printed', () => {
+  const blank = (...when) => timed(THURSDAY, ...when, '(No title)', 'lena', { location: 'Praxis', description: 'Mitbringen: Karte' });
+  const said = (events, time = '09:00', options = {}) => textAt(events, THURSDAY, time, options);
+  assert.deepEqual(said([blank('10:00', '11:00')], '09:00', { routes: { Praxis: { minutes: 20 } } }), []);
+  assert.deepEqual(said([timed('2026-03-14', '10:00', '11:00', '(No title)', 'lena')]), [], 'nor as the next entry');
+  ['family', 'birthdays', 'holidays'].forEach((calendarId) => assert.deepEqual(said([allDay(THURSDAY, 1, '(No title)', calendarId)]), []));
+  assert.deepEqual(cardAt([blank('10:00', '11:00')], THURSDAY, '09:00').left.map(({ why }) => why), ['has no title']);
+});
+
+test('an entry without a title still takes the time of its owner', () => {
+  const blank = timed(THURSDAY, '15:30', '16:30', '(No title)', 'lena');
+  const said = (events, options) => textAt([blank, ...events], THURSDAY, '12:00', options);
+  assert.deepEqual(said([timed(THURSDAY, '16:00', '17:00', 'Kino', 'lena')], { locale: 'en' }), ['> 16:00 Lena: Kino / Overlaps with appointment, 15:30 to 16:30']);
+  assert.deepEqual(said([timed(THURSDAY, '16:00', '17:00', 'Yoga', 'lena', { isRecurring: true })]), ['> 16:00 Lena: Yoga / Überschneidet sich mit Termin, 15:30 bis 16:30'], 'the weekly entry has to say it');
+  assert.deepEqual(said([timed(THURSDAY, '15:45', '17:00', '(No title)', 'lena')]), []);
+  assert.deepEqual(said([timed(THURSDAY, '15:00', '18:00', 'Workshop', 'jonas'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true })]), [
+    '> 16:00 Ben abholen / Wer übernimmt? Jonas: Workshop bis 18:00 · Lena: Termin bis 16:30',
+  ]);
+});
+
 test('a holiday from a calendar or a live source is said on its first day', () => {
   const fair = [allDay(THURSDAY, 5, 'Märzferien', 'holidays')];
   assert.deepEqual(textAt(fair, THURSDAY, '09:00'), ['~ Heute: Märzferien']);

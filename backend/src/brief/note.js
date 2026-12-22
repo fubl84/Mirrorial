@@ -67,7 +67,7 @@ const nextEntry = (ctx) => {
   if (lines.length) return [];
   const isAway = (entry) => trips.some((trip) => entry.about.some(({ id }) => id === trip.person.id) && entry.start < trip.last && entry.end > trip.start);
   const isWork = (entry) => entry.work && !entry.allDay && !entry.journey;
-  const counts = (entry) => !entry.often && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role)
+  const counts = (entry) => entry.label && !entry.often && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role)
     && entry.kind.value !== 'bins' && !isWork(entry) && (entry.journey || !isAway(entry));
   return entries.filter(counts).flatMap((entry) => {
     const start = comesHome(entry, ctx) ? entry.end : entry.start;

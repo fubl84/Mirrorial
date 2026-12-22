@@ -64,7 +64,7 @@ const mention = (entry, ctx, { inSameDay = false } = {}) => {
   const day = inSameDay ? null : workDayOf(entry, ctx);
   if (day) return { what: ctx.say.work, start: day.start, end: day.end };
   const { number, to } = entry.journey || {};
-  return { what: isTravel(entry) ? number || ctx.say.journey(ctx.say.flight, cityName(to, ctx.locale)) : entry.label, start: entry.start, end: entry.end };
+  return { what: isTravel(entry) ? number || ctx.say.journey(ctx.say.flight, cityName(to, ctx.locale)) : entry.label || ctx.say.appointment, start: entry.start, end: entry.end };
 };
 
 // "Bis 17:00" would mean today. What lasts longer than a day names the day.
@@ -167,6 +167,8 @@ const hidden = (entry) => {
   if (entry.hide) return { why: 'hidden by your rule' };
   return entry.nobody && !entry.cancelled && !entry.moved && !entry.pin ? { why: 'takes nobody\'s time' } : null;
 };
+
+const untitled = (entry) => (entry.label ? null : { why: 'has no title' });
 
 const forTheNote = (entry) => (['birthdays', 'holidays', 'school_holidays'].includes(entry.kind.value) ? { why: 'can only be the note' } : null);
 
@@ -306,10 +308,13 @@ const isFrame = (block, other) => {
 const isSameAppointment = (a, b) => a.start === b.start && words(a.label).join(' ') === words(b.label).join(' ');
 
 const clash = (entry, ctx) => {
-  if (entry.often || entry.kind.value === 'pickup') return null;
+  if (entry.kind.value === 'pickup') return null;
   const { say, timed } = ctx;
+  // The single entry says it, not the weekly one. Without a title it cannot.
+  const isSaidByOther = (other) => entry.often && (other.often || other.label);
   const [found] = entry.busy.flatMap((person) => timed
-    .filter((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN && !isSameAppointment(entry, other) && !isFrame(entry, other) && !isFrame(other, entry))
+    .filter((other) => other !== entry && isFor(other, person.id) && overlap(entry, other) >= 5 * MIN)
+    .filter((other) => !isSaidByOther(other) && !isSameAppointment(entry, other) && !isFrame(entry, other) && !isFrame(other, entry))
     .map((other) => ({ person, other })));
   if (!found) return null;
   const { person, other } = found;
@@ -428,7 +433,7 @@ const single = (entry, ctx) => {
   };
 };
 
-const REASONS = [hidden, forTheNote, away, bins, allDay, journey, started, cancelled, clash, notEnoughTime, partOfWorkingDay, nobodyFree, routine, single];
+const REASONS = [hidden, untitled, forTheNote, away, bins, allDay, journey, started, cancelled, clash, notEnoughTime, partOfWorkingDay, nobodyFree, routine, single];
 
 const judge = (entry, ctx) => {
   for (const reason of REASONS) {
@@ -447,7 +452,7 @@ const workingDayLines = (ctx, ownLines) => {
     .filter((day) => (day.day === today ? day.start > now : day.day === tomorrow && evening) && !awayDuring(day.person, day, ctx))
     .map((day) => {
       const parts = entries.filter((entry) => day.ids.includes(entry.id));
-      const special = parts.filter((entry) => !entry.often && !ownLines.some((line) => line.entryId === entry.id)).at(-1);
+      const special = parts.filter((entry) => entry.label && !entry.often && !ownLines.some((line) => line.entryId === entry.id)).at(-1);
       const items = parts.flatMap((entry) => entry.bring?.items || []);
       const lastEnd = lastWeek[`${day.person.id}|${addDaysToKey(day.day, -7)}`];
       const usualEnd = wallTime(addDaysToKey(day.day, -7), clock(day.end), timeZone);

@@ -1,4 +1,4 @@
-// 77 situations from the life of an invented family, each with what is true in it. The words, names and places in them
+// 79 situations from the life of an invented family, each with what is true in it. The words, names and places in them
 // caught an earlier version of the brief, or could catch this one. "Now" is Thursday 12 March 2026, 07:30 in Berlin.
 
 const { parseIcsEvents } = require('../../src/calendar/icsParser');
@@ -450,6 +450,26 @@ const scenarios = [
       ev('Kundentermin', today('09:35'), today('10:30'), 'jonas', { location: 'https://zoom.example/j/123' }),
     ],
     untrue: CLASH,
+  },
+  {
+    id: 'C15',
+    title: 'An entry without a title at the time of the dentist',
+    truth: 'Jonas cannot be at both. What the other one is, the calendar does not say.',
+    ics: [{ sourceId: 's', calendarId: 'jonas', text: vevent(['UID:o2', 'DTSTART;TZID=Europe/Berlin:20260312T100000', 'DTEND;TZID=Europe/Berlin:20260312T110000']) }],
+    events: [ev('Zahnarzt', today('10:30'), today('11:15'), 'jonas')],
+    must: /Jonas: Zahnarzt \/ Überschneidet sich mit Termin, 10:00 bis 11:00/,
+    untrue: /title/,
+  },
+  {
+    id: 'C16',
+    title: 'The dentist, and once more without its title from a calendar that only shares when Jonas is busy',
+    truth: 'One appointment, seen twice.',
+    events: [
+      ev('Zahnarzt', today('10:00'), today('11:00'), 'jonas'),
+      ev('(No title)', today('10:00'), today('11:00'), 'jonas_work'),
+    ],
+    must: /Jonas: Zahnarzt/,
+    untrue: /title|Termin|Überschneidet/,
   },
 
   // D: Household words and filler

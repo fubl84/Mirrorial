@@ -164,6 +164,7 @@ test('only what can become a line within two days is asked for', () => {
   assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt', 'lena', { ...at3, isRecurring: true })), false, 'weekly');
   assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt abgesagt', 'lena', at3)), false);
   assert.equal(asks(timed(DAY, '07:00', '09:00', 'Zahnarzt', 'lena', at3)), false, 'it has started');
+  assert.equal(asks(timed(DAY, '15:00', '16:00', '(No title)', 'lena', at3)), false);
   assert.equal(asks(dentist, { answers: [answer(words('Zahnarzt'), { hide: true })] }), false);
   assert.equal(asks(timed(DAY, '15:00', '16:00', 'Zahnarzt', 'lena', { location: 'Praxis im Hof' })), false, 'nobody knows where that is');
 });

@@ -15,7 +15,7 @@ const MAX_OPEN = 3;
 const MAX_TRIED = 8;
 const TRIP_WORDS = ['Dienstreise', 'Geschäftsreise', 'Reise', 'business trip', 'trip'];
 
-const isOpen = (entry, now) => !entry.cancelled && !entry.hide && !entry.nobody && !entry.skip && !['info', 'ignore'].includes(entry.role)
+const isOpen = (entry, now) => entry.label && !entry.cancelled && !entry.hide && !entry.nobody && !entry.skip && !['info', 'ignore'].includes(entry.role)
   && entry.end > now && entry.start - now < ASK_WITHIN;
 
 const asksWho = (entry, now) => entry.start > now && !entry.busy.some((person) => !person.child)

@@ -35,7 +35,7 @@ const assertTrue = (text, { must, untrue }) => {
 };
 
 describe(`${scenarios.length} scenarios: nothing on the card is untrue`, () => {
-  assert.equal(scenarios.length, 77);
+  assert.equal(scenarios.length, 79);
   scenarios.forEach((scenario) => test(`${scenario.id} ${scenario.title}`, () => {
     const { text, entries } = lookAt(scenario);
     assertTrue(text, scenario);

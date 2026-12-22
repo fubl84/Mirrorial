@@ -146,6 +146,10 @@ test('a single entry at the end of the working day is a clause of its line', () 
   assert.deepEqual(eveningBefore('en'), ['Tomorrow 09:15 Jonas: work until 19:30 / With Kompositionskurs']);
 });
 
+test('an entry without a title belongs to the working day, but is not named', () => {
+  assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', '(No title)')], '07:00'), ['09:15 Jonas: Arbeit bis 17:00']);
+});
+
 test('of several single entries only the last one is named', () => {
   assert.deepEqual(workday([...lessons, ofJonas('11:30', '12:15', 'Notenkonferenz'), ofJonas('16:00', '17:00', 'Kurs B')], '07:00'), ['09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B']);
 });

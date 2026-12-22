@@ -260,6 +260,8 @@
       "> 09:00 Jonas: Standup",
       "09:35 Jonas: Kundentermin"
     ],
+    "C15": ["> 10:30 Jonas: Zahnarzt / Überschneidet sich mit Termin, 10:00 bis 11:00"],
+    "C16": ["10:00 Jonas: Zahnarzt"],
     "D01": ["10:00 Jonas: Zahnarzt"],
     "D02": ["20:00 Jonas: Party bei Karl"],
     "D03": ["10:00 Lena: Besuch beim Zahnarzt"],

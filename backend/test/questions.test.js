@@ -77,6 +77,10 @@ test('bins, pick-ups, cancelled entries and a child\'s weekly routine ask nothin
   ], { house: household }), []);
 });
 
+test('an entry without a title asks nothing', () => {
+  assert.deepEqual(asked([timed('2026-03-17', '18:00', '19:00', '(No title)', 'family')], { house: household }), []);
+});
+
 test('for a child the question is which adult goes along', () => {
   const events = [timed('2026-03-17', '15:00', '15:30', 'Kinderarzt Ben', 'family'), timed('2026-03-17', '14:30', '16:00', 'Kundengespräch', 'jonas')];
   const [question] = ask(events, { house: household });
