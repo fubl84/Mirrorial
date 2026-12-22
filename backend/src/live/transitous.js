@@ -30,6 +30,12 @@ const namesOf = ({ displayName, tripShortName }) => {
   return product ? [product + line, product + number] : [compact(displayName), compact(tripShortName)];
 };
 
+// "011434", "RE8 (11434)" and "ICE 1030" -> the number that belongs to one train only, if the row has one.
+const ownNumber = ({ displayName, tripShortName }) => {
+  const [digits] = displayName?.match(/(?<=\()\d+(?=\)$)/) ?? tripShortName?.match(/\d+/) ?? displayName?.match(/\d+/) ?? [];
+  return Number(digits);
+};
+
 const plannedAt = ({ place }) => Date.parse(place.scheduledDeparture);
 
 // The same train comes from several feeds, sometimes a minute apart. A line such as RE8 also runs several times within
@@ -38,12 +44,28 @@ const rowsOfTrain = (rows, { params, eventAt }) => {
   const named = rows.filter((row) => namesOf(row).includes(compact(params.number))
     && Math.abs(plannedAt(row) - eventAt) <= WINDOW);
   const times = named.map(plannedAt);
-  return Math.max(...times) - Math.min(...times) <= SAME_TRAIN ? named : named.filter((row) => plannedAt(row) === eventAt);
+  const isOneTrain = new Set(named.map(ownNumber)).size <= 1 && Math.max(...times) - Math.min(...times) <= SAME_TRAIN;
+  return isOneTrain ? named : named.filter((row) => plannedAt(row) === eventAt);
 };
 
 const stateOf = (row) => (row.cancelled || row.tripCancelled || row.place.cancelled
   ? { cancelled: true }
   : { delayMinutes: minutesBetween(row.place.scheduledDeparture, row.place.departure) });
+
+// What the rows of one train say together. The live ones count, and they have to agree.
+const readTrain = (rows) => {
+  const live = rows.filter((row) => row.realTime);
+  const counted = live.length ? live : rows;
+  const platforms = new Set(counted.map(({ place }) => place.track || place.scheduledTrack).filter(Boolean));
+  const planned = platforms.size === 1 ? { platform: [...platforms][0] } : {};
+  if (!live.length) {
+    return { status: 'scheduled', approximate: true, value: planned };
+  }
+  const state = stateOf(live[0]);
+  return live.every((row) => isDeepStrictEqual(stateOf(row), state))
+    ? { status: 'live', approximate: true, value: { ...planned, ...state } }
+    : { status: 'unknown', approximate: true, value: {} };
+};
 
 // Once the train is on its way, what counts is when it gets here. That costs a second call.
 const arrivalDelay = async ({ params: { to } }, row, { http, signal }) => {
@@ -71,19 +93,17 @@ const fetchTrain = async (lookup, context) => {
   if (!rows.length) {
     throw new ProviderError('not_found', `${lookup.params.number} is not on the board`);
   }
-  const live = rows.filter((row) => row.realTime);
-  const [row] = live.length ? live : rows;
-  const platform = row.place.track || row.place.scheduledTrack;
-  const planned = { approximate: true, value: platform ? { platform } : {} };
-  if (!live.length) {
-    return { ...planned, status: 'scheduled' };
-  }
-  if (!live.every((other) => isDeepStrictEqual(stateOf(other), stateOf(row)))) {
+  // Two trains of one line may leave in the same minute, like the two halves of RE7. What is said has to hold for both.
+  const numbers = [...new Set(rows.map(ownNumber))];
+  const [answer, ...others] = numbers.map((number) => readTrain(rows.filter((row) => Object.is(ownNumber(row), number))));
+  if (!others.every((other) => isDeepStrictEqual(other, answer))) {
     return { status: 'unknown', approximate: true, value: {} };
   }
-  const state = stateOf(row);
-  const arrival = to && context.now >= eventAt && !state.cancelled ? await arrivalDelay(lookup, row, context) : {};
-  return { status: 'live', approximate: true, value: { ...planned.value, ...state, ...arrival } };
+  if (answer.status !== 'live' || answer.value.cancelled || !to || context.now < eventAt) {
+    return answer;
+  }
+  const arrival = await arrivalDelay(lookup, rows.find((row) => row.realTime), context);
+  return { ...answer, value: { ...answer.value, ...arrival } };
 };
 
 // ---- ways ----
@@ -103,7 +123,7 @@ const onStreet = (mode, [way]) => ({
   value: { mode, minutes: Math.ceil(way.duration / 60) },
 });
 
-const isRide = (leg) => Boolean(leg.displayName);
+const isRide = ({ mode }) => mode !== 'WALK';
 
 // "4" on a bus says nothing by itself. "RE1 (73722)" says too much.
 const lineName = ({ mode, displayName }) => {
@@ -120,8 +140,7 @@ const byRide = (way, arriveBy) => {
     value: {
       mode: 'public_transport',
       minutes: Math.ceil((arriveBy - Date.parse(way.startTime)) / MIN),
-      line: lineName(rides[0]),
-      lineAt: Date.parse(rides[0].from.departure),
+      ...(rides[0].displayName ? { line: lineName(rides[0]), lineAt: Date.parse(rides[0].from.departure) } : {}),
     },
   };
 };

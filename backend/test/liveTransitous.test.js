@@ -39,7 +39,9 @@ test('a train without live data is never live, its platform is the one of the ti
 });
 
 test('a train that is 33 minutes late is found by its timetable', async () => {
-  assert.equal((await askTrain(train('NJ 40491', '19:28')).answer).value.delayMinutes, 33);
+  const { answer, http } = askTrain(train('NJ 40491', '19:28'));
+  assert.equal((await answer).value.delayMinutes, 33);
+  assert.equal(http.requests[0].params.realtimeMode, 'REALTIME_ANNOTATION_ONLY', 'otherwise the source sorts and cuts by the real time');
 });
 
 test('the calendar may be half an hour off, not more', async () => {
@@ -75,6 +77,28 @@ test('the same train from two feeds: the live one counts, and two live ones have
   };
   assert.deepEqual((await twin({ realTime: false })).value, { platform: '12', delayMinutes: 7 });
   assert.deepEqual(await twin({ realTime: true }), { status: 'unknown', approximate: true, value: {} });
+});
+
+test('two trains of one line, two minutes apart, are two trains', async () => {
+  const board = sample('transitousBoard');
+  const [first] = board.stopTimes.filter((row) => row.displayName.startsWith('RE8'));
+  board.stopTimes.push({
+    ...first, realTime: false, displayName: 'RE8 (11435)', tripShortName: '011435', place: { ...first.place, scheduledDeparture: '2026-12-22T19:08:00Z', departure: '2026-12-22T19:08:00Z' },
+  });
+  assert.equal((await askTrain(train('RE 8', '19:08'), board).answer).status, 'scheduled');
+  assert.equal((await askTrain(train('RE 8', '19:06'), board).answer).value.delayMinutes, 1);
+});
+
+test('two trains of one line in the same minute: nobody knows which one is late', async () => {
+  const board = changed('RE7 (11182)', (row) => ({ ...row, realTime: false }));
+  assert.deepEqual(await askTrain(train('RE 7', '19:39'), board).answer, { status: 'unknown', approximate: true, value: {} });
+});
+
+test('two feeds that name different platforms: none is shown', async () => {
+  const board = sample('transitousBoard');
+  const row = board.stopTimes.find(({ displayName }) => displayName === 'ICE 1030');
+  board.stopTimes.push({ ...row, tripShortName: '1030', place: { ...row.place, track: '7' } });
+  assert.deepEqual((await askTrain(train('ICE 1030', '19:26'), board).answer).value, { delayMinutes: 7 });
 });
 
 test('a cancelled train has no delay', async () => {
@@ -131,6 +155,12 @@ test('a bus is called a bus, and a train loses its long number', async () => {
   assert.equal(await lineOf('BUS', '4'), 'Bus 4');
   assert.equal(await lineOf('TRAM', 'M5'), 'Tram M5');
   assert.equal(await lineOf('REGIONAL_RAIL', 'RE1 (73722)'), 'RE1');
+});
+
+test('a first ride without a name is still a ride: neither it nor the next one is named', async () => {
+  const answer = sample('transitousRide');
+  Object.assign(answer.itineraries[1].legs[1], { displayName: '', realTime: false });
+  assert.deepEqual(await way({ mode: 'public_transport' }, answer).answer, { status: 'scheduled', value: { mode: 'public_transport', minutes: 11 } });
 });
 
 test('nobody chose how to travel: a short way is walked, a long one is ridden', async () => {
