@@ -5,6 +5,11 @@ const { addDaysToKey } = require('../time/zone');
 const ENDPOINT = 'https://openholidaysapi.org';
 const DAYS_AHEAD = 14;
 
+// A comment names the part it is limited to: the school holidays of Schleswig-Holstein also come with those of Sylt and
+// Föhr. A group is a kind of school, and ABS are the general ones.
+const isForEverybody = ({ comment, groups }) => !comment?.length
+  && (!groups?.length || groups.some(({ code }) => code.endsWith('-ABS')));
+
 const fetch = async ({ params: { region } }, { http, now, signal }) => {
   const country = region.slice(0, 2);
   const today = new Date(now).toISOString().slice(0, 10);
@@ -15,7 +20,7 @@ const fetch = async ({ params: { region } }, { http, now, signal }) => {
     validTo: addDaysToKey(today, DAYS_AHEAD),
   };
   const read = async (path, type) => (await http.getJson(`${ENDPOINT}/${path}`, { signal, params }))
-    .filter((day) => day.type === type && day.temporalScope === 'FullDay')
+    .filter((day) => day.type === type && day.temporalScope === 'FullDay' && isForEverybody(day))
     .filter((day) => day.nationwide || day.subdivisions?.some(({ code }) => code === region))
     .map((day) => ({
       // The name in the language of the country, as people there know it.

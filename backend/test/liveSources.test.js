@@ -52,6 +52,12 @@ test('warnings: a test, or one without an end, is left out', async () => {
   assert.deepEqual((await warningsOf(answer)).value.warnings, []);
 });
 
+test('warnings: an all-clear is no warning', async () => {
+  const answer = sample('brightSky');
+  answer.alerts[0].response_type = 'allclear';
+  assert.deepEqual((await warningsOf(answer)).value.warnings.map(({ code }) => code), [22]);
+});
+
 test('warnings exist for Germany only', async () => {
   const [brightSky] = createProviders({ http: fakeHttp({}), secrets: () => ({}), services: () => ({}) }).filter(({ id }) => id === 'brightSky');
   const covers = (lat, lon) => brightSky.covers({ kind: 'alerts', params: { from: { lat, lon } } });
@@ -77,6 +83,15 @@ test('holidays: a day that is free only in another region is left out', async ()
   const [day] = sample('openHolidaysPublic');
   const elsewhere = { ...day, nationwide: false, subdivisions: [{ code: 'DE-BY', shortName: 'BY' }] };
   assert.deepEqual((await holidaysOf([elsewhere], [])).holidays, []);
+});
+
+test('holidays: a time that only some schools or islands have is left out', async () => {
+  const [day] = sample('openHolidaysSchool');
+  const islands = { ...day, tags: ['Exception'], comment: [{ language: 'DE', text: 'Inseln Sylt, Föhr, Amrum, Helgoland und die Halligen' }] };
+  const vocational = { ...day, groups: [{ code: 'DE-MV-BBS', shortName: 'MV-BBS' }] };
+  const general = { ...day, groups: [{ code: 'DE-MV-ABS', shortName: 'MV-ABS' }] };
+  assert.deepEqual((await holidaysOf([], [islands, vocational])).holidays, []);
+  assert.equal((await holidaysOf([], [general])).holidays.length, 1);
 });
 
 // ---- Sources that need a key. Nobody recorded these answers: the shapes come from the documentation. ----

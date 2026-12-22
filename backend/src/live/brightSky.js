@@ -13,9 +13,10 @@ const fetch = async ({ params: { from } }, { http, signal }) => {
     .catch((error) => {
       throw error.status === 404 ? new ProviderError('not_found', 'outside Germany') : error;
     });
-  // A warning without a known kind, severity or end cannot be put into words, so it is left out.
+  // A warning without a known kind, severity or end cannot be put into words, so it is left out. An all-clear
+  // comes in the same list.
   const warnings = alerts
-    .filter((alert) => alert.status === 'actual' && alert.event_code && alert.severity && alert.expires)
+    .filter((alert) => alert.status === 'actual' && alert.response_type !== 'allclear' && alert.event_code && alert.severity && alert.expires)
     .map((alert) => ({
       code: alert.event_code,
       severity: alert.severity,
