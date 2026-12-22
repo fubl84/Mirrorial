@@ -117,6 +117,7 @@ Future<void> pumpMirror(
   required Map<String, dynamic> config,
   required Size size,
   required DateTime Function() clock,
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -131,7 +132,7 @@ Future<void> pumpMirror(
     container: container,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: buildDisplayTheme(config['theme'] ?? {}),
+      theme: theme ?? buildDisplayTheme(config['theme'] ?? {}),
       home: const Scaffold(body: Stack(children: [FlexGrid(), BirthdayCelebrationOverlay()])),
     ),
   ));

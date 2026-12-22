@@ -19,18 +19,22 @@ class DailyBriefModule extends ConsumerWidget {
     final card = ref.watch(visibleBriefProvider);
     // The fade of a changed text then paints this card again and not the whole mirror.
     return RepaintBoundary(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final look = _Look(Theme.of(context), constraints.maxWidth, constraints.maxHeight);
-          final page = _Page.fit(card, look, constraints.maxHeight);
-          return _Fading(
-            width: constraints.maxWidth,
-            // A line keeps its widgets as long as the card is about the same things. Then only a changed text fades.
-            child: page.isEmpty
-                ? const SizedBox.shrink()
-                : _PageView(key: ValueKey(page.lines.map((line) => line.key).join('\n')), page: page, look: look),
-          );
-        },
+      // Which texts fit is measured, and at the start the card can be there before its font.
+      child: ListenableBuilder(
+        listenable: PaintingBinding.instance.systemFonts,
+        builder: (context, _) => LayoutBuilder(
+          builder: (context, constraints) {
+            final look = _Look(Theme.of(context), constraints.maxWidth, constraints.maxHeight);
+            final page = _Page.fit(card, look, constraints.maxHeight);
+            return _Fading(
+              width: constraints.maxWidth,
+              // A line keeps its widgets as long as the card is about the same things. Then only a changed text fades.
+              child: page.isEmpty
+                  ? const SizedBox.shrink()
+                  : _PageView(key: ValueKey(page.lines.map((line) => line.key).join('\n')), page: page, look: look),
+            );
+          },
+        ),
       ),
     );
   }

@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mirrorial_display/main.dart';
 import 'package:mirrorial_display/widgets/flex_grid.dart';
 import 'package:mirrorial_display/widgets/modules/daily_brief_module.dart';
 
@@ -88,6 +92,23 @@ void main() {
     final backend = FakeBackend(card: cardOf(['19:00 $title'], until: after(60)));
     await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
     expect(textsOn(tester).last, startsWith('Elternabend (bitte alle Unterlagen'));
+  });
+
+  testMirror('a font that arrives after the card gives every text its room', (tester) async {
+    final backend = FakeBackend(card: cardOf(longestDetail(), until: after(60)));
+    final display = buildDisplayTheme({});
+    final late = display.copyWith(textTheme: display.textTheme.apply(fontFamily: 'Late'));
+    await pumpMirror(tester, backend, config: briefOnly(), size: const Size(560, 300), clock: clockFrom(tester, start), theme: late);
+    expect(textsOn(tester).last, 'Wer übernimmt?', reason: 'the font of the tests is wider');
+
+    await tester.runAsync(() async {
+      final font = File('test/fonts/Roboto-Regular.ttf').readAsBytesSync().buffer.asByteData();
+      await (FontLoader('Late')..addFont(Future.value(font))).load();
+    });
+    await tester.pump();
+    await tester.pump(briefFade);
+    await tester.pump(briefFade);
+    expect(textsOn(tester).last, 'Wer übernimmt? Jonas: Workshop bis 18:00\nLena: Vorstellungsgespräch bis 17:00');
   });
 
   group('little height', () {
