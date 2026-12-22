@@ -285,7 +285,7 @@ const INTEGRATION_SECTIONS = [
   { id: 'weather', label: 'Weather', eyebrow: 'Feed', description: 'Location, provider, and refresh behavior.' },
   { id: 'home_assistant', label: 'Home Assistant', eyebrow: 'Smart Home', description: 'Connection status, activation, entity discovery, and tile configuration.' },
   { id: 'llm', label: 'LLM Context', eyebrow: 'AI', description: 'Provider setup, refresh cadence, and privacy mode.' },
-  { id: 'travel', label: 'Travel', eyebrow: 'Travel', description: 'Flight enrichment, route providers, transit anchors, and refresh behavior.' },
+  { id: 'travel', label: 'Travel', eyebrow: 'Travel', description: 'Flights, stations, and who works out the way.' },
   { id: 'module_inputs', label: 'Module Inputs', eyebrow: 'Modules', description: 'Separate inputs for Calendar and Daily Brief modules.' },
 ];
 
@@ -4643,7 +4643,7 @@ function App() {
                       <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-800/30 p-3">
                         <div>
                           <div className="text-sm font-semibold text-white">Enable Travel integration</div>
-                          <div className="text-[10px] font-bold uppercase text-slate-500">Flights, route estimates, and travel anchors for Daily Brief and Travel Time cards</div>
+                          <div className="text-[10px] font-bold uppercase text-slate-500">For the travel time card and the daily brief</div>
                         </div>
                         <input
                           type="checkbox"
@@ -4654,8 +4654,8 @@ function App() {
                       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                         <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-950/70 p-5">
                           <div>
-                            <div className="text-sm font-semibold text-white">Flight and station enrichment</div>
-                            <div className="text-xs text-slate-500 mt-1">Used for trips, returns, and station-aware travel summaries.</div>
+                            <div className="text-sm font-semibold text-white">Flights and stations</div>
+                            <div className="text-xs text-slate-500 mt-1">Aviationstack tells the daily brief about delays of flights. The airport and the stations are places for the travel time card.</div>
                           </div>
                           <div>
                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Flight provider</label>
@@ -4666,12 +4666,10 @@ function App() {
                             >
                               <option value="none">None</option>
                               <option value="aviationstack">Aviationstack</option>
-                              <option value="aviationapi">AviationAPI</option>
-                              <option value="custom">Custom</option>
                             </select>
                           </div>
                           <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Transport API Key</label>
+                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Aviationstack API Key</label>
                             <input
                               type="password"
                               placeholder={travelConfig.transportApiKeyConfigured ? 'Stored securely. Enter to replace.' : 'Paste provider API key'}
@@ -4723,7 +4721,7 @@ function App() {
                         <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-950/70 p-5">
                           <div>
                             <div className="text-sm font-semibold text-white">Routing and traffic</div>
-                            <div className="text-xs text-slate-500 mt-1">Used by commute context and Travel Time route cards.</div>
+                            <div className="text-xs text-slate-500 mt-1">Used for the time to leave in the daily brief and for the travel time card.</div>
                           </div>
                           <div>
                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Base Routing Provider</label>
