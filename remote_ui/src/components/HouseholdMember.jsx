@@ -43,7 +43,7 @@ export const HouseholdMember = ({ member, calendars, onChange, onRemove, onOpenC
         </Field>
         <WordsField
           label="Words that mean this person"
-          help="An entry with one of these words in its title is about this person, for example Physio or 3b. With commas you can write several."
+          help="An entry in a shared calendar with one of these words in its title is about this person, for example Physio or 3b. With commas you can write several."
           words={member.tags}
           onChange={(tags) => onChange((draft) => { draft.tags = tags; })}
         />

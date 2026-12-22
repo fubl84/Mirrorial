@@ -31,7 +31,7 @@ const Roles = ({ calendars, household, context, onChange, onOpenCalendars, onOpe
     <Panel
       id="brief-calendars"
       title={TITLE}
-      summary={open.length ? `${open.length} of ${calendars.length} calendars have no owner yet` : `${calendars.length} ${calendars.length === 1 ? 'calendar' : 'calendars'}`}
+      summary={open.length ? `${open.length} of ${calendars.length} calendars ${open.length === 1 ? 'has' : 'have'} no owner yet` : `${calendars.length} ${calendars.length === 1 ? 'calendar' : 'calendars'}`}
       startsOpen={startsOpen}
       help="An entry is about the person whose calendar it stands in, unless the title names somebody else. In a work calendar plain meetings stay silent, and nothing from it is sent to the AI."
     >

@@ -117,7 +117,7 @@ export const BriefView = ({ revision, events, rules, family, defaultLocale, answ
       {left.length > 0 && (
         <details className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
           <summary className="cursor-pointer rounded text-sm font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-[#ff8bbf]">
-            What is not on the card, and why ({left.length})
+            What has no line on the card, and why ({left.length})
           </summary>
           <ul className="mt-3 divide-y divide-slate-800">
             {left.map(({ entryId, title, start, why }, index) => {
