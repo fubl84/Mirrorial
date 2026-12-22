@@ -40,10 +40,13 @@ const distanceKm = (a, b) => {
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 };
 
-// Only letters and digits, so that "Karl-Marx-Straße" and "karl marx strasse" are the same.
-const fold = (text) => `${text ?? ''}`.toLowerCase()
+// Only letters and digits, so that "Karl-Marx-Straße" and "karl marx strasse" are the same. Two numbers stay apart:
+// "1/2" is not "12".
+const fold = (text) => `${text ?? ''}`.normalize('NFC').toLowerCase()
   .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
-  .normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
+  .normalize('NFD')
+  .replace(/(?<=\p{N})[^\p{L}\p{N}]+(?=\p{N})/gu, '-')
+  .replace(/[^\p{L}\p{N}-]|(?<!\p{N})-|-(?!\p{N})/gu, '');
 const foldStreet = (street) => fold(street).replace(/strasse$/, 'str');
 const foldStation = (name) => fold(name.replace(/hbf\b/i, 'Hauptbahnhof'));
 
@@ -53,37 +56,51 @@ const NUMBER_THEN_STREET = new RegExp(`^(${NUMBER})\\s+(\\p{L}[\\p{L} .'-]*)$`, 
 const NOT_A_STREET = /^(raum|zimmer|haus|halle|saal|etage|stock|room|floor|hall|suite|gate)$/i;
 const TOWN = /^(?:[A-Z]{1,2}-)?(?:(\d{4,5})\s+)?(\p{L}[\p{L} .'()/-]*)$/u;
 
-// "Praxis Sommer, Osterstraße 20, 20259 Hamburg" -> { street: 'Osterstraße', number: '20', postcode: '20259', towns: ['Hamburg'] }
+// "Praxis Sommer, Osterstraße 20, 20259 Hamburg" -> { street: 'Osterstraße', number: '20', postcode: '20259',
+// towns: ['Hamburg'], others: ['Praxis Sommer'] }. `others` may hold a town as well: "Kiel, Osterstraße 20".
 const parseAddress = (address) => {
-  const parts = address.split(/[,;\n]+/).map((part) => part.trim()).filter(Boolean);
+  const parts = address.normalize('NFC').split(/[,;\n]+/).map((part) => part.trim()).filter(Boolean);
   for (const [index, part] of parts.entries()) {
     const [, street, number, tail] = part.match(STREET_THEN_NUMBER) ?? [];
     const [, numberFirst, streetSecond] = part.match(NUMBER_THEN_STREET) ?? [];
     const name = street ?? streetSecond;
     if (name && !NOT_A_STREET.test(name)) {
-      const rest = [tail, ...parts.slice(index + 1)].map((text) => text?.match(TOWN)).filter(Boolean);
+      const after = [tail, ...parts.slice(index + 1)].filter(Boolean);
+      const rest = after.map((text) => text.match(TOWN)).filter(Boolean);
       const [, postcode = '', townOfPostcode] = rest.find(([, digits]) => digits) ?? [];
       return {
         street: name,
         number: number ?? numberFirst,
         postcode,
         towns: postcode ? [townOfPostcode] : rest.map(([, , town]) => town),
+        others: [...parts.slice(0, index), ...after.filter((text) => !TOWN.test(text))],
       };
     }
   }
   return null;
 };
 
-const isSameAddress = (hit, { street, number, postcode, towns }, home) => {
+// What says in which town the street is. Words that nobody can place are taken for a town: "Kiel, Hauptstraße 5" must
+// not become the Hauptstraße near home.
+const placeWords = ({ towns, others }) => (towns.length ? towns : others);
+
+const COUNTRY_NAMES = ['de', 'en'].map((language) => new Intl.DisplayNames([language], { type: 'region' }));
+const isCountry = (text, { country }) => Boolean(country) && COUNTRY_NAMES.some((names) => fold(names.of(country)) === fold(text));
+
+const isSameAddress = (hit, address, home) => {
+  const { street, number, postcode } = address;
   if (foldStreet(hit.street) !== foldStreet(street) || fold(hit.houseNumber) !== fold(number)) {
     return false;
   }
   if (postcode) {
     return hit.zip === postcode;
   }
-  if (towns.length) {
-    // Level 2 is the country: "Germany" does not say which of the many streets of that name is meant.
-    return towns.some((town) => hit.areas.some(({ name, adminLevel }) => adminLevel > 2 && fold(name) === fold(town)));
+  const words = placeWords(address);
+  if (words.length) {
+    // All of them: "Altstadt, Kiel" is not the Altstadt of Hamburg. The country alone does not say which of the many
+    // streets of that name is meant.
+    const towns = words.filter((word) => !isCountry(word, hit));
+    return towns.length > 0 && towns.every((town) => hit.areas.some(({ name, adminLevel }) => adminLevel > 2 && fold(name) === fold(town)));
   }
   return home !== null && distanceKm(hit, home) <= NEAR_HOME_KM;
 };
@@ -102,7 +119,7 @@ const addressQuestion = (address, home) => {
   const { street, number, postcode, towns } = address;
   const town = [postcode, towns.join(', ')].filter(Boolean).join(' ');
   return {
-    cacheKey: `address:${foldStreet(street)}:${fold(number)}:${postcode || fold(town) || (home && nearText(home))}`,
+    cacheKey: `address:${foldStreet(street)}:${fold(number)}:${postcode || fold(placeWords(address).join(', ')) || (home && nearText(home))}`,
     params: {
       type: 'ADDRESS',
       text: [`${street} ${number}`, town].filter(Boolean).join(', '),

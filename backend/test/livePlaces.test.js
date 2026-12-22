@@ -61,6 +61,24 @@ test('an address without a town has to be near home', async () => {
   assert.deepEqual(await setup().find('Rathausmarkt 1', { home: null }), UNKNOWN);
 });
 
+test('a town before the street, or in a form nobody can read, still counts', async () => {
+  const { find, texts } = setup();
+  assert.equal((await find('Rathausmarkt 1')).evidence, 'provider');
+  for (const text of ['Kiel, Rathausmarkt 1', 'Rathausmarkt 1, Kiel 24103', 'Rathausmarkt 1, 24103', 'Rathausmarkt 1, Oxford OX1 4AB']) {
+    assert.deepEqual(await find(text), UNKNOWN, text);
+  }
+  assert.equal((await find('Hamburg, Rathausmarkt 1')).evidence, 'provider');
+  assert.deepEqual([...new Set(texts())], ['Rathausmarkt 1'], 'a word that may be a name is not sent');
+});
+
+test('a district of the same name in another town is not enough', async () => {
+  const { find } = setup();
+  assert.deepEqual(await find('Rathausmarkt 1, Altstadt, Kiel'), UNKNOWN);
+  for (const text of ['Rathausmarkt 1, Altstadt, Hamburg', 'Rathausmarkt 1, Hamburg, Deutschland', 'Rathausmarkt 1, Hamburg, Germany']) {
+    assert.equal((await find(text)).evidence, 'provider', text);
+  }
+});
+
 test('two streets of the same name in one town are unknown', async () => {
   const [hit] = sample('geocoderAddress');
   const { find } = setup([hit, { ...hit, zip: '21029', lat: 53.49, lon: 10.21 }]);
@@ -75,6 +93,9 @@ test('street spellings, letters and number first', async () => {
   assert.equal(await isFound('Straße des 17. Juni 135, Hamburg', 'Straße des 17. Juni', '135'), true);
   assert.equal(await isFound('Muehlenweg 3, Hamburg', 'Mühlenweg', '3'), true);
   assert.equal(await isFound('221B Baker Street, Hamburg', 'Baker Street', '221b'), true);
+  assert.equal(await isFound('Mühlenweg 3, Hamburg'.normalize('NFD'), 'Mühlenweg', '3'), true);
+  assert.equal(await isFound('Mühlenweg 1 / 2, Hamburg', 'Mühlenweg', '1-2'), true);
+  assert.equal(await isFound('Mühlenweg 1/2, Hamburg', 'Mühlenweg', '12'), false);
   assert.equal(await isFound('Mühlenweg 3, Hamburg', 'Mühlenweg', '3b'), false);
 });
 
