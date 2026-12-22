@@ -1,0 +1,173 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { toLegacyBrief } = require('../src/brief/card');
+const { WARNINGS, WORDS, dayWord } = require('../src/brief/words');
+const { HOUR, at, createCalendar, hours, look } = require('./briefCorpus/helper');
+const { households } = require('./briefCorpus/scenarios');
+
+const THURSDAY = '2026-03-12';
+const { allDay, timed } = createCalendar({ jonas: 'Jonas', lena: 'Lena', mia: 'Mia', family: 'Familie', birthdays: 'Geburtstage', holidays: 'Feiertage' });
+const household = households.assigned;
+const cardAt = (events, day, time, options = {}) => look({ events, household, now: at(day, time), ...options });
+const textAt = (...args) => cardAt(...args).text;
+
+// ---- day words ----
+
+test('a weekday stands only for one of the next six days', () => {
+  const said = (day, locale) => dayWord(day, THURSDAY, locale);
+  assert.deepEqual(['2026-03-12', '2026-03-13', '2026-03-14', '2026-03-18', '2026-03-19', '2026-04-01'].map((day) => said(day, 'de')), ['heute', 'morgen', 'Samstag', 'Mittwoch', '19. März', '1. April']);
+  assert.deepEqual(['2026-03-12', '2026-03-13', '2026-03-14', '2026-03-18', '2026-03-19', '2026-04-01'].map((day) => said(day, 'en')), ['today', 'tomorrow', 'Saturday', 'Wednesday', '19 March', '1 April']);
+  assert.deepEqual(['2026-03-11', '2026-03-10'].map((day) => said(day, 'de')), ['gestern', '10. März']);
+});
+
+test('the note about the next entry looks six days ahead', () => {
+  const flight = (day) => [timed(day, '15:10', '16:45', 'EW 254 HAM - VIE', 'jonas')];
+  assert.deepEqual(textAt(flight('2026-03-18'), THURSDAY, '19:00'), ['~ Mittwoch 15:10 · Jonas: EW 254 nach Wien']);
+  assert.deepEqual(textAt(flight('2026-03-19'), THURSDAY, '19:00'), [], 'on a Thursday evening, "Donnerstag" would mean today');
+});
+
+test('somebody who is back in a week or later is back on a date', () => {
+  const trip = (back) => [timed('2026-03-10', '10:00', '11:35', 'EW 254 HAM - VIE', 'jonas'), timed(back, '12:45', '14:20', 'EW 257 VIE - HAM', 'jonas')];
+  assert.deepEqual(textAt(trip('2026-03-18'), THURSDAY, '09:00'), ['~ Jonas ist in Wien, zurück Mittwoch 14:20']);
+  assert.deepEqual(textAt(trip('2026-03-19'), THURSDAY, '09:00'), ['~ Jonas ist in Wien, zurück 19. März 14:20']);
+  assert.deepEqual(textAt(trip('2026-03-19'), THURSDAY, '09:00', { locale: 'en' }), ['~ Jonas is in Vienna, back 19 March 14:20']);
+});
+
+test('an entry that lasts a week or longer ends on a date', () => {
+  const course = (days) => [allDay(THURSDAY, days, 'Kur', 'lena')];
+  assert.deepEqual(textAt(course(2), THURSDAY, '09:00'), ['Heute Lena: Kur / Bis morgen']);
+  assert.deepEqual(textAt(course(7), THURSDAY, '09:00'), ['Heute Lena: Kur / Bis Mittwoch']);
+  assert.deepEqual(textAt(course(8), THURSDAY, '09:00'), ['Heute Lena: Kur / Bis 19. März']);
+  assert.deepEqual(textAt(course(8), THURSDAY, '09:00', { locale: 'en' }), ['Today Lena: Kur / Until 19 March']);
+});
+
+// ---- the note ----
+
+test('a birthday comes from the birthday calendar or a profile, tomorrow from 17:00 on', () => {
+  const birthday = (title, day = THURSDAY) => [allDay(day, 1, title, 'birthdays', { isRecurring: true, everyDays: 365 })];
+  assert.deepEqual(textAt(birthday('Tante Rosi hat Geburtstag'), THURSDAY, '09:00'), ['~ Tante Rosi hat heute Geburtstag']);
+  assert.deepEqual(textAt(birthday("Aunt Rosi's birthday"), THURSDAY, '09:00', { locale: 'en' }), ["~ It is Aunt Rosi's birthday today"]);
+  assert.deepEqual(textAt(birthday('Geburtstag von Tante Rosi'), THURSDAY, '09:00'), ['~ Tante Rosi hat heute Geburtstag']);
+  assert.deepEqual(textAt(birthday('Rosis Geburtstag'), THURSDAY, '09:00'), ['~ Heute: Rosis Geburtstag'], 'nobody is called Rosis');
+  assert.deepEqual(textAt(birthday('Tante Rosi', '2026-03-13'), THURSDAY, '16:59'), []);
+  assert.deepEqual(textAt(birthday('Tante Rosi', '2026-03-13'), THURSDAY, '17:00'), ['~ Tante Rosi hat morgen Geburtstag']);
+  assert.deepEqual(textAt([], '2026-09-01', '09:00'), ['~ Mia hat heute Geburtstag']);
+});
+
+test('a holiday from a calendar or a live source is said on its first day', () => {
+  const fair = [allDay(THURSDAY, 5, 'Märzferien', 'holidays')];
+  assert.deepEqual(textAt(fair, THURSDAY, '09:00'), ['~ Heute: Märzferien']);
+  assert.deepEqual(textAt(fair, '2026-03-13', '09:00'), []);
+  const seen = { 'holidays:home': { holidays: [{ name: 'Karfreitag', from: '2026-03-13', to: '2026-03-13', school: false }] } };
+  assert.deepEqual(textAt([], THURSDAY, '18:00', { seen }), ['~ Morgen: Karfreitag']);
+  assert.deepEqual(textAt([], THURSDAY, '18:00', { seen, locale: 'en' }), ['~ Tomorrow: Karfreitag']);
+});
+
+test('a calendar that was not read for six hours is said before anything else', () => {
+  const birthday = [allDay(THURSDAY, 1, 'Tante Rosi', 'birthdays')];
+  const readAt = (day, time) => textAt(birthday, THURSDAY, '12:00', { calendarReadAt: at(day, time) });
+  assert.deepEqual(readAt(THURSDAY, '06:00'), ['~ Tante Rosi hat heute Geburtstag']);
+  assert.deepEqual(readAt(THURSDAY, '05:59'), ['~ Kalender zuletzt gelesen 05:59']);
+  assert.deepEqual(readAt('2026-03-11', '18:40'), ['~ Kalender zuletzt gelesen gestern 18:40']);
+  assert.deepEqual(readAt('2026-03-09', '18:40'), ['~ Kalender zuletzt gelesen 9. März 18:40']);
+});
+
+// ---- warnings ----
+
+const warning = (more) => ({ code: 52, severity: 'severe', onset: at(THURSDAY, '14:00'), expires: at(THURSDAY, '20:00'), ...more });
+const dentist = timed(THURSDAY, '16:00', '16:30', 'Zahnarzt', 'lena');
+const warned = (warnings, time = '09:00', events = [dentist], options = {}) => textAt(events, THURSDAY, time, { warnings, ...options }).filter((line) => line.includes('warning') || line.includes('Warnung'));
+
+test('a severe warning is said when somebody has to go out while it lasts', () => {
+  assert.deepEqual(warned([warning()]), ['14:00 Sturmböen, 14 bis 20 Uhr / Amtliche Warnung']);
+  assert.deepEqual(warned([warning()], '09:00', [dentist], { locale: 'en' }), ['14:00 Gale-force gusts, 14:00 to 20:00 / Official warning']);
+  assert.deepEqual(warned([warning()], '09:00', []), []);
+  assert.deepEqual(warned([warning({ severity: 'moderate' })]), []);
+  assert.deepEqual(warned([warning()], '01:00'), [], 'more than twelve hours ahead');
+  assert.deepEqual(warned([warning({ code: 999 })]), [], 'a code without a name');
+  assert.equal(warned([warning(), warning({ onset: at(THURSDAY, '15:00') })]).length, 1);
+});
+
+test('the hours of a warning are never shorter than the warning', () => {
+  assert.deepEqual(warned([warning({ onset: at(THURSDAY, '14:40'), expires: at(THURSDAY, '20:20') })]), ['14:40 Sturmböen, 14 bis 21 Uhr / Amtliche Warnung']);
+  assert.deepEqual(warned([warning({ expires: at('2026-03-13', '00:00') })]), ['14:00 Sturmböen, 14 bis 24 Uhr / Amtliche Warnung']);
+  assert.deepEqual(warned([warning({ expires: at('2026-03-14', '10:00') })]), ['14:00 Sturmböen bis Samstag 10 Uhr / Amtliche Warnung']);
+});
+
+test('every warning has a name in both languages', () => {
+  Object.entries(WARNINGS).forEach(([code, { de, en }]) => assert.ok(de && en, code));
+  assert.deepEqual(Object.keys(WORDS.de), Object.keys(WORDS.en));
+});
+
+// ---- the payload ----
+
+test('a line carries what the display needs, and nothing about its evidence', () => {
+  const doctor = timed(THURSDAY, '15:00', '15:30', 'Kinderarzt Ben U8', 'family', { id: 'd11', location: 'Praxis Sommer', description: 'Versichertennummer im Ordner' });
+  const now = at(THURSDAY, '13:00');
+  const { card } = cardAt([doctor], THURSDAY, '13:00', {
+    weather: hours(THURSDAY, { rain: [14, 17] }), routes: { 'Praxis Sommer': { minutes: 22, live: true, line: 'Bus 4', lineAt: at(THURSDAY, '14:39') } },
+  });
+  assert.deepEqual(card, {
+    lines: [{
+      key: 'leave:d11',
+      tone: 'normal',
+      when: { day: '', time: '15:00' },
+      main: 'Kinderarzt Ben U8',
+      detail: ['Los um 14:33', 'Bus 4 um 14:39', 'Regen ab 14 Uhr'],
+      until: '2026-03-12T14:00:00.000Z',
+      liveUntil: new Date(now + 3 * HOUR).toISOString(),
+    }],
+    note: null,
+  });
+});
+
+test('a detail that is only true for a while says until when', () => {
+  const liveUntil = (time, options) => cardAt([timed(THURSDAY, '15:00', '15:30', 'Zahnarzt', 'lena', { location: 'Praxis' })], THURSDAY, time, options).card.lines[0].liveUntil;
+  const route = (more) => ({ routes: { Praxis: { minutes: 20, ...more } } });
+  assert.equal(liveUntil('09:00', {}), null);
+  assert.equal(liveUntil('09:00', route()), null, 'a planned way');
+  assert.equal(liveUntil('09:00', route({ live: true })), new Date(at(THURSDAY, '12:00')).toISOString());
+  assert.equal(liveUntil('14:00', route()), new Date(at(THURSDAY, '14:02')).toISOString(), 'a countdown');
+});
+
+test('the module may show fewer lines: the least urgent goes', () => {
+  const events = [timed(THURSDAY, '10:00', '10:30', 'Friseur', 'jonas'), dentist, timed(THURSDAY, '19:00', '20:00', 'Kino', 'mia')];
+  const shown = (maxLines) => cardAt(events, THURSDAY, '09:00', { maxLines });
+  assert.deepEqual(shown(3).text, ['> 10:00 Jonas: Friseur', '16:00 Lena: Zahnarzt', '19:00 Mia: Kino']);
+  assert.deepEqual(shown(1).text, ['> 10:00 Jonas: Friseur']);
+  assert.deepEqual(shown(1).left.map(({ entryId, why }) => [entryId, why]), [[dentist.id, 'no room: single, rank 3'], [events[2].id, 'no room: single, rank 3']]);
+});
+
+test('a day full of appointments of one adult is left to the calendar, except for the evening', () => {
+  const events = [dentist, timed(THURSDAY, '10:00', '10:30', 'Friseur', 'lena'), timed(THURSDAY, '19:00', '20:00', 'Kino', 'lena')];
+  const { text, left } = cardAt(events, THURSDAY, '09:00');
+  assert.deepEqual(text, ['19:00 Lena: Kino']);
+  assert.deepEqual(left.map(({ title, why }) => `${title}: ${why}`), ['Friseur: one of many appointments that day', 'Zahnarzt: one of many appointments that day']);
+});
+
+test('every entry of today and tomorrow that is not shown says why', () => {
+  const events = [
+    timed(THURSDAY, '10:00', '10:30', 'Zahnarzt', 'lena'),
+    timed(THURSDAY, '11:00', '12:00', 'Yoga', 'lena', { isRecurring: true }),
+    timed('2026-03-13', '11:00', '12:00', 'Friseur', 'lena'),
+  ];
+  const { left } = cardAt(events, THURSDAY, '09:00');
+  assert.deepEqual(left.map(({ title, why }) => `${title}: ${why}`), ['Yoga: part of the weekly routine', 'Friseur: speaks from 17:00 the evening before']);
+});
+
+test('a broken text never reaches the mirror', () => {
+  const event = timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description: 'Mitbringen: {{item}}' });
+  const { text, left } = cardAt([event], THURSDAY, '09:00');
+  assert.deepEqual(text, ['15:00 Mia: Fest']);
+  assert.match(left[0].why, /^a broken text was left out/);
+});
+
+test('the old display gets the card as sentences', () => {
+  const events = [timed(THURSDAY, '15:00', '15:30', 'Zahnarzt', 'lena', { location: 'Praxis', description: 'Mitbringen: Karte' }), allDay(THURSDAY, 1, 'Tante Rosi', 'birthdays')];
+  const { card } = cardAt(events, THURSDAY, '09:00', { routes: { Praxis: { minutes: 20 } } });
+  assert.deepEqual(toLegacyBrief(card), {
+    headline: '', householdView: '15:00 Lena: Zahnarzt. Los gegen 14:35. Tante Rosi hat heute Geburtstag.', bullets: [], items: [], source: 'deterministic',
+  });
+  assert.equal(toLegacyBrief({ lines: [], note: null }).householdView, '');
+});

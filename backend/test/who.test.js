@@ -1,0 +1,135 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { calendarOf } = require('../src/brief/who');
+const { at, createCalendar, look } = require('./briefCorpus/helper');
+const { households } = require('./briefCorpus/scenarios');
+
+const DAY = '2026-03-16';
+const NAMES = { jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena', family: 'Familie', both: 'Eltern' };
+const { timed } = createCalendar(NAMES);
+const household = households.assigned;
+const withMember = (id, change) => ({ ...household, members: household.members.map((member) => (member.id === id ? { ...member, ...change } : member)) });
+
+const readAt = (events, options = {}) => look({ events, household, now: at(DAY, '07:00'), ...options });
+const people = (title, calendarId = 'family', { event = {}, ...options } = {}) => {
+  const [{ about, busy }] = readAt([timed(DAY, '18:00', '19:00', title, calendarId, event)], options).entries;
+  const ids = (list) => list.map(({ id }) => id).join();
+  return { about: ids(about), busy: ids(busy) };
+};
+const line = (title, calendarId = 'family', options = {}) => readAt([timed(DAY, '18:00', '19:00', title, calendarId, options.event)], options).text[0];
+
+test('a name counts as a whole word, also with a genitive s', () => {
+  assert.equal(people('Abendessen').about, '');
+  assert.equal(people('Benotung besprechen').about, '');
+  assert.equal(people('Zahnarzt Ben').about, 'm4');
+  assert.equal(people('Lenas Geburtstag').about, 'm2');
+  assert.equal(people("Lena's birthday").about, 'm2');
+});
+
+test('nobody is named without evidence', () => {
+  assert.deepEqual(people('Yoga'), { about: '', busy: '' });
+  assert.equal(line('Yoga'), '18:00 Yoga');
+});
+
+test('a calendar with one owner says whose entry it is, one with two owners does not', () => {
+  assert.deepEqual(people('Yoga', 'lena'), { about: 'm2', busy: 'm2' });
+  const shared = { ...household, members: household.members.map((member) => (['m1', 'm2'].includes(member.id) ? { ...member, calendarIds: ['both'] } : member)) };
+  assert.deepEqual(people('Yoga', 'both', { household: shared }), { about: '', busy: '' });
+});
+
+test('a name in the title is stronger than the owner, and takes the owner no time when it is another adult', () => {
+  assert.deepEqual(people('Lena Yoga', 'jonas'), { about: 'm2', busy: 'm2' });
+  assert.deepEqual(people('Zahnarzt Mia', 'jonas'), { about: 'm3', busy: 'm3,m1' });
+});
+
+test('an invitation names the members by their address', () => {
+  assert.deepEqual(people('Elternabend', 'family', { event: { attendees: ['LENA@example.org', 'school@example.org'] } }), { about: 'm2', busy: 'm2' });
+});
+
+test('something for a person is not an appointment of that person', () => {
+  assert.equal(line('Geschenk für Lena kaufen', 'jonas'), '18:00 Jonas: Geschenk für Lena kaufen');
+});
+
+test('a first name in front of another surname is a stranger', () => {
+  assert.equal(line('Treffen Lena Vogt'), '18:00 Treffen Lena Vogt');
+  assert.equal(line('Konzert Lena und Jonas'), '18:00 Jonas und Lena: Konzert');
+  const withSurname = withMember('m2', { name: 'Lena Bergmann' });
+  assert.equal(line('Zahnarzt Lena Bergmann', 'family', { household: withSurname }), '18:00 Lena: Zahnarzt');
+});
+
+test('in a work calendar only the full name is a member', () => {
+  const withSurname = withMember('m2', { name: 'Lena Bergmann' });
+  assert.equal(people('Gespräch Lena', 'jonas_work', { household: withSurname }).about, 'm1');
+  assert.equal(people('Gespräch Lena Bergmann', 'jonas_work', { household: withSurname }).about, 'm2');
+});
+
+test('the reader model can take a first name away, but never a full name', () => {
+  const withSurname = withMember('m2', { name: 'Lena Bergmann' });
+  const readings = (event) => new Map([[event.id, { namesake: true }]]);
+  const about = (title) => {
+    const event = timed(DAY, '18:00', '19:00', title, 'family');
+    return readAt([event], { household: withSurname, readings: readings(event) }).entries[0].about.map(({ id }) => id);
+  };
+  assert.deepEqual(about('Lena kommt vorbei'), []);
+  assert.deepEqual(about('Lena Bergmann kommt vorbei'), ['m2']);
+});
+
+test('the name moves in front of the title only when nothing is lost', () => {
+  assert.equal(line('Zahnarzt Mia'), '18:00 Mia: Zahnarzt');
+  assert.equal(line('Mia: Zahnarzt'), '18:00 Mia: Zahnarzt');
+  assert.equal(line('Mia und Ben Schwimmen'), '18:00 Mia und Ben: Schwimmen');
+  assert.equal(line('Abendessen mit Lena'), '18:00 Abendessen mit Lena');
+  assert.equal(line('Mia nicht beim Training'), '18:00 Mia nicht beim Training');
+  assert.equal(line('Kinderarzt Ben U8'), '18:00 Kinderarzt Ben U8');
+  assert.equal(line('Ben abholen'), '18:00 Ben abholen');
+});
+
+test('the mirror uses the nickname', () => {
+  assert.equal(line('Yoga', 'lena', { household: withMember('m2', { nickname: 'Leni' }) }), '18:00 Leni: Yoga');
+});
+
+test('a member is a child until 14, or when a keyword says so', () => {
+  const isChild = (change) => readAt([timed(DAY, '18:00', '19:00', 'Kino Ben', 'family')], { household: withMember('m4', change) }).entries[0].about[0].child;
+  assert.equal(isChild({ birthdate: '2012-03-17' }), true);
+  assert.equal(isChild({ birthdate: '2012-03-16' }), false);
+  assert.equal(isChild({ birthdate: '' }), false);
+  assert.equal(isChild({ birthdate: '', tags: ['Kind'] }), true);
+});
+
+test('a member who does not want to be in the brief is not in it', () => {
+  const quiet = withMember('m2', { shareInBrief: false });
+  assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', 'Yoga', 'lena')], { household: quiet }).text, []);
+  assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', 'Zahnarzt Lena', 'family')], { household: quiet }).text, []);
+  assert.deepEqual(readAt([timed(DAY, '18:00', '19:00', 'Kino Mia', 'lena')], { household: quiet }).text, [], 'her calendar stays private');
+});
+
+test('nobody is said to be busy when the time of one adult is unknown', () => {
+  const events = [
+    timed(DAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true }),
+    timed(DAY, '15:00', '18:00', 'Workshop', 'jonas'),
+    timed(DAY, '15:00', '18:00', 'Teamtag', 'lena'),
+  ];
+  assert.match(readAt(events).text.join('\n'), /Wer übernimmt\? Jonas: Workshop bis 18:00 · Lena: Teamtag bis 18:00/);
+  assert.doesNotMatch(readAt(events, { household: withMember('m2', { shareInBrief: false }) }).text.join('\n'), /Wer übernimmt|Lena/);
+});
+
+test('a calendar has the role the user saved, else the one its owner or its id gives it', () => {
+  const role = (id, name, roles = {}) => {
+    const { role: value, info, work } = calendarOf(id, { ...household, calendarRoles: roles }, name);
+    return { role: value, info, work };
+  };
+  assert.deepEqual(role('jonas', 'Jonas'), { role: 'person', info: null, work: false });
+  assert.deepEqual(role('new', 'Verein'), { role: 'shared', info: null, work: false });
+  assert.deepEqual(role('de.german#holiday@group.v.calendar.google.com', 'Feiertage'), { role: 'info', info: 'holidays', work: false });
+  assert.deepEqual(role('addressbook#contacts@group.v.calendar.google.com', 'Geburtstage'), { role: 'info', info: 'birthdays', work: false });
+  assert.deepEqual(role('jonas', 'Jonas', { jonas: { role: 'info', info: 'bins' } }), { role: 'info', info: 'bins', work: false });
+});
+
+test('a calendar whose name says work is a work calendar until the user says otherwise', () => {
+  const isWork = (name, roles) => calendarOf('jonas', { ...household, calendarRoles: roles }, name).work;
+  assert.equal(isWork('Büro'), true);
+  assert.equal(isWork('Jonas Arbeit'), true);
+  assert.equal(isWork('Dienstagsgruppe'), false);
+  assert.equal(isWork('Jonas Arbeit', { jonas: { role: 'person', work: false } }), false);
+});

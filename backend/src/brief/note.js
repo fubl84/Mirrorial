@@ -1,0 +1,88 @@
+// The dim note under the lines: at most one, for what is good to know and asks nothing of anybody.
+
+const { dayKeyDiff } = require('../time/zone');
+const { cityName } = require('./journeys');
+const { comesHome, headline, journeyText } = require('./lines');
+const { capital, dayWord } = require('./words');
+
+const HOUR = 3600000;
+const CALENDAR_IS_STALE = 6 * HOUR;
+// A weekday of the next week would be read as this week's.
+const NEXT_WITHIN = 6; // days
+
+const staleCalendar = ({ calendarReadAt, now, say, clock, dayOf, today, locale }) => {
+  if (calendarReadAt === null || now - calendarReadAt <= CALENDAR_IS_STALE) return [];
+  const day = dayOf(calendarReadAt);
+  return [say.calendarRead(`${day === today ? '' : `${dayWord(day, today, locale)} `}${clock(calendarReadAt)}`)];
+};
+
+const cutWarning = ({ cut }) => cut.filter((line) => line.reason === 'warning')
+  .map(({ when, main }) => (when.day && when.time ? `${when.day}: ${main}` : main));
+
+// Today, and from 17:00 on tomorrow.
+const nearDays = ({ today, tomorrow, evening, say }) => [{ day: today, word: say.today }, ...(evening ? [{ day: tomorrow, word: say.tomorrow }] : [])];
+
+const BIRTHDAY = /^(?:(?:geburtstag|birthday)(?:\s+(?:von|of))?:?\s+)?(.+?)(?:\s+hat\s+geburtstag|['’]s\s+birthday|\s+geburtstag|\s+birthday)?$/i;
+// "Rosis Geburtstag": the name is Rosi, but Thomas is Thomas. Then the title stands for itself.
+const HIDDEN_GENITIVE = /(?<!['’])s\s+(?:geburtstag|birthday)$/i;
+
+const birthdays = (ctx) => {
+  const { entries, members, say } = ctx;
+  return nearDays(ctx).flatMap(({ day, word }) => [
+    ...entries.filter((entry) => entry.kind.value === 'birthdays' && entry.day === day && !entry.hide).map(({ title }) => (
+      HIDDEN_GENITIVE.test(title) ? `${capital(word)}: ${title}` : say.birthday(BIRTHDAY.exec(title.trim())[1], word))),
+    ...members.filter((member) => !member.isPrivate && member.birthdate?.slice(5) === day.slice(5)).map((member) => say.birthday(member.shortName, word)),
+  ]);
+};
+
+const away = ({ away: trips, lines, now, say, clock, dayOf, today, timeZone, locale, clockIn }) => trips
+  .filter((trip) => trip.arrived <= now && now < trip.back && !lines.some((line) => trip.ids.includes(line.entryId)))
+  .map((trip) => {
+    const back = dayWord(dayOf(trip.home ?? trip.last), today, locale);
+    const localTime = trip.zone && trip.zone !== timeZone ? clockIn(now, trip.zone) : '';
+    return say.away({
+      name: trip.person.name,
+      place: cityName(trip.place, locale),
+      back: trip.home === null ? back : `${back} ${clock(trip.home)}`,
+      localTime: localTime === clock(now) ? '' : localTime,
+    });
+  });
+
+const holidays = (ctx) => {
+  const fromCalendar = ctx.entries.filter((entry) => ['holidays', 'school_holidays'].includes(entry.kind.value) && !entry.hide)
+    .map(({ day, title }) => ({ from: day, name: title }));
+  const known = [...fromCalendar, ...(ctx.live['holidays:home']?.value.holidays || [])];
+  return nearDays(ctx).flatMap(({ day, word }) => known.filter(({ from }) => from === day).map(({ name }) => `${capital(word)}: ${name}`));
+};
+
+// The next single entry, on a day that has no lines yet.
+const nextEntry = (ctx) => {
+  const { entries, lines, away: trips, today, evening, say, clock, dayOf, locale } = ctx;
+  if (lines.length) return [];
+  const isAway = (entry) => trips.some((trip) => entry.about.some(({ id }) => id === trip.person.id) && entry.start < trip.last && entry.end > trip.start);
+  const isWork = (entry) => entry.work && !entry.allDay && !entry.journey;
+  const counts = (entry) => !entry.often && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role)
+    && entry.kind.value !== 'bins' && !isWork(entry) && (entry.journey || !isAway(entry));
+  return entries.filter(counts).flatMap((entry) => {
+    const start = comesHome(entry, ctx) ? entry.end : entry.start;
+    const day = dayOf(start);
+    const ahead = dayKeyDiff(today, day);
+    if (ahead < (evening ? 2 : 1) || ahead > NEXT_WITHIN) return [];
+    const isTravel = entry.journey && entry.journey.evidence !== 'user';
+    const time = entry.allDay ? '' : ` ${clock(start)}`;
+    return [`${capital(dayWord(day, today, locale))}${time} · ${isTravel ? journeyText(entry, ctx) : headline(entry, ctx)}`];
+  });
+};
+
+const KINDS = [['stale', staleCalendar], ['warning', cutWarning], ['birthday', birthdays], ['away', away], ['holiday', holidays], ['next', nextEntry]];
+
+//   lines  what is shown, cut: the lines that found no room
+const chooseNote = (context, { lines, cut }) => {
+  for (const [kind, read] of KINDS) {
+    const [text] = read({ ...context, lines, cut });
+    if (text) return { kind, text };
+  }
+  return null;
+};
+
+module.exports = { chooseNote };

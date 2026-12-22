@@ -1,0 +1,381 @@
+{
+  "days": {
+    "2026-03-17": {
+      "07:00": {
+        "de": [
+          "> 10:00 Mia: Schwimmen / Mitnehmen: Badesachen, Handtuch",
+          "15:00 Kinderarzt Ben U8 / Los gegen 14:30 · Regen ab 14 Uhr"
+        ],
+        "en": [
+          "> 10:00 Mia: Swimming / Take along: swimsuit, towel",
+          "15:00 Ben: Paediatrician / Leave around 14:30 · Rain from 14:00"
+        ]
+      },
+      "13:00": {
+        "de": ["15:00 Kinderarzt Ben U8 / Los um 14:33 · Bus 4 um 14:39 · Regen ab 14 Uhr"],
+        "en": ["15:00 Ben: Paediatrician / Leave at 14:33 · Bus 4 at 14:39 · Rain from 14:00"]
+      },
+      "19:00": {
+        "de": [
+          "Heute Abend Papiertonne rausstellen",
+          "Morgen 19:00 Elternabend 3b (Mia)"
+        ],
+        "en": [
+          "Tonight Put out: Paper recycling",
+          "Tomorrow 19:00 Parents evening 3b (Mia)"
+        ]
+      }
+    },
+    "2026-03-19": {
+      "07:00": {
+        "de": [
+          "> 08:00 Heizung Wartung / Bis 12:00",
+          "> 10:00 Lena: Zahnarzt / Überschneidet sich mit Telefonat Steuerberater, 10:30 bis 11:00",
+          "> 16:00 Ben abholen / Wer übernimmt? Jonas: Kundentermin bis 17:00 · Lena: Teamtag bis 18:00",
+          "~ Sturmböen, 12 bis 20 Uhr"
+        ],
+        "en": [
+          "> 08:00 Heating service / Until 12:00",
+          "> 10:00 Lena: Dentist / Overlaps with Call with tax adviser, 10:30 to 11:00",
+          "> 16:00 Pick up Ben / Who can do it? Jonas: Client meeting until 17:00 · Lena: Team day until 18:00",
+          "~ Gale-force gusts, 12:00 to 20:00"
+        ]
+      },
+      "13:00": {
+        "de": [
+          "> Jetzt Sturmböen, 12 bis 20 Uhr / Amtliche Warnung",
+          "> 16:00 Ben abholen / Wer übernimmt? Jonas: Kundentermin bis 17:00 · Lena: Teamtag bis 18:00",
+          "16:30 Mia: Flöte / Neu: 16:30 statt 15:00",
+          "~ Tante Rosi hat heute Geburtstag"
+        ],
+        "en": [
+          "> Now Gale-force gusts, 12:00 to 20:00 / Official warning",
+          "> 16:00 Pick up Ben / Who can do it? Jonas: Client meeting until 17:00 · Lena: Team day until 18:00",
+          "16:30 Mia: Flute / New time: 16:30 instead of 15:00",
+          "~ It is Aunt Rosi's birthday today"
+        ]
+      },
+      "19:00": {
+        "de": [
+          "Heute Abend Restmüll rausstellen",
+          "Morgen 06:45 Jonas: ICE 1073 nach Berlin / Los gegen 06:10",
+          "Morgen 15:00 Ben: Kita-Fest / Mitnehmen: Kuchen",
+          "~ Tante Rosi hat heute Geburtstag"
+        ],
+        "en": [
+          "Tonight Put out: General waste",
+          "Tomorrow 06:45 Jonas: ICE 1073 to Berlin / Leave around 06:10",
+          "Tomorrow 15:00 Ben: Nursery party / Take along: a cake",
+          "~ It is Aunt Rosi's birthday today"
+        ]
+      }
+    },
+    "2026-03-25": {
+      "07:00": {
+        "de": [
+          "> 08:36 Jonas: ICE 905 nach Berlin / Los gegen 08:00 · Etwa 08:48 statt 08:36 · Glätte bis 9 Uhr",
+          "19:26 Jonas: Ankunft ICE 802 aus Berlin",
+          "~ Lena ist in New York, zurück Freitag, dort ist es 02:00"
+        ],
+        "en": [
+          "> 08:36 Jonas: ICE 905 to Berlin / Leave around 08:00 · Delayed to about 08:48 · Icy roads until 9:00",
+          "19:26 Jonas: ICE 802 from Berlin arrives",
+          "~ Lena is in New York, back Friday, it is 02:00 there"
+        ]
+      },
+      "13:00": {
+        "de": [
+          "19:26 Jonas: Ankunft ICE 802 aus Berlin",
+          "~ Lena ist in New York, zurück Freitag, dort ist es 08:00"
+        ],
+        "en": [
+          "19:26 Jonas: ICE 802 from Berlin arrives",
+          "~ Lena is in New York, back Friday, it is 08:00 there"
+        ]
+      },
+      "19:00": {
+        "de": [
+          "> 19:26 Jonas: Ankunft ICE 802 aus Berlin / Etwa 19:51 statt 19:26",
+          "Heute Abend Biomüll rausstellen",
+          "Morgen 08:15 Ben: Elterngespräch Kita / Los gegen 08:00",
+          "~ Lena ist in New York, zurück Freitag, dort ist es 14:00"
+        ],
+        "en": [
+          "> 19:26 Jonas: ICE 802 from Berlin arrives / Delayed to about 19:51",
+          "Tonight Put out: Garden waste",
+          "Tomorrow 08:15 Ben: Nursery meeting / Leave around 08:00",
+          "~ Lena is in New York, back Friday, it is 14:00 there"
+        ]
+      }
+    },
+    "2026-03-22": {
+      "07:00": {
+        "de": ["~ Dienstag 10:55 · Lena: LH 400 nach New York"],
+        "en": ["~ Tuesday 10:55 · Lena: LH 400 to New York"]
+      },
+      "13:00": {
+        "de": ["~ Dienstag 10:55 · Lena: LH 400 nach New York"],
+        "en": ["~ Tuesday 10:55 · Lena: LH 400 to New York"]
+      },
+      "19:00": {
+        "de": ["~ Dienstag 10:55 · Lena: LH 400 nach New York"],
+        "en": ["~ Tuesday 10:55 · Lena: LH 400 to New York"]
+      }
+    }
+  },
+  "answers": {
+    "parentsEvening": {
+      "de": ["> Morgen 19:00 Jonas: Elternabend 3b / Überschneidet sich mit Volleyball, 18:30 bis 20:00"],
+      "en": ["> Tomorrow 19:00 Jonas: Parents evening 3b / Overlaps with Volleyball, 18:30 to 20:00"]
+    },
+    "B08": {
+      "de": ["~ Lena ist in New York, zurück Samstag, dort ist es 02:30"],
+      "en": ["~ Lena is in New York, back Saturday, it is 02:30 there"]
+    }
+  },
+  "patterns": {
+    "R1": {
+      "de": ["15:10 Jonas: EW 254 nach Wien"],
+      "en": ["15:10 Jonas: EW 254 to Vienna"]
+    },
+    "R2": {
+      "de": ["~ Jonas ist in Wien, zurück Freitag 14:20"],
+      "en": ["~ Jonas is in Vienna, back Friday 14:20"]
+    },
+    "R2b": {
+      "de": ["Morgen Jonas: Alpina Hotel Wien South / Bis Freitag"],
+      "en": ["Tomorrow Jonas: Alpina Hotel Wien South / Until Friday"]
+    },
+    "R3a": {
+      "de": ["Morgen 15:10 Jonas: EW 254 nach Wien"],
+      "en": ["Tomorrow 15:10 Jonas: EW 254 to Vienna"]
+    },
+    "R3b": {
+      "de": ["14:20 Jonas: Ankunft EW 257 aus Wien"],
+      "en": ["14:20 Jonas: EW 257 from Vienna arrives"]
+    },
+    "R4a": {
+      "de": ["> 10:00 Jonas: Projektauftakt / Überschneidet sich mit Wochencall, 10:30 bis 11:30"],
+      "en": ["> 10:00 Jonas: Projektauftakt / Overlaps with Wochencall, 10:30 to 11:30"]
+    },
+    "R4b": {
+      "de": ["> Morgen 10:00 Jonas: Projektauftakt / Überschneidet sich mit Wochencall, 10:30 bis 11:30"],
+      "en": ["> Tomorrow 10:00 Jonas: Projektauftakt / Overlaps with Wochencall, 10:30 to 11:30"]
+    },
+    "R5": {
+      "de": ["09:15 Jonas: Arbeit bis 16:00"],
+      "en": ["09:15 Jonas: work until 16:00"]
+    },
+    "R6": {
+      "de": ["09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B"],
+      "en": ["09:15 Jonas: work until 17:00 / Today with Kurs B"]
+    },
+    "R8": {
+      "de": ["09:15 Jonas: Arbeit bis 16:00"],
+      "en": ["09:15 Jonas: work until 16:00"]
+    },
+    "R9": {
+      "de": ["Morgen 09:00 Frau Kaiser / Bis 12:00"],
+      "en": ["Tomorrow 09:00 Frau Kaiser / Until 12:00"]
+    },
+    "R10": {
+      "de": ["Morgen Jonas: Acme Seminar 5 / Bis Sonntag"],
+      "en": ["Tomorrow Jonas: Acme Seminar 5 / Until Sunday"]
+    },
+    "R11": {
+      "de": [],
+      "en": []
+    },
+    "R12": {
+      "de": ["~ Jonas ist in Wien, zurück morgen 14:20"],
+      "en": ["~ Jonas is in Vienna, back tomorrow 14:20"]
+    }
+  },
+  "scenarios": {
+    "A01": [],
+    "A02": ["~ Morgen · Jonas: Urlaub"],
+    "A03": [],
+    "A04": [],
+    "A05": ["~ Morgen 15:00 · Mia: Spielenachmittag: Reise nach Jerusalem"],
+    "A06": ["~ Morgen 19:00 · Lena: Vortrag Reise nach Island"],
+    "A07": ["Heute Babysitter: Florence / Bis Samstag"],
+    "A08": ["Heute Aktion: Dubai Schokolade / Bis Samstag"],
+    "A09": ["20:00 Filmabend: Grand Budapest Hotel"],
+    "A10": ["19:00 Lena: Dinner at Little Italy"],
+    "A11": [],
+    "A12": [],
+    "A13": ["19:00 Jonas: JavaScript Meetup"],
+    "A14": ["~ Samstag 10:00 · Frühstück mit Oma, Hotel am Park"],
+    "A15": [],
+    "A16": ["Heute Kita Schließtage: Fortbildung / Bis morgen"],
+    "A17": ["18:20 Jonas: Oma vom Flughafen abholen / Los gegen 17:45"],
+    "A18": ["21:00 HSV - Real Madrid"],
+    "A19": [],
+    "B01": ["~ Morgen 08:00 · Jonas: Dienstreise nach Zürich"],
+    "B02": ["18:00 Jonas: Nähcafé Meetup"],
+    "B03": ["17:00 Flight to Wien"],
+    "B04": ["10:00 Jonas: LH 2070 nach München"],
+    "B05": ["12:01 Jonas: ICE 577 nach Stuttgart / Los gegen 11:30"],
+    "B06": ["12:01 Jonas: ICE 577 nach Stuttgart"],
+    "B07": [
+      "> 09:00 Jonas: Zahnarzt",
+      "15:00 Jonas: Reise nach Prag"
+    ],
+    "B09": ["~ Morgen 20:15 · Jonas: Ankunft LH 2091 aus München"],
+    "B10": [],
+    "B08": [],
+    "C01": [
+      "10:00 Jonas: Teamrunde",
+      "10:30 Lena: Friseur"
+    ],
+    "C02": [
+      "10:00 Teamrunde",
+      "10:30 Friseur"
+    ],
+    "C03": [
+      "16:00 Mia: Ballett",
+      "16:30 Ben: Fußball"
+    ],
+    "C04": ["10:00 Lena: Yoga"],
+    "C05": [
+      "10:00 Jonas: Teamrunde",
+      "10:30 Friseur"
+    ],
+    "C06": ["16:00 Jonas: Elterngespräch"],
+    "C07": ["> 18:00 Lena: Elternabend / Überschneidet sich mit Physio, 18:15 bis 19:00"],
+    "C08": ["15:00 Mia und Ben: Zahnarzt"],
+    "C09": ["15:00 Mia: Zahnarzt"],
+    "C10": [],
+    "C11": ["> 15:15 Mia: Zahnarzt / Überschneidet sich mit Flöte, 15:00 bis 15:45"],
+    "C12": [
+      "18:00 Lena: ABGESAGT: Elternabend",
+      "18:30 Lena: Yoga"
+    ],
+    "C13": [
+      "> 09:00 Jonas: Teamrunde",
+      "10:30 Lena: Friseur",
+      "12:00 Ben: Laterne basteln"
+    ],
+    "C14": [
+      "> 09:00 Jonas: Standup",
+      "09:35 Jonas: Kundentermin"
+    ],
+    "D01": ["10:00 Jonas: Zahnarzt"],
+    "D02": ["20:00 Jonas: Party bei Karl"],
+    "D03": ["10:00 Lena: Besuch beim Zahnarzt"],
+    "D04": ["19:00 Abendessen Bernie's Grill"],
+    "D05": ["17:00 Kino: Jurassic Park"],
+    "D06": ["~ Samstag 09:00 · Lena: Frühstück im Holiday Inn"],
+    "D07": ["18:00 Jonas: Push-Ups Challenge"],
+    "D08": ["14:00 Zoo mit Ben"],
+    "D09": ["16:00 Lena: Friseur"],
+    "D10": [],
+    "D11": [],
+    "D12": ["~ Montag 17:00 · Schrank kaufen"],
+    "D13": ["~ Morgen 08:00 · Heizung Service Techniker"],
+    "E01": ["19:30 Lena: Reservierung Trattoria"],
+    "E02": ["17:00 Jonas: Ersatzteile abholen"],
+    "E03": ["> 08:00 Mathe fällt aus"],
+    "E04": ["09:30 Lena: Schwarztee-Verkostung"],
+    "E05": ["Morgen Mia: Wandertag Klasse 3b / Regen von 8 bis 18 Uhr"],
+    "E06": ["Heute Abend Restmüll rausstellen"],
+    "E07": ["Heute Abend Altpapier rausstellen"],
+    "E08": ["Heute Abend Biomüll rausstellen"],
+    "E09": ["~ Renate hat heute Geburtstag"],
+    "E10": ["Morgen 17:00 Mia: Schulaufführung"],
+    "E11": ["Heute Abend Restmüll rausstellen"],
+    "E12": ["17:00 Übernachtung Tom"],
+    "F01": ["10:00 Lena: Zahnarzt"],
+    "F02": ["14:00 Jonas: Call with US team"],
+    "F03": [],
+    "F04": ["Tomorrow 09:00 Lena: Doctor"],
+    "F05": ["17:00 Lena: Flug nach Wien"],
+    "F06": ["10:00 Jonas: Zahnarzt"],
+    "G01": ["> 09:00 Lena: Anwaltstermin / Los gegen 08:30"],
+    "G02": ["> 11:30 Lena: Anprobe / Nur 30 Min. nach Fotograf, der Weg dauert 45"],
+    "G03": ["> 16:00 Ben abholen / Wer übernimmt? Jonas: Workshop bis 18:00 · Lena: Vorstellungsgespräch bis 17:00"]
+  },
+  "week": {
+    "2026-03-16": {
+      "07:00": ["10:30 Lena: Rückbildung"],
+      "13:00": ["~ Morgen 15:00 · Kinderarzt Ben U8"],
+      "19:00": [
+        "Heute Abend Restmüll rausstellen",
+        "Morgen 15:00 Kinderarzt Ben U8 / Los gegen 14:30"
+      ]
+    },
+    "2026-03-17": {
+      "07:00": [
+        "> Jetzt Restmüll rausstellen",
+        "15:00 Kinderarzt Ben U8 / Los gegen 14:30"
+      ],
+      "13:00": ["> 15:00 Kinderarzt Ben U8 / Los gegen 14:30"],
+      "19:00": [
+        "Morgen 12:00 Jonas: Mittagessen mit Karl",
+        "Morgen 19:00 Elternabend 3b"
+      ]
+    },
+    "2026-03-18": {
+      "07:00": [
+        "12:00 Jonas: Mittagessen mit Karl",
+        "19:00 Elternabend 3b"
+      ],
+      "13:00": ["19:00 Elternabend 3b"],
+      "19:00": [
+        "Morgen 06:45 Jonas: ICE 1073 nach Berlin / Los gegen 06:10",
+        "Morgen 16:30 Lena: Friseur",
+        "Morgen 19:20 Jonas: Ankunft ICE 802"
+      ]
+    },
+    "2026-03-19": {
+      "07:00": [
+        "16:30 Lena: Friseur",
+        "19:20 Jonas: Ankunft ICE 802"
+      ],
+      "13:00": [
+        "16:30 Lena: Friseur",
+        "19:20 Jonas: Ankunft ICE 802"
+      ],
+      "19:00": [
+        "> 19:20 Jonas: Ankunft ICE 802",
+        "Heute Abend Papiertonne rausstellen",
+        "Morgen 08:00 Schornsteinfeger / Bis 12:00",
+        "~ Oma Renate hat morgen Geburtstag"
+      ]
+    },
+    "2026-03-20": {
+      "07:00": [
+        "> Jetzt Papiertonne rausstellen",
+        "> 08:00 Schornsteinfeger / Bis 12:00",
+        "20:00 Lena: Kino",
+        "~ Oma Renate hat heute Geburtstag"
+      ],
+      "13:00": [
+        "20:00 Lena: Kino",
+        "~ Oma Renate hat heute Geburtstag"
+      ],
+      "19:00": [
+        "> 20:00 Lena: Kino",
+        "Morgen 10:00 Ben: Fußballspiel",
+        "Morgen 15:00 Geburtstagsfeier Oma",
+        "~ Oma Renate hat heute Geburtstag"
+      ]
+    },
+    "2026-03-21": {
+      "07:00": [
+        "10:00 Ben: Fußballspiel",
+        "15:00 Geburtstagsfeier Oma"
+      ],
+      "13:00": ["15:00 Geburtstagsfeier Oma"],
+      "19:00": ["Morgen 11:00 Brunch mit Familie Wolf / Bis 14:00"]
+    },
+    "2026-03-22": {
+      "07:00": ["11:00 Brunch mit Familie Wolf / Bis 14:00"],
+      "13:00": ["~ Morgen · Lena: Urlaub"],
+      "19:00": [
+        "Morgen Lena: Urlaub / Bis Freitag",
+        "Morgen 09:00 Lena: Zahnarzt"
+      ]
+    }
+  }
+}

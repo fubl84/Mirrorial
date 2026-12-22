@@ -1,0 +1,262 @@
+// Calendar events -> entries. Everything read from an event carries its evidence. What nobody said stays unknown.
+
+const { dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require('../time/zone');
+const { applyRules, seriesIdOf } = require('./entryRules');
+const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
+const { JOINING, fold, tokensOf, words } = require('./text');
+const { calendarOf, membersOf, namedIn, namesOf, resolvePeople } = require('./who');
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const KEEP_ENDED = 12 * HOUR;
+const KEEP_JOURNEYS = 30 * DAY; // the way there says that somebody is away
+const ROUTINE_DAYS = 8;
+const MEET_AT_MOST_BEFORE = 3 * HOUR;
+
+const UNKNOWN = { value: null, evidence: 'unknown' };
+
+const wallTime = (day, time, timeZone) => {
+  const [year, month, date] = day.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  return zonedWallTimeToMs({ year, month, day: date, hour, minute }, timeZone);
+};
+
+// ---- the title ----
+
+// Anybody in the hall could change a booking with its code.
+const CODE_AFTER_WORD = new RegExp('[\\s,;-]*\\b(?:best[aä]tigungs(?:code|nummer)|buchungs(?:nummer|code|nr\\.?)|booking(?: (?:code|no\\.?|number|ref(?:erence)?))?'
+  + '|confirmation(?: (?:code|number))?|pnr)\\b\\s*[:#]?\\s*([A-Z0-9-]{4,})', 'gi');
+const LONG_NUMBER = /[\s,;-]*\b\d{6,}\b/g;
+const isCode = (text) => /\d/.test(text) || text === text.toUpperCase();
+const withoutCodes = (title) => title.replace(/\s+/g, ' ')
+  .replace(CODE_AFTER_WORD, (match, code) => (isCode(code) ? '' : match))
+  .replace(LONG_NUMBER, '')
+  .trim();
+
+const KEEPS_NAME_BEHIND = ['mit', 'bei', 'von', 'zu', 'an', 'fur', 'with', 'for', 'to', 'at', 'from', 'about', 'uber', 'ohne', 'without', 'oder', 'or',
+  'call', 'meet', 'ask', 'anrufen', 'fragen', 'treffen'];
+
+// "Zahnarzt Mia" -> "Zahnarzt". Only names at the very start or end go, and only when all names of the title are there:
+// what is cut off is printed in front of the label again.
+const withoutNames = (title, people) => {
+  const tokens = tokensOf(title);
+  const hits = people.flatMap(({ hits: own }) => own);
+  const isName = (index) => hits.some(({ from, to, genitive }) => !genitive && index >= from && index <= to);
+  const isJoined = (index) => JOINING.includes(tokens[index]?.word);
+  const coversAll = (from, to) => people.every(({ hits: own }) => own.some((hit) => hit.from >= from && hit.to <= to));
+
+  let head = 0;
+  while (isName(head) || (head > 0 && isJoined(head) && isName(head + 1))) head += 1;
+  if (head > 0 && head < tokens.length && coversAll(0, head - 1)) {
+    const rest = title.slice(tokens[head - 1].end);
+    // "Lena nicht da" is a sentence about Lena.
+    if (/^\s*[:,\-–|/]/.test(rest) || /^\s+[\p{Lu}\d]/u.test(rest)) {
+      return rest.replace(/^[\s:,\-–|/]+/, '');
+    }
+  }
+  let tail = tokens.length;
+  while (isName(tail - 1) || (tail < tokens.length && isJoined(tail - 1) && isName(tail - 2))) tail -= 1;
+  if (tail > 0 && tail < tokens.length && coversAll(tail, tokens.length - 1) && /^[\s)]*$/.test(title.slice(tokens.at(-1).end))
+    && !KEEPS_NAME_BEHIND.includes(tokens[tail - 1].word)) {
+    return title.slice(0, tokens[tail].start).replace(/[\s:,\-–|/(]+$/, '');
+  }
+  return title;
+};
+
+// label: what is printed. nameInLabel: it says itself who is meant, so no name goes in front.
+const labelOf = (event, about, { members, fullNameOnly, isPickup }) => {
+  const title = withoutCodes(event.title);
+  const named = namedIn(title, members, { fullNameOnly }).filter(({ member }) => about.some((person) => person.id === member.id));
+  // "Ben abholen" is a sentence.
+  const short = isPickup || !named.length ? title : withoutNames(title, named);
+  const label = short.length > 2 ? short : title;
+  return { label, nameInLabel: label === title && about.length > 0 && about.every((person) => named.some(({ member }) => member.id === person.id)) };
+};
+
+// ---- closed word lists ----
+
+const BIN = /^(\p{L}*mull|\p{L}*tonne|altpapier|wertstoffe?|gelber|sack|gelbe|trash|garbage|rubbish|recycling|paper|general|garden|food|waste|bins?|abholung|abfuhr|collection)$/u;
+const STRONG_BIN = /(mull|tonne|altpapier|wertstoffe?|^sack|^trash|^garbage|^rubbish|^recycling|^waste|^bins?)$/u;
+const PICKUP = ['abholen', 'holen', 'hinbringen', 'pickup', 'collect'];
+const CANCELLED = /(?:^|\s)(abgesagt|entfallt|cancell?ed|fallt aus)(?:\s|$)/;
+const ONLINE = /https?:\/\/|\b(teams|zoom|webex|google meet|online)\b/i;
+
+const isBins = (event) => {
+  const title = words(event.title);
+  return event.isAllDay && title.length > 0 && title.length <= 3 && title.every((word) => BIN.test(word)) && title.some((word) => STRONG_BIN.test(word));
+};
+const isPickup = (event) => words(event.title).some((word) => PICKUP.includes(word)) || /\bpick up\b/i.test(event.title);
+const isCancelled = (event) => CANCELLED.test(words(event.title).join(' '));
+
+const readKind = (event, calendar, journey) => {
+  if (journey) return { value: 'journey', evidence: journey.evidence };
+  if (calendar.info && calendar.info !== 'other') return { value: calendar.info, evidence: 'calendar' };
+  if (isBins(event)) return { value: 'bins', evidence: 'title' };
+  if (isPickup(event)) return { value: 'pickup', evidence: 'title' };
+  return UNKNOWN;
+};
+
+// ---- things to take ----
+
+const BRING = /(?<!\b(?:nicht|not|kein\S*)\s|n't\s)\b(?:mitbringen|mitnehmen|bring)\s*:\s*([^\n.<]{3,})/i;
+const NOTHING = /^(nichts?|nix|nothing|none|no|not|kein\S*)\b/i;
+const isThing = (item) => item.length > 0 && item.length <= 60 && !/https?:|@|\d{5,}/i.test(item);
+
+const bringFromNotes = (notes) => {
+  const items = (BRING.exec(notes || '')?.[1] || '').split(/\s*(?:[,;]|\bund\b|\band\b)\s*/).map((item) => item.trim()).filter(isThing);
+  return items.some((item) => NOTHING.test(item)) ? [] : items;
+};
+
+// A stand-in of the reader model for a person (M1, P1) that was not put back must not reach the mirror.
+const bringFromReading = (reading) => (reading?.bring || []).filter((item) => isThing(item) && !/\b[MP]\d+\b|[{}]/.test(item));
+
+const readBring = (event, { rule, reading }) => {
+  if (rule?.bring) return { items: [rule.bring], evidence: 'user' };
+  const items = [bringFromNotes(event.description), bringFromReading(reading)].find((found) => found.length);
+  return items ? { items: items.slice(0, 3), evidence: 'notes' } : null;
+};
+
+// ---- place, meeting time, rhythm ----
+
+const readPlace = (event, { rule, journey, household }) => {
+  const saved = household.savedPlaces?.find((place) => place.id === rule?.placeId);
+  const typed = saved?.name || rule?.place;
+  if (typed) return { value: typed, evidence: 'user' };
+  const airport = journey?.mode === 'flight' ? departureAirport(event.title) : null;
+  if (airport) return { value: airport, evidence: 'route' };
+  const location = `${event.location || ''}`.trim();
+  if (location && !ONLINE.test(location)) return { value: location, evidence: journey?.number ? 'number' : 'notes' };
+  return UNKNOWN;
+};
+
+// When people meet before the start: 'HH:MM' from the reader model, on the day of the entry.
+const readMeet = (reading, start, day, timeZone) => {
+  if (!reading?.meet) return null;
+  const meet = wallTime(day, reading.meet, timeZone);
+  return meet < start && start - meet <= MEET_AT_MOST_BEFORE ? meet : null;
+};
+
+// Google does not say how often an entry repeats. Then the smallest gap between two of its dates counts.
+const rhythmOf = (events) => {
+  const starts = new Map();
+  const seriesKey = (event) => `${event.calendarId}|${seriesIdOf(event)}`;
+  events.filter((event) => event.isRecurring).forEach((event) => {
+    starts.set(seriesKey(event), [...(starts.get(seriesKey(event)) || []), Date.parse(event.start)]);
+  });
+  const smallestGap = new Map([...starts].map(([key, times]) => {
+    const sorted = times.sort((a, b) => a - b);
+    return [key, Math.min(...sorted.slice(1).map((time, index) => (time - sorted[index]) / DAY))];
+  }));
+  return (event) => event.everyDays ?? smallestGap.get(seriesKey(event));
+};
+
+// ---- putting it together ----
+
+// The same appointment in two calendars, or once per person. Different places are different appointments.
+const joinSame = (entries, members) => {
+  const names = members.flatMap(namesOf).flatMap(words);
+  const plain = (title) => {
+    const all = words(title);
+    const rest = all.filter((word) => !names.includes(word));
+    return (rest.length ? rest : all).sort().join(' ');
+  };
+  const isSame = (entry, other) => !(entry.place.value && other.place.value && fold(entry.place.value) !== fold(other.place.value));
+  const groups = new Map();
+  entries.forEach((entry) => {
+    const isApart = entry.role === 'info' || entry.role === 'ignore';
+    const key = [entry.start, entry.end, isApart ? entry.id : '', plain(entry.title)].join('|');
+    const group = groups.get(key) || [];
+    const index = group.findIndex((other) => isSame(entry, other));
+    if (index < 0) {
+      groups.set(key, [...group, entry]);
+      return;
+    }
+    const other = group[index];
+    const shorter = other.label.length <= entry.label.length ? other : entry;
+    const joined = joinEntries(other, entry);
+    group[index] = {
+      ...joined,
+      label: shorter.label,
+      nameInLabel: shorter.nameInLabel && joined.about.every((person) => shorter.about.some(({ id }) => id === person.id)),
+      often: other.often && entry.often,
+      work: other.work && entry.work,
+    };
+  });
+  return [...groups.values()].flat();
+};
+
+// readings  Map: event id -> what the reader model copied from the notes, already checked
+// moved     Map: event id -> { from }, from updateSeen()
+const readEntries = ({ events, household, rules, readings = new Map(), moved = new Map(), timeZone, now }) => {
+  const members = membersOf(household, now, timeZone);
+  const daysBetween = rhythmOf(events);
+
+  const readEvent = (event, calendar) => {
+    const rule = applyRules(rules, event, calendar);
+    // Notes of a work calendar are never sent to a model.
+    const reading = calendar.work ? undefined : readings.get(event.id);
+    const journey = readJourney(event, { rule });
+    const kind = readKind(event, calendar, journey);
+
+    const found = resolvePeople(event, { members, calendar, rule, reading });
+    // "Flug Oma LH 123" in the calendar of Jonas is not his flight.
+    const isOfSomebodyElse = journey && journey.evidence !== 'user'
+      && found.about.every((person) => person.evidence === 'calendar') && !isOnlyJourney(withoutCodes(event.title), journey);
+    const { about, busy } = isOfSomebodyElse ? { about: [], busy: [] } : found;
+
+    const day = event.isAllDay ? event.start.slice(0, 10) : getLocalDateKey(Date.parse(event.start), timeZone);
+    const start = event.isAllDay ? wallTime(day, '00:00', timeZone) : Date.parse(event.start);
+    const end = event.isAllDay ? wallTime(event.end.slice(0, 10), '00:00', timeZone) : Date.parse(event.end);
+    const place = readPlace(event, { rule, journey, household });
+    return {
+      id: event.id,
+      ids: [event.id],
+      title: event.title,
+      ...labelOf(event, about, { members, fullNameOnly: calendar.work || reading?.namesake === true, isPickup: kind.value === 'pickup' }),
+      start,
+      end: Math.max(start, end),
+      allDay: event.isAllDay,
+      day,
+      days: event.isAllDay ? Math.max(1, dayKeyDiff(day, event.end.slice(0, 10))) : 1,
+      often: rule?.routine ?? (event.isRecurring === true && daysBetween(event) <= ROUTINE_DAYS),
+      role: calendar.role,
+      info: calendar.info,
+      work: calendar.work,
+      about,
+      busy: busy.filter((person) => calendar.role !== 'info' && !(kind.value === 'pickup' && person.child)),
+      kind,
+      journey,
+      place,
+      online: ONLINE.test(`${event.location || ''}`) && !place.value,
+      outdoor: rule?.outdoor === true || reading?.outdoor === true,
+      bring: readBring(event, { rule, reading }),
+      meet: event.isAllDay ? null : readMeet(reading, start, day, timeZone),
+      cancelled: isCancelled(event),
+      moved: moved.get(event.id) || null,
+      hide: rule?.hide === true,
+      nobody: rule?.nobody === true,
+      pin: rule?.pin === true,
+      skip: rule?.skip === true,
+      staysHome: rule?.journey === false,
+      early: rule?.early ?? null,
+      mode: rule?.mode || null,
+    };
+  };
+
+  const isPrivate = (id) => members.find((member) => member.id === id)?.isPrivate;
+  const read = events.filter((event) => !event.declined && event.status !== 'cancelled').flatMap((event) => {
+    const calendar = calendarOf(event.calendarId, household, event.calendarSummary);
+    const entry = calendar.owners.some(isPrivate) ? null : readEvent(event, calendar);
+    return entry && !entry.about.some((person) => isPrivate(person.id))
+      ? [{ ...entry, busy: entry.busy.filter((person) => !isPrivate(person.id)) }]
+      : [];
+  });
+  return joinSame(mergeCopies(read), members)
+    .filter((entry) => entry.end > now - (entry.journey ? KEEP_JOURNEYS : KEEP_ENDED))
+    .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+};
+
+// Does it fill somebody's time? Known and unknown people alike.
+const takesTime = (entry) => !entry.allDay && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role);
+
+module.exports = { readEntries, takesTime, wallTime, withoutCodes };

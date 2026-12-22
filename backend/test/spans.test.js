@@ -1,0 +1,134 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { homeCitiesOf } = require('../src/brief/spans');
+const { answer, words } = require('./briefCorpus/attacks');
+const { at, createCalendar, look } = require('./briefCorpus/helper');
+const { day, household: teacherHousehold, lessons, moment, series, timed: teach } = require('./briefCorpus/patterns');
+const { households } = require('./briefCorpus/scenarios');
+
+const { allDay, timed } = createCalendar({ jonas: 'Jonas', jonas_work: 'Jonas Arbeit', lena: 'Lena', family: 'Familie' });
+const household = households.assigned;
+const textAt = (events, dayKey, time, options = {}) => look({ events, household, now: at(dayKey, time), ...options }).text;
+
+// ---- away ----
+
+const AHRENSBURG = { ...household, home: { label: 'Zuhause', location: { name: 'Ahrensburg', admin1: 'Schleswig-Holstein', latitude: 53.67, longitude: 10.23, timezone: 'Europe/Berlin' } } };
+
+test('a family in Ahrensburg comes home by flying to Hamburg', () => {
+  const events = [
+    timed('2026-03-16', '10:00', '11:15', 'LH 2070 HAM - MUC', 'jonas'), timed('2026-03-18', '19:00', '20:15', 'LH 2091 MUC - HAM', 'jonas'),
+  ];
+  assert.deepEqual(textAt(events, '2026-03-17', '09:00', { household: AHRENSBURG }), ['~ Jonas ist in München, zurück morgen 20:15']);
+  assert.deepEqual(textAt(events, '2026-03-18', '07:00', { household: AHRENSBURG }), ['20:15 Jonas: Ankunft LH 2091 aus München']);
+});
+
+test('the airports around home are near it, and a train from the own town to them leaves home', () => {
+  const { town, near } = homeCitiesOf(AHRENSBURG.home);
+  assert.ok(town.includes('Ahrensburg'));
+  assert.ok(near.includes('Hamburg'));
+  assert.ok(!near.includes('Berlin'));
+  assert.deepEqual(textAt([timed('2026-03-16', '10:00', '10:20', 'RE 8 Ahrensburg - Hamburg', 'jonas')], '2026-03-16', '07:00', { household: AHRENSBURG }), ['10:00 Jonas: RE 8 nach Hamburg']);
+});
+
+test('away needs a way there and a way back', () => {
+  const there = timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas');
+  assert.deepEqual(textAt([there], '2026-03-17', '09:00'), []);
+  assert.deepEqual(textAt([timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')], '2026-03-17', '09:00'), ['~ Morgen 19:26 · Jonas: Ankunft ICE 802 aus Berlin']);
+});
+
+test('connecting journeys are one trip', () => {
+  const events = [
+    timed('2026-03-16', '06:00', '09:40', 'ICE 1 Hamburg - Frankfurt', 'lena'), timed('2026-03-16', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'),
+    timed('2026-03-19', '20:55', '23:30', 'LH 401 JFK - FRA', 'lena'), timed('2026-03-20', '08:00', '11:40', 'ICE 2 Frankfurt - Hamburg', 'lena'),
+  ];
+  assert.deepEqual(textAt(events, '2026-03-18', '12:00'), ['~ Lena ist in New York, zurück Freitag 11:40, dort ist es 07:00']);
+  assert.doesNotMatch(textAt(events, '2026-03-16', '10:00').join(), /ist in/, 'between the train and the flight');
+});
+
+test('without a journey that ends at home only the day is known', () => {
+  const events = [timed('2026-03-16', '10:55', '18:45', 'LH 400 FRA - JFK', 'lena'), timed('2026-03-19', '20:55', '23:30', 'LH 401 JFK - FRA', 'lena')];
+  assert.deepEqual(textAt(events, '2026-03-17', '12:00'), ['~ Lena ist in New York, zurück Donnerstag, dort ist es 07:00']);
+});
+
+test('what somebody does while away is no news at home', () => {
+  const events = [
+    timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas'),
+    timed('2026-03-17', '19:00', '21:00', 'Abendessen Kunde', 'jonas'), timed('2026-03-17', '19:00', '21:00', 'Kino', 'lena'),
+  ];
+  assert.deepEqual(textAt(events, '2026-03-17', '12:00'), ['19:00 Lena: Kino', '~ Jonas ist in Berlin, zurück morgen 19:26']);
+});
+
+test('somebody who is away cannot collect a child', () => {
+  const events = [
+    timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas'),
+    timed('2026-03-17', '15:00', '18:00', 'Teamtag', 'lena'), timed('2026-03-17', '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true }),
+  ];
+  assert.equal(textAt(events, '2026-03-17', '12:00')[0], '> 16:00 Ben abholen / Wer übernimmt? Jonas ist in Berlin · Lena: Teamtag bis 18:00');
+});
+
+test('a trip the user confirmed: on its first and last day nobody knows where the person is', () => {
+  const trip = allDay('2026-03-17', 4, 'Dienstreise', 'lena');
+  const answers = [answer(words('Dienstreise'), { journey: { to: 'New York', zone: 'America/New_York' } })];
+  assert.deepEqual(textAt([trip], '2026-03-17', '07:00', { answers }), ['Heute Lena: Dienstreise / Bis Freitag']);
+  assert.deepEqual(textAt([trip], '2026-03-18', '07:00', { answers }), ['~ Lena ist in New York, zurück Freitag, dort ist es 02:00']);
+  assert.deepEqual(textAt([trip], '2026-03-20', '07:00', { answers }), []);
+});
+
+test('the zone at the destination is only worth a word when it differs', () => {
+  const events = [timed('2026-03-16', '10:00', '11:30', 'EW 254 HAM - VIE', 'jonas'), timed('2026-03-18', '19:00', '20:30', 'EW 257 VIE - HAM', 'jonas')];
+  assert.deepEqual(textAt(events, '2026-03-17', '12:00'), ['~ Jonas ist in Wien, zurück morgen 20:30']);
+});
+
+// ---- one working day, one line ----
+
+const workday = (events, time, options = {}) => look({ events, household: teacherHousehold, now: Date.parse(moment(0, time)), ...options }).text;
+const ofJonas = (from, to, title, more) => teach(0, from, to, title, 'arbeit', more);
+
+test('fewer than three entries are no working day', () => {
+  assert.deepEqual(workday([ofJonas('09:00', '10:00', 'Kurs A'), ofJonas('11:00', '12:00', 'Kurs B')], '07:00'), []);
+  assert.deepEqual(workday([ofJonas('09:00', '10:00', 'Kurs A'), ofJonas('11:00', '12:00', 'Kurs B'), ofJonas('13:00', '14:00', 'Kurs C')], '07:00'), ['09:00 Jonas: Arbeit bis 14:00 / Heute mit Kurs C']);
+});
+
+test('a single entry at the end of the working day is a clause of its line', () => {
+  const events = [...lessons, ...series(0, '18:30', '19:30', 'Kompositionskurs', 'arbeit', 14)];
+  assert.deepEqual(workday(events, '07:00'), ['09:15 Jonas: Arbeit bis 19:30 / Heute mit Kompositionskurs']);
+  assert.deepEqual(workday(events, '07:00', { locale: 'en' }), ['09:15 Jonas: work until 19:30 / Today with Kompositionskurs']);
+  const eveningBefore = (locale) => look({ events, household: teacherHousehold, now: Date.parse(moment(-1, '19:00')), locale }).text;
+  assert.deepEqual(eveningBefore('de'), ['Morgen 09:15 Jonas: Arbeit bis 19:30 / Mit Kompositionskurs']);
+  assert.deepEqual(eveningBefore('en'), ['Tomorrow 09:15 Jonas: work until 19:30 / With Kompositionskurs']);
+});
+
+test('of several single entries only the last one is named', () => {
+  assert.deepEqual(workday([...lessons, ofJonas('11:30', '12:15', 'Notenkonferenz'), ofJonas('16:00', '17:00', 'Kurs B')], '07:00'), ['09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B']);
+});
+
+test('after the working day has begun, nothing of it is left on the card', () => {
+  assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', 'Kurs B')], '12:00'), []);
+});
+
+test('a clash and a journey still get their own line', () => {
+  const dentist = teach(0, '16:30', '17:15', 'Zahnarzt Jonas', 'familie');
+  assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', 'Kurs B'), dentist], '07:00'), [
+    '09:15 Jonas: Arbeit bis 17:00', '> 16:00 Jonas: Kurs B / Überschneidet sich mit Zahnarzt, 16:30 bis 17:15',
+  ]);
+  assert.deepEqual(workday([...lessons, teach(0, '15:30', '16:15', 'Zahnarzt Jonas', 'familie')], '07:00'), [
+    '09:15 Jonas: Arbeit bis 16:00', '> 15:30 Jonas: Zahnarzt / Überschneidet sich mit Arbeit, 09:15 bis 16:00',
+  ], 'no pupil is named');
+  assert.deepEqual(workday([...lessons, ofJonas('18:00', '20:00', 'ICE 905 Hamburg - Berlin')], '07:00'), ['09:15 Jonas: Arbeit bis 16:00', '18:00 Jonas: ICE 905 nach Berlin']);
+});
+
+test('a lesson that is cancelled or moved stays inside the working day', () => {
+  const moved = new Map([[lessons[1].id, { from: Date.parse(moment(0, '12:00')) }]]);
+  assert.deepEqual(workday([...lessons, ofJonas('11:30', '12:15', 'Clara abgesagt')], '07:00', { moved }), ['09:15 Jonas: Arbeit bis 16:00']);
+});
+
+test('the usual end of last week is not said, another one is', () => {
+  const lastWeek = (time) => ({ [`m1|${day(-7)}`]: Date.parse(moment(-7, time)) });
+  assert.deepEqual(workday(lessons, '07:00', { lastWeek: lastWeek('16:15') }), ['09:15 Jonas: Arbeit bis 16:00']);
+  assert.deepEqual(workday(lessons, '07:00', { lastWeek: lastWeek('17:00') }), ['09:15 Jonas: Arbeit bis 16:00 / Letzte Woche bis 17:00']);
+});
+
+test('things to take to work stand in the line of the working day', () => {
+  assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', 'Kurs B', { description: 'Mitbringen: Laptop' })], '07:00'), ['09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B · Mitnehmen: Laptop']);
+});
