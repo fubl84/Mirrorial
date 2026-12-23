@@ -276,8 +276,15 @@ describe('the backup file', () => {
     await button(page, t.backup.download).click();
     await sheet(page).getByRole('radio', { name: t.backup.save.with }).click();
     await seen(sheet(page).getByText(t.backup.save.warning));
-    await button(sheet(page), t.backup.download).click({ force: true });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await button(sheet(page), t.backup.download).click();
     assert.equal(posts('/backup/with-keys').length, 0, 'an empty field asks nobody');
+    assert.ok(await code(page).evaluate((field) => {
+      const { top, bottom } = field.getBoundingClientRect();
+      const visible = document.elementFromPoint(window.innerWidth / 2, (top + bottom) / 2);
+      return field === document.activeElement && visible === field;
+    }), 'but the button leads to it, also on a phone that is held sideways');
+    await page.setViewportSize(SIZES.computer);
 
     await code(page).fill('wrong');
     await page.keyboard.press('Enter');

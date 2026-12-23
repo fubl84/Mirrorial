@@ -23,7 +23,7 @@ export const SaveBackupSheet = ({ onClose }) => {
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
 
   const make = async () => {
-    if (isBusy || (withKeys && !code)) return;
+    if (isBusy) return;
     setIsBusy(true);
     setError(null);
     try {
@@ -52,7 +52,7 @@ export const SaveBackupSheet = ({ onClose }) => {
       footer={(
         <>
           <Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button>
-          <Button kind="main" icon={Download} type="submit" form={formId} isWaiting={isBusy || (withKeys && !code)}>{isBusy ? words.making : texts.download}</Button>
+          <Button kind="main" icon={Download} type="submit" form={formId} isWaiting={isBusy}>{isBusy ? words.making : texts.download}</Button>
         </>
       )}
     >
@@ -60,7 +60,9 @@ export const SaveBackupSheet = ({ onClose }) => {
         id={formId}
         onSubmit={(event) => {
           event.preventDefault();
-          make();
+          // On a phone that is held sideways the empty field is further down.
+          if (withKeys && !code) event.currentTarget.querySelector('input:not([type="radio"])').focus();
+          else make();
         }}
         className="grid grid-cols-1 gap-4"
       >
