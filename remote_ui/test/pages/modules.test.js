@@ -43,7 +43,8 @@ beforeEach(async (t) => {
   });
 });
 
-const seen = (locator) => locator.waitFor({ state: 'visible', timeout: 6000 });
+// What is read out stands in the page a second time.
+const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).waitFor({ state: 'visible', timeout: 6000 });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 6000 });
 const removed = (page, name) => page.locator('p:not([role=status])').filter({ hasText: en.shell.isRemoved(name) }); // the same words are read out
 const button = (page, name) => page.getByRole('button', { name, exact: true });

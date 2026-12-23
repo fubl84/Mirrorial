@@ -187,9 +187,9 @@ describe('earlier states', () => {
     await seen(list(page).nth(0).getByText(t.earlier.now));
     await seen(list(page).nth(1).getByText('Mia: school'));
     await list(page).nth(1).getByRole('button').click();
-    await page.waitForFunction((count) => document.querySelectorAll('ul[aria-label="Earlier states"] li').length === count, 3);
     await seen(bar(page).getByText(en.shell.bar.restored));
     assert.equal(await stored('/modules/weather_1/config/location'), 'Delmenhorst, Deutschland');
+    await seen(list(page).nth(2).getByText('Mia: school')); // the list has been read again
     await list(page).nth(1).getByRole('button').click();
     await assert.doesNotReject(async () => {
       for (let tries = 0; tries < 40 && await stored('/modules/weather_1/config/location') !== 'Bremen, Deutschland'; tries += 1) await page.waitForTimeout(100);
