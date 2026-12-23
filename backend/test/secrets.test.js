@@ -77,6 +77,6 @@ test('routing key is bound to the routing base URL', () => {
 });
 
 test('sameUrlOrigin is what decides whether the HA token may be reused', () => {
-  assert.equal(sameUrlOrigin('http://ha.local:8123', 'http://ha.local:8123/'), true);
-  assert.equal(sameUrlOrigin('http://ha.local:8123', 'http://ha.local:9999'), false);
+  assert.equal(sameUrlOrigin('http://ha.example:8123', 'http://ha.example:8123/'), true);
+  assert.equal(sameUrlOrigin('http://ha.example:8123', 'http://ha.example:9999'), false);
 });

@@ -160,7 +160,7 @@ test('cors only allows IP/localhost origins unless configured', async () => {
 });
 
 test('assertSafeOutboundUrl accepts LAN services and rejects dangerous targets', () => {
-  assert.doesNotThrow(() => assertSafeOutboundUrl('http://homeassistant.local:8123', 'HA URL'));
+  assert.doesNotThrow(() => assertSafeOutboundUrl('http://invented-house.local:8123', 'HA URL'));
   assert.doesNotThrow(() => assertSafeOutboundUrl('http://127.0.0.1:11434/v1', 'LLM URL'));
   assert.doesNotThrow(() => assertSafeOutboundUrl('https://api.openai.com/v1', 'LLM URL'));
   assert.throws(() => assertSafeOutboundUrl('file:///etc/passwd'), /http/);

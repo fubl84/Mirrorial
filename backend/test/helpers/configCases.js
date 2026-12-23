@@ -3,7 +3,10 @@ const path = require('path');
 
 // Inputs for the config characterization test. Each is a config as it could be found on a device: empty, the
 // shipped example, older shapes (layout-only module settings, refreshHours), and odd values.
-const example = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../configs/config.json.example'), 'utf8'));
+// The shipped example names Home Assistant as it is called in many homes. A test must not meet a real one, so here it has a name
+// that cannot exist.
+const shipped = fs.readFileSync(path.join(__dirname, '../../../configs/config.json.example'), 'utf8');
+const example = JSON.parse(shipped.replaceAll('homeassistant.local', 'ha.example'));
 
 const cases = {
   empty: {},
@@ -47,13 +50,13 @@ const cases = {
   },
   homeAssistantEntities: {
     moduleSettings: {
-      home_assistant: { url: 'http://ha.local:8123', entities: ['light.kitchen', { entityId: ' sensor.temp ', icon: 'thermo', displayType: 'large' }, '', 42, null] },
+      home_assistant: { url: 'http://ha.example:8123', entities: ['light.kitchen', { entityId: ' sensor.temp ', icon: 'thermo', displayType: 'large' }, '', 42, null] },
     },
   },
   homeAssistantTiles: {
     moduleSettings: {
       home_assistant: {
-        url: 'http://ha.local:8123',
+        url: 'http://ha.example:8123',
         entityCards: [
           { entityId: 'sensor.bedroom_temperature', icon: 'thermometer', displayType: 'medium', name: '  Bed\n room ', color: '#3B82F6' },
           { entityId: 'light.hall', name: '', color: '' },

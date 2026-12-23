@@ -67,7 +67,7 @@ const lostSettings = (before, after) => {
   const elsewhere = {
     'weather.provider': (value) => config.services.weather.provider === value,
     'weather.apiKey': (value) => isSecret(value, 'weather.openweathermap'),
-    'home_assistant.url': (value) => isSecret(value, 'homeAssistant') || value === 'http://homeassistant.local:8123', // configs/config.json.example
+    'home_assistant.url': (value) => isSecret(value, 'homeAssistant'),
     'home_assistant.token': (value) => isSecret(value, 'homeAssistant'),
     'daily_brief.maxItems': (value) => config.services.context.maxLines === value,
     'calendar.googleClientId': (value) => config.services.google.clientId === value,

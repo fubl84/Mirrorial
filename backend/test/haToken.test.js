@@ -9,7 +9,7 @@ const {
 const { PublicError, safeDetails, GENERIC_DETAILS } = require('../src/security/errors');
 const { sameUrlOrigin } = require('../src/security/urlGuard');
 
-const haConfig = (token, url = 'http://ha.local:8123') => ({
+const haConfig = (token, url = 'http://ha.example:8123') => ({
   moduleSettings: { home_assistant: { url, token, entities: [] } },
   gridLayouts: {
     portrait: {
@@ -45,7 +45,7 @@ test('restoreHomeAssistantToken keeps the stored token for the same URL when the
 });
 
 test('restoreHomeAssistantToken drops the stored token when the URL points elsewhere', () => {
-  const previous = haConfig('stored-token', 'http://ha.local:8123');
+  const previous = haConfig('stored-token', 'http://ha.example:8123');
   const incoming = stripHomeAssistantToken(haConfig('stored-token', 'https://attacker.example.com'));
   const restored = restoreHomeAssistantToken(incoming, previous, sameUrlOrigin);
   assert.equal(restored.moduleSettings.home_assistant.token, '');
@@ -57,7 +57,7 @@ test('restoreHomeAssistantToken accepts a newly entered token', () => {
 });
 
 test('extractHomeAssistantToken finds the token and its URL', () => {
-  assert.deepEqual(extractHomeAssistantToken(haConfig('abc')), { token: 'abc', url: 'http://ha.local:8123' });
+  assert.deepEqual(extractHomeAssistantToken(haConfig('abc')), { token: 'abc', url: 'http://ha.example:8123' });
   assert.deepEqual(extractHomeAssistantToken({}), { token: '', url: '' });
 });
 

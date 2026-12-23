@@ -335,7 +335,7 @@
       "align": "stretch",
       "config": {
        "enabled": true,
-       "url": "http://homeassistant.local:8123",
+       "url": "http://ha.example:8123",
        "token": "",
        "entities": [
         "sensor.temperature",
@@ -436,7 +436,7 @@
        "align": "stretch",
        "config": {
         "enabled": true,
-        "url": "http://homeassistant.local:8123",
+        "url": "http://ha.example:8123",
         "token": "",
         "entities": [
          "sensor.temperature",
@@ -485,7 +485,7 @@
     },
     "home_assistant": {
      "enabled": true,
-     "url": "http://homeassistant.local:8123",
+     "url": "http://ha.example:8123",
      "token": "",
      "entities": [
       "sensor.temperature",
@@ -1866,7 +1866,7 @@
      "country": "Germany"
     },
     "home_assistant": {
-     "url": "http://ha.local:8123",
+     "url": "http://ha.example:8123",
      "entities": [
       "light.kitchen",
       "sensor.temp"
@@ -2051,7 +2051,7 @@
      "country": "Germany"
     },
     "home_assistant": {
-     "url": "http://ha.local:8123",
+     "url": "http://ha.example:8123",
      "entityCards": [
       {
        "entityId": "sensor.bedroom_temperature",

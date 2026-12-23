@@ -198,7 +198,7 @@
       "newest": 18,
       "secrets": {
         "homeAssistant": {
-          "host": "http://homeassistant.local:8123",
+          "host": "http://ha.example:8123",
           "user": ""
         },
         "routes.google": {

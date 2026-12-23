@@ -668,7 +668,7 @@
       "user": ""
     },
     "homeAssistant": {
-      "host": "http://homeassistant.local:8123",
+      "host": "http://ha.example:8123",
       "user": ""
     },
     "weather.openweathermap": false,

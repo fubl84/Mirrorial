@@ -9,7 +9,7 @@ test('normalizeConfig preserves module settings after a layout module is removed
     moduleSettings: {
       home_assistant: {
         enabled: true,
-        url: 'http://ha.local:8123',
+        url: 'http://ha.example:8123',
         token: 'secret-token',
         entityCards: [
           { entityId: 'light.kitchen', icon: 'lightbulb', displayType: 'small' },
@@ -21,7 +21,7 @@ test('normalizeConfig preserves module settings after a layout module is removed
     },
   });
 
-  assert.equal(normalized.moduleSettings.home_assistant.url, 'http://ha.local:8123');
+  assert.equal(normalized.moduleSettings.home_assistant.url, 'http://ha.example:8123');
   assert.equal(normalized.moduleSettings.home_assistant.token, 'secret-token');
   assert.deepEqual(normalized.moduleSettings.home_assistant.entities, ['light.kitchen']);
   assert.equal(normalized.gridLayout.modules.length, 0);
@@ -40,7 +40,7 @@ test('normalizeConfig migrates legacy layout-only module config into moduleSetti
           h: 2,
           config: {
             enabled: true,
-            url: 'http://ha.local:8123',
+            url: 'http://ha.example:8123',
             token: 'legacy-token',
             entityCards: [
               { entityId: 'sensor.temperature', icon: 'thermometer', displayType: 'medium' },
@@ -51,9 +51,9 @@ test('normalizeConfig migrates legacy layout-only module config into moduleSetti
     },
   });
 
-  assert.equal(normalized.moduleSettings.home_assistant.url, 'http://ha.local:8123');
+  assert.equal(normalized.moduleSettings.home_assistant.url, 'http://ha.example:8123');
   assert.equal(normalized.moduleSettings.home_assistant.token, 'legacy-token');
-  assert.equal(normalized.gridLayout.modules[0].config.url, 'http://ha.local:8123');
+  assert.equal(normalized.gridLayout.modules[0].config.url, 'http://ha.example:8123');
   assert.equal(normalized.gridLayout.modules[0].config.token, 'legacy-token');
 });
 

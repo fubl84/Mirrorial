@@ -58,7 +58,7 @@ test('the saved key is dropped when the endpoint it belongs to changes (it must 
 
 test('a Home Assistant token never leaves the backend, survives a save with an empty field, and is dropped for a new URL', async () => {
   const config = await getConfig();
-  config.moduleSettings = { ...(config.moduleSettings || {}), home_assistant: { url: 'http://ha.local:8123', token: 'HA-TOKEN-SECRET-987654' } };
+  config.moduleSettings = { ...(config.moduleSettings || {}), home_assistant: { url: 'http://ha.example:8123', token: 'HA-TOKEN-SECRET-987654' } };
   assert.equal((await saveConfig(config)).status, 200);
   // The display reads config.json from disk, so the token is there ...
   assert.match(server.readFile('config.json'), /HA-TOKEN-SECRET-987654/);

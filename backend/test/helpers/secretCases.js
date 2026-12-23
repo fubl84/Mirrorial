@@ -78,7 +78,7 @@ const sanitizeCases = {
   onlyLlmStored: { config: configCases.example, secrets: { ...emptySecrets(), llm: { apiKey: 'SECRET-llm-stored' } } },
   secretsSectionsMissing: { config: configCases.example, secrets: {} },
   homeAssistantToken: {
-    config: { ...configCases.example, moduleSettings: { ...(configCases.example.moduleSettings || {}), home_assistant: { url: 'http://ha.local:8123', token: 'SECRET-ha-token', entities: [] } } },
+    config: { ...configCases.example, moduleSettings: { ...(configCases.example.moduleSettings || {}), home_assistant: { url: 'http://ha.example:8123', token: 'SECRET-ha-token', entities: [] } } },
     secrets: emptySecrets(),
   },
   // In the settings of the part and in a part of its own on the mirror.

@@ -131,7 +131,7 @@ test('a file with keys on a new mirror: the look says which are new, and then ev
   const loaded = await load({ file, newest: 1, code: TOKEN });
   assert.equal(loaded.status, 200);
   assert.doesNotMatch(loaded.text, /geheim/);
-  assert.deepEqual(loaded.json.secrets.homeAssistant, { host: 'http://homeassistant.local:8123', user: '' });
+  assert.deepEqual(loaded.json.secrets.homeAssistant, { host: 'http://ha.example:8123', user: '' });
   assert.equal(loaded.json.secrets['routes.google'], undefined, 'only what is new is in the answer');
   assert.deepEqual(mirror.inFile('secrets').secrets, { ...file.secrets, 'weather.openweathermap': { value: 'kept', address: '', user: '' } });
   assert.equal(mirror.inFile('config').gridLayouts.portrait.modules.find(({ type }) => type === 'home_assistant').config.token, 'geheim-home-assistant');

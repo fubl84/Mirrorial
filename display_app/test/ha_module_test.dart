@@ -42,7 +42,7 @@ Map<String, dynamic> mirrorWith(List<Map<String, dynamic>> tiles, {String locale
             'y': 0,
             'w': 1,
             'h': 1,
-            'config': {'url': 'http://ha.local:8123', 'token': 'good-token', 'entityCards': tiles},
+            'config': {'url': 'http://ha.example:8123', 'token': 'good-token', 'entityCards': tiles},
           },
         ],
       },

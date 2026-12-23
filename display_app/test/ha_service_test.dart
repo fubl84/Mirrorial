@@ -9,7 +9,7 @@ import 'package:mirrorial_display/services/ha_service.dart';
 
 import 'support/home_assistant.dart';
 
-Map<String, dynamic> configWith(Object? cards, {Object? url = 'http://ha.local:8123', Object? token = 'good-token', Object? enabled = true}) => {
+Map<String, dynamic> configWith(Object? cards, {Object? url = 'http://ha.example:8123', Object? token = 'good-token', Object? enabled = true}) => {
       'gridLayout': {
         'modules': [
           {
@@ -64,9 +64,9 @@ void main() {
 
   test('the address of Home Assistant can have a path, a slash at its end or https', () {
     Uri? socketOf(Object? url) => readHASettings(configWith(['light.hall'], url: url))?.socket;
-    expect(socketOf('http://ha.local:8123'), Uri.parse('ws://ha.local:8123/api/websocket'));
+    expect(socketOf('http://ha.example:8123'), Uri.parse('ws://ha.example:8123/api/websocket'));
     expect(socketOf(' https://ha.example/home/ '), Uri.parse('wss://ha.example/home/api/websocket'));
-    for (final broken in ['', 'ha.local:8123', 'http://', '::', 5, null]) {
+    for (final broken in ['', 'ha.example:8123', 'http://', '::', 5, null]) {
       expect(socketOf(broken), null, reason: '$broken');
     }
     expect(readHASettings(configWith(['light.hall'], enabled: false)), null);
@@ -76,7 +76,7 @@ void main() {
 
   test('all parts share the login, and the mirror asks for the tiles of each of them', () {
     Map<String, dynamic> part(Map<String, dynamic> settings) => {'type': 'home_assistant', 'config': settings};
-    const login = {'url': 'http://ha.local:8123', 'token': 'good-token'};
+    const login = {'url': 'http://ha.example:8123', 'token': 'good-token'};
     final settings = readHASettings({
       'gridLayouts': {
         'portrait': {

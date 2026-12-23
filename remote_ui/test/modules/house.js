@@ -26,7 +26,7 @@ export const addHouse = (mirror) => {
   const others = mirror.network.answer;
   mirror.network.answer = (url, params, body) => {
     const { hostname, pathname } = new URL(url);
-    if (hostname !== 'homeassistant.local') return others(url, params, body);
+    if (hostname !== 'ha.example') return others(url, params, body);
     house.asked.push(pathname);
     if (house.refuses) return refusal(401);
     if (!house.things) return null;

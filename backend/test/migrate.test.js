@@ -3,6 +3,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 
 const { readSettings } = require('../src/brief/settings');
 const { normalizeHousehold } = require('../src/config/household');
@@ -167,6 +169,12 @@ test('Home Assistant without a tile of its own takes those of its type, which ar
   }));
   assert.deepEqual(Object.entries(config.modules).map(([id, module]) => [id, module.config.entityCards.length]), [['ha_1', 1]]);
   assert.deepEqual(secrets.secrets.homeAssistant, { value: 'geheim-ha', address: 'http://ha.example.org:8123', user: '' });
+});
+
+test('the address of Home Assistant that every new mirror brings along is none that somebody gave', () => {
+  const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '../../configs/config.json.example'), 'utf8'));
+  assert.ok(shipped.moduleSettings.home_assistant.url);
+  assert.equal(carry(home(shipped)).secrets.secrets.homeAssistant, undefined);
 });
 
 test('a rotator with a fourth page keeps it as a part that stands nowhere', () => {

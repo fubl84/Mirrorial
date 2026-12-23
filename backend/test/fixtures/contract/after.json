@@ -469,7 +469,7 @@
                 "light.flur_eg",
                 "binary_sensor.fenster_kueche"
               ],
-              "url": "http://homeassistant.local:8123",
+              "url": "http://ha.example:8123",
               "token": "geheim-home-assistant"
             }
           },
@@ -661,7 +661,7 @@
                       "light.flur_eg",
                       "binary_sensor.fenster_kueche"
                     ],
-                    "url": "http://homeassistant.local:8123",
+                    "url": "http://ha.example:8123",
                     "token": "geheim-home-assistant"
                   }
                 }
@@ -749,7 +749,7 @@
               "light.flur_eg",
               "binary_sensor.fenster_kueche"
             ],
-            "url": "http://homeassistant.local:8123",
+            "url": "http://ha.example:8123",
             "token": "geheim-home-assistant"
           }
         },
@@ -1104,7 +1104,7 @@
       },
       "homeAssistant": {
         "value": "geheim-home-assistant",
-        "address": "http://homeassistant.local:8123",
+        "address": "http://ha.example:8123",
         "user": ""
       },
       "routes.google": {

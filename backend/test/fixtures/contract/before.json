@@ -182,7 +182,7 @@
           "align": "stretch",
           "config": {
             "enabled": true,
-            "url": "http://homeassistant.local:8123",
+            "url": "http://ha.example:8123",
             "token": "geheim-home-assistant",
             "entityCards": [
               {
@@ -347,7 +347,7 @@
             "align": "stretch",
             "config": {
               "enabled": true,
-              "url": "http://homeassistant.local:8123",
+              "url": "http://ha.example:8123",
               "token": "geheim-home-assistant",
               "entityCards": [
                 {
@@ -567,7 +567,7 @@
                   "align": "stretch",
                   "config": {
                     "enabled": true,
-                    "url": "http://homeassistant.local:8123",
+                    "url": "http://ha.example:8123",
                     "token": "geheim-home-assistant",
                     "entityCards": [
                       {
@@ -631,7 +631,7 @@
       },
       "home_assistant": {
         "enabled": true,
-        "url": "http://homeassistant.local:8123",
+        "url": "http://ha.example:8123",
         "token": "geheim-home-assistant",
         "entityCards": [
           {
