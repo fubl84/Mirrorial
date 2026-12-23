@@ -34,6 +34,13 @@ test('looking at the calendars asks no server, and shows what the last read has 
   assert.deepEqual(mirror.network.requests, []);
 });
 
+test('without a Google account the names of its chosen calendars stay known', async () => {
+  // The family of the contract has no login at Google, so this read finds no account.
+  const { json: { calendars, sources } } = await mirror.ask('POST', '/api/calendars/read');
+  assert.equal(sources.some(({ id }) => id === 'google'), false);
+  assert.deepEqual(calendars.filter(({ sourceId }) => !sourceId).map(({ summary }) => summary), ['Familie', 'Lena']);
+});
+
 test('all calendars are read when somebody asks for it, and once after a save that is about them', async () => {
   const readOnce = async () => {
     const asked = mirror.network.requests.splice(0).map(({ url }) => new URL(url).host).filter((host) => host.endsWith('.example.com') || host.endsWith('.example.org')).sort();
@@ -94,7 +101,7 @@ test('a calendar without a typed name is called as it calls itself, and else lik
   withClub();
   const nameOf = ({ json }) => json.sections.calendars.value.sources.at(-1).name;
   assert.equal(nameOf(await add({ address: LINK })), 'Turnen Halle 2');
-  assert.equal(nameOf(await add({ address: LINK, untested: true })), 'club.example.org');
+  assert.equal(nameOf(await add({ address: 'https://club.example.org/geheim-chor.ics', untested: true })), 'club.example.org');
 });
 
 test('nobody has asked an account that is added anyway, so whose its calendars are stays open', async () => {
@@ -174,9 +181,35 @@ test('"add anyway" stores a calendar whose server is down', async () => {
   assert.equal(json.sections.calendars.value.sources.at(-1).name, 'Turnen');
 });
 
-test('two calendars at the same moment are both there', async () => {
+test('a browser that asks twice, because no answer came, adds one calendar', async () => {
   withClub();
-  const answers = await Promise.all(['Turnen', 'Chor'].map((name) => add({ address: LINK, name })));
+  const ask = (more) => add({ id: 'calendar_0a1b2c3d4e5f', address: LINK, people: ['member_3'], role: 'person', ...more });
+  const [first, second] = await Promise.all([ask(), ask()]);
+  assert.deepEqual([first.status, second.status, first.json.id, second.json.id], [200, 200, 'calendar_0a1b2c3d4e5f', 'calendar_0a1b2c3d4e5f']);
+  assert.equal((await mirror.states()).newest, 2, 'one state, so one undo');
+
+  // Somebody saw "The mirror does not answer", changed the owner and tried again.
+  const { json: { sections } } = await ask({ people: ['member_4'], name: 'Turnen' });
+  const { household } = sections.people.value;
+  assert.deepEqual(household.members.filter(({ calendarIds }) => calendarIds.includes(first.json.id)).map(({ name }) => name), ['Ben']);
+  assert.deepEqual(sections.calendars.value.sources.filter(({ id }) => id === first.json.id).map(({ name }) => name), ['Turnen']);
+});
+
+test('a link that is here already is not added again', async () => {
+  withClub();
+  await add({ address: LINK });
+  const before = await mirror.readSettings();
+  for (const more of [{}, { untested: true }]) {
+    const { status, json } = await add({ address: LINK, name: 'Noch einmal', ...more });
+    assert.deepEqual([status, json.code], [422, 'already_there']);
+  }
+  assert.deepEqual(await mirror.readSettings(), before);
+  assert.equal((await add({ address: LINK, user: 'mia', value: 'geheim-3' })).status, 200, 'with another login it can be another one');
+});
+
+test('two calendars at the same moment are both there', async () => {
+  mirror.network.answer = () => ICS;
+  const answers = await Promise.all(['Turnen', 'Chor'].map((name) => add({ address: `https://club.example.org/geheim-${name}.ics`, name })));
   assert.deepEqual(answers.map(({ status }) => status), [200, 200]);
   assert.deepEqual((await mirror.readSettings()).sections.calendars.value.sources.slice(-2).map(({ name }) => name).sort(), ['Chor', 'Turnen']);
 });
