@@ -8,6 +8,7 @@ const {
   createAuthMiddleware,
   createCodeCheck,
   createRateLimiter,
+  deviceKeyOf,
   loadOrCreateAccessToken,
   rateLimitMiddleware,
   securityHeaders,
@@ -30,6 +31,7 @@ const { createFiles, readRuntimeJsonIfExists } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
 const { createSigns, startedAt } = require('./src/runtime/signs');
+const { registerSecurityRoutes } = require('./src/security/http');
 const { registerSettingsRoutes } = require('./src/settings/http');
 const { carryOver, toVersion2 } = require('./src/settings/migrate');
 const { createOldCopies } = require('./src/settings/oldCopies');
@@ -57,6 +59,13 @@ const getAccessToken = () => {
   }
   return accessToken;
 };
+let deviceKey = null;
+const getDeviceKey = () => {
+  if (!deviceKey) {
+    deviceKey = deviceKeyOf(getAccessToken());
+  }
+  return deviceKey;
+};
 
 const PUBLIC_API_PATHS = [
   '/auth/google/callback', // protected by the one-time OAuth `state`
@@ -73,19 +82,12 @@ app.use(morgan('dev'));
 app.use(bodyParser.json({ limit: '2mb' }));
 app.use('/api', createAuthMiddleware({
   getToken: getAccessToken,
+  getDeviceKey,
   publicPaths: PUBLIC_API_PATHS,
   trustLocal: process.env.MIRRORIAL_TRUST_LOCAL !== 'false',
 }));
 registerPreviewRoutes(app, { paths });
 app.use(express.static(paths.publicUi));
-
-app.get('/api/security/status', (req, res) => {
-  res.json({
-    authenticated: Boolean(req.auth?.authenticated),
-    method: req.auth?.method || null,
-    authRequired: !req.auth?.authenticated,
-  });
-});
 
 const files = createFiles(paths);
 const geocodeCache = createGeocodeCache({ paths, ...files });
@@ -116,6 +118,7 @@ const things = {
   paths,
   limitExpensive,
   checkAccessCode: createCodeCheck({ getToken: getAccessToken }),
+  getDeviceKey,
   signs: createSigns(),
   startedAt,
   briefService,
@@ -131,6 +134,7 @@ const things = {
   ...travelTimes,
 };
 [
+  registerSecurityRoutes,
   registerSettingsRoutes,
   registerConfigRoutes,
   registerSystemRoutes,
@@ -177,6 +181,7 @@ const start = async () => {
   app.listen(PORT, () => {
     // Create (and log, on first run) the remote access token at startup so the owner can find it.
     getAccessToken();
+    getDeviceKey(); // slow to make, so nobody waits for it later
     console.log(`Remote access token file: ${path.join(paths.dataRoot, 'access-token')}`);
     startPowerManager(store);
     calendarSync.startCalendarSyncLoop();

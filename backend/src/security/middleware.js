@@ -8,8 +8,11 @@ const {
 const { createRateLimiter } = require('./limits');
 
 // Mounted with app.use('/api', ...), so req.path is relative to /api.
+//   getToken      -> the access code
+//   getDeviceKey  -> what a device keeps in its place
 const createAuthMiddleware = ({
   getToken,
+  getDeviceKey = () => '',
   publicPaths = [],
   trustLocal = true,
   failureLimiter = createRateLimiter({ windowMs: 5 * 60000, max: 10 }),
@@ -29,6 +32,9 @@ const createAuthMiddleware = ({
       if (tokensMatch(presented, getToken())) {
         failureLimiter.reset(clientKey);
         req.auth = { authenticated: true, method: 'token' };
+      } else if (tokensMatch(presented, getDeviceKey())) {
+        // The count of wrong tries goes on. Else somebody with this key could try access codes without an end.
+        req.auth = { authenticated: true, method: 'device' };
       } else {
         failureLimiter.consume(clientKey);
         if (!publicSet.has(req.path)) {

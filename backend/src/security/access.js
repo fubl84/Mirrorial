@@ -114,7 +114,13 @@ const loadOrCreateAccessToken = ({ dataRoot, envToken = process.env.MIRRORIAL_AC
   return token;
 };
 
+// What a device keeps in the place of the access code. It opens everything but what asks for the code itself, and nobody gets the
+// code back out of it. Making it is slow on purpose: a code that somebody has thought of could be guessed from it otherwise.
+// The mirror stores nothing for it, and another access code makes another key, so every device has to log in again.
+const deviceKeyOf = (accessToken) => crypto.scryptSync(accessToken, 'mirrorial: the key of a device', 32).toString('hex');
+
 module.exports = {
+  deviceKeyOf,
   extractBearerToken,
   getOriginHostname,
   hasProxyHeaders,

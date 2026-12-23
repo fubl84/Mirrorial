@@ -51,6 +51,15 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - `PUT /api/secrets/:name` with a new `address` and no `value` is refused with `key_missing`. `value: ''` says that the new address needs no key.
 - PUT and DELETE answer `{ secrets: { [name]: false | { host, user } } }`, so the page can lay it over what it has.
 
+## The login
+
+The access code of the mirror opens everything. A device does not keep it. It keeps a key that the mirror makes from the code (`deviceKeyOf` in `security/access.js`), so somebody who finds a device that is logged in cannot read the code there. Both are sent as `Authorization: Bearer ...`. Scripts and a display on another device go on with the code.
+- The key opens every route. Only where a `code` is asked for in the body, it does not count as the code.
+- `GET /api/security/status` answers `{ authenticated, method, authRequired }`. `method` is `token` for the code, `device` for the key, `local` for the mirror itself, otherwise `null`. For `token` and `device` the answer has `deviceKey` too. It is the same key each time, so a device that has lost the answer asks again. A device that still keeps the code gets its key like this.
+- `POST /api/security/device-key` with `{ code }` answers `{ deviceKey }`, for the picture that a new phone scans. The tries are counted together with those for the backup file: 403 `code_wrong`, 429 `too_many_tries`.
+- The mirror stores nothing for the key. Another access code makes another key, so all devices have to log in again. One device alone cannot be logged out.
+- The address in the picture is `<mirror>/#access=<key>`. The page also takes the code there.
+
 ## Two functions
 
 ```js
@@ -75,7 +84,7 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - `changes` says what made this state. `kind` is `added`, `removed` or `changed`. `name` is the name of the person, place, calendar or tile in the path, `module` the type of the module, otherwise `''`. The page makes the words. `secrets` names the keys that were replaced or removed after this state, and going back does not bring them back.
 - 200 of a save has the sections that were sent and every other one that changed with them: a calendar that is removed also goes from its people. 409 has the sections that were sent. After going back it is the sections that changed. A calendar in them can be one that the page has not seen yet: then its name is missing in `secrets`, and the page reads the settings again.
 - **Show it now.** `POST /api/festive/try-out` with `{ mode, look }` shows a festive mode on the wall for two minutes. `mode` is one of `TRY_OUT_MODES` in `config/festive.js`, `look` can be left out. The answer is `{ success, until }`, and 400 `not_a_choice` for anything else. It is no save: it makes no state, and no revision changes.
-- Every other error is `{ error, details, code }`. 401 is only about the login: `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route.
+- Every other error is `{ error, details, code }`. 401 is only about the login (see there): `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route.
 - **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service. Line breaks and invisible characters that came along with a copied key are left out.
 
 ## Old copies
