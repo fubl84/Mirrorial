@@ -58,7 +58,7 @@ const {
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
 } = require('./src/config/normalize');
-const { TRY_OUT_MODES, withTryOut } = require('./src/config/festive');
+const { LOOKS, TRY_OUT_MODES, withTryOut } = require('./src/config/festive');
 const { normalizeHousehold, updateHousehold } = require('./src/config/household');
 const {
   attachCalendarSourceStatuses,
@@ -1906,12 +1906,15 @@ app.post('/api/config', async (req, res) => {
 
 // Shows a festive mode on the mirror at once, for two minutes, on any day. The display sees that the file changed.
 app.post('/api/festive/try-out', limitExpensive, async (req, res) => {
-  const mode = req.body?.mode;
+  const { mode, look } = req.body ?? {};
   if (!TRY_OUT_MODES.includes(mode)) {
     return res.status(400).json({ error: `mode must be one of: ${TRY_OUT_MODES.join(', ')}.` });
   }
+  if (look !== undefined && !LOOKS.includes(look)) {
+    return res.status(400).json({ error: `look must be one of: ${LOOKS.join(', ')}.` });
+  }
   try {
-    const { festive } = await saveConfig((stored) => withTryOut(stored, mode, Date.now()));
+    const { festive } = await saveConfig((stored) => withTryOut(stored, { mode, look }, Date.now()));
     return res.json({ success: true, until: festive.tryOut.until });
   } catch (error) {
     return res.status(statusFor(error)).json({ error: 'Failed to show it on the mirror', details: safeDetails(error) });

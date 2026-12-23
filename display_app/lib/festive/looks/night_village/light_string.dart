@@ -38,11 +38,12 @@ class LightString {
 
   static double _unit(Size size) => math.min(size.height, fullHeight) / _units;
 
-  void paint(Canvas canvas, Size size, double seconds) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
     if (size.isEmpty) return;
     prepare(size, pixelRatio: _pixelRatio);
+    if (shown == 0) return;
     final u = _unit(size);
-    drawKept(canvas, _cable!, _pixelRatio, _paint);
+    drawKept(canvas, _cable!, _pixelRatio, _paint..color = Color.fromRGBO(0, 0, 0, shown));
 
     final batch = _batch!..clear();
     final sheetScale = u * _pixelRatio;
@@ -65,7 +66,7 @@ class LightString {
         ..add(_LampSheet.at(lamp.red ? _LampSheet.redOn : _LampSheet.greenOn, sheetScale), x, y,
             scale: scale, turn: turn, anchor: _LampSheet.neck * sheetScale, alpha: power);
     }
-    batch.draw(canvas, _sheet!);
+    batch.draw(canvas, _sheet!, shown: shown);
   }
 
   /// Red and green take turns in slow breaths. No lamp ever goes out.

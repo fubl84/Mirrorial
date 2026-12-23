@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/festive.dart';
 import 'package:mirrorial_display/festive/look.dart';
 import 'package:mirrorial_display/festive/room.dart';
+import 'package:mirrorial_display/festive/season.dart';
 import 'package:mirrorial_display/layout/layout_helpers.dart';
 import 'package:mirrorial_display/main.dart';
 import 'package:mirrorial_display/services/config_service.dart';
@@ -19,22 +21,55 @@ import 'support/display.dart';
 const portrait = Size(1080, 1920);
 const landscape = Size(1920, 1080);
 
-/// Counts what the mirror asks a look for.
-class CountingLook {
-  int made = 0, disposed = 0, prepared = 0, painted = 0;
+/// Shows which layer is in front of which, and counts what the mirror asks a look for.
+class PlainLook implements ChristmasLook {
+  static const landscape = Color(0xFF0000FF), snow = Color(0xFF00FF00), lights = Color(0xFFFF0000);
 
-  late final Override override = christmasLookProvider.overrideWith((ref) {
+  int made = 0, disposed = 0, painted = 0;
+
+  late final Override plugIn = christmasLookProvider.overrideWith((ref) {
     made += 1;
-    final look = ChristmasLook(
-      lights: (canvas, size, seconds) {},
-      snow: (canvas, size, seconds) => painted += 1,
-      prepareScene: (size) => prepared += 1,
-      scene: (canvas, size, seconds) {},
-      dispose: () => disposed += 1,
-    );
-    ref.onDispose(look.dispose);
-    return look;
+    ref.onDispose(dispose);
+    return this;
   });
+
+  void _fill(Canvas canvas, Rect place, Color color, double shown) => canvas.drawRect(place, Paint()..color = color.withValues(alpha: shown));
+
+  @override
+  void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1}) => _fill(canvas, Offset.zero & size, landscape, shown);
+
+  /// One flake over the left half of the mirror.
+  @override
+  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1}) {
+    painted += 1;
+    _fill(canvas, Offset.zero & Size(size.width / 2, size.height), snow, shown);
+  }
+
+  @override
+  void paintLights(Canvas canvas, Size size, double seconds, {double shown = 1}) => _fill(canvas, Offset.zero & size, lights, shown);
+
+  @override
+  void dispose() => disposed += 1;
+}
+
+/// The colours of the glass at some points.
+Future<Map<Offset, Color>> colorsAt(WidgetTester tester, List<Offset> points) async {
+  final image = pictureOfGlass(tester);
+  final bytes = (await tester.runAsync(() => image.toByteData()))!;
+  final width = image.width;
+  image.dispose();
+  return {
+    for (final point in points)
+      if (4 * (point.dy.toInt() * width + point.dx.toInt()) case final at) point: Color.fromARGB(255, bytes.getUint8(at), bytes.getUint8(at + 1), bytes.getUint8(at + 2)),
+  };
+}
+
+/// Lets [time] pass, one picture after the other.
+Future<void> watch(WidgetTester tester, Duration time) async {
+  const step = Duration(milliseconds: 100);
+  for (var passed = Duration.zero; passed < time; passed += step) {
+    await tester.pump(step);
+  }
 }
 
 void main() {
@@ -125,9 +160,9 @@ void main() {
   });
 
   testMirror('on the other days there is no layer, no picture and no clock that ticks', (tester) async {
-    final look = CountingLook();
+    final look = PlainLook();
     final config = mirrorOf(4, 8, [('clock', 0, 0, 4, 1), ('calendar', 0, 5, 4, 3)]);
-    await pumpMirror(tester, backend(), config: config, size: portrait, clock: clockFrom(tester, DateTime(2026, 7, 14, 9)), overrides: [look.override]);
+    await pumpMirror(tester, backend(), config: config, size: portrait, clock: clockFrom(tester, DateTime(2026, 7, 14, 9)), overrides: [look.plugIn]);
     final container = tester.widget<UncontrolledProviderScope>(find.byType(UncontrolledProviderScope)).container;
     expect(tester.getSize(find.byType(FestiveBackground)), Size.zero);
     expect(tester.getSize(find.byType(FestiveForeground)), Size.zero);
@@ -136,21 +171,62 @@ void main() {
     expect(tester.getRect(find.byType(ClockModule)).top, 16 + 1 + modulePadding, reason: 'the gap, the frame and the space inside, as ever');
   });
 
-  testMirror('at Christmas it draws fifteen pictures a second and prepares the scene once', (tester) async {
-    final look = CountingLook();
-    await pumpMirror(tester, backend(), config: hallMirror(), size: portrait, clock: clockFrom(tester, eve), weather: weatherOf('cloudy'), overrides: [look.override]);
+  testMirror('the snow falls in front of the landscape and behind the modules, and the lights hang in front of all', (tester) async {
+    await pumpMirror(tester, backend(), config: hallMirror(), size: portrait, clock: clockFrom(tester, eve), weather: weatherOf('cloudy'), overrides: [PlainLook().plugIn]);
+    await watch(tester, const Duration(seconds: 4));
+    const hill = Offset(800, 1800), snowyHill = Offset(200, 1800), light = Offset(200, 30);
+    // The white line in the middle of an upright digit of the time.
+    final time = tester.getRect(find.descendant(of: find.byType(ClockModule), matching: find.byType(RichText)).at(2));
+    final colors = await colorsAt(tester, [hill, snowyHill, light, for (var x = time.left; x < portrait.width / 2; x++) Offset(x, time.center.dy)]);
+    expect(colors.remove(hill), PlainLook.landscape);
+    expect(colors.remove(snowyHill), PlainLook.snow);
+    expect(colors.remove(light), PlainLook.lights);
+    expect(colors.values, contains(const Color(0xFFFFFFFF)));
+  });
+
+  for (final look in LookName.values) {
+    testMirror('the pictures of the look ${look.name} are ready before anything is seen, then it fades in', (tester) async {
+      var made = 0, alive = 0;
+      ui.Image.onCreate = (_) => alive = ++made;
+      ui.Image.onDispose = (_) => alive--;
+      addTearDown(() => ui.Image.onCreate = ui.Image.onDispose = null);
+      final config = mirrorOf(4, 8, [('clock', 0, 0, 4, 1)])..['festive'] = {'christmas': {'look': look.name}};
+      tester.view.physicalSize = portrait;
+      const tree = Offset(720, 1890); // the snow at the foot of the landscape
+      Future<double> light() async => (await colorsAt(tester, const [tree]))[tree]!.computeLuminance();
+      await pumpMirror(tester, backend(), config: config, size: portrait, clock: clockFrom(tester, DateTime(2026, 12, 25, 15)));
+      final before = made;
+      expect(before, greaterThan(0));
+      expect(await light(), 0);
+      final seen = <double>[];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        seen.add(await light());
+      }
+      expect(seen.first, 0);
+      expect(seen.last, greaterThan(0.01));
+      for (final (i, now) in seen.indexed.skip(1)) {
+        expect(now - seen[i - 1], inInclusiveRange(-0.002, seen.last / 5), reason: 'it comes slowly, and does not go again');
+      }
+      expect(made - before, 41, reason: 'only the pictures that this test takes');
+    });
+  }
+
+  testMirror('at Christmas it draws fifteen pictures a second', (tester) async {
+    final look = PlainLook();
+    await pumpMirror(tester, backend(), config: hallMirror(), size: portrait, clock: clockFrom(tester, eve), weather: weatherOf('cloudy'), overrides: [look.plugIn]);
     await countPictures(tester, const Duration(seconds: 3));
     look.painted = 0;
     final pictures = await countPictures(tester, const Duration(seconds: 60));
     expect(look.painted / 60, closeTo(15, 0.5));
     expect(pictures / 60, lessThan(25), reason: 'the snow, the weather and the pages share their pictures');
-    expect([look.made, look.prepared, look.disposed], [1, 1, 0]);
+    expect([look.made, look.disposed], [1, 0]);
   });
 
   testMirror('it comes and goes at midnight, and gives everything back', (tester) async {
-    final look = CountingLook();
+    final look = PlainLook();
     var now = clockFrom(tester, DateTime(2026, 12, 22, 23, 59, 30));
-    await pumpMirror(tester, backend(), config: hallMirror(), size: portrait, clock: () => now(), weather: weatherOf('cloudy'), overrides: [look.override]);
+    await pumpMirror(tester, backend(), config: hallMirror(), size: portrait, clock: () => now(), weather: weatherOf('cloudy'), overrides: [look.plugIn]);
     final clock = tester.state(find.byType(ClockModule));
     await tester.pump(const Duration(seconds: 25));
     expect(look.made, 0);

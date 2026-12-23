@@ -1,6 +1,15 @@
 /// The Christmas settings of config.json, as `config.festive`. What is missing or no day is as in
 /// backend/src/config/festive.js, because a file from before the update has none of it.
-typedef ChristmasSettings = ({bool isEnabled, String from, String to, DateTime? tryOutUntil});
+typedef ChristmasSettings = ({bool isEnabled, String from, String to, LookName look, TryOut? tryOut});
+
+/// "Show it now" for one of the looks.
+typedef TryOut = ({LookName look, DateTime until});
+
+/// The looks in looks/.
+enum LookName { village, paper }
+
+/// What of Christmas is on the mirror.
+typedef Christmas = ({LookName look});
 
 /// How long "Show it now" shows it.
 const tryOutTime = Duration(minutes: 2);
@@ -11,30 +20,38 @@ ChristmasSettings christmasSettings(Map<String, dynamic>? config) {
   final tryOut = _map(festive['tryOut']);
   final [from, to] = [christmas['from'], christmas['to']];
   final areDays = _isDay(from) && _isDay(to);
+  final until = DateTime.tryParse('${tryOut['until']}');
   return (
     isEnabled: christmas['enabled'] != false,
     from: areDays ? from as String : '12-23',
     to: areDays ? to as String : '12-27',
-    tryOutUntil: tryOut['mode'] == 'christmas' ? DateTime.tryParse('${tryOut['until']}') : null,
+    look: _lookOf(christmas['look']),
+    tryOut: tryOut['mode'] == 'christmas' && until != null ? (look: _lookOf(tryOut['look']), until: until) : null,
   );
 }
 
+LookName _lookOf(Object? name) => LookName.values.asNameMap()[name] ?? LookName.village;
+
 extension ChristmasDays on ChristmasSettings {
-  /// From the first minute of the first day to the last minute of the last one, as the clock of the mirror shows it.
-  bool isOnAt(DateTime now) => isTryOutAt(now) || (isEnabled && _isInRange(now.toLocal()));
+  /// What is on the mirror at a time, as its own clock shows it: from the first minute of the first day to the last minute of
+  /// the last one, and in a try-out. Null at all other times.
+  Christmas? at(DateTime now) {
+    if (isTryOutAt(now)) return (look: tryOut!.look);
+    return isEnabled && _isInRange(now.toLocal()) ? (look: look) : null;
+  }
 
   /// A try-out that is further away than it can be was asked for before the clock of the board was set back.
   bool isTryOutAt(DateTime now) {
-    final until = tryOutUntil;
+    final until = tryOut?.until;
     return until != null && until.isAfter(now) && until.difference(now) <= tryOutTime;
   }
 
   /// When to look again. Null when it is off today and tomorrow.
   DateTime? nextLook(DateTime now) {
-    if (isTryOutAt(now)) return tryOutUntil;
+    if (isTryOutAt(now)) return tryOut!.until;
     final local = now.toLocal();
     final midnight = DateTime(local.year, local.month, local.day + 1);
-    return isOnAt(now) || isOnAt(midnight) ? midnight : null;
+    return at(now) != null || at(midnight) != null ? midnight : null;
   }
 
   bool _isInRange(DateTime day) {

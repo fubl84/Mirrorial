@@ -13,7 +13,7 @@ void main() {
   Map<String, dynamic> christmas(Map<String, dynamic> settings) => {
         'festive': {'christmas': settings},
       };
-  bool isOn(Map<String, dynamic> config, DateTime now) => christmasSettings(config).isOnAt(now);
+  bool isOn(Map<String, dynamic> config, DateTime now) => christmasSettings(config).at(now) != null;
 
   group('the days', () {
     const last = Duration(microseconds: 1);
@@ -66,6 +66,15 @@ void main() {
     });
   });
 
+  test('the look is the one of the settings, and the village without one', () {
+    LookName? lookOf(Map<String, dynamic> config) => christmasSettings(config).at(DateTime(2026, 12, 25))?.look;
+    expect(lookOf({}), LookName.village);
+    expect(lookOf(christmas({'look': 'village'})), LookName.village);
+    expect(lookOf(christmas({'look': 'paper'})), LookName.paper);
+    expect(lookOf(christmas({'look': 'glass'})), LookName.village);
+    expect(lookOf(christmas({'look': 7})), LookName.village);
+  });
+
   group('the try-out', () {
     final start = DateTime(2026, 7, 14, 12);
     Map<String, dynamic> tryOut(DateTime until, {bool enabled = true, String mode = 'christmas'}) => {
@@ -82,6 +91,18 @@ void main() {
         expect(isOn(config, start.add(const Duration(seconds: 119))), isTrue);
         expect(isOn(config, start.add(tryOutTime)), isFalse);
       }
+    });
+
+    test('shows the look that was asked for, also when another one is saved', () {
+      final until = start.add(tryOutTime);
+      final config = {
+        'festive': {
+          'christmas': {'look': 'village'},
+          'tryOut': {'mode': 'christmas', 'look': 'paper', 'until': until.toUtc().toIso8601String()},
+        },
+      };
+      expect(christmasSettings(config).at(start)?.look, LookName.paper);
+      expect(christmasSettings(tryOut(until)).at(start)?.look, LookName.village);
     });
 
     test('does not come back when the clock of the board starts in the past', () {
@@ -129,7 +150,7 @@ void main() {
         );
 
     List<Duration> waiting() => [for (final alarm in alarms) if (alarm.isActive) alarm.after];
-    bool isChristmas() => container.read(christmasProvider);
+    bool isChristmas() => container.read(christmasProvider) != null;
 
     testDays('needs no timer on the days on which nothing can change', () async {
       for (final day in [DateTime(2026, 7, 14, 12), DateTime(2026, 12, 21, 23, 59), DateTime(2026, 12, 28), DateTime(2027, 1, 1)]) {

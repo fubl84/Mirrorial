@@ -29,7 +29,7 @@ cd display_app && ../scripts/flutterw.sh test --update-goldens test/brief_golden
 
 `lib/festive/` holds the Christmas mode. `season.dart` knows the days, `room.dart` the places, `festive.dart` the layers. On all other days there is no layer and no timer of its own.
 
-How it looks is in `lib/festive/looks/<name>/`: plain classes that draw a moment in seconds, always the same picture for the same second. `looks/plain/` is a simple one. Another look is plugged in at `christmasLookProvider` in `festive.dart`, with one function like `plainChristmas()`.
+How it looks is in `lib/festive/looks/<name>/`: `night_village` (a village in the moonlight, the usual one) and `paper_lantern` (cut paper with light behind it). A look is a `ChristmasLook` (`look.dart`): it draws a moment in seconds, always the same picture for the same second. `festive.christmas.look` chooses one, `christmasLookProvider` in `festive.dart` makes it, and nothing of the other one is drawn or kept. Its pictures are drawn unseen, then it fades in.
 
 What moves on the mirror moves with `lib/services/slow_clock.dart` and not with an `AnimationController` that repeats: every picture is the whole screen, and `test/still_mirror_test.dart` counts them.
 

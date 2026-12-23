@@ -22,7 +22,7 @@ class FlexGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final configAsync = ref.watch(configStreamProvider);
     final isBriefEmpty = ref.watch(visibleBriefProvider.select((card) => card.isEmpty));
-    final isChristmas = ref.watch(christmasProvider);
+    final isChristmas = ref.watch(christmasProvider.select((christmas) => christmas != null));
 
     return configAsync.when(
       data: (config) {

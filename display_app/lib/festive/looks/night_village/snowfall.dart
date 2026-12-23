@@ -15,9 +15,10 @@ class Snowfall {
       : _flakes = _Flake.scatter(flakes),
         _batch = SpriteBatch(flakes);
 
-  void paint(Canvas canvas, Size size, double seconds) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
     if (size.isEmpty) return;
     final sheet = _sheet ??= _FlakeSheet.draw();
+    if (shown == 0) return;
     // The size of a flake follows the screen, not its form: the same snow on a tall and on a wide mirror.
     final unit = math.sqrt(size.width * size.height / (1080 * 1920));
     // The air drifts to and fro. This is the way it has carried the flakes so far, so it needs no memory.
@@ -36,7 +37,7 @@ class Snowfall {
           rgb: 0xDDE6FF,
           alpha: d.alpha * f.shine);
     }
-    _batch.draw(canvas, sheet);
+    _batch.draw(canvas, sheet, shown: shown);
   }
 
   void dispose() {

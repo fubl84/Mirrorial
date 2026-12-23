@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -141,6 +143,10 @@ Future<void> pumpMirror(
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }
+
+/// What is on the glass now.
+ui.Image pictureOfGlass(WidgetTester tester) =>
+    tester.renderObject<RenderRepaintBoundary>(find.ancestor(of: find.byType(Mirror), matching: find.byType(RepaintBoundary)).first).toImageSync();
 
 /// A mirror as it may hang in a hall, 1080 x 1920: the clock across the top, then the weather, two pages in turn, the brief,
 /// room for the face, and the days of the calendar down to the bottom edge.

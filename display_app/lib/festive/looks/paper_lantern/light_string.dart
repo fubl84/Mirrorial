@@ -29,13 +29,17 @@ class LightString {
     ..filterQuality = FilterQuality.low
     ..blendMode = BlendMode.plus;
 
-  void paint(Canvas canvas, Size size, double seconds) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
     if (size.isEmpty) {
       return;
     }
     if (size != _size) {
       _prepare(size);
     }
+    if (shown == 0) {
+      return;
+    }
+    _keep.color = _shine.color = Color.fromRGBO(0, 0, 0, shown);
     for (final lamp in _lamps) {
       final turn = lamp.lean + 0.045 * math.sin(2 * math.pi * (seconds / 5.3 - lamp.at.dx / (900 * _unit)) + lamp.own);
       final level = _level(lamp, seconds);

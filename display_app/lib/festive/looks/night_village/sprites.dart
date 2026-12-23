@@ -38,7 +38,8 @@ class SpriteBatch {
     _count++;
   }
 
-  void draw(Canvas canvas, Image sheet) {
+  /// Draws what was added since [clear], all of it as strong as [shown] says.
+  void draw(Canvas canvas, Image sheet, {double shown = 1}) {
     if (_count == 0) return;
     canvas.drawRawAtlas(
       sheet,
@@ -47,7 +48,7 @@ class SpriteBatch {
       Int32List.sublistView(_tints, 0, _count),
       BlendMode.modulate,
       null,
-      _paint,
+      _paint..color = Color.fromRGBO(0, 0, 0, shown),
     );
   }
 }

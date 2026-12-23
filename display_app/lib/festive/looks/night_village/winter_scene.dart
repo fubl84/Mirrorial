@@ -40,10 +40,11 @@ class WinterScene {
     _batch = SpriteBatch(_land.lights.length * 2 + _land.sparks.length + _smokePuffs + 6);
   }
 
-  void paint(Canvas canvas, Size size, double seconds) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
     if (size.isEmpty) return;
     prepare(size, pixelRatio: _pixelRatio);
-    drawKept(canvas, _picture!, _pixelRatio, _paint);
+    if (shown == 0) return;
+    drawKept(canvas, _picture!, _pixelRatio, _paint..color = Color.fromRGBO(0, 0, 0, shown));
 
     final batch = _batch!..clear();
     final u = size.height / _high;
@@ -64,7 +65,7 @@ class WinterScene {
       final beat = math.sin(seconds * 0.55 + i * 2.4);
       if (beat > 0.72) put(_Sheet.glint, s.at, 13, rgb: s.rgb, alpha: (beat - 0.72) * 3.2);
     }
-    batch.draw(canvas, _sheet!);
+    batch.draw(canvas, _sheet!, shown: shown);
   }
 
   void _smoke(void Function(Rect, Offset, double, {double turn, int rgb, required double alpha}) put, double seconds) {

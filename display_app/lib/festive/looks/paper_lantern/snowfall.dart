@@ -22,13 +22,17 @@ class Snowfall {
 
   final _keep = Paint()..filterQuality = FilterQuality.low;
 
-  void paint(Canvas canvas, Size size, double seconds) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
     if (size.isEmpty) {
       return;
     }
     if (size != _size) {
       _prepare(size);
     }
+    if (shown == 0) {
+      return;
+    }
+    _keep.color = Color.fromRGBO(0, 0, 0, shown);
     final way = size.height + 2 * _margin;
     final gust = math.sin(2 * math.pi * seconds / 37) + 0.5 * math.sin(2 * math.pi * seconds / 13);
     for (final flake in _flakes) {

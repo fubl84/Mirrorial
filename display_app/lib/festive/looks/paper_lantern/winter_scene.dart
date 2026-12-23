@@ -44,12 +44,13 @@ class WinterScene {
     _batch = SpriteBatch(_sheet!, _lights.length);
   }
 
-  void paint(Canvas canvas, Size size, double seconds) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
     prepare(size);
     final paper = _paper;
-    if (paper == null) {
+    if (paper == null || shown == 0) {
       return;
     }
+    _keep.color = _shine.color = Color.fromRGBO(0, 0, 0, shown);
     canvas.drawImage(paper, Offset.zero, _keep);
     for (final light in _lights) {
       _batch.add(

@@ -1,41 +1,19 @@
 import 'dart:ui';
 
-/// Draws one moment. The same [seconds] give the same picture, however often it is asked for.
-typedef FestivePaint = void Function(Canvas canvas, Size size, double seconds);
-
-/// How Christmas looks. The classes behind it are in looks/<name>/ and know nothing of settings, days and time zones.
-class ChristmasLook {
-  /// A string of lights across the full width.
-  final FestivePaint lights;
-
-  /// Snow on the whole mirror, behind all words.
-  final FestivePaint snow;
-
-  final void Function(Size size) _prepareScene;
-  final FestivePaint _scene;
-  final VoidCallback _dispose;
-  Size? _prepared;
-
-  /// [prepareScene] draws what stands still in the scene once, for a size, and keeps it. [dispose] gives back everything
-  /// that is kept.
-  ChristmasLook({
-    required this.lights,
-    required this.snow,
-    required void Function(Size size) prepareScene,
-    required FestivePaint scene,
-    required VoidCallback dispose,
-  })  : _prepareScene = prepareScene,
-        _scene = scene,
-        _dispose = dispose;
-
+/// How Christmas looks on the mirror. A look is in looks/<name>/ and knows nothing of settings, days and time zones.
+///
+/// Everything is drawn for one moment: the same values give the same picture, however often it is asked for. What stands
+/// still is drawn once and kept until [dispose]. [shown] is how far the look has appeared: with 0 it only draws what it
+/// keeps, with 1 it is all there.
+abstract interface class ChristmasLook {
   /// The landscape along the bottom.
-  void scene(Canvas canvas, Size size, double seconds) {
-    if (_prepared != size) {
-      _prepareScene(size);
-      _prepared = size;
-    }
-    _scene(canvas, size, seconds);
-  }
+  void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1});
 
-  void dispose() => _dispose();
+  /// Snow on the whole mirror, in front of the landscape and behind all words.
+  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1});
+
+  /// A string of lights across the full width.
+  void paintLights(Canvas canvas, Size size, double seconds, {double shown = 1});
+
+  void dispose();
 }

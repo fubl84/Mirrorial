@@ -15,17 +15,18 @@ import '../services/config_service.dart';
 import '../services/context_service.dart';
 import '../services/slow_clock.dart';
 import 'look.dart';
-import 'looks/plain/plain.dart';
+import 'looks/night_village/night_village.dart';
+import 'looks/paper_lantern/paper_lantern.dart';
 import 'room.dart';
 import 'season.dart';
 
 /// Pictures a second for everything festive.
 const festivePace = 15.0;
 
-/// Whether it is Christmas on the mirror: by the days of the settings, or because somebody tries it out.
-final christmasProvider = Provider.autoDispose<bool>((ref) {
+/// What of Christmas is on the mirror, by the days of the settings or because somebody tries it out. Null when it is off.
+final christmasProvider = Provider.autoDispose<Christmas?>((ref) {
   final settings = ref.watch(configStreamProvider.select((config) => christmasSettings(config.value)));
-  if (!settings.isEnabled && settings.tryOutUntil == null) return false;
+  if (!settings.isEnabled && settings.tryOut == null) return null;
 
   // The backend answers once a minute. Looking at the day again with it finds a clock that was wrong at the start of the
   // board, and most of the year no timer of our own is needed.
@@ -36,24 +37,61 @@ final christmasProvider = Provider.autoDispose<bool>((ref) {
     final timer = Timer(next.difference(now), ref.invalidateSelf);
     ref.onDispose(timer.cancel);
   }
-  return settings.isOnAt(now);
+  return settings.at(now);
 });
 
-/// The chosen look is plugged in here and nowhere else.
+/// The chosen look. Nothing of the other one is drawn or kept.
 final christmasLookProvider = Provider.autoDispose<ChristmasLook>((ref) {
-  final look = plainChristmas();
+  final look = switch (ref.watch(christmasProvider.select((christmas) => christmas?.look))) {
+    LookName.paper => PaperLantern(),
+    LookName.village || null => NightVillage(),
+  };
   ref.onDispose(look.dispose);
   return look;
 });
 
-/// What is behind the modules.
+final _entranceProvider = Provider.autoDispose((ref) {
+  ref.watch(christmasLookProvider);
+  return _Entrance();
+});
+
+/// The way of a look to the glass. Its pictures take the small board a moment, so they are drawn while nothing of the look is
+/// shown. Then all of it fades in together.
+class _Entrance {
+  static const _fade = 2.5; // seconds
+
+  /// The first picture of the mirror draws what is kept. Two can be under way at once, so with the next but one the graphics
+  /// chip is done with it.
+  static const _unseen = 3;
+
+  int _drawn = 0;
+  double? _last;
+  double? _start;
+
+  double shownAt(double seconds) {
+    if (seconds != _last) _drawn++;
+    _last = seconds;
+    if (_drawn <= _unseen) return 0;
+    return Curves.easeInOut.transform(((seconds - (_start ??= seconds)) / _fade).clamp(0.0, 1.0));
+  }
+}
+
+/// What is behind the modules: the landscape and the snow in front of it.
 class FestiveBackground extends ConsumerWidget {
   const FestiveBackground({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(christmasProvider)) return const SizedBox.shrink();
-    return Positioned.fill(child: _Moving(ref.watch(christmasLookProvider).snow));
+    if (ref.watch(christmasProvider) == null) return const SizedBox.shrink();
+    final look = ref.watch(christmasLookProvider);
+    return Positioned.fill(
+      child: _InTheRoom(
+        layers: (room) => [
+          Positioned.fromRect(rect: room.scene, child: _Moving(look.paintScene)),
+          Positioned.fill(child: _Moving(look.paintSnow)),
+        ],
+      ),
+    );
   }
 }
 
@@ -63,48 +101,56 @@ class FestiveForeground extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final config = ref.watch(configStreamProvider).value;
-    if (config == null || !ref.watch(christmasProvider)) return const SizedBox.shrink();
+    if (ref.watch(christmasProvider) == null) return const SizedBox.shrink();
     final look = ref.watch(christmasLookProvider);
+    return _InTheRoom(layers: (room) => [Positioned.fromRect(rect: room.lights, child: _Moving(look.paintLights))]);
+  }
+}
+
+class _InTheRoom extends ConsumerWidget {
+  final List<Widget> Function(ChristmasRoom room) layers;
+
+  const _InTheRoom({required this.layers});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(configStreamProvider).value;
+    if (config == null) return const SizedBox.shrink();
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = constraints.biggest;
-        final room = ChristmasRoom.of(gridFor(config, size), size);
-        return Stack(
-          children: [
-            Positioned.fromRect(rect: room.scene, child: _Moving(look.scene)),
-            Positioned.fromRect(rect: room.lights, child: _Moving(look.lights)),
-          ],
-        );
-      },
+      builder: (context, constraints) => Stack(
+        children: layers(ChristmasRoom.of(gridFor(config, constraints.biggest), constraints.biggest)),
+      ),
     );
   }
 }
 
-class _Moving extends ConsumerWidget {
-  final FestivePaint picture;
+typedef _FestivePaint = void Function(Canvas canvas, Size size, double seconds, {double shown});
 
-  const _Moving(this.picture);
+class _Moving extends ConsumerWidget {
+  final _FestivePaint paint;
+
+  const _Moving(this.paint);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => RepaintBoundary(
         child: CustomPaint(
           size: Size.infinite,
           willChange: true,
-          painter: _FestivePainter(picture, ref.watch(slowClockProvider).pace(festivePace)),
+          painter: _FestivePainter(paint, ref.watch(_entranceProvider), ref.watch(slowClockProvider).pace(festivePace)),
         ),
       );
 }
 
 class _FestivePainter extends CustomPainter {
-  final FestivePaint picture;
+  final _FestivePaint picture;
+  final _Entrance entrance;
   final ValueListenable<double> clock;
 
-  _FestivePainter(this.picture, this.clock) : super(repaint: clock);
+  _FestivePainter(this.picture, this.entrance, this.clock) : super(repaint: clock);
 
   @override
-  void paint(Canvas canvas, Size size) => picture(canvas, size, clock.value);
+  void paint(Canvas canvas, Size size) => picture(canvas, size, clock.value, shown: entrance.shownAt(clock.value));
 
   @override
-  bool shouldRepaint(_FestivePainter old) => old.picture != picture;
+  bool shouldRepaint(_FestivePainter old) => old.picture != picture || old.entrance != entrance;
 }
