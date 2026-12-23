@@ -30,9 +30,9 @@ enum Part {
         robin => const Sprite(Rect.fromLTRB(-23, -24, 19, 5), _robin),
         robinWing => Sprite(const Rect.fromLTRB(-23, -13, 4, 6), (canvas) => _robinWing(canvas, 1)),
         robinFarWing => Sprite(const Rect.fromLTRB(-23, -13, 4, 6), (canvas) => _robinWing(canvas, 0.5)),
-        balloonRuby => Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => _balloon(canvas, const Color(0xFFD9264A))),
-        balloonHoney => Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => _balloon(canvas, const Color(0xFFF0A02A))),
-        balloonPetrol => Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => _balloon(canvas, const Color(0xFF159AA6))),
+        balloonRuby => Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => paintBalloon(canvas, const Color(0xFFD9264A))),
+        balloonHoney => Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => paintBalloon(canvas, const Color(0xFFF0A02A))),
+        balloonPetrol => Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => paintBalloon(canvas, const Color(0xFF159AA6))),
         glint => const Sprite(Rect.fromLTRB(-16, -16, 16, 16), _glint),
       };
 }
@@ -241,7 +241,7 @@ void _robinWing(Canvas canvas, double light) {
 }
 
 /// Its knot is at 0, 0.
-void _balloon(Canvas canvas, Color colour) {
+void paintBalloon(Canvas canvas, Color colour) {
   Color lit(double level) => level > 1 ? colour.to(const Color(0xFFFFF4E0), level - 1) : Color.lerp(const Color(0xFF08040C), colour, level)!;
   final skin = Path()
     ..moveTo(0, -2)

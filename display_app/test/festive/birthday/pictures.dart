@@ -59,6 +59,19 @@ void main() {
   picture('before_1_day_at_christmas', DateTime(2026, 12, 26, 21, 12), birthdays: _christmas);
   picture('before_1_day_no_clock', DateTime(2027, 3, 13, 21, 12), change: (config) => config..['gridLayout']['modules'].removeAt(0));
 
+  picture('day', DateTime(2027, 3, 14, 9, 41));
+  picture('day_landscape', DateTime(2027, 3, 14, 9, 41), size: _landscape);
+  picture('day_two_people', DateTime(2027, 3, 14, 9, 41), birthdays: _two);
+  picture('day_long_name_english', DateTime(2027, 3, 14, 9, 41), birthdays: _long, locale: 'en');
+  picture('day_at_christmas', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas);
+  picture('day_at_christmas_landscape', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas, size: _landscape);
+
+  picture('day_no_clock', DateTime(2027, 3, 14, 9, 41), change: (config) => config..['gridLayout']['modules'].removeAt(0));
+  picture('before_1_day_at_christmas_landscape', DateTime(2026, 12, 26, 21, 12), birthdays: _christmas, size: _landscape);
+  for (final (name, seconds) in const [('hour_1_mouse', 2.6), ('hour_2_blows', 3.45), ('hour_3_rocket', 4.9), ('hour_4_firework', 5.45), ('hour_5_fireworks', 6.8), ('hour_6_fireworks', 8.2), ('hour_7_written', 12.4)]) {
+    picture(name, DateTime(2027, 3, 14, 14).add(Duration(milliseconds: (seconds * 1000).round() - 5000)));
+  }
+
   void film(String name, DateTime start, Duration length, {String? filter}) {
     testMirror('film_$name', skip: Platform.environment['FILM'] != '1' || !'film_$name'.contains(_only), (tester) async {
       await _hang(tester, start.subtract(const Duration(seconds: 6)), _portrait, _mia);
@@ -70,6 +83,7 @@ void main() {
   film('mouse', DateTime(2027, 3, 11, 13, 59, 59), const Duration(seconds: 12));
   film('balloons', DateTime(2027, 3, 11, 8, 59, 59), const Duration(seconds: 10));
   film('robin', DateTime(2027, 3, 13, 13, 59, 59), const Duration(seconds: 11));
+  film('hour', DateTime(2027, 3, 14, 13, 59, 58), const Duration(seconds: 20), filter: 'crop=1080:700:0:700');
   film('mouse_throws', DateTime(2027, 3, 13, 8, 59, 59), const Duration(seconds: 12));
 }
 

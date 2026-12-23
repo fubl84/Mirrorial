@@ -24,7 +24,7 @@ void main() {
     final party = Party.at(now, birthdays);
     if (party == null) return null;
     return [
-      if (party.today.isNotEmpty) 'today: ${party.today.join(', ')}',
+      if (party.today.isNotEmpty) 'today: ${[for (final (:name, :turning) in party.today) turning == null ? name : '$name $turning'].join(', ')}',
       if (party.coming.isNotEmpty) 'in ${party.days}: ${party.coming.join(', ')}',
     ].join(', then ');
   }
@@ -62,6 +62,14 @@ void main() {
       expect(seen(DateTime(2027, 3, 13), [mia, lena]), 'in 1: Mia');
       expect(seen(DateTime(2027, 3, 14), [mia, lena]), 'today: Mia, then in 2: Lena');
       expect(seen(DateTime(2027, 3, 15), [mia, lena]), 'in 1: Lena');
+    });
+
+    test('with the age when the profile allows it, and one age for several people only when all get it', () {
+      Birthday turning(String name, int? age) => (name: name, day: mia.day, turning: age);
+      expect(seen(mia.day, [turning('Mia', 9), turning('Ben', null)]), 'today: Mia 9, Ben');
+      int? shown(List<Birthday> birthdays) => ageOf(Party.at(mia.day, birthdays)!.today);
+      expect([shown([turning('Mia', 9)]), shown([mia]), shown([turning('Mia', 9), turning('Ben', 9)])], [9, null, 9]);
+      expect([shown([turning('Mia', 9), turning('Ben', null)]), shown([turning('Mia', 9), turning('Ben', 7)])], [null, null]);
     });
 
     test('unless it is switched off', () {
@@ -137,7 +145,8 @@ void main() {
 
     test('of the day has all presents, also without a birthday and with birthdays switched off', () {
       final party = birthdaySettings(tryOut('birthday', more: {'birthday': {'enabled': false}})).at(start, const [])!;
-      expect(party.today, ['']);
+      expect(party.today, [(name: '', turning: null)]);
+      expect(party.ends!.difference(start), tryOutTime);
       expect(party.countdown.arrivals(12).every((arrival) => party.countdown.isThere(arrival, start)), isTrue);
     });
 
@@ -185,7 +194,8 @@ void main() {
       expect(container.read(partyProvider)?.days, 3);
 
       await hang(DateTime(2027, 3, 14, 21), [mia]);
-      expect([container.read(partyProvider)?.today, waiting()], [['Mia'], [const Duration(hours: 3)]]);
+      expect(container.read(partyProvider)?.today, [(name: 'Mia', turning: null)]);
+      expect(waiting(), [const Duration(hours: 3)]);
       now = DateTime(2027, 3, 15);
       alarms.last.ring();
       expect([container.read(partyProvider), waiting()], [null, isEmpty]);

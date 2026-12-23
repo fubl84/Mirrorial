@@ -35,13 +35,16 @@ class PartyTable {
   SpriteSheet<Object>? _things;
   SpriteBatch? _batch;
 
-  (Line, LineStyles)? _written;
+  (Line?, LineStyles)? _written;
   SpriteSheet<int>? _words;
   List<Rect> _wordPlaces = const [];
   final SpriteBatch _wordBatch = SpriteBatch(2);
 
   /// Where the line stands, so that no snowflake falls through it.
   List<Rect> get line => _wordPlaces;
+
+  /// All of the room for the presents with the line above them.
+  List<Rect> get rooms => [for (final shelf in _shelves) shelf.room];
 
   /// How many presents there will be in the end.
   int get size => _heap?.presents.length ?? 0;
@@ -99,8 +102,8 @@ class PartyTable {
 
   void _forgetLine() => _written = null;
 
-  /// Writes the line, and gives the presents what is left below it.
-  void _write(Line line, LineStyles styles) {
+  /// Writes the line, if there is one, and gives the presents what is left below it.
+  void _write(Line? line, LineStyles styles) {
     if (_written == (line, styles)) return;
     _written = (line, styles);
     _words?.dispose();
@@ -113,8 +116,10 @@ class PartyTable {
       places.add(Offset((room.center.dx - painter.width / 2).roundToDouble(), room.top.roundToDouble() + below));
     }
 
-    final whose = TextSpan(text: line.whose, style: styles.whose), when = TextSpan(text: line.when, style: styles.when);
-    if (_shelves.length > 1) {
+    final whose = TextSpan(text: line?.whose, style: styles.whose), when = TextSpan(text: line?.when, style: styles.when);
+    if (line == null) {
+      // The presents have all of the room.
+    } else if (_shelves.length > 1) {
       write(_fitted(whose, _shelves.first.room.width), _shelves.first.room);
       write(_fitted(when, _shelves.last.room.width), _shelves.last.room);
     } else {
@@ -130,14 +135,16 @@ class PartyTable {
       }
     }
     _wordPlaces = [for (final (i, painter) in painters.indexed) places[i] & painter.size];
-    _words = SpriteSheet({
-      for (final (i, painter) in painters.indexed) i: Sprite(Offset.zero & painter.size, (canvas) => painter.paint(canvas, Offset.zero)),
-    });
+    if (painters.isNotEmpty) {
+      _words = SpriteSheet({
+        for (final (i, painter) in painters.indexed) i: Sprite(Offset.zero & painter.size, (canvas) => painter.paint(canvas, Offset.zero)),
+      });
+    }
     for (final painter in painters) {
       painter.dispose();
     }
 
-    final below = _wordPlaces.map((place) => place.bottom).reduce(math.max) - _shelves.first.room.top + 4;
+    final below = _wordPlaces.isEmpty ? 0.0 : _wordPlaces.map((place) => place.bottom).reduce(math.max) - _shelves.first.room.top + 4;
     final heap = Heap.on([for (final shelf in _shelves) (room: Rect.fromLTRB(shelf.room.left, shelf.room.top + below, shelf.room.right, shelf.room.bottom), side: shelf.side)]);
     if (_heap?.scale == heap.scale && _heap?.presents.length == heap.presents.length) return;
     _heap = heap;
@@ -163,7 +170,7 @@ class PartyTable {
   }
 
   void paint(Canvas canvas, TableRoom room, double seconds,
-      {required DateTime now, required WordPlaces words, required Line line, required LineStyles styles, required Countdown countdown, Visit? visit, double shown = 1}) {
+      {required DateTime now, required WordPlaces words, Line? line, required LineStyles styles, required Countdown countdown, Visit? visit, double shown = 1}) {
     _measure(room, words, seconds);
     _write(line, styles);
     final heap = _heap;
@@ -185,11 +192,13 @@ class PartyTable {
     batch.draw(canvas, _things!.image, shown: shown);
 
     if (moment != null) _paintVisit(canvas, moment, stage!, shown);
+    final written = _words;
+    if (written == null) return;
     _wordBatch.clear();
     for (final (i, place) in _wordPlaces.indexed) {
-      _words!.add(_wordBatch, i, place.left, place.top, alpha: moment == null ? 1 : _besideGuest(place, moment, stage!));
+      written.add(_wordBatch, i, place.left, place.top, alpha: moment == null ? 1 : _besideGuest(place, moment, stage!));
     }
-    _wordBatch.draw(canvas, _words!.image, shown: shown);
+    _wordBatch.draw(canvas, written.image, shown: shown);
   }
 
   /// Now and then the light of the room finds a bow.
@@ -262,14 +271,7 @@ class PartyTable {
         for (final part in parts) {
           _things!.add(batch, part.part, part.at.dx * stage.scale, part.at.dy * stage.scale, scale: part.scale, turn: part.turn, alpha: part.alpha);
         }
-        final place = stage.placeOf(at);
-        canvas
-          ..save()
-          ..translate(place.dx, place.dy)
-          // Never as thin as a line while it turns round.
-          ..scale(stage.way * facing.sign * math.max(0.45, facing.abs()), 1);
-        batch.draw(canvas, _things!.image, shown: shown);
-        canvas.restore();
+        drawFacing(canvas, stage.placeOf(at), stage.way * facing, () => batch.draw(canvas, _things!.image, shown: shown));
       }
     }
 

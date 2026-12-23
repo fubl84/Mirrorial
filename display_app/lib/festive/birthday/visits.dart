@@ -13,6 +13,17 @@ typedef PartAt = ({Part part, Offset at, double turn, double scale, double alpha
 /// Somebody at a place, looking to the inside of the mirror with 1 and to its edge with -1.
 typedef Actor = ({Offset at, double facing, List<PartAt> parts});
 
+/// Draws somebody who stands at a place and looks to the right with a [facing] of 1, to the left with -1.
+void drawFacing(Canvas canvas, Offset place, double facing, VoidCallback draw) {
+  canvas
+    ..save()
+    ..translate(place.dx, place.dy)
+    // Never as thin as a line while he turns round.
+    ..scale(facing.sign * math.max(0.45, facing.abs()), 1);
+  draw();
+  canvas.restore();
+}
+
 /// What is to be seen at one moment of a visit, from the back to the front.
 class Moment {
   final List<Actor> behind;
@@ -76,6 +87,21 @@ abstract class VisitPlay {
 }
 
 double _soft(double t) => t * t * (3 - 2 * t);
+
+/// The parts of a mouse that stands at 0, 0 and has jumped to [y], from the back to the front. Its near arm is the last one.
+/// It swings its legs and its arms, and with [lean] it bends forward from its hips.
+List<PartAt> mouseParts({double y = 0, double leg = 0, double tail = 0, double arm = 0, double? farArm, double lean = 0}) {
+  PartAt part(Part part, Offset at, [double turn = 0]) => (part: part, at: at, turn: turn, scale: 1, alpha: 1);
+  Offset bent(Offset at) => lean == 0 ? at : Offset(at.dx * math.cos(lean) - at.dy * math.sin(lean), at.dx * math.sin(lean) + at.dy * math.cos(lean));
+  return [
+    part(Part.mouseTail, Offset(-6, -8 + y), tail),
+    part(Part.mouseFarArm, bent(const Offset(1, -21)) + Offset(0, y), (farArm ?? arm * 0.8) + lean),
+    part(Part.mouseFarLeg, Offset(1.4, -9 + math.min(0, y)), leg),
+    part(Part.mouseLeg, Offset(-1.2, -9 + math.min(0, y)), -leg),
+    part(Part.mouse, Offset(0, y), lean),
+    part(Part.mouseArm, bent(const Offset(0, -21)) + Offset(0, y), arm + lean),
+  ];
+}
 
 class _Mouse extends VisitPlay {
   static const _outside = -46.0, _step = 25.0, _carried = -9.0;
@@ -144,29 +170,17 @@ class _Mouse extends VisitPlay {
       }
     }
 
-    PartAt part(Part part, Offset at, [double turn = 0]) => (part: part, at: at, turn: turn, scale: 1, alpha: 1);
     final leg = 0.62 * stride * math.sin(phase);
     final tail = 0.10 * math.sin(t * 5) + 0.12 * stride * math.sin(phase + 1);
     final place = Offset(x, 0);
+    final [...body, nearArm] = mouseParts(y: y, leg: leg, tail: tail, arm: arm, farArm: present != null && joy < 0 ? arm : arm * 0.8, lean: 0.02 * math.sin(phase) * stride);
     return Moment(
-      behind: [
-        (
-          at: place,
-          facing: facing,
-          parts: [
-            part(Part.mouseTail, Offset(-6, -8 + y), tail),
-            part(Part.mouseFarArm, Offset(1, -21 + y), present != null && joy < 0 ? arm : arm * 0.8),
-            part(Part.mouseFarLeg, Offset(1.4, -9 + math.min(0, y)), leg),
-            part(Part.mouseLeg, Offset(-1.2, -9 + math.min(0, y)), -leg),
-            part(Part.mouse, Offset(0, y), 0.02 * math.sin(phase) * stride),
-          ]
-        ),
-      ],
+      behind: [(at: place, facing: facing, parts: body)],
       present: brought,
       hasLanded: present != null && joy >= 0,
       tipped: tipped,
       inFront: [
-        (at: place, facing: facing, parts: [part(Part.mouseArm, Offset(0, -21 + y), arm)]),
+        (at: place, facing: facing, parts: [nearArm]),
         if (present != null) ...VisitPlay._landed(joy + (_throws ? 0.08 : 0), goal + Offset(0, present!.lid * 0.7)),
       ],
     );

@@ -13,7 +13,6 @@ abstract final class Paper {
   static const emerald = Color(0xFF15804F);
   static const honey = Color(0xFFD98A1E);
   static const rose = Color(0xFFD9527F);
-  static const cocoa = Color(0xFF8A5638);
   static const gold = Color(0xFFF2BE5A);
   static const silver = Color(0xFFC9D3E8);
   static const coral = Color(0xFFFF7A5C);
@@ -62,7 +61,7 @@ class Present {
 
 /// Draws a present that stands on the floor at 0, 0. [side] is where the light is: 1 on the right, -1 on the left.
 void paintPresent(Canvas canvas, Present present, {double side = 1}) {
-  final light = _Light(side);
+  final light = PaperLight(side);
   switch (present.wrap) {
     case Wrap.box:
       _box(canvas, present, light);
@@ -82,10 +81,10 @@ const _pitch = 0.30;
 final _sinPitch = math.sin(_pitch), _cosPitch = math.cos(_pitch);
 
 /// The light of the time: beside the presents, a little above and in front of them.
-class _Light {
+class PaperLight {
   final double side;
 
-  const _Light(this.side);
+  const PaperLight(this.side);
 
   /// How bright a wall is that looks to x (right), y (up) and z (to the eye).
   double on(double x, double y, double z) => 0.26 + 0.98 * math.max(0, (0.66 * side * x + 0.50 * y + 0.56 * z));
@@ -127,7 +126,7 @@ class _Wall {
 class _Block {
   final double width, height, depth, low;
   final double _sin, _cos;
-  final _Light light;
+  final PaperLight light;
 
   _Block(this.width, this.height, this.depth, double yaw, this.light, {this.low = 0})
       : _sin = math.sin(yaw),
@@ -148,7 +147,7 @@ class _Block {
   double get overhang => (_sin.abs() * width / 2 + _cos * depth / 2) * _sinPitch;
 }
 
-void _box(Canvas canvas, Present p, _Light light) {
+void _box(Canvas canvas, Present p, PaperLight light) {
   final yaw = p.yaw;
   final depth = p.width * _boxDepth;
   final lidHigh = math.min(10.0, p.height * 0.26);
@@ -188,20 +187,23 @@ void _box(Canvas canvas, Present p, _Light light) {
     canvas.restore();
   });
   if (p.carries) {
-    _bow(canvas, lid.at(0, lidHigh * 0.2, lid.depth / 2), p.width * 0.23, p.ribbon, light, isFlat: true);
+    paintBow(canvas, lid.at(0, lidHigh * 0.2, lid.depth / 2), p.width * 0.23, p.ribbon, light, isFlat: true);
   } else {
-    _bow(canvas, lid.at(0, lidHigh, 0), math.min(19, p.width * 0.36), p.ribbon, light);
+    paintBow(canvas, lid.at(0, lidHigh, 0), math.min(19, p.width * 0.36), p.ribbon, light);
   }
   canvas.restore();
 }
 
 /// The paper on a wall, with its print.
-void _papered(Canvas canvas, _Wall wall, Present p, bool isLid) {
-  final toLight = wall.light;
-  canvas.drawRect(wall.whole, Paint()..color = _Light.shade(isLid ? p.paper.to(const Color(0xFFFFFFFF), 0.06) : p.paper, toLight));
-  final ink = Paint()..color = _Light.shade(p.print, toLight).fade(0.92);
-  final (w, h) = (wall.width, wall.height);
-  switch (p.pattern) {
+void _papered(Canvas canvas, _Wall wall, Present p, bool isLid) => paintPaper(canvas, Size(wall.width, wall.height),
+    isLid ? p.paper.to(const Color(0xFFFFFFFF), 0.06) : p.paper, pattern: p.pattern, print: p.print, light: wall.light);
+
+/// A sheet of paper with its print, from 0, 0. [light] is how bright it is, 1 is its own colour.
+void paintPaper(Canvas canvas, Size size, Color paper, {Pattern pattern = Pattern.plain, Color print = Paper.gold, double light = 1}) {
+  canvas.drawRect((Offset.zero & size).inflate(0.5), Paint()..color = PaperLight.shade(paper, light));
+  final ink = Paint()..color = PaperLight.shade(print, light).fade(0.92);
+  final (w, h) = (size.width, size.height);
+  switch (pattern) {
     case Pattern.plain:
       break;
     case Pattern.stripes:
@@ -257,22 +259,22 @@ void _ribbon(Canvas canvas, Rect band, Color colour, double light) {
       band,
       Paint()
         ..shader = Gradient.linear(band.centerLeft, band.centerRight, [
-          _Light.shade(colour, light * 0.62),
-          _Light.shade(colour, light * 1.02),
-          _Light.shade(colour, light * 1.42),
-          _Light.shade(colour, light * 0.95),
-          _Light.shade(colour, light * 0.55),
+          PaperLight.shade(colour, light * 0.62),
+          PaperLight.shade(colour, light * 1.02),
+          PaperLight.shade(colour, light * 1.42),
+          PaperLight.shade(colour, light * 0.95),
+          PaperLight.shade(colour, light * 0.55),
         ], const [0, 0.22, 0.42, 0.7, 1]),
     );
 }
 
 /// Two loops, two tails and a knot. [size] is the length of a loop.
-void _bow(Canvas canvas, Offset at, double size, Color colour, _Light light, {bool isFlat = false}) {
+void paintBow(Canvas canvas, Offset at, double size, Color colour, PaperLight light, {bool isFlat = false}) {
   canvas
     ..save()
     ..translate(at.dx, at.dy)
     ..scale(size, isFlat ? size * 0.86 : size);
-  Color lit(double level) => _Light.shade(colour, level);
+  Color lit(double level) => PaperLight.shade(colour, level);
   for (final way in [-light.side, light.side]) {
     canvas
       ..save()
@@ -316,15 +318,15 @@ void _bow(Canvas canvas, Offset at, double size, Color colour, _Light light, {bo
 }
 
 /// The colours around something round, from its left end to its right one.
-Gradient _around(double left, double right, Color colour, _Light light, {double strength = 1}) {
-  final colours = [for (final level in const [0.26, 0.50, 0.84, 1.16, 0.96, 0.58]) _Light.shade(colour, level * strength)];
+Gradient _around(double left, double right, Color colour, PaperLight light, {double strength = 1}) {
+  final colours = [for (final level in const [0.26, 0.50, 0.84, 1.16, 0.96, 0.58]) PaperLight.shade(colour, level * strength)];
   const stops = [0.0, 0.24, 0.52, 0.76, 0.90, 1.0];
   return light.side > 0
       ? Gradient.linear(Offset(left, 0), Offset(right, 0), colours, stops)
       : Gradient.linear(Offset(right, 0), Offset(left, 0), colours, stops);
 }
 
-void _tin(Canvas canvas, Present p, _Light light) {
+void _tin(Canvas canvas, Present p, PaperLight light) {
   final r = p.width / 2, flat = r * _sinPitch * 0.95;
   final lidHigh = math.min(10.0, p.height * 0.3);
   canvas
@@ -383,25 +385,25 @@ void _tin(Canvas canvas, Present p, _Light light) {
   final cover = Rect.fromLTRB(-r - 0.8, -high - r * _sinPitch, r + 0.8, -high + r * _sinPitch);
   final onTop = light.on(0, 1, 0);
   canvas
-    ..drawOval(cover, Paint()..color = _Light.shade(p.paper.to(const Color(0xFFFFFFFF), 0.06), onTop))
+    ..drawOval(cover, Paint()..color = PaperLight.shade(p.paper.to(const Color(0xFFFFFFFF), 0.06), onTop))
     ..save()
     ..clipPath(Path()..addOval(cover))
-    ..drawRect(Rect.fromLTRB(-ribbon / 2, cover.top, ribbon / 2, cover.bottom), Paint()..color = _Light.shade(p.ribbon, onTop * 1.2))
-    ..drawRect(Rect.fromLTRB(cover.left, -high - ribbon * 0.16, cover.right, -high + ribbon * 0.16), Paint()..color = _Light.shade(p.ribbon, onTop * 1.05))
+    ..drawRect(Rect.fromLTRB(-ribbon / 2, cover.top, ribbon / 2, cover.bottom), Paint()..color = PaperLight.shade(p.ribbon, onTop * 1.2))
+    ..drawRect(Rect.fromLTRB(cover.left, -high - ribbon * 0.16, cover.right, -high + ribbon * 0.16), Paint()..color = PaperLight.shade(p.ribbon, onTop * 1.05))
     ..restore()
     ..drawArc(cover.deflate(0.4), 0, math.pi, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8
       ..color = const Color(0xFFFFF6E6).fade(0.3));
   if (p.carries) {
-    _bow(canvas, Offset(0, -high + flat + lidHigh * 0.55), p.width * 0.22, p.ribbon, light, isFlat: true);
+    paintBow(canvas, Offset(0, -high + flat + lidHigh * 0.55), p.width * 0.22, p.ribbon, light, isFlat: true);
   } else {
-    _bow(canvas, Offset(0, -high), math.min(19, p.width * 0.36), p.ribbon, light);
+    paintBow(canvas, Offset(0, -high), math.min(19, p.width * 0.36), p.ribbon, light);
   }
   canvas.restore();
 }
 
-void _bag(Canvas canvas, Present p, _Light light) {
+void _bag(Canvas canvas, Present p, PaperLight light) {
   final bag = _Block(p.width, p.height, p.width * _bagDepth, p.yaw, light);
   canvas
     ..save()
@@ -416,7 +418,7 @@ void _bag(Canvas canvas, Present p, _Light light) {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.7
-        ..color = _Light.shade(p.ribbon, level),
+        ..color = PaperLight.shade(p.ribbon, level),
     );
   }
 
@@ -434,7 +436,7 @@ void _bag(Canvas canvas, Present p, _Light light) {
     tufts
       ..lineTo(right.dx, right.dy + 4)
       ..close();
-    canvas.drawPath(tufts, Paint()..shader = Gradient.linear(Offset(0, left.dy - p.height * 0.32), Offset(0, left.dy + 2), [_Light.shade(p.print, level * 1.05), _Light.shade(p.print, level * 0.45)]));
+    canvas.drawPath(tufts, Paint()..shader = Gradient.linear(Offset(0, left.dy - p.height * 0.32), Offset(0, left.dy + 2), [PaperLight.shade(p.print, level * 1.05), PaperLight.shade(p.print, level * 0.45)]));
   }
   for (final wall in [bag.flank, bag.front]) {
     wall.paint(canvas, (canvas) {
@@ -452,7 +454,7 @@ void _bag(Canvas canvas, Present p, _Light light) {
   canvas.restore();
 }
 
-void _pouch(Canvas canvas, Present p, _Light light) {
+void _pouch(Canvas canvas, Present p, PaperLight light) {
   final r = p.width / 2, neck = p.height * 0.70;
   Path sack(double r) => Path()
     ..moveTo(-3.4, -neck)
@@ -477,13 +479,13 @@ void _pouch(Canvas canvas, Present p, _Light light) {
     top
       ..lineTo(2.6, -neck + 1)
       ..close();
-    canvas.drawPath(top, Paint()..shader = Gradient.linear(Offset(0, -p.height), Offset(0, -neck), [_Light.shade(p.paper, level * 1.2), _Light.shade(p.paper, level * 0.4)]));
+    canvas.drawPath(top, Paint()..shader = Gradient.linear(Offset(0, -p.height), Offset(0, -neck), [PaperLight.shade(p.paper, level * 1.2), PaperLight.shade(p.paper, level * 0.4)]));
   }
   canvas
     ..save()
     ..clipPath(shape)
-    ..drawPath(shape, Paint()..shader = Gradient.radial(hot, r * 1.9, [_Light.shade(p.paper, 1.25), _Light.shade(p.paper, 0.86), _Light.shade(p.paper, 0.4), _Light.shade(p.paper, 0.2)], const [0, 0.34, 0.74, 1]));
-  final ink = Paint()..shader = Gradient.radial(hot, r * 1.9, [_Light.shade(p.print, 1.2), _Light.shade(p.print, 0.9), _Light.shade(p.print, 0.35)], const [0, 0.4, 1]);
+    ..drawPath(shape, Paint()..shader = Gradient.radial(hot, r * 1.9, [PaperLight.shade(p.paper, 1.25), PaperLight.shade(p.paper, 0.86), PaperLight.shade(p.paper, 0.4), PaperLight.shade(p.paper, 0.2)], const [0, 0.34, 0.74, 1]));
+  final ink = Paint()..shader = Gradient.radial(hot, r * 1.9, [PaperLight.shade(p.print, 1.2), PaperLight.shade(p.print, 0.9), PaperLight.shade(p.print, 0.35)], const [0, 0.4, 1]);
   if (p.pattern != Pattern.plain) {
     for (var row = 0; row < 6; row++) {
       for (var i = -3; i <= 3; i++) {
@@ -510,17 +512,17 @@ void _pouch(Canvas canvas, Present p, _Light light) {
     ..drawRect(Rect.fromLTRB(-r * 1.2, -neck * 0.5, r * 1.2, 1), Paint()..shader = Gradient.linear(Offset(0, -neck * 0.5), Offset.zero, [const Color(0x00000000), const Color(0x90000000)]))
     ..restore()
     ..drawRRect(RRect.fromLTRBR(-4.4, -neck - 1.8, 4.4, -neck + 2.2, const Radius.circular(1.6)), Paint()..shader = _around(-4.4, 4.4, p.ribbon, light, strength: 1.2));
-  _bow(canvas, Offset(0, -neck + 0.6), p.width * 0.27, p.ribbon, light, isFlat: true);
+  paintBow(canvas, Offset(0, -neck + 0.6), p.width * 0.27, p.ribbon, light, isFlat: true);
 }
 
-void _bonbon(Canvas canvas, Present p, _Light light) {
+void _bonbon(Canvas canvas, Present p, PaperLight light) {
   final r = p.height / 2, half = p.width * 0.29;
   canvas
     ..save()
     ..translate(0, -r)
     ..rotate(-0.05 * light.side);
   Gradient round(Color colour, double r, [double strength = 1]) => Gradient.linear(Offset(0, -r), Offset(0, r),
-      [for (final level in const [0.95, 1.3, 0.86, 0.42, 0.2]) _Light.shade(colour, level * strength)], const [0, 0.22, 0.5, 0.8, 1]);
+      [for (final level in const [0.95, 1.3, 0.86, 0.42, 0.2]) PaperLight.shade(colour, level * strength)], const [0, 0.22, 0.5, 0.8, 1]);
   for (final way in const [-1.0, 1.0]) {
     final level = way == light.side ? 1.0 : 0.62;
     final end = Path()

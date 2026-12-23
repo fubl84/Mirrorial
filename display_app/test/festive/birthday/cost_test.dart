@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show TextStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/birthday/countdown.dart';
+import 'package:mirrorial_display/festive/birthday/party_day.dart';
 import 'package:mirrorial_display/festive/birthday/party_table.dart';
 import 'package:mirrorial_display/festive/words.dart';
 
@@ -21,6 +22,13 @@ class _CountingCanvas implements Canvas {
     }
   }
 
+  /// A point of light on the greeting.
+  @override
+  void drawImageRect(Image image, Rect src, Rect dst, Paint paint) {
+    calls += 1;
+    pixels += dst.width * dst.height;
+  }
+
   /// The strings of the balloons.
   @override
   void drawPath(Path path, Paint paint) => calls += 1;
@@ -31,6 +39,8 @@ class _CountingCanvas implements Canvas {
   void restore() {}
   @override
   void translate(double dx, double dy) {}
+  @override
+  void rotate(double radians) {}
   @override
   void scale(double sx, [double? sy]) {}
 
@@ -81,5 +91,50 @@ void main() {
         'with a guest up to $most and ${(100 * pixels / (screen.width * screen.height)).toStringAsFixed(1)} %');
     expect(most, lessThanOrEqualTo(8));
     expect(pixels / (screen.width * screen.height), lessThan(0.06));
+  });
+
+  test('the day costs less than Christmas: few draw calls and few pixels, without a layer or a blur, also at the full hour', () {
+    const screen = Size(1080, 1920);
+    final party = PartyDay(), words = WordPlaces();
+    addTearDown(party.dispose);
+    // The mirror of a family, and as if it had no words: everything is as large as it gets.
+    const room = DayRoom(
+      mirror: screen,
+      modules: [
+        (type: 'weather', place: Rect.fromLTRB(16, 175, 1064, 476)),
+        (type: 'module_rotator', place: Rect.fromLTRB(16, 532, 1064, 714)),
+        (type: 'daily_brief', place: Rect.fromLTRB(16, 730, 1064, 992)),
+        (type: 'calendar', place: Rect.fromLTRB(16, 1365, 1064, 1904)),
+      ],
+      greeting: Rect.fromLTRB(16, 992, 1064, 1365),
+    );
+    _CountingCanvas at(DateTime now, double seconds, {bool isCounted = true}) {
+      final canvas = _CountingCanvas();
+      party.paint(isCounted ? canvas : Canvas(PictureRecorder()), room, seconds, now: now, words: words, today: const [(name: 'Mia', turning: 9)], locale: 'de');
+      return canvas;
+    }
+
+    String told(int calls, double pixels) => '$calls draw calls, ${(100 * pixels / (screen.width * screen.height)).toStringAsFixed(1)} % of the pixels of the screen';
+    ({int calls, double pixels}) most(DateTime from, Duration length, double seconds) {
+      var calls = 0, pixels = 0.0;
+      for (var passed = Duration.zero; passed < length; passed += const Duration(milliseconds: 100)) {
+        final canvas = at(from.add(passed), seconds + passed.inMilliseconds / 1000);
+        if (canvas.calls > calls) calls = canvas.calls;
+        if (canvas.pixels > pixels) pixels = canvas.pixels;
+      }
+      return (calls: calls, pixels: pixels);
+    }
+
+    final hour = DateTime(2027, 3, 14, 10), before = hour.subtract(const Duration(minutes: 1));
+    at(before, 0, isCounted: false);
+    at(before, 3, isCounted: false); // the drawings are made with the first pictures
+    at(hour.add(const Duration(seconds: 5)), 4, isCounted: false);
+    expect(party.worn, hasLength(5));
+    final quiet = most(before, const Duration(seconds: 50), 5), show = most(hour, const Duration(seconds: 17), 65);
+    debugPrint('the birthday: up to ${told(quiet.calls, quiet.pixels)}; at the full hour up to ${told(show.calls, show.pixels)}');
+    expect(quiet.calls, lessThanOrEqualTo(8));
+    expect(quiet.pixels / (screen.width * screen.height), lessThan(0.23), reason: 'the landscape, the snow and the lights of Christmas touch 23 %');
+    expect(show.calls, lessThanOrEqualTo(11));
+    expect(show.pixels / (screen.width * screen.height), lessThan(0.30));
   });
 }

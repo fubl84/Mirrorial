@@ -23,7 +23,7 @@ class Greeting {
 
   Greeting(this.ink);
 
-  (Size, String, String?)? _drawn;
+  (Size, String, String?, String?)? _drawn;
   double _unit = 1;
   Offset _origin = Offset.zero;
   List<_Written> _parts = const [];
@@ -38,7 +38,7 @@ class Greeting {
   /// [font] is for a line in letters that the festive hand does not know.
   void paint(Canvas canvas, Size size, double seconds, String text, {String? crest, String? font, double shown = 1, double written = 1}) {
     if (size.isEmpty) return;
-    if (_drawn != (size, text, crest)) _draw(size, text, crest, font);
+    if (_drawn != (size, text, crest, font)) _draw(size, text, crest, font);
     if (shown == 0 || written == 0) return;
 
     const soft = 60.0; // pixels behind the pen in which the ink begins to shine
@@ -112,7 +112,7 @@ class Greeting {
 
   void _draw(Size size, String text, String? crest, String? font) {
     dispose();
-    _drawn = (size, text, crest);
+    _drawn = (size, text, crest, font);
     final layout = _Layout(text, crest, font), whole = layout.whole;
     _unit = _unitIn(size, whole);
     _origin = size.center(Offset.zero) - whole.center * _unit;

@@ -60,6 +60,16 @@ class Sprite {
   final void Function(Canvas canvas) draw;
 
   const Sprite(this.bounds, this.draw, {this.pivot = Offset.zero});
+
+  /// The same drawing in another size.
+  Sprite times(double scale) => Sprite(
+        Rect.fromLTRB(bounds.left * scale, bounds.top * scale, bounds.right * scale, bounds.bottom * scale),
+        (canvas) {
+          canvas.scale(scale);
+          draw(canvas);
+        },
+        pivot: pivot * scale,
+      );
 }
 
 /// Sprites in rows on one kept picture, so that one call can draw all of them.
@@ -108,9 +118,9 @@ class SpriteSheet<Name extends Object> {
   }
 
   /// Puts a sprite into a [batch] of this sheet, with its pivot at [x], [y].
-  void add(SpriteBatch batch, Name name, double x, double y, {double scale = 1, double turn = 0, double alpha = 1}) {
+  void add(SpriteBatch batch, Name name, double x, double y, {double scale = 1, double turn = 0, double alpha = 1, int rgb = 0xFFFFFF}) {
     final (:place, :anchor) = _sprites[name]!;
-    batch.add(place, x, y, scale: scale, turn: turn, anchor: anchor, alpha: alpha);
+    batch.add(place, x, y, scale: scale, turn: turn, anchor: anchor, alpha: alpha, rgb: rgb);
   }
 
   void dispose() => image.dispose();

@@ -6,6 +6,15 @@ import 'countdown.dart';
 /// The next birthday of somebody in the household. [turning] is null when the age may not be shown.
 typedef Birthday = ({String name, DateTime day, int? turning});
 
+/// Somebody whose birthday it is today, and how old he gets. Null when that may not be shown.
+typedef Celebrated = ({String name, int? turning});
+
+/// The age that all of them get today, or null.
+int? ageOf(List<Celebrated> today) {
+  final ages = {for (final person in today) person.turning};
+  return ages.length == 1 ? ages.single : null;
+}
+
 /// Reads `birthdays` of /api/display/context. A backend from before the update sends none.
 List<Birthday> birthdaysFrom(Object? json) => [
       for (final entry in json is List ? json : const [])
@@ -37,10 +46,10 @@ extension BirthdayDays on BirthdaySettings {
     if (!isTriedOutAt(now, tryOut?.until)) return isEnabled ? Party.at(now, birthdays) : null;
     final (:until, :isDay) = tryOut!;
     final first = birthdays.isEmpty ? null : birthdays.map((birthday) => birthday.day).reduce((a, b) => a.isBefore(b) ? a : b);
-    final names = first == null ? [''] : [for (final birthday in birthdays) if (birthday.day == first) birthday.name];
-    if (isDay) return Party(today: names, countdown: Countdown.to(DateTime(now.year, now.month, now.day)));
+    final next = [for (final birthday in birthdays) if (birthday.day == first) (name: birthday.name, turning: birthday.turning)];
+    if (isDay) return Party(today: next.isEmpty ? const [(name: '', turning: null)] : next, countdown: Countdown.to(DateTime(now.year, now.month, now.day)), ends: until);
     final countdown = Countdown.tryOut(until, tryOutTime);
-    return Party(coming: names, days: Countdown.days - countdown.daysOver(now), countdown: countdown);
+    return Party(coming: next.isEmpty ? const [''] : [for (final person in next) person.name], days: Countdown.days - countdown.daysOver(now), countdown: countdown);
   }
 
   /// When to look again. Null when no birthday is near.
@@ -58,7 +67,7 @@ extension BirthdayDays on BirthdaySettings {
 @immutable
 class Party {
   /// Whose birthday it is today. Empty on the days before.
-  final List<String> today;
+  final List<Celebrated> today;
 
   /// Whose birthday comes next, and in how many days. Empty when none is near.
   final List<String> coming;
@@ -67,15 +76,18 @@ class Party {
   /// When the presents come. All of them are there on the day itself.
   final Countdown countdown;
 
-  const Party({this.today = const [], this.coming = const [], this.days = 0, required this.countdown});
+  /// When a try-out of the day is over.
+  final DateTime? ends;
+
+  const Party({this.today = const [], this.coming = const [], this.days = 0, required this.countdown, this.ends});
 
   /// What is on the mirror at a time, as its own clock shows it. Null when no birthday is near.
   static Party? at(DateTime now, List<Birthday> birthdays) {
     final date = _dateOf(now.toLocal());
-    final soon = [for (final birthday in birthdays) (name: birthday.name, days: _days(date, birthday.day))].where((birthday) => birthday.days >= 0 && birthday.days <= Countdown.days).toList();
+    final soon = [for (final birthday in birthdays) (name: birthday.name, turning: birthday.turning, days: _days(date, birthday.day))].where((birthday) => birthday.days >= 0 && birthday.days <= Countdown.days).toList();
     if (soon.isEmpty) return null;
-    final today = [for (final (:name, :days) in soon) if (days == 0) name];
-    final next = [for (final (name: _, :days) in soon) if (days > 0) days];
+    final today = [for (final (:name, :turning, :days) in soon) if (days == 0) (name: name, turning: turning)];
+    final next = [for (final birthday in soon) if (birthday.days > 0) birthday.days];
     final days = next.isEmpty ? 0 : next.reduce((a, b) => a < b ? a : b);
     return Party(
       today: today,
@@ -92,8 +104,8 @@ class Party {
 
   @override
   bool operator ==(Object other) =>
-      other is Party && listEquals(other.today, today) && listEquals(other.coming, coming) && other.days == days && other.countdown == countdown;
+      other is Party && listEquals(other.today, today) && listEquals(other.coming, coming) && other.days == days && other.countdown == countdown && other.ends == ends;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(today), Object.hashAll(coming), days, countdown);
+  int get hashCode => Object.hash(Object.hashAll(today), Object.hashAll(coming), days, countdown, ends);
 }

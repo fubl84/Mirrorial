@@ -5,6 +5,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,8 @@ import '../services/context_service.dart';
 import '../services/display_preferences.dart';
 import '../services/slow_clock.dart';
 import 'birthday/birthday.dart';
+import 'birthday/birthdays.dart';
+import 'birthday/party_day.dart';
 import 'entrance.dart';
 import 'eve.dart';
 import 'look.dart';
@@ -50,8 +53,9 @@ final christmasProvider = Provider.autoDispose<Christmas?>((ref) {
 /// The room that the festive days need. Null when the modules stand as ever.
 final roomNeedsProvider = Provider.autoDispose<RoomNeeds?>((ref) {
   final christmas = ref.watch(christmasProvider);
-  final needsShelf = ref.watch(partyProvider.select((party) => party != null)) && ref.watch(clockIsFullProvider);
-  return christmas == null && !needsShelf ? null : (scene: christmas != null, greeting: christmas?.evening != null, shelf: needsShelf);
+  final (:isNear, :isToday) = ref.watch(partyProvider.select((party) => (isNear: party != null, isToday: party?.today.isNotEmpty ?? false)));
+  final needsShelf = isNear && ref.watch(clockIsFullProvider), needsGreeting = isToday || christmas?.evening != null;
+  return christmas == null && !needsShelf && !needsGreeting ? null : (scene: christmas != null, greeting: needsGreeting, shelf: needsShelf);
 });
 
 /// The chosen look. Nothing of the other one is drawn or kept.
@@ -78,9 +82,10 @@ class FestiveBackground extends ConsumerWidget {
     final christmas = ref.watch(christmasProvider);
     if (christmas == null) return const SizedBox.shrink();
     final look = ref.watch(christmasLookProvider);
-    final eve = _eveOf(christmas, ref.watch(briefClockProvider));
+    final now = ref.watch(briefClockProvider), eve = _eveOf(christmas, now);
     final words = ref.watch(wordPlacesProvider);
-    final birthday = ref.watch(partyProvider.select((party) => party != null)) ? ref.watch(partyTableProvider) : null;
+    final party = ref.watch(partyProvider);
+    final birthday = party == null ? null : ref.watch(partyTableProvider), day = party == null || party.today.isEmpty ? null : ref.watch(partyDayProvider);
     return Positioned.fill(
       child: _InTheRoom(
         layers: (room) => [
@@ -90,11 +95,12 @@ class FestiveBackground extends ConsumerWidget {
           ),
           Positioned.fill(
             child: _Moving((canvas, size, seconds, shown) {
-              final written = eve?.call().written ?? 0;
+              final written = _takingTurns(eve?.call(), day, party, christmas, now()).written;
               final greeting = written == 0 ? null : room.greeting;
               look.paintSnow(canvas, size, seconds, shown: shown, words: [
                 ...words.at(seconds),
                 ...birthday?.line ?? const [],
+                ...day?.greeting ?? const [],
                 if (greeting != null) Rect.fromLTWH(greeting.left, greeting.top, greeting.width * written, greeting.height),
               ]);
             }),
@@ -114,7 +120,8 @@ class FestiveForeground extends ConsumerWidget {
     final christmas = ref.watch(christmasProvider);
     if (christmas == null) return const SizedBox.shrink();
     final look = ref.watch(christmasLookProvider);
-    final eve = _eveOf(christmas, ref.watch(briefClockProvider));
+    final now = ref.watch(briefClockProvider), eve = _eveOf(christmas, now);
+    final party = ref.watch(partyProvider), day = party == null || party.today.isEmpty ? null : ref.watch(partyDayProvider);
     final greeting = translateDisplayLabel('merry_christmas', resolveDisplayLocale(ref.watch(configStreamProvider).value));
     return _InTheRoom(
       layers: (room) => [
@@ -122,8 +129,8 @@ class FestiveForeground extends ConsumerWidget {
           Positioned.fromRect(
             rect: place,
             child: _Moving((canvas, size, seconds, shown) {
-              final now = eve();
-              look.paintGreeting(canvas, size, seconds, greeting, shown: shown * now.shown, written: now.written);
+              final (:written, shown: visible) = _takingTurns(eve(), day, party, christmas, now());
+              look.paintGreeting(canvas, size, seconds, greeting, shown: shown * visible, written: written);
             }),
           ),
         Positioned.fromRect(
@@ -141,6 +148,13 @@ Eve Function()? _eveOf(Christmas christmas, DateTime Function() clock) => switch
       null => null,
       final evening => () => eveAt(clock(), evening),
     };
+
+/// The greeting of Christmas Eve. When that is a birthday, too, it takes turns with the one for the birthday.
+({double written, double shown}) _takingTurns(Eve? eve, PartyDay? day, Party? party, Christmas christmas, DateTime now) {
+  if (eve == null) return (written: 0, shown: 0);
+  final turn = day?.christmasAt(now, christmas.evening!.lightsUp, ends: party?.ends) ?? (written: 1.0, shown: 1.0);
+  return (written: math.min(eve.written, turn.written), shown: eve.shown * turn.shown);
+}
 
 class _InTheRoom extends ConsumerWidget {
   final List<Widget> Function(FestiveRoom room) layers;
