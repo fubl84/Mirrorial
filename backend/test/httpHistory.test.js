@@ -96,6 +96,16 @@ test('twenty answers in one evening are one state, and a save in between starts 
   assert.equal((await mirror.states()).states.length, 5);
 });
 
+test('going back does not bring back a key, and says so', async () => {
+  await setColor('#123456');
+  await mirror.ask('DELETE', '/api/secrets/routes.google');
+  await setLanguage('en');
+  const { states } = await mirror.states();
+  assert.deepEqual(states.map(({ id, secrets }) => [id, secrets]), [[3, []], [2, ['routes.google']], [1, []]]);
+  await goBack(1, 3);
+  assert.equal((await mirror.readSettings()).secrets['routes.google'], false);
+});
+
 test('a calendar that was removed comes back with its link, its owner and its colour', async () => {
   const before = await mirror.readSettings();
   await mirror.save('calendars', (value) => { value.sources = value.sources.filter(({ id }) => id !== 'calendar_source_1'); });
