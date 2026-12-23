@@ -1,5 +1,7 @@
 import { LayoutTemplate, Minus, Palette, Plus, Rows3, Trash2 } from 'lucide-react';
+import { MODULES } from '../../modules/index.js';
 import { useSetting } from '../../settings/index.js';
+import { useTexts } from '../../texts/index.js';
 import { Button, IconButton } from '../../ui/Button.jsx';
 import { IconTile } from '../../ui/Lead.jsx';
 import { ChoiceField, ColorField, NumberField, SelectField } from '../../ui/fields.jsx';
@@ -57,7 +59,10 @@ const Heading = ({ children }) => <h3 className="text-small font-semibold text-s
 
 export const AddPanel = ({ now, actions }) => {
   const { tree, moduleTypes, side, texts, typeName } = now;
+  const all = useTexts();
   const known = setUpBefore(tree, side);
+  // Two parts of the same kind differ in what is set there: "Bremen".
+  const about = ({ id, type, isElsewhere }) => [MODULES[type]?.summary?.(tree.modules[id].config, all), isElsewhere ? texts.add.elsewhere : texts.add.nowhere].filter(Boolean).join('. ');
   return (
     <SidePanel now={now} icon={Plus} title={texts.addPart}>
       {known.length > 0 && (
@@ -65,7 +70,7 @@ export const AddPanel = ({ now, actions }) => {
           <Heading>{texts.add.before}</Heading>
           <ul className="divide-y divide-line">
             {known.map(({ id, type, isElsewhere }) => (
-              <Offer key={id} type={type} title={typeName(type)} sub={isElsewhere ? texts.add.elsewhere : texts.add.nowhere} onClick={() => actions.addAgain(id)}>
+              <Offer key={id} type={type} title={typeName(type)} sub={about({ id, type, isElsewhere })} onClick={() => actions.addAgain(id)}>
                 {!isElsewhere && <IconButton icon={Trash2} label={texts.add.throwAway(typeName(type))} onClick={() => actions.throwAway(id)} />}
               </Offer>
             ))}

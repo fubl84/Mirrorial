@@ -66,7 +66,6 @@ export default {
 
   takeOff: (name) => `${name} vom Spiegel nehmen`,
   inTurn: 'Es wechselt sich an einer Stelle mit anderen Teilen ab.',
-  toMirror: 'Position und Größe',
   everything: 'Alle Einstellungen dieses Teils',
   placeAndSize: 'Position und Größe',
   cells: { x: 'Spalte', y: 'Zeile', w: 'Breite', h: 'Höhe' },

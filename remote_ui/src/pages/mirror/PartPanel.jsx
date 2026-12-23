@@ -189,7 +189,7 @@ const PlaceAndSize = ({ id, now, actions }) => {
         {(moved.isChanged || size.isChanged) && <NotSaved />}
       </div>
       {isWide && <Cells {...{ id, now, actions }} />}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.9rem),1fr))] gap-2">
+      <div className="flex flex-wrap gap-2 [&>*]:flex-auto">
         <ToolButton icon={Move} name="move" now={now} />
         <ToolButton icon={ArrowLeftRight} name="swap" now={now} />
         <ToolButton icon={Scaling} name="size" now={now} />

@@ -66,7 +66,6 @@ export default {
 
   takeOff: (name) => `Take ${name} off the mirror`,
   inTurn: 'It takes turns with other parts at one place.',
-  toMirror: 'Position and size',
   everything: 'All settings of this part',
   placeAndSize: 'Position and size',
   cells: { x: 'Column', y: 'Row', w: 'Width', h: 'Height' },

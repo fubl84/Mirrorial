@@ -401,6 +401,30 @@ test('the address of a part opens it, a reload keeps it, and Back leaves the pag
   await page.waitForFunction(() => window.location.hash === '#/home');
 });
 
+test('a part with a page of its own: its place is changed on the picture, everything else there', async (t) => {
+  const page = await open({ address: 'mirror/ha_1' });
+  if (await page.locator('h1').innerText() === words.title) {
+    t.skip('no part has a page of its own yet (Details in src/modules/index.js)');
+    return;
+  }
+  assert.equal(await page.locator('h1').innerText(), 'Smart Home');
+  await page.getByRole('link', { name: words.title }).last().click();
+  await panel(page).getByRole('heading', { name: 'Smart Home' }).waitFor();
+  assert.equal(await page.evaluate(() => window.location.hash), '#/mirror');
+  await panel(page).getByRole('link', { name: words.everything }).waitFor();
+
+  await part(page, 'ha_1').focus();
+  await page.keyboard.press('ArrowUp');
+  await says(page, words.swapped('Smart Home', 'Clock'));
+  await page.locator('header').getByRole('button', { name: new RegExp(en.shell.last.title) }).click();
+  await page.getByRole('button', { name: 'Smart Home: moved' }).click();
+  await page.waitForFunction(() => document.activeElement.closest('[data-setting="/layouts/portrait/places/ha_1/x"]'));
+  await panel(page).getByRole('link', { name: words.everything }).click();
+  await page.locator('h1', { hasText: 'Smart Home' }).waitFor();
+  await page.keyboard.press('Control+z');
+  await bar(page).waitFor({ state: 'hidden' });
+});
+
 // ---- Celebrations ----
 test('the celebrations: every field says that it is not saved, and Undo works there too', async () => {
   const page = await open({ address: 'mirror/celebrations' });
