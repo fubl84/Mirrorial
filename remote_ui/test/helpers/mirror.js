@@ -30,6 +30,12 @@ process.on('exit', () => rmSync(commands, { recursive: true, force: true }));
 
 const TOWNS = [['Bremen', 53.0758, 8.8072], ['Delmenhorst', 53.0508, 8.6316]].map(([name, latitude, longitude]) => ({ name, admin1: '', country: 'Deutschland', latitude, longitude, timezone: 'Europe/Berlin' }));
 const SERVICES = {
+  'api.open-meteo.com': () => ({
+    utc_offset_seconds: 3600,
+    current: { temperature_2m: 5.9, apparent_temperature: 3.1, weather_code: 80 },
+    hourly: { time: [] },
+    daily: { time: [] },
+  }),
   'geocoding-api.open-meteo.com': ({ name }) => ({ results: TOWNS.filter((town) => town.name.startsWith(name)) }),
   'api.transitous.org': ({ text }) => [{
     type: 'ADDRESS', name: text.split(',')[0], zip: '28195', country: 'DE', lat: 53.0758, lon: 8.8072, tz: 'Europe/Berlin', areas: [{ name: 'Bremen', adminLevel: 6, matched: true, unique: true, default: true }],
