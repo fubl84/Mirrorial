@@ -122,6 +122,8 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 
 - `state` of a connection: `works`, `not_asked` (ready, no answer yet), `problem`, `key_unused` (key saved, service switched off), `no_key`, `off` (needs no key and is not used). `code` is only there for `problem`: `auth` (refuses the key), `limit`, `network`, `format`, `not_found`, as in `live/errors.js`, and `signed_out` for Google.
 - What happened last counts. For the ways that is the card on the wall and the daily brief together. The mirror's own limit for a day is no `problem`: the service works.
+- An answer or a failure only counts for the key it came for, for the AI also for the model. A key that was tested and stored `works`, one that was stored with `untested` is `not_asked`.
+- `ai` with a server of one's own is `no_key` until it has an address. It needs no key.
 - A service without a key is `off` while nothing asks for it, for example `transitous` without a train in the calendar.
 - `googleCalendar` is `no_key` without an account. Nobody has to sign in again who never signed in.
 - `homeAssistant` is asked by `GET /api/state` itself, because nobody else remembers its answer: at the first look and then every five minutes. After `auth` it is left alone until there is another key, because Home Assistant takes it for an attempt to break in.

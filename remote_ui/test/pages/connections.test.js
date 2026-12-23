@@ -235,7 +235,7 @@ test('the first key switches the service on, and the draft is saved like everyth
   assert.equal(await field(page, `${TRAVEL}/transportProvider`).getByRole('switch').isChecked(), true);
   await save(page);
   assert.equal(await stored(`${TRAVEL}/transportProvider`), 'aviationstack');
-  await says(page, 'aviationStack', t.states.not_asked);
+  await says(page, 'aviationStack', t.states.works); // the test of the key was an answer
   assert.equal(mirror.inFile('secrets').secrets['flights.aviationstack'].value, 'geheim-flug');
 });
 

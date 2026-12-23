@@ -28,6 +28,7 @@ const IDS = ['googleRoutes', 'openRouteService', 'transitous', 'aviationStack', 
 const isoOf = (time) => (Number.isFinite(time) ? new Date(time).toISOString() : null);
 const newest = (times) => Math.max(-Infinity, ...times.filter(Number.isFinite));
 
+const NOTHING = { answers: [], failures: [] };
 const resting = (state, lastAnswerAt = NaN) => ({ state, code: null, lastAnswerAt: isoOf(lastAnswerAt) });
 // What happened last counts. An answer takes the failure before it away, so in the same moment the failure is the later one.
 //   answers   when it answered, in milliseconds
@@ -45,6 +46,8 @@ const ofSource = ({ state, key, error, lastAnswerAt }) => ({
   answers: [lastAnswerAt],
   failures: error && (error.kind !== 'auth' || key === 'none' || state === 'key_refused') ? [{ code: error.kind, at: error.at }] : [],
 });
+// What was before does not count. The live sources hear of new settings only with the next brief.
+const from = (since, { answers, failures }) => ({ answers: answers.filter((at) => at >= since), failures: failures.filter(({ at }) => at >= since) });
 
 // Of the ways on the wall. How long a way has failed is not known, only that it is asked again after `refresh`. So an answer
 // that is younger than that counts more.
@@ -60,20 +63,22 @@ const ofWays = (way, { updatedAt, items }, { refresh, since }) => {
 const createConnections = ({
   briefService, getGoogleSettings, getStoredGoogleAccount, loadCalendarCache, readTravelTimeDebug, settings, syncCalendarData, weather, withGoogleClient, now = Date.now,
 }) => {
-  const outcomes = {}; // id -> { answeredAt, failure: { code, at } | null }, of the tests of this file
+  //   id   of a service, for the AI the name of its key
+  const outcomes = {}; // id -> { answeredAt, failure: { code, at } | null }, of the tests of this file and of a new key
   const keys = {}; // id -> { key, since }, `since` is -Infinity for the first one that was seen
 
+  const markOf = ({ value = '', address = '' } = {}) => `${address}\n${value}`;
   // Another key is another beginning.
-  const sinceWhen = (id, { value = '', address = '' } = {}) => {
-    const key = `${address}\n${value}`;
+  const sinceWhen = (id, secret, at = now()) => {
+    const key = markOf(secret);
     if (keys[id]?.key !== key) {
-      keys[id] = { key, since: keys[id] ? now() : -Infinity };
+      keys[id] = { key, since: keys[id] ? at : -Infinity };
       delete outcomes[id];
     }
     return keys[id].since;
   };
-  const note = (id, code) => {
-    outcomes[id] = code ? { answeredAt: outcomes[id]?.answeredAt, failure: { code, at: now() } } : { answeredAt: now(), failure: null };
+  const note = (id, code, at = now()) => {
+    outcomes[id] = code ? { answeredAt: outcomes[id]?.answeredAt, failure: { code, at } } : { answeredAt: at, failure: null };
     return code;
   };
   const ofTests = (id) => ({ answers: [outcomes[id]?.answeredAt], failures: outcomes[id]?.failure ? [outcomes[id].failure] : [] });
@@ -91,10 +96,10 @@ const createConnections = ({
     const since = sinceWhen(id, secrets[secret]);
     if (!secrets[secret]?.value) return resting('no_key');
     if (!isUsed({ travel })) return resting('key_unused', source?.lastAnswerAt);
-    const { answers, failures } = source ? ofSource(source) : { answers: [], failures: [] };
     return settleAll(
-      { answers, failures: failures.filter(({ at }) => at >= since) },
-      ofWays(way, ways, { refresh: Math.max(SHORTEST_REFRESH, travel.refreshMinutes * MIN), since }),
+      from(since, source ? ofSource(source) : NOTHING),
+      from(since, ofWays(way, ways, { refresh: Math.max(SHORTEST_REFRESH, travel.refreshMinutes * MIN), since })),
+      ofTests(id),
     );
   };
 
@@ -109,14 +114,17 @@ const createConnections = ({
   const ai = ({ values, secrets, sources }) => {
     const { llm } = values.connections.services;
     const { enabled, privacyMode } = values.brief.services.llm;
-    const { value: key = '', address: baseUrl = '' } = secrets[`ai.${llm.provider}`] ?? {};
+    const name = `ai.${llm.provider}`;
+    const { value: key = '', address: baseUrl = '' } = secrets[name] ?? {};
     const source = sources.find((one) => one.id === 'model');
-    if (!key && llm.provider !== 'custom') return resting('no_key');
+    sinceWhen(name, secrets[name]);
+    const since = sinceWhen('ai', { value: key, address: [llm.provider, llm.model, baseUrl].join(' ') });
+    // A server of one's own can do without a key, but not without an address.
+    if (llm.provider === 'custom' ? !baseUrl : !key) return resting('no_key');
     if (!fieldsForModel({ enabled, privacyMode, provider: llm.provider, baseUrl }).length) return resting(key ? 'key_unused' : 'off');
     if (!source) return resting('not_asked');
-    // It knows for which settings it has failed.
-    const isWaiting = ['key_refused', 'waiting'].includes(source.state);
-    return settle([source.lastAnswerAt], isWaiting && source.error ? [{ code: source.error.kind, at: source.error.at }] : []);
+    const { lastAnswerAt, error } = source;
+    return settleAll(from(since, { answers: [lastAnswerAt], failures: error ? [{ code: error.kind, at: error.at }] : [] }), ofTests(name));
   };
 
   const googleCalendar = async () => {
@@ -132,13 +140,17 @@ const createConnections = ({
     );
   };
 
-  let asking = null;
+  let asking = null; // { key, answer }. What an address says that is no longer stored does not count
   const askHomeAssistant = (secret, values) => {
-    asking ??= askWithKey('homeAssistant', secret, values).then((code) => {
-      if (keys.homeAssistant?.key === `${secret.address}\n${secret.value}`) note('homeAssistant', code);
-      return code;
-    }).finally(() => { asking = null; });
-    return asking;
+    const key = markOf(secret);
+    if (asking?.key === key) return asking.answer;
+    const mine = { key };
+    mine.answer = askWithKey('homeAssistant', secret, values).then((code) => {
+      if (asking === mine) asking = null;
+      return keys.homeAssistant?.key === key ? note('homeAssistant', code) : code;
+    });
+    asking = mine;
+    return mine.answer;
   };
   // Only while somebody looks at a page. A refused key is asked once: Home Assistant takes it for an attempt to break in.
   const homeAssistant = async ({ values, secrets }) => {
@@ -212,7 +224,15 @@ const createConnections = ({
     return { works: !code, code, connection: await find() };
   };
 
-  return { read, test };
+  // A key that its service has just taken, and that is stored now.
+  const noteTaken = (name, secret) => {
+    const at = now();
+    const [id = name] = Object.entries(WITH_KEY).find(([, one]) => one.secret === name) ?? [];
+    sinceWhen(id, secret, at);
+    note(id, null, at);
+  };
+
+  return { noteTaken, read, test };
 };
 
 module.exports = { createConnections };

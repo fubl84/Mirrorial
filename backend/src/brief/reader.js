@@ -146,7 +146,7 @@ const createReader = ({ generateJson, store, now, log }) => {
         maxAttempts: 1, // the waits below are the second attempt
       });
       const answer = readAnswer(text, entries, { members, timeZone });
-      model = { day: model.day, asked: model.asked, answeredAt: now() };
+      model = { day: model.day, asked: model.asked, answeredAt: now(), answeredWith: markOf(setup) };
       return answer;
     } catch (error) {
       const failures = (model.failures ?? 0) + 1;
@@ -180,6 +180,9 @@ const createReader = ({ generateJson, store, now, log }) => {
     return model.answeredAt ? 'works' : 'not_asked';
   };
 
+  // Another model or another key has not answered yet, and it has not failed either. Older files do not say who it was.
+  const isOf = (mark, setup) => !mark || mark === markOf(setup);
+
   // null: the settings say that no model reads anything. callsToday counts entries.
   const source = (setup) => {
     if (!isUsed(setup)) return null;
@@ -190,9 +193,9 @@ const createReader = ({ generateJson, store, now, log }) => {
       attribution: { text: `${setup.llm.model} (${label})`, url },
       key: setup.apiKey ? 'set' : (setup.llm.provider === 'custom' ? 'none' : 'missing'),
       state: stateOf(setup),
-      lastAnswerAt: model.answeredAt ?? null,
+      lastAnswerAt: isOf(model.answeredWith, setup) ? model.answeredAt ?? null : null,
       nextPollAt: isWaiting(setup) ? model.waitUntil : null,
-      error: model.error ?? null,
+      error: isOf(model.failedWith, setup) ? model.error ?? null : null,
       callsToday: askedToday(setup),
       dailyCap: DAILY_CAP,
     };

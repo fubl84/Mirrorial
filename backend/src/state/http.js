@@ -9,6 +9,7 @@ const { createVersions } = require('./versions');
 const registerStateRoutes = (app, things) => {
   const { limitExpensive, paths, signs, startedAt } = things;
   const connections = createConnections(things);
+  things.noteTakenKey = connections.noteTaken; // for settings/http.js
   const versions = createVersions(things);
 
   app.get('/api/state', async (req, res) => {

@@ -186,6 +186,61 @@ test('Home Assistant refuses the key: it is asked once and not again, until ther
   assert.equal((await stateOf('homeAssistant')).state, 'works');
 });
 
+test('Home Assistant is silent at its old address: what comes of that is not said of the new one', async (t) => {
+  await start(t);
+  let giveUp;
+  const old = new Promise((resolve) => { giveUp = resolve; });
+  mirror.network.answer = (url) => (url.startsWith('http://ha.example') ? old : { message: 'API running.' });
+  assert.equal((await stateOf('homeAssistant')).state, 'not_asked', 'it is still being asked');
+  await mirror.ask('PUT', '/api/secrets/homeAssistant', { value: 'geheim-neu', address: 'http://haus.example:8123' });
+  const { works, connection } = (await mirror.ask('POST', '/api/connections/homeAssistant/test')).json;
+  assert.deepEqual([works, connection.state], [true, 'works']);
+  giveUp(null);
+  await new Promise(setImmediate);
+  assert.equal((await stateOf('homeAssistant')).state, 'works');
+});
+
+test('a key that the service has just taken works, and one that nobody has tested is only ready', async (t) => {
+  await start(t);
+  const put = (name, body) => mirror.ask('PUT', `/api/secrets/${name}`, body);
+  mirror.network.answer = () => refusal(401);
+  await mirror.ask('POST', '/api/connections/googleRoutes/test');
+  assert.equal((await stateOf('googleRoutes')).code, 'auth');
+  await put('routes.google', { value: 'geheim-neu', untested: true });
+  assert.deepEqual(await stateOf('googleRoutes'), { id: 'googleRoutes', state: 'not_asked', code: null, lastAnswerAt: null });
+  mirror.network.answer = (url, params, body) => (url.includes('anthropic') ? SERVICES.ai.answer(url, params, body) : { routes: [{ duration: '600s' }] });
+  await put('routes.google', { value: 'geheim-noch-einer' });
+  await put('ai.anthropic', { value: 'geheim-ki' });
+  for (const id of ['googleRoutes', 'ai']) {
+    const { state, lastAnswerAt } = await stateOf(id);
+    assert.deepEqual([state, Date.now() - Date.parse(lastAnswerAt) < 60000], ['works', true], id);
+  }
+});
+
+test('what is wrong with the AI is said until it answers or something else is chosen, not only while the mirror waits', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-03-18T06:00:00.000Z') });
+  await start(t);
+  mirror.network.answer = SERVICES.ai.answer;
+  await mirror.ask('POST', '/api/connections/ai/test');
+  later(t, 1);
+  mirror.network.answer = () => refusal(401);
+  await mirror.ask('POST', '/api/connections/ai/test');
+  later(t, 20);
+  const { state, code } = await stateOf('ai');
+  assert.deepEqual([state, code], ['problem', 'auth']);
+  await mirror.save('connections', (value) => { value.services.llm.model = 'claude-sonnet-5-5'; });
+  assert.deepEqual(await stateOf('ai'), { id: 'ai', state: 'not_asked', code: null, lastAnswerAt: null }, 'nobody has asked this one yet');
+});
+
+test('an own server for the AI without its address is not there yet', async (t) => {
+  await start(t, (files) => {
+    files.config.services.llm = { ...files.config.services.llm, provider: 'custom' };
+    return files;
+  });
+  assert.equal((await stateOf('ai')).state, 'no_key');
+  assert.equal((await mirror.ask('POST', '/api/connections/ai/test')).status, 422);
+});
+
 const TO_THE_POOL = { id: 'way', originType: 'custom', originAddress: '53.1,8.8', destinationAddress: 'Hallenbad', mode: 'car' };
 
 test('the ways on the wall count as well, and a new key begins anew', async (t) => {
@@ -196,6 +251,11 @@ test('the ways on the wall count as well, and a new key begins anew', async (t) 
   mirror.network.answer = isGoogle({ routes: [{ duration: '600s', distanceMeters: 4000 }] });
   await show();
   assert.deepEqual(await stateOf('googleRoutes'), { id: 'googleRoutes', state: 'works', code: null, lastAnswerAt: '2026-03-18T06:00:00.000Z' });
+
+  later(t, 1);
+  await mirror.ask('PUT', '/api/secrets/routes.google', { value: 'geheim-ungeprueft', untested: true });
+  assert.deepEqual(await stateOf('googleRoutes'), { id: 'googleRoutes', state: 'not_asked', code: null, lastAnswerAt: null }, 'the way that stands on the wall came with the old key');
+  await show();
 
   later(t, 25);
   mirror.network.answer = isGoogle(refusal(403));
