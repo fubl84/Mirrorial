@@ -49,11 +49,12 @@ test('an end stands in the title, in front of what is in brackets', () => {
   assert.deepEqual(lasting('Zeltlager Mia', 'family', { description: 'Mitbringen: Schlafsack' }), ['Heute Mia: Zeltlager bis morgen / Schlafsack mitnehmen']);
 });
 
-test('an end stays in the second row when the title gets too long or names an end itself', () => {
+test('an end stays in the second row when the title gets too long, is closed or names an end itself', () => {
   const lasting = (title, days = 3) => textAt([allDay(THURSDAY, days, title, 'lena')], THURSDAY, '09:00');
   assert.deepEqual(lasting('Fortbildung Pflege im Krankenhaus'), ['Heute Lena: Fortbildung Pflege im Krankenhaus / Bis Samstag']);
   assert.deepEqual(lasting('Fortbildung Pflege im Stift'), ['Heute Lena: Fortbildung Pflege im Stift bis Samstag'], '45 characters');
   assert.deepEqual(lasting('Fortbildung Pflege in Heimen'), ['Heute Lena: Fortbildung Pflege in Heimen / Bis Samstag'], '46 characters');
+  assert.deepEqual(lasting('Kommt Oma?'), ['Heute Lena: Kommt Oma? / Bis Samstag'], 'nothing goes on behind a question mark');
   assert.deepEqual(lasting('Kurs 12.-14.3.'), ['Heute Lena: Kurs 12.-14.3. / Bis Samstag']);
   assert.deepEqual(lasting('Kur bis Mittag'), ['Heute Lena: Kur bis Mittag / Bis Samstag']);
   assert.deepEqual(lasting('Kur bis Samstag'), ['Heute Lena: Kur bis Samstag'], 'the same words are not said twice');

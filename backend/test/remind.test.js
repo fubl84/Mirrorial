@@ -57,6 +57,12 @@ test('it stands on every other kind of line as well', () => {
   assert.equal(textAt('07:00', busy).find((text) => /Ben/.test(text)), `> 16:00 Ben abholen / Wer übernimmt? Jonas: Kundentermin bis 17:00 · Lena: Teamtag bis 18:00 · ${TAXI}`);
 });
 
+test('it is said as well when the clash stands in the line of the other entry', () => {
+  const dentist = timed(DAY, '14:30', '15:30', 'Zahnarzt', 'lena');
+  assert.deepEqual(textAt('07:00', [dentist, physio()]), ['> 14:30 Lena: Zahnarzt / Überschneidet sich mit Physio, 15:00 bis 16:00', `15:00 Lena: Physio / ${TAXI}`]);
+  assert.deepEqual(textAt('07:00', [dentist, physio()], { remind: undefined }), ['> 14:30 Lena: Zahnarzt / Überschneidet sich mit Physio, 15:00 bis 16:00']);
+});
+
 test('a working day says the sentence of an entry inside it once', () => {
   const lesson = (from, to, title) => timed(DAY, from, to, title, 'jonas_work', WEEKLY);
   const day = [lesson('09:00', '10:00', 'Physio A'), lesson('10:00', '11:00', 'Physio B'), lesson('11:00', '12:00', 'Kurs C')];
@@ -70,6 +76,7 @@ test('who takes nobody\'s time is shown when the family wrote a sentence for it'
 
 test('what is cancelled reminds of nothing', () => {
   assert.deepEqual(textAt('07:00', [timed(DAY, '15:00', '16:00', 'Physio abgesagt', 'lena')]), ['15:00 Lena: Physio abgesagt']);
+  assert.deepEqual(textAt('07:00', [allDay(DAY, 3, 'Sommerfest abgesagt', 'family')], { bring: 'Salat' }), ['Heute Sommerfest abgesagt'], '"abgesagt bis Mittwoch" would mean that it takes place then');
   const seen = { [`train:ICE 905:${DAY}`]: { cancelled: true } };
   assert.deepEqual(textAt('07:00', [timed(DAY, '12:00', '14:00', 'ICE 905 nach Berlin', 'jonas')], {}, { seen }), ['> 12:00 Jonas: ICE 905 nach Berlin / Fällt aus']);
 });

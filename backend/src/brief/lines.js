@@ -29,6 +29,7 @@ const ONE_ROW = 45; // characters that fit in one row of a card as wide as the m
 // A weekday of the next week would be read as this week's.
 const NEXT_WITHIN = 6; // days
 const NAMES_AN_END = /\b(?:bis|until|till?)\b|\d\.?\s*[-–]\s*\d/i;
+const IS_CLOSED = /[.!?…:;,–-]$/; // "Kommt Oma?"
 
 // ---- small things ----
 
@@ -120,14 +121,14 @@ const endOf = (entry, ctx) => {
   return isVisit && clockOver(entry, entry.end, ctx);
 };
 
-// "Urlaub bis Freitag". A title that would get too long, or that names an end itself, leaves it to the second row.
+// "Urlaub bis Freitag". A title that would get too long, that names an end itself or that is closed leaves it to the second row.
 // -> fields of the line
 const withEnd = (entry, detail, ctx) => {
   const end = endOf(entry, ctx);
   if (!end) return { detail };
   const until = ctx.say.until(end);
   const main = headline({ ...entry, label: `${entry.label} ${until}` }, ctx);
-  if (!NAMES_AN_END.test(entry.label) && markPlan(main, entry, ctx).length <= ONE_ROW) return { main, detail, end };
+  if (!NAMES_AN_END.test(entry.label) && !IS_CLOSED.test(entry.label) && markPlan(main, entry, ctx).length <= ONE_ROW) return { main, detail, end };
   const isSaid = fold(entry.label).endsWith(` ${fold(until)}`);
   return { detail: isSaid ? detail : [...detail, plain(capital(until))], end };
 };
@@ -247,11 +248,11 @@ const allDay = (entry, ctx) => {
     line: lineFor(entry, 'all_day', ctx, {
       rank: (isToday(entry, ctx) && 3) || (isAsked(entry) ? 2 : 4),
       when: { day: capital(entry.day === tomorrow ? say.tomorrow : say.today), time: '' },
-      ...withEnd(entry, [
+      ...(!entry.cancelled && withEnd(entry, [
         remindClause(entry),
         bringClause(entry.bring, ctx),
         entry.about.some((person) => person.child) && rainClause(entry, outside, ctx),
-      ], ctx),
+      ], ctx)),
       actAt: morning,
       until: end,
     }),
@@ -494,9 +495,10 @@ const single = (entry, ctx) => {
 };
 
 const REASONS = [hidden, untitled, forTheNote, away, bins, allDay, journey, started, cancelled, clash, notEnoughTime, partOfWorkingDay, nobodyFree, routine, single];
+const REASONS_BUT_CLASH = REASONS.filter((reason) => reason !== clash);
 
-const judge = (entry, ctx) => {
-  for (const reason of REASONS) {
+const judge = (entry, ctx, reasons = REASONS) => {
+  for (const reason of reasons) {
     const verdict = reason(entry, ctx);
     if (verdict) return verdict;
   }
@@ -576,10 +578,12 @@ const buildLines = (ctx) => {
       leave(entry, day < today ? 'began on an earlier day' : EVENING_BEFORE);
       return;
     }
-    const { line, why } = judge(entry, ctx);
-    const claimedBy = line?.reason === 'clash' && claims.get(entry.id);
+    const verdict = judge(entry, ctx);
+    const claimedBy = verdict.line?.reason === 'clash' && claims.get(entry.id);
+    // A sentence of the family is said on the day it is for, also when another line tells the clash.
+    const { line, why } = claimedBy && entry.remind ? judge(entry, ctx, REASONS_BUT_CLASH) : verdict;
     if (why) leave(entry, why);
-    else if (claimedBy) leave(entry, `named in the line about "${claimedBy}"`);
+    else if (claimedBy && !entry.remind) leave(entry, `named in the line about "${claimedBy}"`);
     else if (day === tomorrow && !evening) leave(entry, EVENING_BEFORE);
     else {
       if (line.reason === 'clash') line.named.forEach((id) => claims.set(id, entry.title));
