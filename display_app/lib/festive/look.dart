@@ -9,8 +9,8 @@ abstract interface class ChristmasLook {
   /// The landscape along the bottom.
   void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1});
 
-  /// Snow on the whole mirror, in front of the landscape and behind all words.
-  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1});
+  /// Snow on the whole mirror, in front of the landscape and behind the modules. It keeps away from the [words].
+  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1, List<Rect> words = const []});
 
   /// A string of lights across the full width.
   void paintLights(Canvas canvas, Size size, double seconds, {double shown = 1});

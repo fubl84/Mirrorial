@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../words.dart';
 import 'palette.dart';
 import 'sprites.dart';
 
@@ -15,6 +16,9 @@ class Snowfall {
     _Depth(sprites: [2, 3], share: 0.18, speed: 44, sway: 26, alpha: 0.55, smallest: 0.65),
   ];
 
+  /// Of the four sprites.
+  static const _radii = [3.6, 6.2, 12.0, 12.0];
+
   Size? _size;
   SpriteSheet? _sheet;
   late SpriteBatch _batch;
@@ -22,7 +26,7 @@ class Snowfall {
 
   final _keep = Paint()..filterQuality = FilterQuality.low;
 
-  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1, List<Rect> words = const []}) {
     if (size.isEmpty) {
       return;
     }
@@ -44,7 +48,7 @@ class Snowfall {
         y,
         scale: flake.scale,
         turn: flake.own + flake.spin * seconds,
-        alpha: flake.depth.alpha,
+        alpha: flake.depth.alpha * besideWords(x, y, flake.scale * _radii[flake.sprite], words),
       );
     }
     _batch.draw(canvas, _keep);
@@ -54,8 +58,8 @@ class Snowfall {
     dispose();
     _size = size;
     _sheet = SpriteSheet([
-      _dot(3.6),
-      _dot(6.2),
+      _dot(_radii[0]),
+      _dot(_radii[1]),
       Sprite(const Rect.fromLTRB(-13, -13, 13, 13), (canvas) => _paintCutFlake(canvas, const [(0.45, 3.2), (0.72, 2.4)])),
       Sprite(const Rect.fromLTRB(-13, -13, 13, 13), (canvas) => _paintCutFlake(canvas, const [(0.6, 4.2)])),
     ]);

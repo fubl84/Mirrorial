@@ -19,6 +19,7 @@ import 'looks/night_village/night_village.dart';
 import 'looks/paper_lantern/paper_lantern.dart';
 import 'room.dart';
 import 'season.dart';
+import 'words.dart';
 
 /// Pictures a second for everything festive.
 const festivePace = 15.0;
@@ -84,11 +85,14 @@ class FestiveBackground extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(christmasProvider) == null) return const SizedBox.shrink();
     final look = ref.watch(christmasLookProvider);
+    final words = ref.watch(wordPlacesProvider);
     return Positioned.fill(
       child: _InTheRoom(
         layers: (room) => [
           Positioned.fromRect(rect: room.scene, child: _Moving(look.paintScene)),
-          Positioned.fill(child: _Moving(look.paintSnow)),
+          Positioned.fill(
+            child: _Moving((canvas, size, seconds, {shown = 1}) => look.paintSnow(canvas, size, seconds, shown: shown, words: words.at(seconds))),
+          ),
         ],
       ),
     );

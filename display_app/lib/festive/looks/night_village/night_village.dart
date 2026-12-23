@@ -21,7 +21,8 @@ class NightVillage implements ChristmasLook {
   void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1}) => _scene.paint(canvas, size, seconds, shown: shown);
 
   @override
-  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1}) => _snow.paint(canvas, size, seconds, shown: shown);
+  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1, List<Rect> words = const []}) =>
+      _snow.paint(canvas, size, seconds, shown: shown, words: words);
 
   @override
   void paintLights(Canvas canvas, Size size, double seconds, {double shown = 1}) => _lights.paint(canvas, size, seconds, shown: shown);

@@ -26,6 +26,7 @@ class PlainLook implements ChristmasLook {
   static const landscape = Color(0xFF0000FF), snow = Color(0xFF00FF00), lights = Color(0xFFFF0000);
 
   int made = 0, disposed = 0, painted = 0;
+  List<Rect> words = const [];
 
   late final Override plugIn = christmasLookProvider.overrideWith((ref) {
     made += 1;
@@ -40,8 +41,9 @@ class PlainLook implements ChristmasLook {
 
   /// One flake over the left half of the mirror.
   @override
-  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1}) {
+  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1, List<Rect> words = const []}) {
     painted += 1;
+    this.words = words;
     _fill(canvas, Offset.zero & Size(size.width / 2, size.height), snow, shown);
   }
 
@@ -182,6 +184,24 @@ void main() {
     expect(colors.remove(snowyHill), PlainLook.snow);
     expect(colors.remove(light), PlainLook.lights);
     expect(colors.values, contains(const Color(0xFFFFFFFF)));
+  });
+
+  testMirror('the snow knows where the words are, also after a page has turned', (tester) async {
+    final look = PlainLook();
+    final config = hallMirror();
+    final pages = (config['gridLayout']['modules'] as List)[2]['config'] as Map;
+    pages['modules'] = [{'type': 'daily_brief'}, {'type': 'weather'}];
+    await pumpMirror(tester, backend(), config: config, size: portrait, clock: clockFrom(tester, eve), weather: weatherOf('cloudy'), overrides: [look.plugIn]);
+    for (var page = 0; page < 3; page++) {
+      await watch(tester, const Duration(seconds: 4));
+      final texts = find.descendant(of: find.byType(Mirror), matching: find.byType(RichText));
+      expect(texts.evaluate().length, greaterThan(10));
+      for (var i = 0; i < texts.evaluate().length; i++) {
+        final place = tester.getRect(texts.at(i));
+        expect(look.words.any((word) => (word.center - place.center).distance < 8), isTrue, reason: '${tester.widget<RichText>(texts.at(i)).text.toPlainText()} at $place');
+      }
+      await watch(tester, const Duration(seconds: 6));
+    }
   });
 
   for (final look in LookName.values) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../festive/festive.dart';
 import '../festive/room.dart';
+import '../festive/words.dart';
 import '../layout/layout_helpers.dart';
 import '../services/config_service.dart';
 import '../services/context_service.dart';
@@ -38,6 +39,7 @@ class FlexGrid extends ConsumerWidget {
             final legacyReference = _legacyReference[size.width > size.height ? 'landscape' : 'portrait']!;
 
             return Stack(
+              key: ref.watch(wordPlacesProvider).grid,
               children: modules.indexed.map((entry) {
                 final (index, configured) = entry;
                 final shown = isBriefEmpty ? withoutBrief(configured) : configured;

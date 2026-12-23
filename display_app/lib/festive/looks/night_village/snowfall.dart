@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../words.dart';
 import 'brush.dart';
 import 'sprites.dart';
 
@@ -15,7 +16,7 @@ class Snowfall {
       : _flakes = _Flake.scatter(flakes),
         _batch = SpriteBatch(flakes);
 
-  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1, List<Rect> words = const []}) {
     if (size.isEmpty) return;
     final sheet = _sheet ??= _FlakeSheet.draw();
     if (shown == 0) return;
@@ -35,7 +36,7 @@ class Snowfall {
           scale: d.width * f.scale * unit / d.sprite.width,
           turn: d.spin == 0 ? 0 : f.phase + seconds * d.spin * f.pace,
           rgb: 0xDDE6FF,
-          alpha: d.alpha * f.shine);
+          alpha: d.alpha * f.shine * besideWords(x, y, d.width * f.scale * unit * 0.4, words));
     }
     _batch.draw(canvas, sheet, shown: shown);
   }
