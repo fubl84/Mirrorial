@@ -64,11 +64,18 @@ export const checkFocus = async (page, where) => {
   let last;
   for (let count = 0; count < 200; count += 1) {
     await page.keyboard.press('Tab');
-    const focus = await page.evaluate(() => {
+    const focus = await page.evaluate(async () => {
       const element = document.activeElement;
       if (!element || element === document.body) return null;
       element.dataset.turn ??= String(Math.random());
-      const box = element.getBoundingClientRect();
+      // WebKit scrolls a moment after the key.
+      let box = element.getBoundingClientRect();
+      for (let still = 0; still < 3;) {
+        await new Promise((resolve) => { requestAnimationFrame(resolve); });
+        const now = element.getBoundingClientRect();
+        still = now.top === box.top ? still + 1 : 0;
+        box = now;
+      }
       // What cannot be seen itself shows it at its label.
       const { outlineStyle, outlineWidth } = getComputedStyle(getComputedStyle(element).opacity === '0' ? element.closest('label') : element);
       const under = [...document.querySelectorAll('[data-over-page]')].filter((bar) => !bar.contains(element) && bar.checkVisibility()).map((bar) => bar.getBoundingClientRect())

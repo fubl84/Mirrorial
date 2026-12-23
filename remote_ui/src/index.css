@@ -33,8 +33,9 @@
     body { font-size: 0.9375rem; }
   }
 
-  /* One look for the focus, everywhere. */
-  :focus-visible {
+  /* One look for the focus, everywhere. In WebKit only a part inside a field for a day has it. */
+  :focus-visible,
+  input:is([type='date'], [type='time']):focus-within {
     outline: 3px solid theme('colors.pink');
     outline-offset: 2px;
   }
