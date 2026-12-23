@@ -2,12 +2,13 @@
 
 const { answerWithError, createRateLimiter, rateLimitMiddleware } = require('../security');
 const { looksLikeWork } = require('../brief/who');
+const { isObject } = require('../runtime/jsonStore');
 const { attachCalendarSourceStatuses, normalizeCalendarSource, sanitizeCalendarSourcesForClient } = require('../config/secrets');
 const { fetchCalDavEvents, fetchIcsEvents } = require('./fetchers');
 const { describeFetchError } = require('./subscription');
 
 const registerCalendarRoutes = (app, {
-  limitExpensive, loadCalendarCache, readCalendarSources, readSecrets, saveCalendarSources, syncCalendarData,
+  addCalendar, limitExpensive, loadCalendarCache, readCalendarSources, readSecrets, saveCalendarSources, syncCalendarData,
 }) => {
   const readCalendarSourcesForClient = async () => {
     const [sources, secrets, calendarCache] = await Promise.all([
@@ -29,6 +30,17 @@ const registerCalendarRoutes = (app, {
       });
     } catch (error) {
       answerWithError(res, 'Failed to fetch calendars', error);
+    }
+  });
+
+  // Adds one calendar by link, with its name and colour and whose it is.
+  app.post('/api/calendars', limitExpensive, async (req, res) => {
+    try {
+      const { status, answer } = await addCalendar(isObject(req.body) ? req.body : {});
+      res.status(status).json(answer);
+      if (status === 200) syncCalendarData().catch((error) => console.error('Calendar sync failed:', error.message));
+    } catch (error) {
+      answerWithError(res, 'The calendar was not added', error);
     }
   });
 

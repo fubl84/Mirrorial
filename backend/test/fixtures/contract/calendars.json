@@ -1,0 +1,79 @@
+[
+  {
+    "name": "a calendar is added",
+    "request": {
+      "method": "POST",
+      "path": "/api/calendars",
+      "body": {
+        "type": "ics",
+        "address": "https://club.example.org/geheim-turnen.ics",
+        "name": "Turnen",
+        "color": "#FF8BBF",
+        "people": [
+          "member_3"
+        ],
+        "role": "person"
+      }
+    },
+    "status": 200,
+    "answer": {
+      "id": "calendar_3f9a1c07",
+      "name": "Turnen Halle 2",
+      "sections": {
+        "people": "<the section>",
+        "calendars": "<the section>"
+      },
+      "secrets": {
+        "calendar.calendar_3f9a1c07": {
+          "host": "club.example.org",
+          "user": ""
+        }
+      },
+      "newest": 18
+    }
+  },
+  {
+    "name": "a calendar that wants a login",
+    "request": {
+      "method": "POST",
+      "path": "/api/calendars",
+      "body": {
+        "type": "caldav",
+        "address": "https://cloud.example.net/dav/lena/",
+        "user": "lena",
+        "value": "geheim-falsch"
+      }
+    },
+    "status": 422,
+    "answer": {
+      "error": "The calendar was not added",
+      "details": "The calendar server refused access. Check the link, or the username and password.",
+      "code": "auth"
+    }
+  },
+  {
+    "name": "a calendar with a value that cannot be",
+    "request": {
+      "method": "POST",
+      "path": "/api/calendars",
+      "body": {
+        "address": "https://club.example.org/geheim-turnen.ics",
+        "color": "pink",
+        "people": [
+          "member_9"
+        ]
+      }
+    },
+    "status": 422,
+    "answer": [
+      {
+        "path": "/color",
+        "code": "unreadable"
+      },
+      {
+        "path": "/people/member_9",
+        "code": "no_such"
+      }
+    ]
+  }
+]

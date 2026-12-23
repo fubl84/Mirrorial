@@ -10,6 +10,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `display.json` | what `forDisplay` makes of `settings.json` |
 | `state.json` | one answer of `GET /api/state` |
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
+| `calendars.json` | examples of adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
 
 Everything secret in the files begins with `geheim-`. A test for leaks searches an answer for this word. The clock of the family stands at 18 March 2026, 07:02 in Berlin.
 
@@ -71,7 +72,16 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - **States.** A number names one state of the mirror, and the first in the list is the present one. Undo is `POST /api/history/<the one before>/restore`. `newest` is the number of the present state, in every answer that can change it. A save that changes nothing makes no state. A restored state gets a new number.
 - `changes` says what made this state. `name` is the name of the person, place, calendar or tile in the path, `module` the type of the module, otherwise `''`. The page makes the words. `secrets` names the keys that were replaced or removed after this state, and going back does not bring them back.
 - 200 and 409 of a save have the sections that were sent. After going back it is the sections that changed.
-- Every other error is `{ error, details, code }`.
+- Every other error is `{ error, details, code }`. 401 is only about the login: `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route.
+- **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service.
+
+## Adding a calendar
+
+`POST /api/calendars` asks the calendar first and then stores everything that was said about it as one state.
+- `address` is the link, `user` and `value` are the login. `type` is `ics` or `caldav`. `name`, `color`, `ownerEmails`, `people` (ids of the persons whose calendar it is), `role`, `info` and `work` can be left out. `untested: true` stores it without asking.
+- `name` in the answer is what the calendar calls itself, `''` without a name.
+- A CalDAV account can have several calendars. `people` and `role` then count for each of them.
+- The paths of a refused value start at the calendar: `/color`, `/role`, `/people/member_9`.
 
 ## State
 
