@@ -70,6 +70,7 @@ class ContextService {
   static const _interval = Duration(minutes: 1);
 
   final Ref ref;
+  final _memory = PollMemory<ContextSnapshot?>(PollTracker(maxBackoff: _interval));
   ContextSnapshot? _last;
   String? _etag;
 
@@ -98,13 +99,14 @@ class ContextService {
     return _last = snapshot;
   }
 
-  /// Null as long as the backend has never answered.
+  /// Null as long as the backend has never answered. It asks at once. A backend that restarts just then takes nothing off the wall.
   Stream<ContextSnapshot?> watchSnapshot() {
+    _memory.askNow();
     return pollWithLastGood<ContextSnapshot?>(
       fetch: fetchSnapshot,
       interval: () => _interval,
       placeholder: () => null,
-      memory: PollMemory(PollTracker(maxBackoff: _interval)),
+      memory: _memory,
       now: ref.read(briefClockProvider),
     ).map((result) => result.value);
   }

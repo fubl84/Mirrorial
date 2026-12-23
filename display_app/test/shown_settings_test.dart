@@ -44,6 +44,45 @@ void main() {
     expect(told().skip(before), everyElement('11111111'));
   });
 
+  testMirror('a backend that restarts during a save does not take the card off the wall', (tester) async {
+    final backend = FakeBackend(card: card);
+    final settings = StreamController<Map<String, dynamic>>();
+    await pumpMirror(tester, backend, config: {}, size: const Size(1080, 440), clock: clockFrom(tester, morning), overrides: [
+      configStreamProvider.overrideWith((ref) => settings.stream),
+    ], asApp: true);
+    Future<void> wait(Duration time) async {
+      for (var passed = Duration.zero; passed < time; passed += const Duration(milliseconds: 500)) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    settings.add({...briefOnly(), 'shown': '9c048b99'});
+    await wait(const Duration(seconds: 2));
+    expect(find.textContaining('Schwimmen'), findsOneWidget);
+
+    backend.card = null;
+    settings.add({...briefOnly(), 'shown': '11111111'});
+    await wait(const Duration(seconds: 10));
+    expect(find.textContaining('Schwimmen'), findsOneWidget);
+
+    backend.card = card;
+    final before = backend.asked.length;
+    await wait(const Duration(seconds: 10));
+    expect(backend.asked.skip(before).map((request) => request.url.queryParameters['shown']), ['11111111'], reason: 'the save is told as soon as somebody listens again');
+  });
+
+  testMirror('a mirror without the brief says it too', (tester) async {
+    final backend = FakeBackend(card: card);
+    final onlyAClock = {
+      'gridLayout': {
+        'columns': 1, 'rows': 1, 'gap': 0, //
+        'modules': [{'type': 'clock', 'x': 0, 'y': 0, 'w': 1, 'h': 1}],
+      },
+    };
+    await pumpMirror(tester, backend, config: {...onlyAClock, 'shown': '9c048b99'}, size: const Size(1080, 440), clock: clockFrom(tester, morning));
+    expect(backend.asked.map((request) => request.url.queryParameters['shown']), contains('9c048b99'));
+  });
+
   testMirror('settings of the last version have no name, and nothing is told', (tester) async {
     final backend = FakeBackend(card: card);
     await pumpMirror(tester, backend, config: briefOnly(), size: const Size(1080, 440), clock: clockFrom(tester, morning));

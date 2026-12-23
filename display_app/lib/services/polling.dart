@@ -76,6 +76,9 @@ class PollMemory<T> {
 
   T? get value => _good?.value;
 
+  /// For a question that has changed: the next one to ask does not wait. What is known stays until the answer is there.
+  void askNow() => _askedAt = null;
+
   /// Two that ask at the same time share the answer.
   Future<void> _ask(Future<T> Function() fetch, DateTime Function() now, void Function(String) log) =>
       _asking ??= _fetch(fetch, now, log).whenComplete(() => _asking = null);
@@ -98,7 +101,11 @@ class PollMemory<T> {
       };
 
   Duration _untilDue(Duration interval, DateTime now) {
-    final passed = now.difference(_askedAt!);
+    final askedAt = _askedAt;
+    if (askedAt == null) {
+      return Duration.zero;
+    }
+    final passed = now.difference(askedAt);
     return passed.isNegative ? Duration.zero : tracker.nextDelay(interval) - passed; // negative: the clock was set back
   }
 }
@@ -157,11 +164,14 @@ Stream<PollResult<T>> pollWithLastGood<T>({
     if (!results.hasListener) {
       return;
     }
-    if (known._askedAt == null) {
+    if (known._good != null || known._askedAt != null) {
+      results.add(known._result(placeholder, now()));
+    }
+    final wait = known._untilDue(interval(), now());
+    if (wait <= Duration.zero) {
       return ask();
     }
-    results.add(known._result(placeholder, now()));
-    next = startTimer(known._untilDue(interval(), now()), ask);
+    next = startTimer(wait, ask);
   }
 
   results = StreamController(onListen: begin, onCancel: () => next?.cancel());
