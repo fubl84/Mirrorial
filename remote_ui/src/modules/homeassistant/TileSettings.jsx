@@ -1,7 +1,6 @@
 import { settings } from '../../settings/index.js';
 import { getAt, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
-import { FieldPair } from '../../ui/Card.jsx';
 import { MoveButtons } from '../../ui/SortableList.jsx';
 import { ChoiceField, ColorField, TextField } from '../../ui/fields.jsx';
 import { TileIcon, TilePreview } from './TilePreview.jsx';
@@ -36,10 +35,10 @@ export const TileSettings = ({ path, tile, thing, order }) => {
       <TextField path={name} help={emptyName} placeholder={thing?.name ?? ''} maxLength={MAX_NAME} onBlur={() => settings.change((tree) => setAt(tree, name, tidyName(getAt(tree, name))))} />
       <ColorField path={`${path}/color`} standard="" />
       {isOnOff(tile.entityId) && <BothStates tile={tile} thing={thing} />}
-      <FieldPair>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <ChoiceField path={`${path}/displayType`} />
         <ChoiceField path={`${path}/icon`} asButtons options={[['auto', automatic], ...pictures.map(([id, ...rest]) => [isWind && id === 'fan' ? 'wind' : id, ...rest])]} />
-      </FieldPair>
+      </div>
       {order.count > 1 && <MoveButtons {...order} />}
     </>
   );

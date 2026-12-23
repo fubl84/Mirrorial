@@ -50,7 +50,7 @@ const TileRow = ({ id, tile, thing, missing, onRemove, children }) => {
           <div className="ml-auto flex items-center gap-1">
             <h3 ref={heading}>
               <Button kind="quiet" aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} aria-label={texts.changeIt(name)} onClick={() => setIsOpen(!isOpen)}>
-                <span className="hidden sm:inline">{texts.change}</span>
+                <span className="hidden lg:inline">{texts.change}</span>
                 <ChevronDown size={20} aria-hidden className={`shrink-0 transition ${isOpen ? 'rotate-180' : ''}`} />
               </Button>
             </h3>
