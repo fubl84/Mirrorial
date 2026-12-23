@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request as ask } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -91,11 +91,20 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
       response.end();
     }
   };
+  // The files of the live picture come from the backend, as bytes.
+  const pass = (request, response) => {
+    const { method, url, headers } = request;
+    ask({ host: '127.0.0.1', port: family.port, method, path: url, headers }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    }).on('error', () => response.destroy()).end();
+  };
   const isLoggedIn = (request) => !mirror.token || extractBearerToken(request) === mirror.token;
 
   const server = createServer(async (request, response) => {
     const { pathname, search } = new URL(request.url, 'http://mirror');
     if (mirror.trouble.isDown) return request.socket.destroy();
+    if (pathname.startsWith('/preview')) return pass(request, response);
     if (!pathname.startsWith('/api/')) return sendFile(response, pathname);
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);

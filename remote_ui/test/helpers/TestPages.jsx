@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Home, LayoutGrid } from 'lucide-react';
-import { expectRestart } from '../../src/app/mirror.js';
+import { expectRestart, mirror as mirrorState } from '../../src/app/mirror.js';
+import { route } from '../../src/app/route.js';
+import LiveMirror from '../../src/mirror/LiveMirror.jsx';
+import { useStore } from '../../src/settings/createStore.js';
 import { settings, useSettings } from '../../src/settings/index.js';
 import { bringBack, getAt, rowsOf, setAt } from '../../src/settings/paths.js';
 import { useTexts } from '../../src/texts/index.js';
@@ -112,8 +115,31 @@ const Tiles = () => {
   );
 };
 
+// At "#/mirror/picture": the live picture beside its fields, as it stands on the designer.
+const TestPicture = () => {
+  const { mirror } = useTexts();
+  const { draft } = useSettings();
+  const { answer } = useStore(mirrorState);
+  return (
+    <Page address="mirror" title={mirror.title} sub={mirror.sub}>
+      <Columns>
+        <div className="max-w-[360px]"><LiveMirror settings={draft} size={answer?.mirror} /></div>
+        <Card title="Look">
+          <div className="grid gap-4">
+            <ColorField path="/theme/accentColor" />
+            <NumberField path="/theme/fontSizeBase" min={12} max={32} unit="px" />
+            <SwitchField path="/festive/birthday/enabled" />
+          </div>
+        </Card>
+      </Columns>
+    </Page>
+  );
+};
+
 export const TestMirror = () => {
   const { mirror } = useTexts();
+  const { parts } = useStore(route);
+  if (parts[0] === 'picture') return <TestPicture />;
   return (
     <Page address="mirror" title={mirror.title} sub={mirror.sub}>
       <Columns>
