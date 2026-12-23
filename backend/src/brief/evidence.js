@@ -12,7 +12,7 @@ const ofEntry = (entry, { calendarNameOf, timeZone }) => [
   ...known('tentative', entry.tentative && 'not fixed yet', entry.tentative),
   ...known('place', entry.place.value, entry.place.evidence),
   ...known('journey', entry.journey?.number || entry.journey?.to, entry.journey?.evidence),
-  ...known('bring', entry.bring?.items.join(', '), entry.bring?.evidence),
+  ...['user', 'notes'].flatMap((evidence) => known('bring', entry.bring.filter((thing) => thing.evidence === evidence).map(({ name }) => name).join(', '), evidence)),
 ];
 
 const ofLive = ({ key, source, status, approximate, observedAt }) => ({

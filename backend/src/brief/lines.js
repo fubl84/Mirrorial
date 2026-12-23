@@ -7,6 +7,7 @@ const { cityName } = require('./journeys');
 const { bufferOf, chosenMode, goalOf, leaveTime, previousOf } = require('./routes');
 const { isHomeward } = require('./spans');
 const { fold, words } = require('./text');
+const { joinThings } = require('./things');
 const { wetBlock } = require('./weather');
 const { namesOf: namesOfMember } = require('./who');
 const { ON_THE_ROAD, WARNINGS, capital, dayWord } = require('./words');
@@ -103,7 +104,7 @@ const lineFor = (entry, reason, ctx, { main = headline(entry, ctx), ...fields })
 
 // ---- clauses ----
 
-const bringClause = ({ bring }, { say }) => bring && plain(say.bring(bring.items));
+const bringClause = (things, { say }) => things.length > 0 && plain(say.bring(things.map(({ name }) => name)));
 
 const ROAD = new Set(ON_THE_ROAD);
 const hourAfter = (ms, ctx) => (ctx.clock(ms).endsWith(':00') ? hourOf(ms, ctx) : hourOf(ms, ctx) + 1) || 24;
@@ -203,7 +204,7 @@ const bins = (entry, ctx) => {
 const allDay = (entry, ctx) => {
   if (!entry.allDay) return null;
   const { say, now, today, tomorrow, locale, timeZone } = ctx;
-  if (entry.often && !entry.bring && !entry.pin) return { why: 'part of the weekly routine' };
+  if (entry.often && !entry.bring.length && !entry.pin) return { why: 'part of the weekly routine' };
   const morning = wallTime(entry.day, '08:00', timeZone);
   const end = wallTime(entry.day, '20:00', timeZone);
   if (now >= end) return { why: 'the day is over' };
@@ -211,10 +212,10 @@ const allDay = (entry, ctx) => {
   const lastDay = addDaysToKey(entry.day, entry.days - 1);
   return {
     line: lineFor(entry, 'all_day', ctx, {
-      rank: (isToday(entry, ctx) && 3) || (entry.bring ? 2 : 4),
+      rank: (isToday(entry, ctx) && 3) || (entry.bring.length ? 2 : 4),
       when: { day: capital(entry.day === tomorrow ? say.tomorrow : say.today), time: '' },
       detail: [
-        bringClause(entry, ctx),
+        bringClause(entry.bring, ctx),
         entry.days > 1 && plain(say.until(dayWord(lastDay, today, locale))),
         entry.about.some((person) => person.child) && rainClause(entry, outside, ctx),
       ],
@@ -285,7 +286,7 @@ const journey = (entry, ctx) => {
       detail: [
         ...(way?.clauses || []),
         ...state.clauses,
-        bringClause(entry, ctx),
+        bringClause(entry.bring, ctx),
         way && roadClause(way.at, entry.start, ctx),
       ],
       actAt,
@@ -406,11 +407,11 @@ const movedClause = (entry, { say, clock, dayOf, today, locale }) => {
 // The things for a routine entry have to be packed before the person leaves for the first time that day.
 const routine = (entry, ctx) => {
   if (!entry.often || entry.pin || entry.moved) return null;
-  if (!entry.bring) return { why: 'part of the weekly routine' };
+  if (!entry.bring.length) return { why: 'part of the weekly routine' };
   const first = Math.min(entry.start, ...ctx.timed
     .filter((other) => other.day === entry.day && entry.about.some((person) => isFor(other, person.id))).map((other) => other.start));
   if (first <= ctx.now) return { why: 'the things for it had to be packed before' };
-  return { line: lineFor(entry, 'bring', ctx, { rank: first - ctx.now <= SOON ? 1 : 2, detail: [bringClause(entry, ctx)], actAt: first, until: first }) };
+  return { line: lineFor(entry, 'bring', ctx, { rank: first - ctx.now <= SOON ? 1 : 2, detail: [bringClause(entry.bring, ctx)], actAt: first, until: first }) };
 };
 
 const single = (entry, ctx) => {
@@ -422,7 +423,7 @@ const single = (entry, ctx) => {
     entry.moved && movedClause(entry, ctx),
     goal !== entry.start && plain(say.meet(clock(goal))),
     ...(way?.clauses || []),
-    bringClause(entry, ctx),
+    bringClause(entry.bring, ctx),
     way && roadClause(way.at, entry.start, ctx),
     !entry.online && (entry.outdoor || entry.place.value) && rainClause(entry, outside, ctx),
   ];
@@ -431,7 +432,7 @@ const single = (entry, ctx) => {
     timed.filter((other) => !other.often && other.day === entry.day && isFor(other, person.id)).length >= BUSY_DAY));
   const concernsChild = entry.about.some((person) => person.child);
   const isDaytime = hourOf(entry.start, ctx) < 17;
-  const asksForSomething = way || entry.bring || entry.moved || goal !== entry.start;
+  const asksForSomething = way || entry.bring.length || entry.moved || goal !== entry.start;
   if (isDaytime && !asksForSomething && !concernsChild && !entry.pin && (isBusyDay || entry.work)) {
     return { why: entry.work ? 'work appointment with nothing to do' : 'one of many appointments that day' };
   }
@@ -439,7 +440,7 @@ const single = (entry, ctx) => {
   const isVisit = !entry.busy.length && !entry.place.value && entry.end - entry.start >= 2 * HOUR && hourOf(entry.start, ctx) < 12;
   const actAt = way?.at ?? goal;
   const reason = (entry.moved && 'moved') || (way ? 'leave' : 'single');
-  const rank = rankOf(entry, actAt, ctx, { tomorrow: entry.bring ? 2 : 4 });
+  const rank = rankOf(entry, actAt, ctx, { tomorrow: entry.bring.length ? 2 : 4 });
   return {
     line: lineFor(entry, reason, ctx, {
       rank: entry.moved ? Math.min(rank, 2) : rank,
@@ -469,18 +470,18 @@ const workingDayLines = (ctx, ownLines) => {
     .map((day) => {
       const parts = entries.filter((entry) => day.ids.includes(entry.id));
       const special = parts.filter((entry) => entry.label && !entry.often && !ownLines.some((line) => line.entryId === entry.id)).at(-1);
-      const items = parts.flatMap((entry) => entry.bring?.items || []);
+      const things = joinThings(...parts.map((entry) => entry.bring));
       const lastEnd = lastWeek[`${day.person.id}|${addDaysToKey(day.day, -7)}`];
       const usualEnd = wallTime(addDaysToKey(day.day, -7), clock(day.end), timeZone);
       const isUnusual = Boolean(lastEnd) && Math.abs(lastEnd - usualEnd) >= MUCH_LATER_THAN_LAST_WEEK;
       const isSoon = day.start - now <= SOON;
       return lineFor({ ...day, id: `${day.person.id}:${day.day}`, title: say.work, about: [day.person] }, 'working_day', ctx, {
-        rank: (items.length && (isSoon ? 1 : 2)) || (isUnusual ? 3 : 4),
+        rank: (things.length && (isSoon ? 1 : 2)) || (isUnusual ? 3 : 4),
         main: `${day.person.name}: ${say.workDay(clockOver(day, day.end, ctx))}`,
         ids: day.ids,
         detail: [
           special && plain((day.day === today ? say.todayWith : say.with)(special.label)),
-          items.length > 0 && plain(say.bring([...new Set(items)].slice(0, 3))),
+          bringClause(things, ctx),
           isUnusual && plain(say.lastWeekUntil(clock(lastEnd))),
         ],
       });

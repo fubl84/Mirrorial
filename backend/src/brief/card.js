@@ -17,7 +17,7 @@ const BROKEN = /undefined|NaN|\bnull\b|[{}]/;
 
 // Marks of a mistake in this code. Titles and things to take are the words of the family, who may write what they like.
 const brokenTextIn = (entries) => {
-  const theirs = entries.flatMap(({ label, title, bring }) => [label, title, ...(bring?.items || [])]);
+  const theirs = entries.flatMap(({ label, title, bring }) => [label, title, ...bring.map(({ name }) => name)]);
   return ({ text }) => BROKEN.test(text) && BROKEN.test(theirs.reduce((rest, words) => rest.replaceAll(words, ''), text));
 };
 

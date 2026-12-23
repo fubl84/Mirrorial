@@ -6,6 +6,7 @@ const { readBirthday } = require('./birthdayTitle');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
 const { JOINING, fold, hasPhrase, tokensOf, words } = require('./text');
+const { joinThings, splitThings, typedThings } = require('./things');
 const { calendarOf, membersOf, namedIn, namesOf, resolvePeople } = require('./who');
 
 const HOUR = 3600000;
@@ -107,7 +108,7 @@ const NOTHING = /^(?:bitte |please )?(nichts?|nix|nothing|none|no|not|kein\S*)\b
 const isThing = (item) => /\p{L}/u.test(item) && item.length <= 60 && !/https?:|@|\d{5,}|\{\{/i.test(item);
 
 const bringFromNotes = (notes) => {
-  const items = (BRING.exec(notes || '')?.[1] || '').split(/\s*(?:[,;]|\bund\b|\band\b)\s*/).map((item) => item.trim()).filter(isThing);
+  const items = splitThings(BRING.exec(notes || '')?.[1] || '').filter(isThing);
   return items.some((item) => NOTHING.test(item)) ? [] : items;
 };
 
@@ -115,10 +116,12 @@ const bringFromNotes = (notes) => {
 const bringFromReading = (reading) => (reading?.bring || []).filter((item) => isThing(item) && !/\b[MP]\d+\b|[{}]/.test(item));
 
 const readBring = (event, { rule, reading }) => {
-  if (rule?.bring) return { items: [rule.bring], evidence: 'user' };
-  const items = [bringFromNotes(event.description), bringFromReading(reading)]
-    .map((found) => found.map(withoutCodes).filter(Boolean)).find((found) => found.length);
-  return items ? { items: items.slice(0, 3), evidence: 'notes' } : null;
+  const [noted = []] = [bringFromNotes(event.description), bringFromReading(reading)]
+    .map((found) => found.map(withoutCodes).filter(Boolean)).filter((found) => found.length);
+  return joinThings(
+    typedThings(rule?.bring ?? '').map((name) => ({ name, evidence: 'user' })),
+    noted.map((name) => ({ name, evidence: 'notes' })),
+  );
 };
 
 // ---- place, meeting time, rhythm ----

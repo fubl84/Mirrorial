@@ -4,6 +4,7 @@
 const AIRLINES = require('./data/airlines.json'); // code -> names
 const AIRPORTS = require('./data/airports.json'); // code -> [German city, English city, latitude, longitude, zone]
 const { fold, tokensOf, words } = require('./text');
+const { joinThings } = require('./things');
 
 // "ICE 10 Uhr" is a time and "LH 12. März" a date.
 const MONTH = 'Jan(?:uary?)?|Feb(?:ruary?)?|März?|Mar(?:ch)?|Apr(?:il)?|Ma[iy]|Jun[ie]?|Jul[iy]?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|O[kc]t(?:ober)?|Nov(?:ember)?|De[zc](?:ember)?';
@@ -207,7 +208,7 @@ const joinEntries = (entry, other) => {
     about: named.length === 1 ? named[0].about : join(entry.about, other.about),
     busy: join(entry.busy, other.busy),
     place: entry.place.value ? entry.place : other.place,
-    bring: entry.bring || other.bring,
+    bring: joinThings(entry.bring, other.bring),
     meet: entry.meet ?? other.meet,
     moved: entry.moved || other.moved,
     early: entry.early ?? other.early,
