@@ -48,8 +48,11 @@ const read = ({ entries }) => ({
 
 const setup = ({ events, privacyMode = 'full', roles = {} }) => {
   const dir = fs.mkdtempSync(path.join(root, 'mirror-'));
-  const http = fakeHttp(answer);
-  const world = { events, roles, questions: [], now: at(TODAY, '08:00') };
+  const world = { events, roles, questions: [], now: at(TODAY, '08:00'), wait: null };
+  const http = fakeHttp(async (...question) => {
+    await world.wait;
+    return answer(...question);
+  });
   const service = createBriefService({
     paths: Object.fromEntries(['seen', 'live', 'places', 'readings'].map((name) => [name, path.join(dir, `${name}.json`)])),
     now: () => world.now,
@@ -84,7 +87,7 @@ const setup = ({ events, privacyMode = 'full', roles = {} }) => {
     });
     return left();
   };
-  return { world, settle, text: async () => textOf((await service.card()).card).join('\n') };
+  return { world, build: () => service.build('test'), requests: http.requests, settle, text: async () => textOf((await service.card()).card).join('\n') };
 };
 const mayLeave = { jonas_work: { role: 'person', work: true, mayLeave: true } };
 const SAID = /Nordlicht|Vertragsentwurf|Hafenstra|22767|53\.546|1508|Kassel|Hannover|2070/;
@@ -141,4 +144,28 @@ test('who comes from a meeting that stays in the house does not get a time to le
   assert.doesNotMatch(await text(), /Los/);
   const allowed = setup({ events: [before, pickup], roles: mayLeave });
   assert.match((await allowed.settle()).join('\n'), /"fromPlace":"53\.546,9\.957","toPlace":"53\.576,9\.948"/);
+  // The map knows the place of the meeting, because the family goes there in the evening.
+  const cinema = timed(TODAY, '19:00', '21:00', 'Jonas Kino', 'family', { location: MEETING.location });
+  const ways = (await setup({ events: [before, pickup, cinema] }).settle()).filter((request) => /plan"/.test(request));
+  assert.equal(ways.length, 1);
+  assert.match(ways[0], /"toPlace":"53\.546,9\.957"/);
+});
+
+test('nothing is looked up of a calendar that is not in the brief', async () => {
+  for (const role of [{ role: 'ignore' }, { role: 'info', info: 'other' }]) {
+    const { settle } = setup({ events: AT_WORK, roles: { jonas_work: role } });
+    assert.deepEqual((await settle()).filter((request) => SAID.test(request)), [], role.role);
+  }
+});
+
+test('when it is switched off while the map is slow, the map is not asked for the next place', async () => {
+  const { world, build, requests, settle } = setup({ events: AT_WORK, roles: mayLeave });
+  let goesOn;
+  world.wait = new Promise((resolve) => { goesOn = resolve; });
+  await build();
+  await eventually(async () => assert.match(requests[0].params.text, /Lindenallee/));
+  world.roles = { jonas_work: { role: 'person', work: true, mayLeave: false } };
+  await build();
+  goesOn();
+  assert.deepEqual((await settle()).filter((request) => !request.startsWith('["ai"') && SAID.test(request)), []);
 });

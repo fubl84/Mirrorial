@@ -119,7 +119,7 @@ const createBriefService = ({
   };
 
   const lookAround = createCoalescedRunner(async () => {
-    await askForSpots(places, spotInput(), complain('could not keep a place'));
+    await askForSpots(places, spotInput, complain('could not keep a place'));
     plan();
     await poll();
   }, { onError: complain('could not look around') });

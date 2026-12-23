@@ -90,7 +90,8 @@ const canBecomeLine = (entry, now) => entry.label && takesTime(entry) && entry.s
 
 //   places  Map: text of a place -> { lat, lon }, already looked up. What is not in it is unknown. The town of the home is
 //           enough for the weather, but a way starts at its door.
-//   silent  entries that nobody is asked about (leaving.js). Who comes from one of them does not start at home
+//   silent  entries that nobody is asked about (leaving.js). Who comes from one of them does not start at home, and from where
+//           stays in the house, also when another entry has the same place
 const planLookups = ({ entries, silent = [], household, places = new Map(), privacyMode, now }) => {
   const { latitude, longitude, admin1 } = household.home?.location || {};
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
@@ -114,7 +115,7 @@ const planLookups = ({ entries, silent = [], household, places = new Map(), priv
   const wayTo = (entry) => {
     if (entry.journey && isHomeward(entry.journey, homeCities)) return [];
     const previous = previousOf(entry, all);
-    if (!previous && !startsAtHome(entry, all, homeCities)) return [];
+    if (previous ? silent.includes(previous) : !startsAtHome(entry, all, homeCities)) return [];
     const from = previous ? pointOf(previous.place) : door;
     const to = pointOf(entry.place);
     if (!from || !to || (from.lat === to.lat && from.lon === to.lon)) return [];
