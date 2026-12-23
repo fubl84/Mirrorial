@@ -10,8 +10,8 @@ typedef TryOut = ({LookName look, DateTime until, bool isEve});
 /// The looks in looks/.
 enum LookName { village, paper }
 
-/// What of Christmas is on the mirror. The tree is lit all day, only on Christmas Eve it is dark until [treeLightsUp].
-typedef Christmas = ({LookName look, DateTime? treeLightsUp});
+/// What of Christmas is on the mirror. The tree is lit all day, only on Christmas Eve it is dark until its [evening].
+typedef Christmas = ({LookName look, Evening? evening});
 
 /// How long "Show it now" shows it.
 const tryOutTime = Duration(minutes: 2);
@@ -45,12 +45,12 @@ extension ChristmasDays on ChristmasSettings {
   Christmas? at(DateTime now) {
     if (isTryOutAt(now)) {
       final (:look, :until, :isEve) = tryOut!;
-      return (look: look, treeLightsUp: isEve ? until.subtract(tryOutTime - tryOutDark) : null);
+      return (look: look, evening: isEve ? (lightsUp: until.subtract(tryOutTime - tryOutDark), ends: until) : null);
     }
     final today = now.toLocal();
     if (!isEnabled || !_isInRange(today)) return null;
     final isEve = today.month == 12 && today.day == 24;
-    return (look: look, treeLightsUp: isEve ? DateTime(today.year, 12, 24, eveHour) : null);
+    return (look: look, evening: isEve ? (lightsUp: DateTime(today.year, 12, 24, eveHour), ends: DateTime(today.year, 12, 25)) : null);
   }
 
   /// A try-out that is further away than it can be was asked for before the clock of the board was set back.

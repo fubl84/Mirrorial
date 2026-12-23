@@ -35,7 +35,7 @@ class FlexGrid extends ConsumerWidget {
             final rows = grid['rows'] as int;
             final modules = (grid['modules'] as List).whereType<Map<String, dynamic>>().toList();
             final everyday = gridPlaces(grid, size);
-            final christmas = today == null ? null : ChristmasRoom.of(grid, size, isEve: today.treeLightsUp != null);
+            final christmas = today == null ? null : ChristmasRoom.of(grid, size, isEve: today.evening != null);
             final legacyReference = _legacyReference[size.width > size.height ? 'landscape' : 'portrait']!;
 
             return Stack(

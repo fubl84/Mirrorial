@@ -1,20 +1,23 @@
 import 'tree_glow.dart';
 
 /// Christmas Eve on the mirror: all day the tree stands there dark. Then its lamps light up, the star, and a greeting is
-/// written. It stays until the day is over.
+/// written. It stays until the evening is over.
 typedef Eve = ({TreeGlow tree, double written, double shown});
 
 /// The hour of the day at which the tree lights up.
 const eveHour = 18;
 
-/// What is to be seen at a time after the tree lights up, or before it.
-Eve eveAt(Duration sinceLight) {
-  final seconds = sinceLight.inMicroseconds / Duration.microsecondsPerSecond;
-  double part(double from, double to) => ((seconds - from) / (to - from)).clamp(0.0, 1.0);
-  const midnight = (24 - eveHour) * 3600.0;
+/// When the tree lights up, and when the greeting goes. A try-out has a short one.
+typedef Evening = ({DateTime lightsUp, DateTime ends});
+
+/// What is to be seen on the evening at this time, or on the day before it.
+Eve eveAt(DateTime now, Evening evening) {
+  double seconds(DateTime from, DateTime to) => to.difference(from).inMicroseconds / Duration.microsecondsPerSecond;
+  final sinceLight = seconds(evening.lightsUp, now), toEnd = seconds(now, evening.ends);
+  double part(double from, double to) => ((sinceLight - from) / (to - from)).clamp(0.0, 1.0);
   return (
     tree: TreeGlow(lamps: part(0, 6.5), star: part(7, 8.4)),
     written: part(9.2, 14),
-    shown: 1 - part(midnight - 8, midnight - 1),
+    shown: ((toEnd - 1) / 7).clamp(0.0, 1.0),
   );
 }

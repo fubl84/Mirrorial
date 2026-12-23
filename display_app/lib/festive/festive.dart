@@ -147,9 +147,9 @@ class FestiveForeground extends ConsumerWidget {
 
 /// The evening as it is at the moment of the call, so that it needs no timer and follows a clock that is set right. Null when
 /// it is not Christmas Eve.
-Eve Function()? _eveOf(Christmas christmas, DateTime Function() clock) => switch (christmas.treeLightsUp) {
+Eve Function()? _eveOf(Christmas christmas, DateTime Function() clock) => switch (christmas.evening) {
       null => null,
-      final light => () => eveAt(clock().difference(light)),
+      final evening => () => eveAt(clock(), evening),
     };
 
 class _InTheRoom extends ConsumerWidget {
@@ -160,7 +160,7 @@ class _InTheRoom extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(configStreamProvider).value;
-    final isEve = ref.watch(christmasProvider)?.treeLightsUp != null;
+    final isEve = ref.watch(christmasProvider)?.evening != null;
     if (config == null) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) => Stack(

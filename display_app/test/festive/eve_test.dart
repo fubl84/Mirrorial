@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/eve.dart';
 
 void main() {
-  Eve after(double seconds) => eveAt(Duration(milliseconds: (seconds * 1000).round()));
+  final six = DateTime(2026, 12, 24, 18);
+  Eve after(double seconds, {DateTime? ends}) =>
+      eveAt(six.add(Duration(milliseconds: (seconds * 1000).round())), (lightsUp: six, ends: ends ?? DateTime(2026, 12, 25)));
   const heights = [0.1, 0.3, 0.5, 0.7, 0.85];
   List<double> lamps(Eve eve) => [for (final height in heights) eve.tree.at(height)];
 
@@ -55,5 +57,12 @@ void main() {
     expect(after(6 * 3600 - 4).shown, inExclusiveRange(0, 1));
     expect(after(6 * 3600 - 0.5).shown, 0);
     expect(after(6 * 3600 - 0.5).tree.isLit, isTrue);
+  });
+
+  test('in a short try-out the greeting is written, stays, and fades before it is over', () {
+    final ends = six.add(const Duration(seconds: 108));
+    expect([for (final seconds in [20.0, 60.0, 99.0]) after(seconds, ends: ends).shown], everyElement(1));
+    expect(after(104, ends: ends).shown, inExclusiveRange(0, 1));
+    expect(after(107.5, ends: ends).shown, 0);
   });
 }
