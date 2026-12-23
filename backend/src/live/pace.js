@@ -44,7 +44,7 @@ const NEAR = 2 * HOUR;
 const SAVING_FROM = 0.8;
 
 const MIN_VALID = 6 * MIN;
-const MAX_VALID = HOUR;
+const MAX_VALID = 70 * MIN; // a plane is asked for once an hour, and the last answer has to last until the next one
 const STANDING_VALID = { hours: 3 * HOUR, alerts: 30 * MIN, holidays: 48 * HOUR };
 
 // The clock on the wall as a number. Asked for every lookup every minute, so it must be cheap.
@@ -95,12 +95,15 @@ const planPolls = ({ lookups, state, now, timeZone }) => {
     .sort((a, b) => triedAt(a) - triedAt(b));
 };
 
-// Until when an answer may be shown as the state of things: two intervals, so one missed poll does no harm.
+// Until when an answer may be shown as the state of things: two intervals, so one missed poll does no harm. Once a train or a
+// plane has left, the intervals get longer. An answer from just before that has to last until the next one, too.
 const validUntil = (lookup, observedAt) => {
-  const step = stepAt(lookup, observedAt) ?? UNDER_WAY[lookup.kind];
-  const lasts = STANDING_VALID[lookup.kind]
-    ?? (step === ONCE ? MAX_VALID : Math.min(MAX_VALID, Math.max(MIN_VALID, 2 * (step ?? 0))));
-  return observedAt + lasts;
+  const standing = STANDING_VALID[lookup.kind];
+  if (standing) return observedAt + standing;
+  const stepFrom = (at) => stepAt(lookup, at) ?? UNDER_WAY[lookup.kind] ?? 0;
+  const step = stepFrom(observedAt);
+  const longest = step === ONCE ? MAX_VALID : Math.max(step, stepFrom(observedAt + (2 * step)));
+  return observedAt + Math.min(MAX_VALID, Math.max(MIN_VALID, 2 * longest));
 };
 
 // The daily limit of a source. The last fifth is kept for what happens within two hours.

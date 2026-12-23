@@ -83,13 +83,15 @@ test('the lookup that waited longest comes first', () => {
   assert.deepEqual(planPolls({ lookups: [a, b, c], state, now: NOON, timeZone: TZ }).map(({ key }) => key), ['c', 'b', 'a']);
 });
 
-test('an answer counts for two intervals, at least 6 and at most 60 minutes, the weather for 3 hours', () => {
+test('an answer counts for two intervals, at least 6 and at most 70 minutes, the weather for 3 hours', () => {
   const minutes = (kind, before, params) => (validUntil(lookup(kind, NOON + before, params), NOON) - NOON) / MIN;
   assert.equal(minutes('train', 20 * MIN), 6);
   assert.equal(minutes('train', HOUR), 20);
-  assert.equal(minutes('train', 10 * HOUR), 60);
-  assert.equal(minutes('route', 10 * HOUR, { mode: 'car' }), 60);
+  assert.equal(minutes('train', 10 * HOUR), 70);
+  assert.equal(minutes('route', 10 * HOUR, { mode: 'car' }), 70);
   assert.equal(minutes('train', -3 * HOUR, { arriveBy: NOON - MIN }), 20, 'a late train under way');
+  assert.equal(minutes('train', -10 * MIN, ARRIVES), 20, 'soon it is asked for every 10 minutes only');
+  assert.equal(minutes('flight', 10 * MIN, ARRIVES), 70, 'and a plane once an hour');
   assert.equal(minutes('alerts', 0), 30);
   assert.equal(minutes('hours', 0), 180);
   assert.equal(minutes('holidays', 0), 2880, 'asked once a day, so it has to last longer than a day');

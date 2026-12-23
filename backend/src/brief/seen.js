@@ -57,7 +57,7 @@ const updateSeen = (seen, events, workDays, now) => {
   return { seen: { starts: Object.fromEntries(starts), workDayEnds: Object.fromEntries([...over, ...planned]) }, moved };
 };
 
-// A live answer counts for an hour at most, a trip lasts for days. So what the last one said is kept until nobody can be on
+// A live answer counts for about an hour at most, a trip lasts for days. So what the last one said is kept until nobody can be on
 // that trip any more.
 //   journeys  { [lookup key]: { cancelled, late, until } } as returned before, late: minutes behind the plan at the end
 const updateJourneys = (journeys, entries, live, now) => {

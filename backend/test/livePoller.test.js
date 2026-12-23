@@ -79,6 +79,21 @@ test('a source is asked at the pace of the event, not every minute', async () =>
   assert.equal(source.asked.length, 3, 'at 12:00, 12:10 and 12:20');
 });
 
+test('a delay that a source tells every time never disappears, from six hours before until the train or the plane is there', async () => {
+  const [leaves, arrives] = [NOON + (6 * HOUR), NOON + (9 * HOUR)];
+  for (const [kind, delay] of [['train', 25], ['flight', 40]]) {
+    const { poller, clock } = setup([fakeSource('a', late(delay), { kinds: [kind] })]);
+    poller.setLookups([{ ...train('X 1', leaves, { arriveBy: arrives }), kind }]);
+    await poller.tick();
+    const gone = [];
+    for (; clock.now < arrives + (delay * MIN); await poller.tick()) {
+      clock.now += MIN;
+      if (!poller.values()['train:X 1']) gone.push(`${(clock.now - leaves) / MIN} min after the start`);
+    }
+    assert.deepEqual(gone, [], kind);
+  }
+});
+
 test('a source that is down is asked again after 5, 15 and then every 60 minutes, and says so', async () => {
   const askedAt = [];
   const source = fakeSource('a', (lookup, { now }) => { askedAt.push((now - NOON) / MIN); return failure('network'); });
