@@ -10,7 +10,7 @@
 //
 // The model copies and chooses. Whatever the entry itself does not prove is dropped, field by field.
 
-const { createModelError } = require('../llm/http');
+const { createModelError } = require('../llm/request');
 const { formatLocalTime, getLocalDateKey } = require('../time/zone');
 const { wallTime } = require('./entries');
 const { DAYS, askedFor, clockTimesIn, fold, isOutside, meetingTimeIn, placesOf, verdictOf } = require('./quotes');

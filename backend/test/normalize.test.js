@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { normalizeContextRules } = require('../src/brief/rules');
-const { normalizeConfig, validateConfigForSave } = require('../src/config/normalize');
+const { normalizeConfig, validateConfigForSave } = require('../src/settings/version1');
 
 test('normalizeConfig preserves module settings after a layout module is removed', () => {
   const normalized = normalizeConfig({

@@ -58,7 +58,7 @@ const {
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
   withStoredTileChoices,
-} = require('./src/config/normalize');
+} = require('./src/settings/version1');
 const { normalizeHousehold, updateHousehold } = require('./src/config/household');
 const {
   attachCalendarSourceStatuses,

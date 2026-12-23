@@ -6,7 +6,7 @@ const path = require('path');
 
 const { createBriefService } = require('../src/brief/service');
 const { normalizeHousehold } = require('../src/config/household');
-const { normalizeConfig } = require('../src/config/normalize');
+const { normalizeConfig } = require('../src/settings/version1');
 const { ProviderError } = require('../src/live/errors');
 const { at, createCalendar, textOf } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');

@@ -10,7 +10,7 @@
 
 const { parseOwnerEmails } = require('../calendar/icsMeta');
 const { stripHomeAssistantToken } = require('../security/haToken');
-const { clone, normalizeConfig } = require('./normalize');
+const { clone, normalizeConfig } = require('../settings/version1');
 
 const sanitizeConfigForClient = (config, secrets) => {
   const safeConfig = clone(config);

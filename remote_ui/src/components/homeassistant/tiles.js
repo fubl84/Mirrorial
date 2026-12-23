@@ -4,7 +4,7 @@ import { STANDARD_COLORS, isColor, ownColors } from './tileColors.js';
 //   { entityId, icon, displayType, name, color }   name and color are '' for those from Home Assistant and the standard ones
 // A thing is what Home Assistant says about it: { id, name, state, domain, unit, deviceClass }
 
-export const MAX_NAME = 40; // as in backend/src/config/normalize.js
+export const MAX_NAME = 40; // as in backend/src/settings/version1.js
 
 export const SIZES = [
   { id: 'small', label: 'Small' },

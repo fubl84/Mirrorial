@@ -7,7 +7,7 @@
 
 const { PublicError, assertSafeOutboundUrl } = require('../security');
 const { normalizeContextRules } = require('../brief/rules');
-const { normalizeEntryRule } = require('./entryRule');
+const { normalizeEntryRule } = require('../config/entryRule');
 
 const SHARED_MODULE_TYPES = new Set(['clock', 'weather', 'home_assistant', 'calendar', 'daily_brief', 'travel_time']);
 

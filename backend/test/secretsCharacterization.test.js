@@ -11,7 +11,7 @@ const path = require('path');
 // cannot quietly accept a leak:
 //   UPDATE_SNAPSHOT=1 node --test test/secretsCharacterization.test.js   (then read the diff)
 
-const { normalizeConfig } = require('../src/config/normalize');
+const { normalizeConfig } = require('../src/settings/version1');
 const secrets = require('../src/config/secrets');
 const { runAll } = require('./helpers/secretRun');
 

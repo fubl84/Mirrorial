@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const { readSettings } = require('../src/brief/settings');
 const { buildBirthdayContext } = require('../src/brief/birthdays');
-const { normalizeConfig } = require('../src/config/normalize');
+const { normalizeConfig } = require('../src/settings/version1');
 const { normalizeHousehold } = require('../src/config/household');
 const { at, createCalendar, look } = require('./briefCorpus/helper');
 const { households } = require('./briefCorpus/scenarios');

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { normalizeHousehold } = require('../src/config/household');
-const { normalizeEventHintRules } = require('../src/config/normalize');
+const { normalizeEventHintRules } = require('../src/settings/version1');
 
 test('a household from before stays as it was', () => {
   const old = {

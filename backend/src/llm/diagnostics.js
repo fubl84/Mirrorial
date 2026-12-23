@@ -1,5 +1,5 @@
 const { generateJson } = require('./providers');
-const { clampTimeoutMs, getProviderErrorMessage } = require('./http');
+const { clampTimeoutMs, getProviderErrorMessage } = require('./request');
 
 // "Test connection" support: a short, user-facing explanation of a provider failure (never the key and never
 // a raw upstream payload) and one tiny request that tells the UI whether the setup works.

@@ -1,5 +1,5 @@
 const { extractTextContent } = require('./text');
-const { createModelError, normalizeUsage } = require('./http');
+const { createModelError, normalizeUsage } = require('./request');
 const { prepareSchema } = require('./schema');
 
 // OpenAI Chat Completions. Also used for "custom" (Ollama, LM Studio, vLLM, ... speak the same protocol).

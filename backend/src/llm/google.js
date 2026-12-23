@@ -1,5 +1,5 @@
 const { extractTextContent } = require('./text');
-const { createModelError, normalizeUsage } = require('./http');
+const { createModelError, normalizeUsage } = require('./request');
 const { prepareSchema } = require('./schema');
 
 // Google Gemini generateContent. Modes: json_schema (responseSchema) -> plain.

@@ -9,7 +9,7 @@ const {
   clampTimeoutMs,
   getProviderErrorMessage,
   postJson,
-} = require('./http');
+} = require('./request');
 
 // One interface for every provider:
 //   generateJson({ provider, apiKey, model, baseUrl, system, prompt, schema, timeoutMs, maxAttempts })

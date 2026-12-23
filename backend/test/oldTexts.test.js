@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const { collectRules } = require('../src/brief/entryRules');
 const { readOldTexts, readsLikeThings } = require('../src/brief/oldTexts');
-const { normalizeConfig } = require('../src/config/normalize');
+const { normalizeConfig } = require('../src/settings/version1');
 
 test('a short list of things is one', () => {
   [

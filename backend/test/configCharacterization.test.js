@@ -10,7 +10,7 @@ const path = require('path');
 // If a change is MEANT to alter the result, regenerate the snapshot on purpose and read the diff:
 //   UPDATE_SNAPSHOT=1 node --test test/configCharacterization.test.js
 
-const { normalizeConfig, validateConfigForSave } = require('../src/config/normalize');
+const { normalizeConfig, validateConfigForSave } = require('../src/settings/version1');
 const { cases } = require('./helpers/configCases');
 
 const SNAPSHOT_PATH = path.join(__dirname, 'fixtures', 'normalizeConfig.snapshot.json');

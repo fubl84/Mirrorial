@@ -2,7 +2,7 @@
 
 const axios = require('axios');
 const { describeLlmError } = require('../../src/llm/diagnostics');
-const { getProviderErrorMessage } = require('../../src/llm/http');
+const { getProviderErrorMessage } = require('../../src/llm/request');
 const { generateJson } = require('../../src/llm/providers');
 
 const TIMEOUT_MS = 120000; // longer than in the server, to see how long a slow answer takes

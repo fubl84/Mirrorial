@@ -14,7 +14,7 @@
 //   model     { day, asked, answeredAt, failures, waitUntil, failedWith, error }
 
 const { createHash } = require('node:crypto');
-const { resolveLlmTimeoutMs } = require('../config/normalize');
+const { resolveLlmTimeoutMs } = require('../settings/version1');
 const { fromHttpError } = require('../live/errors');
 const { describeLlmError } = require('../llm/diagnostics');
 const { LLM_PROVIDER_INFO } = require('../llm/models');

@@ -1,5 +1,5 @@
 const { extractTextContent } = require('./text');
-const { createModelError, normalizeUsage } = require('./http');
+const { createModelError, normalizeUsage } = require('./request');
 const { prepareSchema } = require('./schema');
 
 // Anthropic Messages API. Modes: json_schema (output_config.format, constrained decoding) -> plain.
