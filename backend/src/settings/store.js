@@ -15,12 +15,12 @@ const { isDeepStrictEqual } = require('node:util');
 const { normalizeContextRules } = require('../brief/rules');
 const { normalizeHousehold } = require('../config/household');
 const { normalizeCalendarSource } = require('../config/secrets');
-const { writeFileAtomic, writeFilesTogether } = require('../runtime/atomicWrite');
 const { parseFile, readJson, readJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { createQueue } = require('../runtime/queue');
 const { PublicError } = require('../security/errors');
 const { describeChanges } = require('./changes');
+const { removeUnfinished, writeOwn } = require('./files');
 const { createHistory } = require('./history');
 const { newProblems } = require('./schema');
 const { calendarOf, outlineOf, readSecretsFile } = require('./secrets');
@@ -31,7 +31,6 @@ const { withSpots } = require('./spots');
 const { normalizeEventHintRules } = require('./version1');
 
 const VERSION = 2;
-const MODE = 0o600;
 
 const readText = (file) => fs.readFile(file, 'utf8').catch((error) => {
   if (error.code === 'ENOENT') return null;
@@ -52,7 +51,7 @@ const writeTogether = async (files) => {
   for (const [file, content] of files) {
     if (!holds(await readText(file), content)) others.push([file, `${JSON.stringify(content, null, 2)}\n`]);
   }
-  await writeFilesTogether(others, { mode: MODE });
+  await writeOwn(others);
 };
 
 // The household, the calendars and the rules have readers of their own, which repair more than the table of the sections.
@@ -134,7 +133,7 @@ const createSettings = ({
   // A new mirror starts with the example, and the files of an older version are carried over. Also while the backend runs:
   // somebody can put back an old file by hand.
   const readConfigFile = async () => {
-    if (!await fs.pathExists(paths.config)) await writeFileAtomic(paths.config, await fs.readFile(paths.configExample), { mode: MODE });
+    if (!await fs.pathExists(paths.config)) await writeOwn([[paths.config, await fs.readFile(paths.configExample)]]);
     const config = await readJson(paths.config);
     if (config?.version === VERSION) return config;
     await carryOver();
@@ -359,7 +358,7 @@ const createSettings = ({
     if (lost) throw new Error(`${path.basename(lost)} is damaged and cannot be read, and there is no earlier state of it.`);
     const day = new Date(now()).toISOString().slice(0, 19).replaceAll(':', '-');
     for (const file of damaged) {
-      await writeFileAtomic(`${file}.damaged-${day}`, texts.get(file), { mode: MODE });
+      await writeOwn([[`${file}.damaged-${day}`, texts.get(file)]]);
       console.error(`[settings] ${path.basename(file)} was damaged and is kept as ${path.basename(file)}.damaged-${day}. ${file === paths.secrets ? 'The keys and links have to be entered again.' : 'The mirror goes on with the last saved state of it.'}`);
     }
     await writeTogether(damaged.map((file) => [file, contents[file]]));
@@ -367,6 +366,7 @@ const createSettings = ({
 
   // Once, before anybody asks for the settings. Later a damaged file can be one that somebody is just writing.
   const start = () => inTurn(async () => {
+    await removeUnfinished(paths);
     await repair();
     const { values } = await read();
     const times = [paths.config, paths.household, paths.calendarSources].map((file) => fs.stat(file).then(({ mtimeMs }) => mtimeMs, () => 0));

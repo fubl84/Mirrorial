@@ -11,8 +11,8 @@
 const fs = require('fs');
 const path = require('path');
 const { isDeepStrictEqual } = require('node:util');
-const { writeJsonFileAtomic } = require('../runtime/atomicWrite');
 const { joinChanges } = require('./changes');
+const { writeOwn } = require('./files');
 
 const MOST_STATES = 20;
 // Twenty answers in one evening would push out everything else.
@@ -41,7 +41,7 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
 
   const write = async (state) => {
     await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
-    await writeJsonFileAtomic(fileOf(state.id), state, { spaces: 0, mode: 0o600 });
+    await writeOwn([[fileOf(state.id), JSON.stringify(state)]]);
   };
   const remove = (id) => fs.promises.rm(fileOf(id), { force: true });
 

@@ -80,6 +80,32 @@ for (const [name, damage] of Object.entries(DAMAGES)) {
   });
 }
 
+test('what a cut-off save left behind is removed at the start, and nothing else', async (t) => {
+  const { dir, at } = await makeMirror(t);
+  const beside = (name, file) => path.join(path.dirname(at(name)), file);
+  const own = [
+    beside('config', '.config.json.settings.4000001.1798000000000.k3x9ab.tmp'), beside('sources', '.secrets.json.settings.4000001.1798000000000.k3x9ab.tmp'),
+    beside('household', '.household.json.settings.4000001.1798000000000.a.tmp'), beside('household', 'history/.6.json.settings.4000001.1798000000000.k3x9ab.tmp'),
+  ];
+  // Of the version from before, of somebody else, and of a second backend that is just saving.
+  const others = [
+    beside('config', '.config.json.4000001.1798000000000.k3x9ab.tmp'), beside('household', 'cache/.travel.json.4000001.1798000000000.k3x9ab.tmp'),
+    beside('household', 'cache/live.json.corrupt-1798000000000'), beside('household', 'settings.tmp'), beside('household', `.secrets.json.settings.${process.pid}.1798000000000.k3x9ab.tmp`),
+  ];
+  [...own, ...others].forEach((file) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{"value":"geheim"');
+  });
+  const old = beside('household', `.household.json.settings.${process.pid}.1798000000000.k3x9ab.tmp`);
+  fs.writeFileSync(old, '{');
+  fs.utimesSync(old, new Date('2026-12-01'), new Date('2026-12-01'));
+  const { code, log, stop } = await run(t, dir);
+  assert.equal(code, null, log());
+  assert.deepEqual([...own, old].filter((file) => fs.existsSync(file)), []);
+  assert.deepEqual(others.filter((file) => !fs.existsSync(file)), []);
+  await stop();
+});
+
 test('damaged keys cannot come back from anywhere: the mirror starts without them, and the file is kept', async (t) => {
   const { dir, settings, at } = await makeMirror(t);
   fs.writeFileSync(at('secrets'), fs.readFileSync(at('secrets'), 'utf8').replace('"value": "', '"value": '));

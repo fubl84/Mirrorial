@@ -15,11 +15,11 @@ const { calendarNumber, hostOf } = require('../calendar/ids');
 const { getSubscriptionUrlCandidates } = require('../calendar/subscription');
 const { normalizeHousehold } = require('../config/household');
 const { normalizeCalendarSource } = require('../config/secrets');
-const { writeFileAtomic } = require('../runtime/atomicWrite');
 const { isObject } = require('../runtime/jsonStore');
 const { readPaths } = require('../runtime/paths');
 const { safeTimeZone } = require('../time/zone');
 const { normalizeTravelMode } = require('../travel/routes');
+const { writeOwn } = require('./files');
 const { normalizeConfig, normalizeHomeAssistantModuleConfig } = require('./version1');
 
 const VERSION = 2;
@@ -508,7 +508,7 @@ const make = async (files) => {
 const writeAll = async (files, targets, there = {}) => {
   for (const [name, content] of Object.entries(files)) {
     if (!content) await fs.promises.rm(targets[name], { force: true });
-    else if (!isSame(content, there[name])) await writeFileAtomic(targets[name], content.data, { mode: content.mode });
+    else if (!isSame(content, there[name])) await writeOwn([[targets[name], content.data]], { mode: content.mode });
   }
 };
 

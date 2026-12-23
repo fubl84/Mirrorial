@@ -10,10 +10,35 @@ const path = require('path');
 //
 // Order: write temp file in the SAME directory -> fsync -> rename over target -> fsync directory (best effort).
 
-const tempNameFor = (targetPath) => path.join(
+//   mark  a word for the name, by which removeLeftovers() knows who wrote it
+const tempNameFor = (targetPath, mark) => path.join(
   path.dirname(targetPath),
-  `.${path.basename(targetPath)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`,
+  `.${path.basename(targetPath)}.${mark ? `${mark}.` : ''}${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`,
 );
+
+const isRunning = (pid) => {
+  if (pid === process.pid) return false; // it asks before it writes, so this number is from before a restart
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+};
+
+// Removes what a power cut or a kill left of files with this mark. A second program that is just writing keeps its files: after
+// a restart its number can belong to anybody, so only fresh ones count.
+const removeLeftovers = async (folders, mark) => {
+  const pattern = new RegExp(`^\\..+\\.${mark}\\.(\\d+)\\.\\d+\\.[a-z0-9]*\\.tmp$`);
+  for (const folder of folders) {
+    const names = await fs.promises.readdir(folder).catch(() => []);
+    for (const [name, pid] of names.map((each) => pattern.exec(each)).filter(Boolean)) {
+      const place = path.join(folder, name);
+      const age = await fs.promises.stat(place).then(({ mtimeMs }) => Math.abs(Date.now() - mtimeMs), () => 0);
+      if (age > 60000 || !isRunning(Number(pid))) await fs.promises.unlink(place).catch(() => {});
+    }
+  }
+};
 
 const fsyncPath = async (filePath, flags) => {
   let handle;
@@ -29,9 +54,9 @@ const fsyncPath = async (filePath, flags) => {
 
 // The first half: the new file lies complete on the disk, beside the old one.
 //   -> { put(), drop() }: it takes the place of the old one, or goes away again
-const prepareFile = async (targetPath, data, { mode } = {}) => {
+const prepareFile = async (targetPath, data, { mode, mark } = {}) => {
   await fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
-  const tempPath = tempNameFor(targetPath);
+  const tempPath = tempNameFor(targetPath, mark);
   const drop = () => fs.promises.unlink(tempPath).catch(() => {});
   let handle;
   try {
@@ -76,6 +101,7 @@ const writeJsonFileAtomic = async (targetPath, payload, { spaces = 2, mode } = {
 };
 
 module.exports = {
+  removeLeftovers,
   writeFileAtomic,
   writeFilesTogether,
   writeJsonFileAtomic,
