@@ -13,8 +13,8 @@ export const isSame = (a, b) => {
   return Object.is(a, b);
 };
 
-// A list of people, places or modules has ids, a list of words is its own id.
-const idOf = (item) => (isObject(item) ? item.id : item);
+// A list of people, places, modules or tiles has ids, a list of words is its own id.
+const idOf = (item) => (isObject(item) ? item.id ?? item.entityId : item);
 const isListWithIds = (list) => Array.isArray(list) && list.every((item) => ['string', 'number'].includes(typeof idOf(item)));
 
 const mergeLists = (saved, draft, stored) => {
