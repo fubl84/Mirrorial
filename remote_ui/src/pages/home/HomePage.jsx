@@ -35,8 +35,8 @@ const readHidden = () => {
 // Names of damaged files that somebody has seen. Every device says it once.
 const useHidden = () => {
   const [hidden, setHidden] = useState(readHidden);
-  const hide = (name) => {
-    const next = [...hidden, name];
+  const hide = (names) => {
+    const next = [...hidden, ...names];
     setHidden(next);
     keepFocus(CARD);
     try { window.localStorage.setItem(HIDDEN, JSON.stringify(next)); } catch { /* it counts until the page is closed */ }

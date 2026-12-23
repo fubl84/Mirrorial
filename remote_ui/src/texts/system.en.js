@@ -145,7 +145,13 @@ export default {
     kinds: {
       before: 'Settings from before the new version',
       after: 'Settings from before you went back to the old version',
-      damaged: 'A damaged file',
+    },
+    // Files that were damaged, by what was in them.
+    damaged: {
+      config: 'Damaged file with settings',
+      household: 'Damaged file with people and places',
+      'calendar-sources': 'Damaged file with calendars',
+      secrets: 'Damaged file with keys, passwords and links',
     },
     delete: 'Delete',
     deleteIt: (what) => `Delete: ${what}`,

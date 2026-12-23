@@ -42,6 +42,7 @@ export default {
     wrongAddress: { title: (name) => `${name} ist nicht unter seiner Adresse`, text: 'Dort antwortet etwas anderes oder gar nichts.', button: 'Adresse prüfen' },
     noModel: { title: (name) => `${name} hat das gewählte Modell nicht`, text: 'Wahrscheinlich wurde es abgeschafft. Mit einem anderen geht es weiter.', button: 'Modell wählen' },
     atHome: { title: (name) => `${name} antwortet nicht`, text: 'Es läuft bei euch zu Hause. Ist es an?', button: 'Ansehen' },
+    usedUp: { title: (name) => `${name} antwortet nicht mehr`, text: 'Wahrscheinlich ist das Guthaben aufgebraucht. Schau in deinem Konto dort nach.', button: 'Ansehen' },
     unread: {
       title: (name) => `Der Spiegel kann ${name} nicht lesen`,
       text: (why, when) => `${why}. ${when ? `Zuletzt gelesen: ${inside(when)}.` : 'Er wurde noch nie gelesen.'}`,
@@ -65,10 +66,16 @@ export default {
     },
     questions: { title: (count) => (count === 1 ? '1 Frage an dich' : `${count} Fragen an dich`), text: 'Deine Antworten machen den Überblick besser.', button: 'Antworten' },
     damaged: {
-      title: 'Eine Datei auf dem Spiegel war beschädigt',
-      settings: (when) => `Das war ${inside(when)}. Der Spiegel hat mit deinen zuletzt gespeicherten Einstellungen weitergemacht. Wahrscheinlich fehlt nichts.`,
-      keys: (when) => `Das war ${inside(when)}. Deine Schlüssel, Passwörter und Kalender-Links standen darin. Gib sie neu ein, oder lade eine Sicherungsdatei mit Schlüsseln.`,
-      button: 'Ansehen',
+      settings: {
+        title: 'Die Einstellungen waren beschädigt',
+        text: (when) => `Das war ${inside(when)}. Der Spiegel hat mit den zuletzt gespeicherten weitergemacht. Wahrscheinlich fehlt nichts.`,
+        button: 'Ansehen',
+      },
+      keys: {
+        title: 'Die Datei mit deinen Schlüsseln war beschädigt',
+        text: (when) => `Das war ${inside(when)}. Darin standen auch Passwörter und Kalender-Links. Lade eine Sicherungsdatei mit Schlüsseln, oder gib sie neu ein.`,
+        button: 'Datei laden',
+      },
       hide: 'Verstanden',
     },
     people: { title: 'Wer wohnt hier?', text: 'Dann kann der Spiegel sagen, wessen Termin es ist.', button: 'Menschen eintragen' },

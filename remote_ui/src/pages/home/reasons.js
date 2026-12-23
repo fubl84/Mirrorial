@@ -2,14 +2,13 @@
 // It works with the saved settings, with what the mirror says about itself, and with words in both languages.
 
 import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Link, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
+import { needOf } from './needs.js';
 import { listCalendars } from '../people/calendarList.js';
 import { readRole } from '../people/calendarRoles.js';
 import { pathTo } from '../../settings/paths.js';
 import { pagesOf, placesAt } from '../mirror/parts.js';
 
-const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
-const RESTARTS_IN = 15 * MINUTE; // a server at home that is only restarted is no reason yet
+const DAY = 24 * 60 * 60_000;
 const isOlder = (time, age, now) => !time || now - Date.parse(time) > age;
 
 // The parts that are seen on this side, also those that take turns: [[id, { type, config }]]
@@ -26,25 +25,14 @@ export const nameOfService = (id, { services }, { connections: { names, choices 
 
 // ---- connections ----
 
-const HAS_OWN_ADDRESS = { homeAssistant: 'homeAssistant', ai: 'ai.custom', openRouteService: 'routes.openrouteservice' };
-const isAtHome = (id, { tree, secrets }) => Boolean(secrets[HAS_OWN_ADDRESS[id]]?.host) && (id !== 'ai' || tree.services.llm.provider === 'custom');
-
 // -> { reasons, silent: [{ id, name }] of what does not answer at the moment }
 const ofConnections = (facts, texts) => {
   const { look } = texts.home;
-  const troubled = (facts.answer?.connections ?? []).filter(({ state, code }) => state === 'problem' && code !== 'signed_out');
-  const wordsFor = ({ id, code, lastAnswerAt }) => {
-    if (code === 'auth') return look.refused;
-    if (isAtHome(id, facts)) {
-      if (code === 'format' || code === 'not_found') return look.wrongAddress;
-      return code === 'network' && isOlder(lastAnswerAt, RESTARTS_IN, facts.now) ? look.atHome : null;
-    }
-    return id === 'ai' && code === 'not_found' ? look.noModel : null;
-  };
-  const all = troubled.map((connection) => {
-    const { id } = connection;
+  const troubled = (facts.answer?.connections ?? []).filter(({ state }) => state === 'problem').map((connection) => ({ id: connection.id, need: needOf(connection, facts) }));
+  // Google that has signed the mirror out is said with its calendars.
+  const all = troubled.filter(({ need }) => need !== 'signedOut').map(({ id, need }) => {
     const name = nameOfService(id, facts.tree, texts);
-    const words = wordsFor(connection);
+    const words = look[need];
     return { id, name, reason: words && { id: `connection ${id}`, icon: words === look.refused ? KeyRound : Unplug, title: words.title(name), text: words.text, button: words.button, to: `connections/${id}` } };
   });
   return { reasons: all.map(({ reason }) => reason).filter(Boolean), silent: all.filter(({ reason }) => !reason).map(({ id, name }) => ({ id, name })) };
@@ -130,31 +118,49 @@ const ofHousehold = ({ tree, side }, texts) => {
   ].filter(Boolean);
 };
 
+// ---- damaged files ----
+
+// A power cut can hit several files at once. That is one thing to know about the settings, and one about the keys.
+const ofDamaged = ({ copies, hidden, now }, { home: { look: { damaged: words } }, format }) => {
+  const news = (copies?.oldCopies ?? []).filter(({ kind, name }) => kind === 'damaged' && !hidden.includes(name));
+  const isKeys = ({ name }) => name.startsWith('secrets.');
+  const about = (what, some, to) => some.length > 0 && {
+    id: `damaged ${what}`,
+    icon: FileWarning,
+    title: words[what].title,
+    text: words[what].text(format.when(some.map(({ at }) => at).sort().at(-1), new Date(now))),
+    button: words[what].button,
+    to,
+    hides: some.map(({ name }) => name),
+  };
+  return [about('keys', news.filter(isKeys), 'system/backup'), about('settings', news.filter((copy) => !isKeys(copy)), 'system/copies')].filter(Boolean);
+};
+
 //   facts  { tree, secrets, names, side, now, isPictureStill, questions,
 //            answer: GET /api/state, calendars: GET /api/calendars, copies: GET /api/settings/old-copies, hidden: names of copies },
 //          null for what is not there
 // -> { reasons: [{ id, icon, title, text, button, to | setting | what, hides? }], silent: names }
 //      setting  a path in the settings, its field takes the focus
 //      what     a command of pages/system/Power.jsx
-//      hides    the name of a copy that somebody does not want to see again
+//      hides    names of copies that somebody does not want to see again
 export const reasonsOf = (facts, texts) => {
-  const { home: { look }, shell, format } = texts;
+  const { home: { look }, shell } = texts;
   const { reasons, silent } = ofConnections(facts, texts);
   const ofAllCalendars = ofCalendars(facts, texts);
   // Google does not answer since a day: that is a reason, and one is enough.
   const isGoogleSaid = ofAllCalendars.some(({ to }) => to === 'connections/googleCalendar');
-  const damaged = (facts.copies?.oldCopies ?? []).filter(({ kind, name }) => kind === 'damaged' && !facts.hidden.includes(name)).map(({ name, at }) => {
-    const words = name.startsWith('secrets.') ? look.damaged.keys : look.damaged.settings;
-    return { id: `damaged ${name}`, icon: FileWarning, title: look.damaged.title, text: words(format.when(at, new Date(facts.now))), button: look.damaged.button, to: 'system/copies', hides: name };
-  });
+  const ofHome = ofHousehold(facts, texts);
+  // A new household has more important things to do than the key of a service.
+  const isNew = ofHome.some(({ id }) => id === 'people' || id === 'calendar');
   return {
     reasons: [
       ...(facts.isPictureStill ? [{ id: 'picture', icon: MonitorX, title: shell.still.title, text: shell.still.text, button: shell.still.restart, what: 'picture' }] : []),
-      ...damaged,
+      ...ofDamaged(facts, texts),
+      ...(isNew ? ofHome : []),
       ...reasons,
       ...ofKeys(facts, texts),
       ...ofAllCalendars,
-      ...ofHousehold(facts, texts),
+      ...(isNew ? [] : ofHome),
       ...(facts.questions ? [{ id: 'questions', icon: MessageCircleQuestion, isFriendly: true, title: look.questions.title(facts.questions), text: look.questions.text, button: look.questions.button, to: 'brief' }] : []),
     ],
     silent: silent.filter(({ id }) => id !== 'googleCalendar' || !isGoogleSaid).map(({ name }) => name),

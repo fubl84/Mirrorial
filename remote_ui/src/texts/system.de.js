@@ -143,7 +143,13 @@ export default {
     kinds: {
       before: 'Einstellungen von vor der neuen Version',
       after: 'Einstellungen von vor dem Zurückgehen zur alten Version',
-      damaged: 'Eine beschädigte Datei',
+    },
+    // Files that were damaged, by what was in them.
+    damaged: {
+      config: 'Beschädigte Datei mit Einstellungen',
+      household: 'Beschädigte Datei mit Menschen und Orten',
+      'calendar-sources': 'Beschädigte Datei mit Kalendern',
+      secrets: 'Beschädigte Datei mit Schlüsseln, Passwörtern und Links',
     },
     delete: 'Löschen',
     deleteIt: (what) => `Löschen: ${what}`,

@@ -43,6 +43,7 @@ export default {
     wrongAddress: { title: (name) => `${name} is not at its address`, text: 'Something else answers there, or nothing.', button: 'Check the address' },
     noModel: { title: (name) => `${name} does not have the chosen model`, text: 'It was probably withdrawn. Choose another one and it works again.', button: 'Choose a model' },
     atHome: { title: (name) => `${name} does not answer`, text: 'It runs in your home. Is it switched on?', button: 'Look at it' },
+    usedUp: { title: (name) => `${name} has stopped answering`, text: 'What you paid for is probably used up. Look in your account there.', button: 'Look at it' },
     unread: {
       title: (name) => `The mirror cannot read ${name}`,
       text: (why, when) => `${why}. ${when ? `It was last read ${inside(when)}.` : 'It has never been read.'}`,
@@ -66,10 +67,16 @@ export default {
     },
     questions: { title: (count) => (count === 1 ? '1 question for you' : `${count} questions for you`), text: 'Your answers make the daily brief better.', button: 'Answer' },
     damaged: {
-      title: 'A file on the mirror was damaged',
-      settings: (when) => `That was ${inside(when)}. The mirror went on with your last saved settings, so probably nothing is missing.`,
-      keys: (when) => `That was ${inside(when)}. Your keys, passwords and calendar links were in it. Enter them again, or load a backup file with keys.`,
-      button: 'Look at it',
+      settings: {
+        title: 'The settings were damaged',
+        text: (when) => `That was ${inside(when)}. The mirror went on with the last ones it had saved, so probably nothing is missing.`,
+        button: 'Look at it',
+      },
+      keys: {
+        title: 'The file with your keys was damaged',
+        text: (when) => `That was ${inside(when)}. Passwords and calendar links were in it too. Load a backup file with keys, or enter them again.`,
+        button: 'Load a file',
+      },
       hide: 'Got it',
     },
     // What a new household does first.

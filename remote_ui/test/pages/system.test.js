@@ -520,11 +520,11 @@ describe('old copies', () => {
     await button(sheet(page), en.shell.cancel).click();
     assert.ok(existsSync(folder));
 
-    await page.getByRole('button', { name: new RegExp(`^${t.copies.delete}: ${t.copies.kinds.damaged}`) }).click();
+    await page.getByRole('button', { name: new RegExp(`^${t.copies.delete}: ${t.copies.damaged.secrets}`) }).click();
     await seen(sheet(page).getByText(t.copies.why.damaged));
     await button(sheet(page), t.copies.delete).click();
     await gone(sheet(page));
-    await gone(page.getByText(t.copies.kinds.damaged));
+    await gone(page.getByText(t.copies.damaged.secrets));
     assert.ok(!existsSync(damaged));
     assert.ok(existsSync(folder), 'the other one stays');
     await page.waitForFunction((title) => document.activeElement.textContent === title, t.copies.title);
@@ -533,6 +533,12 @@ describe('old copies', () => {
     await gone(page.getByRole('heading', { name: t.copies.title }));
     await page.waitForFunction((title) => document.activeElement.textContent === title, t.title);
   });
+});
+
+test('files that a power cut has damaged together each say what was in them', async () => {
+  for (const file of [join(mirror.dir, 'config.json'), ...['household.json', 'calendar-sources.json', 'secrets.json'].map(mirror.dataFile)]) writeFileSync(`${file}.damaged-2026-03-17T18-20-00`, 'broken');
+  const page = await open({ address: 'system/copies' });
+  for (const words of Object.values(t.copies.damaged)) await seen(page.getByRole('listitem').filter({ hasText: words }));
 });
 
 test('the page says when mirror, picture and page do not fit together', async () => {

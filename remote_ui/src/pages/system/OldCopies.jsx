@@ -15,8 +15,11 @@ import { keepFocus } from './focus.js';
 const CARD = 'old-copies';
 const PATH = '/settings/old-copies';
 const askCopies = () => api.get(PATH, { isByItself: true });
+// A power cut can damage several files at once, so each one says what was in it: "secrets.json.damaged-2026-03-17T18-20-00".
+const nameOf = ({ name, kind }, texts) => (kind === 'damaged' ? texts.damaged[name.split('.')[0]] : texts.kinds[kind]);
 
-const DeleteSheet = ({ copy: { name, kind, at }, onDeleted, onClose }) => {
+const DeleteSheet = ({ copy, onDeleted, onClose }) => {
+  const { name, kind, at } = copy;
   const { system: { copies: texts }, shell, format } = useTexts();
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -41,7 +44,7 @@ const DeleteSheet = ({ copy: { name, kind, at }, onDeleted, onClose }) => {
       onClose={onClose}
       footer={<><Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button><Button kind="danger" isWaiting={isBusy} onClick={remove}>{texts.delete}</Button></>}
     >
-      <p className="font-semibold">{texts.kinds[kind]}<span className="block text-small font-normal text-soft">{format.when(at)}</span></p>
+      <p className="font-semibold">{nameOf(copy, texts)}<span className="block text-small font-normal text-soft">{format.when(at)}</span></p>
       <p>{texts.why[kind]}</p>
       {problem && <ActionProblem text={problem} />}
     </Sheet>
@@ -61,9 +64,9 @@ export const OldCopies = () => {
           {data.oldCopies.map((copy) => (
             <Row
               key={copy.name}
-              title={texts.kinds[copy.kind]}
+              title={nameOf(copy, texts)}
               sub={format.when(copy.at)}
-              action={<Button aria-label={texts.deleteIt(`${texts.kinds[copy.kind]}, ${format.when(copy.at)}`)} onClick={() => setAsked(copy)}>{texts.delete}</Button>}
+              action={<Button aria-label={texts.deleteIt(`${nameOf(copy, texts)}, ${format.when(copy.at)}`)} onClick={() => setAsked(copy)}>{texts.delete}</Button>}
             />
           ))}
         </List>

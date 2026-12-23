@@ -48,7 +48,7 @@ test('while the mirror has not answered yet nobody is troubled', () => {
 });
 
 test('every reason has a title, a sentence and one button that leads somewhere, in both languages', () => {
-  const damaged = [{ name: 'secrets.json.damaged-2026-03-17T18-20-00', kind: 'damaged', at: '2026-03-17T18:20:00.000Z' }];
+  const damaged = ['secrets', 'config'].map((name) => ({ name: `${name}.json.damaged-2026-03-17T18-20-00`, kind: 'damaged', at: '2026-03-17T18:20:00.000Z' }));
   const everything = {
     ...withConnection('routes', {}),
     answer: { connections: [
@@ -64,7 +64,7 @@ test('every reason has a title, a sentence and one button that leads somewhere, 
   for (const language of ['en', 'de']) {
     const all = reasons(everything, language);
     assert.deepEqual(all.map(({ id }) => id), [
-      'picture', `damaged ${damaged[0].name}`, 'connection googleRoutes', 'connection homeAssistant', 'connection ai', 'keys', 'googleOut', 'unread calendar_source_2', 'noLink', 'whose', 'berlin', 'questions',
+      'picture', 'damaged keys', 'damaged settings', 'connection googleRoutes', 'connection homeAssistant', 'connection ai', 'keys', 'googleOut', 'unread calendar_source_2', 'noLink', 'whose', 'berlin', 'questions',
     ]);
     for (const { id, title, text, button, to, setting, what } of all) {
       assert.ok(title.trim() && text.trim() && button.trim(), id);
@@ -111,6 +111,11 @@ describe('a connection', () => {
   });
   test('out in the internet that is silent or has had enough gets well by itself: no reason, and one quiet line', () => {
     for (const code of ['network', 'limit', 'format']) assert.deepEqual(look(withConnection('brightSky', { code })), { reasons: [], silent: ['Bright Sky'] }, code);
+  });
+  test('that costs money and has had enough for a whole day probably needs some', () => {
+    const { title, to } = only(withConnection('ai', { code: 'limit', lastAnswerAt: '2026-03-16T05:30:00.000Z' }));
+    assert.deepEqual([title, to], ['Anthropic has stopped answering', 'connections/ai']);
+    assert.deepEqual(look(withConnection('ai', { code: 'limit', lastAnswerAt: '2026-03-18T01:30:00.000Z' })), { reasons: [], silent: ['Anthropic'] });
   });
   test('at home that is silent for a while is a reason, a short break is none', () => {
     assert.equal(only(withConnection('homeAssistant', { code: 'network', lastAnswerAt: '2026-03-18T05:30:00.000Z' })).title, 'Home Assistant does not answer');
@@ -186,15 +191,26 @@ test('a new household sees what to do first: people, a calendar, the place for t
   const { tree } = withTree(['/modules/weather_1/config/lat', 52.52], ['/modules/weather_1/config/lon', 13.41], ['/modules/weather_1/config/location', 'Berlin'], ['/household/home/address', ''], ['/sources', []], ['/services/google/selectedCalendarIds', []], ['/household/members', []]);
   const first = reasons({ tree, calendars: { calendars: [], sources: [], lastSyncedAt: null } });
   assert.deepEqual(first.map(({ id }) => id), ['people', 'calendar', 'place']);
+  const withKeys = reasons({ tree, secrets: { ...FINE.secrets, 'routes.google': false }, calendars: { calendars: [], sources: [], lastSyncedAt: null } });
+  assert.deepEqual(withKeys.map(({ id }) => id), ['people', 'calendar', 'place', 'keys'], 'and only then the key of a service');
 });
 
 test('a damaged file is said until somebody has seen it, and the one with the keys says what to do', () => {
   const copy = (name) => ({ name, kind: 'damaged', at: '2026-03-17T18:20:00.000Z' });
   const [settings, keys] = [copy('household.json.damaged-2026-03-17T18-20-00'), copy('secrets.json.damaged-2026-03-17T18-20-00')];
-  assert.match(only({ copies: { oldCopies: [settings] } }).text, /last saved settings/);
-  assert.match(only({ copies: { oldCopies: [keys] } }).text, /keys, passwords and calendar links/);
+  assert.match(only({ copies: { oldCopies: [settings] } }).text, /the last ones it had saved/);
+  assert.match(only({ copies: { oldCopies: [keys] } }).text, /Load a backup file with keys/);
   assert.deepEqual(reasons({ copies: { oldCopies: [keys] }, hidden: [keys.name] }), []);
   assert.deepEqual(reasons({ copies: { oldCopies: [{ name: 'before-admin', kind: 'before', at: '2026-03-14T17:22:08.000Z' }] } }), [], 'the copy from before the update is no reason');
+});
+
+test('several files that were damaged together are one reason for the settings and one for the keys', () => {
+  const copies = ['config', 'household', 'calendar-sources', 'secrets'].map((name) => ({ name: `${name}.json.damaged-2026-03-17T18-20-00`, kind: 'damaged', at: '2026-03-17T18:20:00.000Z' }));
+  const all = reasons({ copies: { oldCopies: copies } });
+  assert.deepEqual(all.map(({ id, to }) => [id, to]), [['damaged keys', 'system/backup'], ['damaged settings', 'system/copies']]);
+  assert.deepEqual(all.flatMap(({ hides }) => hides).sort(), copies.map(({ name }) => name).sort());
+  const next = { ...copies[0], name: 'config.json.damaged-2026-03-18T05-20-00' };
+  assert.deepEqual(only({ copies: { oldCopies: [next, ...copies] }, hidden: copies.map(({ name }) => name) }).hides, [next.name], 'another day is news again');
 });
 
 test('questions come last, and one is one', () => {

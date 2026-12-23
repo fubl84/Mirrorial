@@ -50,6 +50,7 @@ const open = (options) => openPage(browser, mirror, { address: 'home', ...option
 const button = (where, name) => where.getByRole('button', { name, exact: true });
 const sheet = (page) => page.getByRole('dialog');
 const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).first().waitFor({ state: 'visible' });
+const gone = (locator) => locator.waitFor({ state: 'hidden' });
 const card = (page, words = en) => page.getByRole('region', { name: words.home.look.title, exact: true });
 const reason = (page, title) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 const addressOf = (page) => page.evaluate(() => window.location.hash.slice(2));
@@ -109,7 +110,8 @@ describe('every reason leads to where it is put right', () => {
     ['a calendar has lost its link', () => mirror.ask('DELETE', '/api/secrets/calendar.calendar_source_2'), look.noLink.title(1), look.noLink.button, 'people/calendar_source_2'],
     ['a calendar has no owner', () => mirror.edit((tree) => setAt(tree, '/household/calendarRoles/calendar_source_3', undefined)), look.whose.title(1), look.whose.button, 'people/calendar_source_3'],
     ['there are questions', () => { mirror.answers['GET /brief/questions'] = () => [200, { questions: [{}, {}] }]; }, look.questions.title(2), look.questions.button, 'brief'],
-    ['a file was damaged', () => writeFileSync(mirror.dataFile(DAMAGED), 'broken'), look.damaged.title, look.damaged.button, 'system/copies'],
+    ['the file with the keys was damaged', () => writeFileSync(mirror.dataFile(DAMAGED), 'broken'), look.damaged.keys.title, look.damaged.keys.button, 'system/backup'],
+    ['the settings were damaged', () => writeFileSync(mirror.dataFile(DAMAGED.replace('secrets', 'household')), 'broken'), look.damaged.settings.title, look.damaged.settings.button, 'system/copies'],
   ];
   for (const [what, happen, title, words, address] of CASES) {
     test(what, async () => {
@@ -147,11 +149,17 @@ describe('every reason leads to where it is put right', () => {
   });
 });
 
-test('that a file was damaged is said until somebody has seen it, and the copy stays', async () => {
+test('that files were damaged is said until somebody has seen it, and the copies stay', async () => {
   writeFileSync(mirror.dataFile(DAMAGED), 'broken');
+  const both = ['household', 'calendar-sources'].map((name) => mirror.dataFile(DAMAGED.replace('secrets', name)));
+  both.forEach((file) => writeFileSync(file, 'broken'));
   const page = await open();
-  await seen(reason(page, look.damaged.title).getByText(/keys, passwords and calendar links were in it/));
-  await button(reason(page, look.damaged.title), look.damaged.hide).click();
+  await seen(reason(page, look.damaged.keys.title).getByText(/Passwords and calendar links were in it too/));
+  assert.equal(await card(page).getByRole('listitem').count(), 2, 'two files with settings are one thing to know');
+  await button(reason(page, look.damaged.settings.title), look.damaged.hide).click();
+  await gone(reason(page, look.damaged.settings.title));
+  assert.ok(both.every((file) => existsSync(file)));
+  await button(reason(page, look.damaged.keys.title), look.damaged.hide).click();
   await seen(card(page).getByText(look.none));
   await page.waitForFunction((title) => document.activeElement.textContent === title, look.title);
   await page.reload();
@@ -218,7 +226,7 @@ describe('the rules', () => {
       await checkRules(page, `nothing to do, ${language}`);
       await makeTrouble();
       await page.reload();
-      await seen(reason(page, words.home.look.damaged.title));
+      await seen(reason(page, words.home.look.damaged.keys.title));
       await checkRules(page, `much to do, ${language}`);
       await checkFocus(page, `much to do, ${language}`);
     });
@@ -228,7 +236,7 @@ describe('the rules', () => {
     await makeTrouble();
     for (const [width, scale] of [[320, 100], [390, 100], [768, 100], [820, 100], [1024, 100], [1280, 100], [390, 200], [768, 200], [820, 200], [1280, 200], [1440, 200]]) {
       const page = await open({ size: { width, height: 900 }, language: 'de' });
-      await seen(reason(page, de.home.look.damaged.title));
+      await seen(reason(page, de.home.look.damaged.keys.title));
       await page.addStyleTag({ content: `html { font-size: ${scale}% }` });
       await checkWidth(page, `Home, ${width} px, ${scale} %`);
       await page.context().close();
