@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'brush.dart';
+import '../../brush.dart';
 
 /// How a fir stands in the picture: near ones are dark and rich, far ones sink into the blue of the night.
 class FirTones {

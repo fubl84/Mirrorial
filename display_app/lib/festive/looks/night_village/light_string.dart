@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'brush.dart';
-import 'sprites.dart';
+import '../../brush.dart';
+import '../../sprites.dart';
 
 /// Red and green lamps on a cable that hangs in soft bows over the full width.
 ///

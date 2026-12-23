@@ -6,11 +6,12 @@ import 'package:flutter/painting.dart' show Axis;
 
 import '../../strips.dart';
 import '../../tree_glow.dart';
-import 'brush.dart';
+import '../../brush.dart';
 import 'decorated_tree.dart';
 import 'fir.dart';
 import 'snowman.dart';
-import 'sprites.dart';
+import '../../sprites.dart';
+import 'night.dart';
 import 'village.dart';
 
 /// The strip at the bottom: hills under the moon, a village far away, a snowman and the one decorated tree.

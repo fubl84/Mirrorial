@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'brush.dart';
+import '../../brush.dart';
 
 const _wall = Color(0xFF3B3266);
 const _wallShade = Color(0xFF262350);

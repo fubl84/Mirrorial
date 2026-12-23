@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'brush.dart';
+import '../../brush.dart';
+import 'night.dart';
 
 const _coal = Color(0xFF14122A);
 const _twig = Color(0xFF3B2A33);
