@@ -230,10 +230,32 @@ test('a calendar that is removed leaves its number nowhere', async () => {
   await mirror.save('people', ({ household }) => { household.members[0].calendarIds.push('calendar_source_5:ba083477'); });
   const saved = await mirror.save('calendars', (value) => { value.sources = value.sources.filter(({ id }) => !['calendar_source_1', 'calendar_source_5'].includes(id)); });
   assert.equal(saved.status, 200);
-  assert.deepEqual(Object.keys(saved.json.sections), ['calendars']);
+  const { sections } = await mirror.readSettings();
+  const { brief, people, calendars } = sections;
+  assert.deepEqual(saved.json.sections, { brief, people, calendars }, 'the page learns that it is gone from the people and the brief too');
   const text = JSON.stringify([mirror.inFile('household'), mirror.inFile('calendar-sources'), mirror.inFile('config')]);
   assert.doesNotMatch(text, /calendar_source_[15]/);
   assert.match(text, /calendar_source_2/);
+});
+
+test('when the last calendar with a role goes, the old lists of the brief do not come back', async () => {
+  // They leave out calendar_source_1. As long as somebody has said whose a calendar is, they do not count.
+  const { sections: { people, calendars } } = await mirror.readSettings();
+  people.value.household.calendarRoles = { calendar_source_3: { role: 'info', info: 'bins', work: false } };
+  calendars.value.sources[0].name = 'Büro';
+  assert.equal((await mirror.ask('PUT', '/api/settings', { people, calendars })).status, 200);
+  const modeOf = async () => (await mirror.readSettings()).sections.brief.value.services.context.briefCalendarMode;
+  assert.equal(await modeOf(), 'exclude_selected');
+
+  const removed = await mirror.save('calendars', (value) => { value.sources = value.sources.filter(({ id }) => id !== 'calendar_source_3'); });
+  assert.deepEqual(Object.keys(removed.json.sections), ['brief', 'people', 'calendars']);
+  assert.equal(await modeOf(), 'all');
+  const { states, newest } = await mirror.states();
+  await mirror.ask('POST', `/api/history/${states[1].id}/restore`, { newest });
+  assert.equal(await modeOf(), 'exclude_selected', 'undo brings back exactly what was there');
+
+  assert.equal((await mirror.save('people', ({ household }) => { household.calendarRoles = {}; })).status, 200);
+  assert.equal(await modeOf(), 'all', 'also when somebody only takes the role away');
 });
 
 test('the calendars of an account have the colour of the account, until one of them gets its own', async () => {
@@ -245,6 +267,15 @@ test('the calendars of an account have the colour of the account, until one of t
   assert.deepEqual([work, club], ['#38BDF8', '#34D399']);
   await mirror.save('calendars', ({ services }) => { services.calendars.colors['calendar_source_5:ba083477'] = '#ffffff'; });
   assert.equal((await colors())['calendar_source_5:ba083477'], '#ffffff');
+});
+
+test('somebody puts the files of an older version back while the mirror runs: the first answer already fits together', async () => {
+  const old = contract('before');
+  const write = (file, content) => fs.writeFileSync(file, JSON.stringify(content));
+  Object.entries({ household: old.household, 'calendar-sources': old.sources, secrets: old.secrets, 'cache/calendar-events': old.calendarCache }).forEach(([name, content]) => write(mirror.dataFile(`${name}.json`), content));
+  write(path.join(mirror.dir, 'config.json'), old.config);
+  const { events } = (await mirror.ask('GET', '/api/display/calendar/events')).json;
+  assert.deepEqual(events.map(({ calendarId }) => calendarId), contract('after').calendarCache.events.map(({ calendarId }) => calendarId));
 });
 
 test('the answer does not wait for the calendars and the brief', async () => {

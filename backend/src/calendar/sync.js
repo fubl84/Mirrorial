@@ -29,6 +29,8 @@ const resolveCalendarSyncMinutes = (contextConfig = {}) => {
 const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, readCalendarSources, fetchGoogleCalendarBundle, onSynced }) => {
   // What is no event or no source in the cache is left out: the next sync writes everything again.
   const loadCalendarCache = async () => {
+    // When somebody has put back the files of an older version, the first look at the settings carries over this file too.
+    await readConfig();
     const stored = await readRuntimeJsonIfExists(paths.calendarCache, {});
     const listOf = (part) => (Array.isArray(stored?.[part]) ? stored[part].filter(isObject) : []);
     return { ...DEFAULT_CALENDAR_CACHE, ...stored, calendars: listOf('calendars'), events: listOf('events'), sources: listOf('sources') };

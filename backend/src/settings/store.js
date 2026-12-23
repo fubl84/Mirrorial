@@ -103,6 +103,15 @@ const withoutCalendars = (values, gone) => {
   };
 };
 
+// Once a calendar has a role, the brief does not look at its old lists any more (brief/settings.js). They must not come back because the
+// last calendar with a role is gone.
+const withListsOver = (before, after) => {
+  const rolesIn = ({ people }) => Object.keys(people.household.calendarRoles).length;
+  if (!rolesIn(before) || rolesIn(after)) return after;
+  const { services } = after.brief;
+  return { ...after, brief: { services: { ...services, context: { ...services.context, briefCalendarMode: 'all' } } } };
+};
+
 // The brief has routes of its own for its rules.
 const SAVED_BY_PAGE = NAMES.filter((name) => name !== 'rules');
 
@@ -253,10 +262,12 @@ const createSettings = ({
       if (stop) return { stop };
       const next = { ...present.values, ...values };
       const gone = idsOf(present.values).filter((id) => !idsOf(next).includes(id));
-      return { values: gone.length ? withoutCalendars(next, gone) : next };
+      return { values: withListsOver(present.values, gone.length ? withoutCalendars(next, gone) : next) };
     });
     if (result.stop) return result.stop;
-    return { status: 200, answer: { sections: outline(result.values, names), newest: result.newest }, changed: result.changed };
+    // A calendar that is gone takes something out of other sections too. The page has to know them for its next save.
+    const sections = outline(result.values, NAMES.filter((name) => names.includes(name) || result.changed.includes(name)));
+    return { status: 200, answer: { sections, newest: result.newest }, changed: result.changed };
   };
 
   // The number of the present state.
