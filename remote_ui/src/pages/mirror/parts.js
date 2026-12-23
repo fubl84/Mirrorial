@@ -10,7 +10,7 @@ const otherSide = (side) => SIDES.find((each) => each !== side);
 export const placesPath = (side) => pathTo('layouts', side, 'places');
 export const placesAt = (tree, side) => tree.layouts[side].places;
 const isAt = (tree, side, id) => placesAt(tree, side).some((each) => each.id === id);
-const withPlaces = (tree, side, places) => ({ ...tree, layouts: { ...tree.layouts, [side]: { ...tree.layouts[side], places } } });
+export const withPlaces = (tree, side, places) => ({ ...tree, layouts: { ...tree.layouts, [side]: { ...tree.layouts[side], places } } });
 const withoutModule = (tree, id) => ({ ...tree, modules: Object.fromEntries(Object.entries(tree.modules).filter(([each]) => each !== id)) });
 
 export const pagesOf = (tree, id) => tree.modules[id]?.config.pages ?? [];
@@ -73,7 +73,15 @@ export const hangBack = (tree, saved, moduleTypes, side, id) => {
   return back && withPlaces(next, side, back);
 };
 
-export const throwAway = (tree, id) => withoutModule(tree, id);
+export const throwAway = withoutModule;
+
+// The picture stays at a page of a part that takes turns while somebody changes this page.
+export const withPageShown = (tree, id) => {
+  const owner = id && ownerOf(tree, id);
+  if (!owner) return tree;
+  const { type, config } = tree.modules[owner];
+  return { ...tree, modules: { ...tree.modules, [owner]: { type, config: { ...config, pages: config.pages.filter((page) => page.id === id) } } } };
+};
 
 // What a mirror without any part begins with.
 const FIRST = ['clock', 'weather', 'daily_brief', 'calendar'];

@@ -196,24 +196,32 @@ export const drop = (places, id, at, over, grid) => {
   return over ? swapped() : { kind: 'none', places };
 };
 
-// Moves a part without a pointer. When it stands at another one already, the two change places.
+// Changes places with what stands there. When there are several, with the one that would be covered most.
+const swapThere = (places, id, box) => {
+  const [other] = without(places, id).filter((each) => isOver(box, each)).sort((a, b) => sharedArea(box, b) - sharedArea(box, a));
+  return { kind: 'swap', places: swap(places, id, other.id), other: other.id };
+};
+
+// Moves a part to a cell that somebody has typed. -> like drop()
+export const moveTo = (places, id, at, grid) => {
+  const there = place(places, id, at, grid);
+  if (there) return { kind: 'place', places: there };
+  const pushed = push(places, id, at, grid);
+  return pushed ? { kind: 'push', places: pushed } : swapThere(places, id, intoGrid({ ...byId(places, id), ...at }, grid));
+};
+
+// Moves a part by some cells, as far as there is room. When it stands at another one already, the two change places.
 //   by  { x, y } in cells
 // -> like drop(), and 'none' at the edge
 export const moveBy = (places, id, by, grid) => {
   const part = byId(places, id);
   const wanted = intoGrid({ ...part, x: part.x + by.x, y: part.y + by.y }, grid);
   const others = without(places, id);
-  const steps = Math.max(Math.abs(wanted.x - part.x), Math.abs(wanted.y - part.y));
-  const after = (step) => ({ ...part, x: part.x + Math.sign(by.x) * Math.min(step, Math.abs(wanted.x - part.x)), y: part.y + Math.sign(by.y) * Math.min(step, Math.abs(wanted.y - part.y)) });
+  const [far, deep] = [wanted.x - part.x, wanted.y - part.y];
+  const after = (step) => ({ ...part, x: part.x + Math.sign(far) * Math.min(step, Math.abs(far)), y: part.y + Math.sign(deep) * Math.min(step, Math.abs(deep)) });
+  const steps = Math.max(Math.abs(far), Math.abs(deep));
+  if (!steps) return { kind: 'none', places };
   let free = 0;
   while (free < steps && isFree(after(free + 1), others)) free += 1;
-  if (free) return { kind: 'place', places: put(places, after(free)) };
-  return steps ? moveTo(places, id, after(1), grid) : { kind: 'none', places };
-};
-
-// Moves a part to a cell that somebody has typed. When it is taken, it changes places with the part that stands there.
-export const moveTo = (places, id, at, grid) => {
-  const box = intoGrid({ ...byId(places, id), ...at }, grid);
-  const [other] = without(places, id).filter((each) => isOver(box, each)).sort((a, b) => sharedArea(box, b) - sharedArea(box, a));
-  return other ? { kind: 'swap', places: swap(places, id, other.id), other: other.id } : { kind: 'place', places: put(places, box) };
+  return free ? { kind: 'place', places: put(places, after(free)) } : swapThere(places, id, after(1));
 };
