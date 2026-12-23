@@ -16,13 +16,14 @@ const gridsOf = (modules, layouts, login) => {
   const settingsOf = (id) => {
     const { type, config: { pages, ...config } } = modules[id];
     if (type === 'home_assistant') return { ...config, enabled: true, entities: config.entityCards.map(({ entityId }) => entityId), ...login };
-    return pages ? { ...config, modules: pages.map(partOf) } : config;
+    return pages ? { ...config, modules: partsAt(pages) } : config;
   };
-  const partOf = (place) => ({ ...place, type: modules[place.id].type, config: settingsOf(place.id) });
+  // One phone removes a part while another one moves it. Until the settings are put right, its place stays empty.
+  const partsAt = (places) => places.filter(({ id }) => modules[id]).map((place) => ({ ...place, type: modules[place.id].type, config: settingsOf(place.id) }));
   // The display takes the first part of a type for its data, and upright comes first.
   return Object.fromEntries(Object.entries(GRID).map(([side, grid]) => {
     const { gap, places } = layouts[side];
-    return [side, { ...grid, gap, modules: places.map(partOf) }];
+    return [side, { ...grid, gap, modules: partsAt(places) }];
   }));
 };
 

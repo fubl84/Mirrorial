@@ -4,8 +4,8 @@
 # Local Configuration & Secrets (IMPORTANT)
 config.json
 # What a power cut or a damaged file leaves beside it. Keys can be in there.
-config.json.*
-.config.json.*
+/config.json.*
+/.config.json.*
 tokens.json
 adjustments.md
 idea.md

@@ -63,6 +63,7 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - `toVersion2` has to look at the file itself for the settings of a second module of a type. `normalizeConfig` gives every module of a type the settings of the first one.
 - `homeAssistant` is the stored secret `{ address, value }`. Only the backend has it. Then the tiles get `url` and `token` too.
 - `shown` is FNV-1a with 32 bits over the UTF-8 bytes of the same JSON with sorted keys, as 8 hex characters. It covers the whole result, but not `url`, `token` and `festive.tryOut`. So the page gets the same `shown` as the backend and can compare it with the one in `GET /api/state`. (`crypto.subtle` does not exist on a plain `http://` page.)
+- A place whose module does not exist stays empty on the wall and in the live picture. The page can have one for a moment, while it puts two changes together. A save still refuses it with `no_such`.
 - `system.rotation` goes through as stored. The live picture is not turned, so `LiveMirror` sets it to 0.
 
 ## Answers

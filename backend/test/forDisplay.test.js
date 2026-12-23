@@ -42,6 +42,19 @@ test('every change that the wall can show is another state, the order of the key
   assert.deepEqual(Object.keys(forDisplay(turned).gridLayouts), ['portrait', 'landscape']);
 });
 
+test('the place of a part that is no longer there stays empty, also in a part that takes turns', () => {
+  const { weather_1: gone, rotator_weather_1: goneToo, ...modules } = tree.modules;
+  const isLeft = ({ id }) => id !== 'weather_1' && id !== 'rotator_weather_1';
+  const layouts = structuredClone(tree.layouts);
+  Object.values(layouts).forEach((layout) => { layout.places = layout.places.filter(isLeft); });
+  const rotator = structuredClone(modules.rotator_1);
+  rotator.config.pages = rotator.config.pages.filter(isLeft);
+  const expected = forDisplay({ ...tree, modules: { ...modules, rotator_1: rotator }, layouts });
+  assert.notDeepEqual(layouts, tree.layouts);
+  assert.notDeepEqual(rotator, modules.rotator_1);
+  assert.deepEqual(forDisplay({ ...tree, modules }), expected);
+});
+
 test('a type that the backend does not know goes through as it is stored', () => {
   const modules = { ...tree.modules, tide_1: { type: 'tide', config: { harbour: 'Bremerhaven' } } };
   const layouts = { ...tree.layouts, portrait: { gap: 8, places: [{ id: 'tide_1', x: 0, y: 0, w: 6, h: 4, align: 'stretch' }] } };
