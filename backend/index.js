@@ -24,15 +24,18 @@ const { buildGoogleCalendarErrorSource, createGoogleCalendars } = require('./src
 const { registerGoogleRoutes } = require('./src/google/http');
 const { registerHomeAssistantRoutes } = require('./src/homeAssistant/http');
 const { registerLlmRoutes } = require('./src/llm/http');
+const { registerPreviewRoutes } = require('./src/preview');
 const { createFiles, readRuntimeJsonIfExists } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
+const { registerStateRoutes } = require('./src/state/http');
 const { registerSystemRoutes } = require('./src/system/http');
 const { startPowerManager } = require('./src/system/power');
 const { createGeocodeCache } = require('./src/travel/geocode');
 const { registerTravelRoutes } = require('./src/travel/http');
 const { createTravelTimes } = require('./src/travel/items');
 const { estimateRouteFallback } = require('./src/travel/routes');
+const { registerWeatherRoutes } = require('./src/weather/http');
 
 // Puts the parts together. What a part does stands in its own folder under src/.
 
@@ -67,6 +70,7 @@ app.use('/api', createAuthMiddleware({
   publicPaths: PUBLIC_API_PATHS,
   trustLocal: process.env.MIRRORIAL_TRUST_LOCAL !== 'false',
 }));
+registerPreviewRoutes(app, { paths });
 app.use(express.static(paths.publicUi));
 
 app.get('/api/security/status', (req, res) => {
@@ -121,6 +125,8 @@ const things = {
   registerBriefRoutes,
   registerLlmRoutes,
   registerHomeAssistantRoutes,
+  registerWeatherRoutes,
+  registerStateRoutes,
 ].forEach((register) => register(app, things));
 
 app.get('*', (req, res) => {
