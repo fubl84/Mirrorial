@@ -67,10 +67,18 @@ const isTrustedLocalRequest = (req, { trustLocal = true } = {}) => {
   return origin === undefined || isIpOrLocalhost(getOriginHostname(origin));
 };
 
+// Node reads a header letter by letter. Chrome sends an ä like that, Safari and every browser on an iPhone send it as UTF-8.
+const readLetters = (text) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(text, 'latin1'));
+  } catch (error) {
+    return text;
+  }
+};
 const extractBearerToken = (req) => {
   const header = req.headers?.authorization;
   const match = typeof header === 'string' ? header.match(/^Bearer\s+(.+)$/i) : null;
-  return match ? match[1].trim() : '';
+  return match ? readLetters(match[1].trim()) : '';
 };
 
 const tokensMatch = (candidate, expected) => {

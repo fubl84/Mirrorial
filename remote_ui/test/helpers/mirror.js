@@ -14,6 +14,7 @@ import { contract } from './contract.js';
 const require = createRequire(import.meta.url);
 const { startFamilyMirror } = require('../../../backend/test/helpers/familyMirror.js');
 const { refusal } = require('../../../backend/test/helpers/server.js');
+const { extractBearerToken } = require('../../../backend/src/security/access.js');
 export { refusal };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -90,7 +91,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
       response.end();
     }
   };
-  const isLoggedIn = ({ authorization }) => !mirror.token || authorization === `Bearer ${mirror.token}`;
+  const isLoggedIn = (request) => !mirror.token || extractBearerToken(request) === mirror.token;
 
   const server = createServer(async (request, response) => {
     const { pathname, search } = new URL(request.url, 'http://mirror');
@@ -103,8 +104,8 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     mirror.requests.push({ method, path, body: text ? JSON.parse(text) : undefined });
     if (mirror.trouble.dropsSaves && method === 'PUT') return request.socket.destroy();
 
-    const invented = await mirror.trouble.holds?.(method, path) ?? (isLoggedIn(request.headers) && mirror.answers[`${method} ${path}`]?.());
-    const headers = { 'content-type': 'application/json', authorization: isLoggedIn(request.headers) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
+    const invented = await mirror.trouble.holds?.(method, path) ?? (isLoggedIn(request) && mirror.answers[`${method} ${path}`]?.());
+    const headers = { 'content-type': 'application/json', authorization: isLoggedIn(request) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
     const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) } : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined });
     // It has done what it was asked for, and the page never hears about it.
     if (mirror.trouble.losesAnswers && method !== 'GET') {

@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 
 const {
+  extractBearerToken,
   isTrustedLocalRequest,
   loadOrCreateAccessToken,
   normalizeHostname,
@@ -62,6 +63,14 @@ test('tokensMatch compares securely and rejects empty values', () => {
   assert.equal(tokensMatch('abc', 'abd'), false);
   assert.equal(tokensMatch('', ''), false);
   assert.equal(tokensMatch('abc', ''), false);
+});
+
+test('a token with an umlaut is the same from Chrome and from an iPhone', () => {
+  const token = 'Bärenhöhle-Nr-1';
+  const from = (encoding) => extractBearerToken({ headers: { authorization: Buffer.from(`Bearer ${token}`, encoding).toString('latin1') } });
+  assert.deepEqual([from('latin1'), from('utf8')], [token, token]);
+  assert.equal(extractBearerToken({ headers: { authorization: 'Bearer abc-123' } }), 'abc-123');
+  assert.equal(extractBearerToken({ headers: {} }), '');
 });
 
 test('loadOrCreateAccessToken prefers env, then file, then creates a 0600 file', async () => {
