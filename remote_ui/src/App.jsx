@@ -1987,7 +1987,12 @@ function App() {
               </section>
 
               <div className="md:col-span-2">
-                <Celebrations festive={config.festive} onChange={updateConfig} />
+                <Celebrations
+                  festive={config.festive}
+                  members={household.members}
+                  onChange={updateConfig}
+                  onOpenMember={(id) => goTo('household', id && { focus: `member-${id}` })}
+                />
               </div>
             </div>
           )}

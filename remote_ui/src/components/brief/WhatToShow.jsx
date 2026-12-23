@@ -6,7 +6,7 @@ const SWITCHES = [
   { key: 'travel', label: 'Journeys', help: 'Trains and flights, arrivals, and who is away.' },
   { key: 'household', label: 'Bins and pickups', help: 'Which bin goes out tonight, and when somebody has to be picked up.' },
   { key: 'highlights', label: 'Entries that need nothing', help: 'Entries where there is nothing to pack, no time to leave and no clash.' },
-  { key: 'birthdays', label: 'Birthdays', help: 'In the small note at the bottom, and the birthday picture on the day itself.' },
+  { key: 'birthdays', label: 'Birthdays', help: 'In the small note at the bottom. The presents and the party are under System, Celebrations.' },
   { key: 'nextEvent', label: 'The next entry on an empty day', help: 'When there is nothing else to say.' },
 ];
 

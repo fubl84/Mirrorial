@@ -72,7 +72,7 @@ export const HouseholdMember = ({ member, calendars, onChange, onRemove, onOpenC
         />
         <Tick
           label="The age may be shown"
-          help="With the birthday picture on the mirror."
+          help="On the birthday, for everybody who looks at the mirror."
           checked={member.allowAgeReveal}
           onChange={(isShown) => onChange((draft) => { draft.allowAgeReveal = isShown; })}
         />
