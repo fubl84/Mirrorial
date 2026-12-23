@@ -448,9 +448,10 @@ class Glitter extends Decoration {
     final light = (seconds / 24 * _around) % _around;
     for (var i = 0; i < _grains.length; i += _flashes) {
       final (:at, :way, :size, :phase) = _grains[i];
-      final off = (way - light).abs(), near = bell(math.min(off, _around - off), 100 * scale);
+      final off = (way - light).abs(), far = math.min(off, _around - off);
       final beat = (seconds / (5 + 6 * phase) + phase * 9) % 1; // now and then it flashes by itself
-      final flash = math.max(near * (0.6 + 0.4 * math.sin(seconds * 5 + phase * 20)), beat < 0.12 ? math.sin(beat / 0.12 * math.pi) : 0.0);
+      if (beat >= 0.12 && far > 300 * scale) continue;
+      final flash = math.max(bell(far, 100 * scale) * (0.6 + 0.4 * math.sin(seconds * 5 + phase * 20)), beat < 0.12 ? math.sin(beat / 0.12 * math.pi) : 0.0);
       if (flash > 0.02) props.put(Part.glint, at, turn: phase, scale: (0.22 + 0.24 * size) * scale, alpha: flash);
     }
   }

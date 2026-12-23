@@ -32,6 +32,13 @@ class PartyTable {
   double _measured = double.negativeInfinity;
 
   Heap? _heap;
+
+  /// When each present comes, and from when on it stands there. The calendar is slow, and nothing of this changes from one picture
+  /// to the next.
+  (Countdown, int)? _expected;
+  List<({int day, int? number})> _arrivals = const [];
+  List<DateTime> _standsFrom = const [];
+
   SpriteSheet<Object>? _things;
   SpriteBatch? _batch;
 
@@ -191,15 +198,19 @@ class PartyTable {
     final heap = _heap;
     if (_shelves.isEmpty || heap == null || shown == 0) return;
 
-    final arrivals = countdown.arrivals(heap.presents.length);
-    final (play, stage) = visit == null ? (null, null) : _playOf(visit, arrivals, countdown, now, words.at(seconds));
+    if (_expected != (countdown, heap.presents.length)) {
+      _expected = (countdown, heap.presents.length);
+      _arrivals = countdown.arrivals(heap.presents.length);
+      _standsFrom = [for (final arrival in _arrivals) countdown.standsFrom(arrival)];
+    }
+    final (play, stage) = visit == null ? (null, null) : _playOf(visit, countdown, now, words.at(seconds));
     final since = visit == null ? 0.0 : now.difference(visit.from).inMicroseconds / Duration.microsecondsPerSecond;
     final moment = play == null || since < 0 || since > play.seconds ? null : play.at(since);
 
     final batch = _batch!..clear();
     for (final i in heap.fromBack) {
       final hasLanded = stage?.number == i && (since >= play!.seconds || (moment?.hasLanded ?? false));
-      if (!countdown.isThere(arrivals[i], now) && !hasLanded) continue;
+      if (now.isBefore(_standsFrom[i]) && !hasLanded) continue;
       final foot = heap.presents[i].foot;
       _things!.add(batch, i, foot.dx, foot.dy, turn: stage?.looksAt == i ? (moment?.tipped ?? 0) * stage!.way : 0);
       _glint(batch, heap, i, seconds);
@@ -236,9 +247,9 @@ class PartyTable {
   }
 
   /// Who comes, and by which way. A guest only takes a way on which there are no words.
-  (VisitPlay?, _Stage?) _playOf(Visit visit, List<({int day, int? number})> arrivals, Countdown countdown, DateTime now, List<Rect> words) {
+  (VisitPlay?, _Stage?) _playOf(Visit visit, Countdown countdown, DateTime now, List<Rect> words) {
     final heap = _heap!;
-    final brings = arrivals.indexWhere((arrival) => arrival.day == visit.day && arrival.number == visit.number);
+    final brings = _arrivals.indexWhere((arrival) => arrival.day == visit.day && arrival.number == visit.number);
     final seen = visit.day * countdown.visitsPerDay + visit.number;
 
     _Stage stageAt(int number) {
@@ -266,7 +277,7 @@ class PartyTable {
     // Nothing new: somebody only has a look at the outermost present, now on the one side, now on the other.
     final there = [
       for (var i = 0; i < heap.presents.length; i++)
-        if (!heap.presents[i].isOnTop && heap.presents[i].shelf == seen % _shelves.length && countdown.isThere(arrivals[i], now)) i,
+        if (!heap.presents[i].isOnTop && heap.presents[i].shelf == seen % _shelves.length && !now.isBefore(_standsFrom[i])) i,
     ];
     if (there.isEmpty) return (null, null);
     final stage = stageAt(there.last);

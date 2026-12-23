@@ -69,9 +69,11 @@ class Countdown {
     return all;
   }
 
-  /// Whether what comes at this visit stands in its place at a time.
-  bool isThere(({int day, int? number}) arrival, DateTime now) =>
-      !now.isBefore(arrival.number == null ? _midnight(arrival.day) : _start(arrival.day, arrival.number!).add(visitTime));
+  /// From when on what comes at this visit stands in its place.
+  DateTime standsFrom(({int day, int? number}) arrival) => arrival.number == null ? _midnight(arrival.day) : _start(arrival.day, arrival.number!).add(visitTime);
+
+  /// Whether it stands there at a time.
+  bool isThere(({int day, int? number}) arrival, DateTime now) => !now.isBefore(standsFrom(arrival));
 
   @override
   bool operator ==(Object other) => other is Countdown && other.end == end && other.short == short;

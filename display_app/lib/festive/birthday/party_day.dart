@@ -273,7 +273,7 @@ class PartyDay {
           strings,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.1
+            ..strokeWidth = 1 // a hairline is quick to draw
             ..color = const Color(0xFFE9D9BC).withValues(alpha: 0.7 * shown * held));
     }
     if (isBehind) actor?.call();
