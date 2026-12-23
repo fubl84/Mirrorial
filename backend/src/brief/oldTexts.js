@@ -11,7 +11,7 @@ const MOST_WORDS = 5; // of one thing
 
 // Words of a sentence, of a place, or of what the mirror should do. In a list of things there are none of them.
 const NOT_IN_A_LIST = new Set(`
-  wenn falls ob weil dass damit bevor nachdem sonst immer nie niemals nicht nichts kein keine keinen auch mal schon noch nur
+  wenn falls ob weil dass damit bevor nachdem sonst immer nie niemals nicht nichts kein keine keinen auch mal schon noch nur dann
   ich du er es wir ihr man mich mir dich dir uns euch ihn ihm ihnen wie was wer wo wann hier dort danach vorher rechtzeitig punktlich
   fruh fruher spat spater etwa ca circa minuten minute min stunde stunden uhr
   ist sind war wird werden hat haben muss mussen soll sollen sollte sollten kann konnen darf mochte will gibt braucht geht gehen fahrt kommt dauert steht liegt
@@ -27,30 +27,47 @@ const NOT_IN_A_LIST = new Set(`
 const NOT_AT_THE_START = new Set(`
   bei beim im in am an auf vor nach um mit zu zum zur von vom aus ab at on by with for about from to
   sag sage zeig zeige schreib schreibe erinner erinnere warn warne nenn nenne mach mache fahr fahre geh gehe komm komme ruf rufe frag frage pruf prufe
-  beachte achte gib hol hole kauf kaufe bestell bestelle buche plane nimm lass halte setze stelle fasse sprich antworte nutze benutze verwende
+  drucke unterschreibe fulle lade wasche erklare beschreibe beachte achte gib hol hole kauf kaufe bestell bestelle buche plane nimm lass halte setze stelle fasse sprich antworte nutze benutze verwende
   berucksichtige betone bedenke formuliere empfiehl schlage erwahne weise informiere ignoriere vermeide vergiss
   show tell write ask check call book order keep make use say warn add avoid include give drive park go come arrive leave note mention remind plan pay print get buy watch do
   ignore speak answer reply respond summarize summarise highlight emphasize prioritize prioritise suggest recommend consider prefer assume treat describe
+  sign fill return scan renew collect pick bake wash charge open close prepare
   inform notify help try start stop set put let
 `.trim().split(/\s+/));
-// "Highlight the time", but not "Snacks für die Kinder".
-const ARTICLE_BEHIND_VERB = /^\S+ (?:der|die|das|den|dem|ein|eine|einen|the|a|an) /i;
-// "Taxi vorbestellen", but not "gelbe karten". English nouns like "sunscreen" are no verbs.
-const ENDS_WITH_VERB = /(?<=\p{L}{3})(?<!e|childr|lin|gard|kitch|wom)(?:en|ern|eln)$/u;
-const PLURAL = /(?:sachen|unterlagen|karten|noten|kuchen|brotchen|taschen|flaschen)$/;
-// What an entry is about, or how somebody gets there: "Kontrolltermin", "Taxi".
-const IS_NO_THING = /(?:termin|untersuchung|behandlung|therapie|besprechung|kontrolle|impfung|beratung|gesprach|unterricht|training|kurs|arzt|orthopade|appointment|check-?up|examination|therapy|meeting|lesson|class|ly)$|^(?:zeit|time|event|bus|taxi|zug|bahn|auto|train|tram|cab|car|subway)$/;
+// What people take along, by the ending of its plural. "Mappe" is also the end of "Notenmappe". Words that end a verb or
+// something else as well, like "decke" in "Entdecke", stand in ALONE.
+const THINGS = {
+  n: 'karte mappe tasche flasche jacke hose mutze brille dose tasse tablette maske blume socke sandale windel lampe matte puppe gitarre geige flote trompete',
+  e: 'heft stift geschenk schuh dokument medikament instrument attest rezept befund strumpf kostum gerat getrank keks formular',
+  er: 'buch tuch kleid',
+  s: `ticket shirt pulli pullover hemd snack lunchpaket laptop kamera koffer shampoo
+    card passport document prescription notebook towel swimsuit goggle shoe boot slipper sock glove scarf jacket coat sweater umbrella helmet backpack bottle
+    cookie flower present gift pencil charger cable tablet camera guitar violin flute racket blanket pillow diaper toothbrush medication`,
+  '': `sachen unterlagen papiere ausweis zettel ordner bescheinigung uberweisung vollmacht schlussel geld euro schnuller creme duschgel seife pflaster
+    kleidung mantel anzug stiefel gurtel beutel rucksack schlafsack becher besteck schirm kissen werkzeug kabel pinsel schere kleber schlager
+    kindersitz spielzeug kuscheltier noten kuchen salat nachtisch brotchen brotzeit proviant obst saft kopfhorer
+    swimwear clothes clothing trousers sunscreen glasses medicine nappies money juice`,
+};
+const ALONE = `schal schals pass impfpass reisepass kinderpass helm fahrradhelm reithelm skihelm ball balle decke picknickdecke kuscheldecke burste zahnburste kamm fohn wechselwasche
+  unterwasche bettwasche medizin schwimmflugel zeichenblock teller strauss blumenstrauss brot brote wasser wein sekt bier foto fotos bild bilder zelt ipad ski
+  id key keys book books pen pens hat cap bag bags box lunchbox cup ball mat tent toy toys form forms referral wine beer cake salad bread fruit water mask masks cash`;
+const listed = (text) => text.trim().split(/\s+/).join('|');
+const THING = new RegExp(`(?:${Object.entries(THINGS).map(([ending, list]) => `(?:${listed(list)})(?:${ending})?`).join('|')}|^(?:${listed(ALONE)}))$`);
+// "Geschenk für die Kinder": what counts stands in front.
+const WHAT_FOR = /\s+(?:für|for|mit|with|von|of|aus|from|ohne|without|zum|zur)\s|\s*\(/i;
+// "Zeige die Karte"
+const ARTICLE_INSIDE = /\S\s+(?:der|die|das|den|dem|ein|eine|einen|the|a|an)\s/i;
 
 const isThing = (thing) => {
   const found = words(thing);
-  const last = thing.match(/[\p{L}\p{N}-]+$/u)?.[0] ?? '';
-  const isVerb = /^\p{Ll}/u.test(last) && ENDS_WITH_VERB.test(last) && !PLURAL.test(fold(last));
-  return found.length > 0 && found.length <= MOST_WORDS && !/[.:!?…](?:\s|$)|\d[:.]\d{2}|\d{5,}|\/\/|[@{}]/.test(thing)
-    && !NOT_AT_THE_START.has(found[0]) && !ARTICLE_BEHIND_VERB.test(thing) && !found.some((word) => NOT_IN_A_LIST.has(word)) && !isVerb && !IS_NO_THING.test(found.at(-1));
+  const [front] = thing.split(WHAT_FOR);
+  const what = words(front).at(-1) ?? '';
+  return found.length <= MOST_WORDS && THING.test(what) && !ARTICLE_INSIDE.test(front) && !NOT_AT_THE_START.has(found[0])
+    && !found.some((word) => NOT_IN_A_LIST.has(word)) && !/[.:!?…](?:\s|$)|\d[:.]\d{2}|\d{5,}|\/\/|[@{}]/.test(thing);
 };
 
-// Whether a text is a short list of things to take along. In doubt it is not: a missing list is seen in the admin, an
-// instruction on the mirror is seen by everybody.
+// Whether a text is a short list of things to take along. Every part has to end with a known thing. In doubt it is no list: that
+// is seen in the admin, but an instruction on the mirror is seen by everybody.
 const readsLikeThings = (text) => {
   const things = typedThings(text);
   return text.length <= LONGEST && things.length > 0 && things.length <= MOST_THINGS && things.every(isThing);

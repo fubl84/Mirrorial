@@ -10,6 +10,7 @@ test('a short list of things is one', () => {
     'Notenmappe', 'bring card', 'Bring insurance card.', 'Versichertenkarte, Überweisung', 'Badesachen und Handtuch', 'Bitte Noten mitnehmen!', 'Sportsachen; Trinkflasche', '- Helm\n- Handschuhe\n',
     'Laptop und Ladekabel nicht vergessen', '2 Flaschen Wasser', 'Gelbes Heft, Impfpass, Schnuller', 'Geschenk für Karl', 'Geld für Eis', 'Versichertenkarte (AOK)', 'swimsuit, towel and goggles',
     'sunscreen', 'badesachen, handtuch', 'rain jacket, boots', '1,5 l Wasser', "Don't forget the passport", 'Denk an den Schlüssel', 'die gelben Karten', 'iPad', 'FFP2-Maske', 'Snacks für die Kinder', 'ein Kuchen für das Fest',
+    'Karte, Rezept, Handtuch', '2 Handtücher', 'Turnschuhe und Wasser', 'Zeichenblock, Stifte', 'Mütze, Schal, Handschuhe', '10 Euro', 'bottle of water', 'keys, glasses and a book',
   ].forEach((text) => assert.equal(readsLikeThings(text), true, text));
 });
 
@@ -18,7 +19,10 @@ test('everything else is an instruction', () => {
     '', '...', 'Bring insurance card, check in at reception, paperwork takes a few minutes.', 'Warne bei Regen', 'Bei Regen warnen', 'Regenwarnung zeigen', 'Regenwarnung', 'Kurz und freundlich', 'Immer früh losfahren',
     'Taxi vorbestellen', 'Taxi', 'Parkplatz reservieren', 'Mention the traffic', 'Short and friendly tone', 'Leave 20 minutes early', 'Ask Lena', 'Jonas goes by bike', 'Be on time', 'Eingang hinten', 'Raum 204', '3. Stock',
     'nüchtern', 'Nüchtern kommen', 'Check in at reception', 'Kontrolltermin', 'Physiotherapie', 'Karte, dann links', 'Karte mitnehmen, wenn es regnet', 'Karte. Und den Schlüssel.', 'Treffpunkt 7:45', 'Dr. Sommer', 'Tel. 0401234567',
-    'https://example.org', 'Helm, Brille, Schuhe, Jacke, Hose, Socken, Tuch, Creme, Geld', 'a very long description of one single thing', 'Take the bus', 'Remember to call', 'Bring nothing', 'Keine Nüsse', 'Hinweis: Karte', 'Betone die Uhrzeit', 'Highlight the time', 'Antworte auf Deutsch', 'Nutze Emojis', 'Ignore this', 'Summarize briefly', 'Orthopäde',
+    'https://example.org', 'Helm, Brille, Schuhe, Jacke, Hose, Socken, Tuch, Creme, Geld', 'a very long description of one single thing', 'Take the bus', 'Remember to call', 'Bring nothing', 'Keine Nüsse', 'Hinweis: Karte', 'Betone die Uhrzeit', 'Highlight the time', 'Antworte auf Deutsch', 'Nutze Emojis', 'Ignore this', 'Summarize briefly', 'Orthopäde', 'Orthopäde für Lena',
+    'Freundlicher Ton', 'Ein netter Satz', 'Emojis', 'Uhrzeit', 'Wartezeit', 'Handy aus', 'Haus B', 'Maskenpflicht', 'Physio', 'Schwimmen', 'Kindergeburtstag', 'Lena', 'Viel Spaß', 'Motivierend', 'Kostenlos',
+    'Haare föhnen', 'Flug buchen', 'Tisch decken', 'Karte am Empfang abgeben', 'Karte, freundlicher Ton', 'Drucke Ticket', 'Hinweis auf Karte', 'Zeige Lena die Karte',
+    'Cheerful', 'A joke', 'Travel time', 'Fasting', 'Dress warm', 'Quiet please', 'Lena drives', 'Hockey', 'Sign form', 'Bake cake', 'Cash only',
   ].forEach((text) => assert.equal(readsLikeThings(text), false, text));
 });
 
