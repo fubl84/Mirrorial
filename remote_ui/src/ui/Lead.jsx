@@ -1,0 +1,15 @@
+// What stands in front of a row.
+
+export const IconTile = ({ icon: Icon, tone = 'text-soft' }) => (
+  <span aria-hidden className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-control bg-raised ${tone}`}><Icon size={21} /></span>
+);
+
+const PEOPLE = ['#7cc8f5', '#f79cc6', '#f7bd63', '#74d9ac', '#b9a5ff', '#ffa98a'];
+// A person as a coloured letter. The colour goes by the place in the list, it is not stored.
+export const Avatar = ({ name = '', place = 0, isSmall = false }) => (
+  <span aria-hidden style={{ background: PEOPLE[Math.max(0, place) % PEOPLE.length] }} className={`grid shrink-0 place-items-center rounded-full font-extrabold text-[#0b0e18] ${isSmall ? 'h-7 w-7 text-tiny' : 'h-[42px] w-[42px] text-title'}`}>
+    {[...name.trim()][0]?.toUpperCase() ?? '?'}
+  </span>
+);
+
+export const Dot = ({ color }) => <span aria-hidden style={{ background: color || '#94a3b8' }} className="h-[18px] w-[18px] shrink-0 rounded-full shadow-[inset_0_0_0_2px_rgba(255,255,255,0.25)]" />;

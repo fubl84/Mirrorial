@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findThings, kindsOf, tokenState } from '../src/components/homeassistant/things.js';
+import { findThings, kindsOf, tokenState } from '../src/modules/homeassistant/things.js';
 
 const THINGS = [
   { id: 'light.kitchen', name: 'Küche Deckenlampe' },

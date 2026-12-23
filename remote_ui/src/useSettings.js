@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from './api';
-import { problemOf } from './components/brief/briefApi';
-import { isSame, mergeChanges } from './merge';
+import { problemOf } from './pages/brief/briefApi';
+import { isSame, mergeChanges } from './settings/merge';
 import { useDraft } from './useDraft';
 
 const without = (object, ...keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
@@ -90,7 +90,7 @@ export const useSettings = (toDraft) => {
     try {
       for (const { form, path, read, body } of forms.filter(({ form: { isChanged: isFormChanged } }) => isFormChanged)) {
         const stored = read((await axios.get(`${API_BASE}${path}`)).data);
-        const answer = await axios.post(`${API_BASE}${path}`, body(mergeChanges(form.saved, form.draft, stored)));
+        const answer = await axios.post(`${API_BASE}${path}`, body(mergeChanges(form.saved, form.draft, stored).merged));
         form.adopt(read(answer.data), form.draft);
       }
       refreshBrief();

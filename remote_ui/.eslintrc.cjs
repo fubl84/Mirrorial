@@ -20,4 +20,18 @@ module.exports = {
     'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     'no-unused-vars': ['warn', { args: 'none', ignoreRestSiblings: true, varsIgnorePattern: '^_' }],
   },
+  overrides: [
+    {
+      // Every word that a person reads stands in src/texts, in both languages. A file from before the new admin still has its
+      // words in the code and says so in its first line. The line goes when its page is built.
+      files: ['src/pages/**/*.jsx', 'src/modules/**/*.jsx', 'src/app/**/*.jsx', 'src/ui/**/*.jsx'],
+      rules: {
+        'react/jsx-no-literals': ['error', { noStrings: false, ignoreProps: true, allowedStrings: ['Mirrorial', ',', '?'] }],
+        'no-restricted-syntax': ['error', {
+          selector: 'JSXAttribute[name.name=/^(aria-label|title|label|alt|placeholder|help|sub|summary|text)$/] > Literal[value=/[a-zA-Z]/]',
+          message: 'Words belong into src/texts.',
+        }],
+      },
+    },
+  ],
 };

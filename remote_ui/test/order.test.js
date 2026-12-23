@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { placeForKey, placeOf, stepAside } from '../src/components/homeassistant/order.js';
+import { placeForKey, placeOf, stepAside } from '../src/ui/order.js';
 
 // Three rows of 60 pixels with a gap of 10, and a tall one between them.
 const ROWS = [

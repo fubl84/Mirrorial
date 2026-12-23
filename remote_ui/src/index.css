@@ -2,38 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  font-family: Manrope, "Segoe UI", sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #020617;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@font-face {
+  font-family: Manrope;
+  src: url('./ui/fonts/manrope.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
 }
 
-/* What gets the focus stays above the bar for saving. */
-html {
-  scroll-padding: 1rem 0 8rem;
-}
+@layer base {
+  html {
+    color-scheme: dark;
+    background: theme('colors.page');
+    /* What gets the focus stays above the bar for saving and the menu of a phone (app/useRoom.js). */
+    --below: calc(var(--tabs, 0px) + var(--bar, 0px) + 40px);
+    scroll-padding: 24px 0 var(--below);
+    -webkit-text-size-adjust: 100%;
+  }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(255, 134, 211, 0.18), transparent 24%),
-    radial-gradient(circle at top right, rgba(255, 210, 157, 0.14), transparent 22%),
-    radial-gradient(circle at bottom right, rgba(255, 136, 176, 0.12), transparent 26%),
-    #020617;
-}
+  body {
+    min-width: 320px;
+    min-height: 100dvh;
+    background: radial-gradient(900px 500px at 88% -12%, rgba(255, 139, 191, 0.09), transparent 70%) no-repeat;
+    color: theme('colors.ink');
+    font: 500 0.969rem/1.5 Manrope, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: break-word;
+  }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
+  @media (min-width: 768px) {
+    body { font-size: 0.9375rem; }
+  }
+
+  /* One look for the focus, everywhere. */
+  :focus-visible {
+    outline: 3px solid theme('colors.pink');
+    outline-offset: 2px;
+  }
+
+  /* A heading takes the focus when a page opens, so that a screen reader begins there. It is no control. */
+  [tabindex='-1']:focus-visible { outline: none; }
+
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+
+  ::placeholder { color: theme('colors.soft'); opacity: 1; }
+
+  input[type='date'], input[type='time'] { min-width: 0; -webkit-appearance: none; appearance: none; }
+  input::-webkit-date-and-time-value { text-align: left; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
