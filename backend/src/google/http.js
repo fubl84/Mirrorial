@@ -1,7 +1,7 @@
 // Signing in to Google, and the choice of its calendars.
 
 const {
-  answerWithError, createExpiringStore, getUrlOrigin, safeDetails,
+  answerWithError, createExpiringStore, getUrlOrigin,
 } = require('../security');
 const {
   CALENDAR_SCOPES,
@@ -10,6 +10,7 @@ const {
   formatGoogleAuthError,
   inferGoogleEmailFromCalendars,
   inferGoogleEmailFromTokens,
+  onDevice,
 } = require('./account');
 const { withSelectedCalendars } = require('./calendars');
 
@@ -26,12 +27,42 @@ const serializeForInlineScript = (value) => JSON.stringify(value)
   .replace(/\u2028/g, '\\u2028')
   .replace(/\u2029/g, '\\u2029');
 
-const buildAuthPopupHtml = ({ success, payload, targetOrigin = '' }) => `
+// The page that opened the window has better words for a code. These are for a window that has lost its page.
+const WORDS = {
+  en: {
+    works: ['Google is connected', 'You can close this window now.'],
+    failed: 'Google is not connected',
+    not_set_up: 'The client ID, the client secret or the address for the way back is missing. Enter them on the page first.',
+    expired: 'This took too long, or the link was used before. Start again on the page.',
+    cancelled: 'Google did not get your permission. Start again on the page.',
+    client: 'Google does not know this client ID with this client secret. Check both on the page.',
+    failed_at_google: 'Google did not finish the sign-in. Try again on the page.',
+  },
+  de: {
+    works: ['Google ist verbunden', 'Du kannst dieses Fenster jetzt schließen.'],
+    failed: 'Google ist nicht verbunden',
+    not_set_up: 'Die Client-ID, der Clientschlüssel oder die Adresse für den Rückweg fehlt. Trag sie zuerst auf der Seite ein.',
+    expired: 'Das hat zu lange gedauert, oder der Link wurde schon benutzt. Fang auf der Seite noch einmal an.',
+    cancelled: 'Google hat deine Erlaubnis nicht bekommen. Fang auf der Seite noch einmal an.',
+    client: 'Google kennt diese Client-ID mit diesem Clientschlüssel nicht. Prüfe beide auf der Seite.',
+    failed_at_google: 'Google hat die Anmeldung nicht beendet. Versuch es auf der Seite noch einmal.',
+  },
+};
+const languageOf = (value) => (value === 'de' ? 'de' : 'en');
+
+//   code  what went wrong, one of WORDS. '' when it worked
+const buildAuthPopupHtml = ({
+  code = '', email = '', origin = '', language = 'en',
+}) => {
+  const words = WORDS[language];
+  const [title, text] = code ? [words.failed, words[code]] : words.works;
+  return `
 <!doctype html>
-<html lang="en">
+<html lang="${language}">
   <head>
     <meta charset="UTF-8" />
-    <title>Mirrorial Google Auth</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(title)}</title>
     <style>
       body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
       .card { max-width: 420px; padding: 24px; border-radius: 16px; background: #111827; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.45); }
@@ -41,23 +72,24 @@ const buildAuthPopupHtml = ({ success, payload, targetOrigin = '' }) => `
   </head>
   <body>
     <div class="card">
-      <h1>${success ? 'Google account connected' : 'Google connection failed'}</h1>
-      <p>${success ? 'You can close this window now.' : escapeHtml(payload?.error)}</p>
+      <h1>${escapeHtml(title)}</h1>
+      <p>${escapeHtml(text)}</p>
     </div>
     <script>
       // Only report back to the origin that started the flow. Without a known origin nothing is posted.
-      var targetOrigin = ${serializeForInlineScript(targetOrigin || '')};
+      var targetOrigin = ${serializeForInlineScript(origin)};
       if (window.opener && targetOrigin) {
-        window.opener.postMessage(${serializeForInlineScript({
-          type: 'mirrorial-google-auth',
-          success,
-          payload,
-        })}, targetOrigin);
+        window.opener.postMessage(${serializeForInlineScript({ type: 'mirrorial-google-auth', success: !code, payload: code ? { code } : { email } })}, targetOrigin);
       }
-      window.setTimeout(function () { window.close(); }, 350);
+      // What went wrong stays to be read when no page is there to say it.
+      if (${!code} || (window.opener && targetOrigin)) window.setTimeout(function () { window.close(); }, 350);
     </script>
   </body>
 </html>`;
+};
+
+// Only what a person can put right has words of its own.
+const codeOfGoogleError = (error) => (error?.response?.data?.error === 'invalid_client' ? 'client' : 'failed_at_google');
 
 // Authenticated step: a browser popup cannot send an Authorization header, so the remote UI first asks
 // for a one-time ticket (valid 60 s) and opens the popup with it. The access token never appears in a URL.
@@ -74,116 +106,62 @@ const registerGoogleRoutes = (app, {
 
   app.post('/api/auth/google/init', (req, res) => {
     // The popup reports back to the origin that started the flow, never to '*'.
-    const ticket = GOOGLE_AUTH_TICKETS.issue({ origin: resolveRequestOrigin(req) });
+    const ticket = GOOGLE_AUTH_TICKETS.issue({ origin: resolveRequestOrigin(req), language: languageOf(req.body?.language) });
     res.json({ ticket, startPath: `/api/auth/google/start?ticket=${ticket}` });
   });
 
   app.get('/api/auth/google/start', async (req, res) => {
-    let popupOrigin = '';
+    const ticket = GOOGLE_AUTH_TICKETS.take(typeof req.query.ticket === 'string' ? req.query.ticket : '');
+    if (!req.auth?.authenticated && !ticket) return res.status(401).send(buildAuthPopupHtml({ code: 'expired' }));
+    const opener = ticket ?? { origin: resolveRequestOrigin(req), language: 'en' };
     try {
-      const ticket = typeof req.query.ticket === 'string' ? req.query.ticket : '';
-      const ticketData = GOOGLE_AUTH_TICKETS.take(ticket);
-      if (!req.auth?.authenticated && !ticketData) {
-        return res.status(401).send(buildAuthPopupHtml({
-          success: false,
-          payload: { error: 'This sign-in link expired. Start the Google connection again from the Mirrorial remote UI.' },
-        }));
-      }
-      popupOrigin = ticketData?.origin || resolveRequestOrigin(req);
-
       const { settings } = await getGoogleSettings(req);
       if (!settings.clientId || !settings.clientSecret || !settings.redirectUri) {
-        return res.status(400).send(buildAuthPopupHtml({
-          targetOrigin: popupOrigin,
-          success: false,
-          payload: {
-            error: 'Google OAuth is not configured yet. Save client ID, client secret, and redirect URI first.',
-          },
-        }));
+        return res.status(400).send(buildAuthPopupHtml({ ...opener, code: 'not_set_up' }));
       }
-
-      const state = GOOGLE_AUTH_STATES.issue({ origin: popupOrigin });
-
-      const client = createGoogleClient(settings);
-      const url = client.generateAuthUrl({
+      return res.redirect(createGoogleClient(settings).generateAuthUrl({
         access_type: 'offline',
         prompt: 'consent',
         scope: CALENDAR_SCOPES,
-        state,
-      });
-
-      return res.redirect(url);
-    } catch (error) {
-      return res.status(500).send(buildAuthPopupHtml({
-        targetOrigin: popupOrigin,
-        success: false,
-        payload: { error: safeDetails(error) },
+        state: GOOGLE_AUTH_STATES.issue(opener),
       }));
+    } catch (error) {
+      console.error('[google] The sign-in did not start:', error.message);
+      return res.status(500).send(buildAuthPopupHtml({ ...opener, code: 'failed_at_google' }));
     }
   });
 
   app.get('/api/auth/google/callback', async (req, res) => {
-    let popupOrigin = '';
+    const { code, error: refusal, state } = req.query;
+    // `take` makes the state single-use and enforces the 10 minute expiry.
+    const opener = typeof state === 'string' ? GOOGLE_AUTH_STATES.take(state) : null;
+    if (!opener || (!code && !refusal)) return res.status(400).send(buildAuthPopupHtml({ ...opener, code: 'expired' }));
+    if (!code) return res.status(400).send(buildAuthPopupHtml({ ...opener, code: 'cancelled' }));
     try {
-      const { code, state } = req.query;
-      // `take` makes the state single-use and enforces the 10 minute expiry.
-      const stateData = typeof state === 'string' ? GOOGLE_AUTH_STATES.take(state) : null;
-      if (!code || !stateData) {
-        return res.status(400).send(buildAuthPopupHtml({
-          targetOrigin: popupOrigin,
-          success: false,
-          payload: { error: 'Google auth callback is missing a valid state or code. Start the connection again.' },
-        }));
-      }
-      popupOrigin = stateData.origin || '';
       const { settings } = await getGoogleSettings(req);
       const client = createGoogleClient(settings);
-      const tokenResponse = await client.getToken(code);
-      client.setCredentials(tokenResponse.tokens);
+      const { tokens } = await client.getToken(code);
 
       const existingAccount = await getStoredGoogleAccount();
-      const mergedTokens = {
-        ...(existingAccount?.tokens || {}),
-        ...(tokenResponse.tokens || {}),
+      const account = {
+        email: '', connectedAt: new Date().toISOString(), scopes: CALENDAR_SCOPES, tokens: { refresh_token: existingAccount?.tokens?.refresh_token, ...tokens },
       };
-      const initialEmail = inferGoogleEmailFromTokens(mergedTokens);
-
-      await writeGoogleAccount({
-        email: initialEmail,
-        connectedAt: new Date().toISOString(),
-        scopes: CALENDAR_SCOPES,
-        tokens: mergedTokens,
-      });
+      const initialEmail = inferGoogleEmailFromTokens(account.tokens);
+      await writeGoogleAccount({ ...account, email: initialEmail });
 
       const calendarCache = await syncCalendarData();
       const email = initialEmail || inferGoogleEmailFromCalendars(calendarCache?.calendars || []);
-
-      if (email && email !== initialEmail) {
-        await writeGoogleAccount({
-          email,
-          connectedAt: new Date().toISOString(),
-          scopes: CALENDAR_SCOPES,
-          tokens: mergedTokens,
-        });
-      }
-
-      return res.send(buildAuthPopupHtml({
-        targetOrigin: popupOrigin,
-        success: true,
-        payload: { email },
-      }));
+      if (email && email !== initialEmail) await writeGoogleAccount({ ...account, email });
+      return res.send(buildAuthPopupHtml({ ...opener, email }));
     } catch (error) {
-      return res.status(500).send(buildAuthPopupHtml({
-        targetOrigin: popupOrigin,
-        success: false,
-        payload: { error: formatGoogleAuthError(error) },
-      }));
+      console.error('[google] The sign-in failed:', formatGoogleAuthError(error));
+      return res.status(500).send(buildAuthPopupHtml({ ...opener, code: codeOfGoogleError(error) }));
     }
   });
 
   app.get('/api/auth/google/status', async (req, res) => {
     try {
-      const [{ config, secrets }, account, calendarCache] = await Promise.all([
+      const [{ config, settings }, account, calendarCache] = await Promise.all([
         getGoogleSettings(req),
         getStoredGoogleAccount(),
         loadCalendarCache(),
@@ -193,8 +171,9 @@ const registerGoogleRoutes = (app, {
       res.json({
         connected: Boolean(account?.tokens && !tokenStatus.needsReconnect),
         email: account?.email || '',
-        clientConfigured: Boolean(config.services.google.clientId && secrets.google?.clientSecret),
-        redirectUri: config.services.google.redirectUri || `${req.protocol}://${req.get('host')}/api/auth/google/callback`,
+        clientConfigured: Boolean(settings.clientId && settings.clientSecret),
+        redirectUri: settings.redirectUri,
+        onDevice: onDevice(),
         selectedCalendarIds: calendarCache.selectedCalendarIds || config.services.google.selectedCalendarIds,
         lastSyncedAt: calendarCache.syncedAt,
         tokenStatus,
@@ -216,10 +195,11 @@ const registerGoogleRoutes = (app, {
     }
   });
 
+  // As they were read the last time. The mirror reads them by itself every few minutes and after the sign-in.
   app.get('/api/google/calendars', async (req, res) => {
     try {
-      const cache = await syncCalendarData();
-      if (!cache) {
+      const [account, cache] = await Promise.all([getStoredGoogleAccount(), loadCalendarCache()]);
+      if (!account) {
         return res.status(404).json({ error: 'Google account is not connected.' });
       }
       const googleSource = (cache.sources || []).find((source) => source?.id === 'google');

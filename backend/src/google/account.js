@@ -84,6 +84,7 @@ const getGoogleAccessTokenExpiresAt = (account = null) => {
   return new Date(expiryDate).toISOString();
 };
 
+// `needsReconnect` is about an account that is there. Without one nobody has to sign in again.
 const buildGoogleTokenStatus = (account = null, now = Date.now()) => {
   const tokens = account?.tokens || {};
   const refreshTokenExpiresAt = getGoogleRefreshTokenExpiresAt(account);
@@ -93,7 +94,7 @@ const buildGoogleTokenStatus = (account = null, now = Date.now()) => {
   const hasRefreshToken = Boolean(tokens.refresh_token);
   const hasAccessToken = Boolean(tokens.access_token);
   const hasUsableAccessToken = hasAccessToken && !accessTokenExpired;
-  const needsReconnect = refreshTokenExpired || (!hasRefreshToken && !hasUsableAccessToken);
+  const needsReconnect = Boolean(account) && (refreshTokenExpired || (!hasRefreshToken && !hasUsableAccessToken));
 
   return {
     hasRefreshToken,
@@ -104,7 +105,7 @@ const buildGoogleTokenStatus = (account = null, now = Date.now()) => {
     needsReconnect,
     statusReason: needsReconnect
       ? (refreshTokenExpired ? 'refresh_token_expired' : 'missing_refresh_token')
-      : 'ready',
+      : (account ? 'ready' : 'not_connected'),
   };
 };
 
@@ -121,6 +122,13 @@ const assertGoogleTokenUsable = (account) => {
   error.tokenStatus = tokenStatus;
   throw error;
 };
+
+// What whoever set up the device has fixed there. It goes before what is in the settings.
+const onDevice = () => ({
+  clientId: Boolean(process.env.GOOGLE_CLIENT_ID),
+  clientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
+  redirectUri: Boolean(process.env.GOOGLE_REDIRECT_URI),
+});
 
 const createGoogleClient = (settings) => new OAuth2Client(settings.clientId, settings.clientSecret, settings.redirectUri);
 
@@ -190,4 +198,5 @@ module.exports = {
   formatGoogleAuthError,
   inferGoogleEmailFromCalendars,
   inferGoogleEmailFromTokens,
+  onDevice,
 };

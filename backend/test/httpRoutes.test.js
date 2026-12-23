@@ -80,7 +80,7 @@ test('Google sign-in: the ticket is issued to an authenticated caller, works onc
   // First use passes the ticket check (it then stops because Google is not configured in this test).
   const first = await server.request('GET', init.json.startPath);
   assert.equal(first.status, 400);
-  assert.match(first.text, /not configured/i);
+  assert.match(first.text, /"code":"not_set_up"/);
   assert.match(first.text, /192\.168\.1\.20:5173/, 'the popup reports back to the origin that started the flow');
 
   // Second use: the ticket is gone.
