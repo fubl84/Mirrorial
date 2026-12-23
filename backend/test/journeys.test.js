@@ -200,11 +200,15 @@ test('a late train stays until it has left', () => {
 });
 
 test('the way home counts with its arrival', () => {
-  assert.equal(said(RETURN, '11:00', {}), '14:00 Jonas: Ankunft ICE 802 aus Berlin');
-  assert.equal(said(RETURN, '13:00', { arriveDelayMinutes: 25 }), '> 14:00 Jonas: Ankunft ICE 802 aus Berlin / 14:25 statt 14:00');
-  assert.equal(said(RETURN, '13:00', { delayMinutes: 25 }), '> 14:00 Jonas: Ankunft ICE 802 aus Berlin / Etwa 14:25 statt 14:00', 'only the delay of the departure is known');
+  assert.equal(said(RETURN, '11:00', {}), '14:00 Jonas: ICE 802 aus Berlin kommt an');
+  assert.equal(said(RETURN, '13:00', { arriveDelayMinutes: 25 }), '> 14:00 Jonas: ICE 802 aus Berlin kommt an / 14:25 statt 14:00');
+  assert.equal(said(RETURN, '13:00', { delayMinutes: 25 }), '> 14:00 Jonas: ICE 802 aus Berlin kommt an / Etwa 14:25 statt 14:00', 'only the delay of the departure is known');
   assert.match(said(RETURN, '14:30', { arriveDelayMinutes: 25 }), /14:25/);
   assert.equal(said(RETURN, '14:36', { arriveDelayMinutes: 25 }), undefined);
+});
+
+test('a train home that is cancelled does not arrive', () => {
+  assert.equal(said(RETURN, '11:00', { cancelled: true }), '> 14:00 Jonas: ICE 802 aus Berlin / Fällt aus');
 });
 
 test('"not cancelled" is not cancelled', () => {

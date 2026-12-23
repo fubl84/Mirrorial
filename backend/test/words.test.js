@@ -37,15 +37,32 @@ test('somebody who is back in a week or later is back on a date', () => {
 
 test('an entry that lasts a week or longer ends on a date', () => {
   const course = (days) => [allDay(THURSDAY, days, 'Kur', 'lena')];
-  assert.deepEqual(textAt(course(2), THURSDAY, '09:00'), ['Heute Lena: Kur / Bis morgen']);
-  assert.deepEqual(textAt(course(7), THURSDAY, '09:00'), ['Heute Lena: Kur / Bis Mittwoch']);
-  assert.deepEqual(textAt(course(8), THURSDAY, '09:00'), ['Heute Lena: Kur / Bis 19. März']);
-  assert.deepEqual(textAt(course(8), THURSDAY, '09:00', { locale: 'en' }), ['Today Lena: Kur / Until 19 March']);
+  assert.deepEqual(textAt(course(2), THURSDAY, '09:00'), ['Heute Lena: Kur bis morgen']);
+  assert.deepEqual(textAt(course(7), THURSDAY, '09:00'), ['Heute Lena: Kur bis Mittwoch']);
+  assert.deepEqual(textAt(course(8), THURSDAY, '09:00'), ['Heute Lena: Kur bis 19. März']);
+  assert.deepEqual(textAt(course(8), THURSDAY, '09:00', { locale: 'en' }), ['Today Lena: Kur until 19 March']);
+});
+
+test('an end stands in the title, in front of what is in brackets', () => {
+  const lasting = (title, calendar, more) => textAt([allDay(THURSDAY, 2, title, calendar, more)], THURSDAY, '09:00');
+  assert.deepEqual(lasting('Klassenfahrt', 'family', { status: 'tentative' }), ['Heute Klassenfahrt bis morgen (noch nicht fest)']);
+  assert.deepEqual(lasting('Zeltlager Mia', 'family', { description: 'Mitbringen: Schlafsack' }), ['Heute Mia: Zeltlager bis morgen / Schlafsack mitnehmen']);
+});
+
+test('an end stays in the second row when the title gets too long or names an end itself', () => {
+  const lasting = (title, days = 3) => textAt([allDay(THURSDAY, days, title, 'lena')], THURSDAY, '09:00');
+  assert.deepEqual(lasting('Fortbildung Pflege im Krankenhaus'), ['Heute Lena: Fortbildung Pflege im Krankenhaus / Bis Samstag']);
+  assert.deepEqual(lasting('Fortbildung Pflege im Stift'), ['Heute Lena: Fortbildung Pflege im Stift bis Samstag'], '45 characters');
+  assert.deepEqual(lasting('Fortbildung Pflege in Heimen'), ['Heute Lena: Fortbildung Pflege in Heimen / Bis Samstag'], '46 characters');
+  assert.deepEqual(lasting('Kurs 12.-14.3.'), ['Heute Lena: Kurs 12.-14.3. / Bis Samstag']);
+  assert.deepEqual(lasting('Kur bis Mittag'), ['Heute Lena: Kur bis Mittag / Bis Samstag']);
+  assert.deepEqual(lasting('Kur bis Samstag'), ['Heute Lena: Kur bis Samstag'], 'the same words are not said twice');
+  assert.deepEqual(textAt([timed(THURSDAY, '09:00', '12:00', 'Handwerker 9-12 Uhr', 'family')], THURSDAY, '07:00'), ['09:00 Handwerker 9-12 Uhr / Bis 12:00']);
 });
 
 test('an entry that ends on another day says on which', () => {
   const at9 = (more) => timed(THURSDAY, '09:00', '12:00', 'Handwerker', 'family', more);
-  assert.deepEqual(textAt([at9({ endDay: '2026-03-13' })], THURSDAY, '07:00'), ['09:00 Handwerker / Bis morgen 12:00']);
+  assert.deepEqual(textAt([at9({ endDay: '2026-03-13' })], THURSDAY, '07:00'), ['09:00 Handwerker bis morgen 12:00']);
   const congress = timed(THURSDAY, '09:00', '17:00', 'Kongress', 'jonas', { endDay: '2026-03-14' });
   const pickup = [congress, timed(THURSDAY, '15:00', '18:00', 'Teamtag', 'lena'), timed(THURSDAY, '16:00', '16:15', 'Ben abholen', 'family', { isRecurring: true, everyDays: 7 })];
   assert.match(textAt(pickup, THURSDAY, '14:00').join(), /Jonas: Kongress bis Samstag 17:00 · Lena: Teamtag bis 18:00/);
@@ -99,7 +116,7 @@ test('what only has to do with a birthday stays an entry', () => {
     'Anna Berg geb. Vogt', 'Geb 58', 'Wartung Geb. 12', 'Sommerfest Geb 4', 'Todestag Opa Geb. 1940', 'EDV Geb 5', 'Geb. 5 Umzug', 'Gebühr Bernd', 'Bernd Gebhard'].forEach((title) => (
     assert.deepEqual(textAt([allDay(THURSDAY, 1, title, 'family')], THURSDAY, '09:00'), [`Heute ${title}`], title)));
   assert.deepEqual(textAt([timed(THURSDAY, '15:00', '18:00', 'Geburtstag Bernd', 'jonas')], THURSDAY, '09:00'), ['15:00 Jonas: Geburtstag Bernd']);
-  assert.deepEqual(textAt([allDay(THURSDAY, 3, 'Geburtstag Bernd', 'jonas')], THURSDAY, '09:00'), ['Heute Jonas: Geburtstag Bernd / Bis Samstag'], 'nobody has three birthdays');
+  assert.deepEqual(textAt([allDay(THURSDAY, 3, 'Geburtstag Bernd', 'jonas')], THURSDAY, '09:00'), ['Heute Jonas: Geburtstag Bernd bis Samstag'], 'nobody has three birthdays');
 });
 
 test('a birthday that is hidden, or in a calendar that is left out, is not said', () => {

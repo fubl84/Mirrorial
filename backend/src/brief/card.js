@@ -71,10 +71,10 @@ const drawn = ({ key, rank, when, main, clauses, until }) => ({
 });
 
 // The switches of the settings page. What is switched off is not drawn, but it still counts: a journey says who is away.
-const switchOf = ({ reason, entryId, detail }, { entries }) => {
+const switchOf = ({ reason, entryId, detail, end }, { entries }) => {
   if (['journey', 'arrival'].includes(reason)) return 'travel';
   if (reason === 'bins' || entries.find(({ id }) => id === entryId)?.kind.value === 'pickup') return 'household';
-  return ['single', 'all_day'].includes(reason) && !detail.length ? 'highlights' : null;
+  return ['single', 'all_day'].includes(reason) && !detail.length && !end ? 'highlights' : null;
 };
 
 const leftOut = ({ entryId, title, actAt }, why) => ({ entryId, title, why, actAt });

@@ -25,6 +25,8 @@ const PLATFORM_FROM = 60 * MIN;
 const ON_TIME = { until: 2 * HOUR, seenWithin: 30 * MIN };
 const MUCH_LATER_THAN_LAST_WEEK = 30 * MIN;
 const BUSY_DAY = 3; // single entries of one person on one day
+const ONE_ROW = 45; // characters that fit in one row of a card as wide as the mirror
+const NAMES_AN_END = /\b(?:bis|until|till?)\b|\d\.?\s*[-–]\s*\d/i;
 
 // ---- small things ----
 
@@ -56,11 +58,17 @@ const markPlan = (text, { tentative, cancelled }, { say }) => (tentative && !can
 const isTravel = (entry) => Boolean(entry.journey) && entry.journey.evidence !== 'user';
 const comesHome = (entry, { homeCities }) => isTravel(entry) && isHomeward(entry.journey, homeCities);
 
+const homewardText = (entry, what, { say, locale, isCancelled }) => {
+  const { from } = entry.journey;
+  const text = say.from(what, from && cityName(from, locale));
+  return isCancelled(entry) ? text : say.arrives(text);
+};
+
 const journeyText = (entry, ctx) => {
   const { say, locale } = ctx;
-  const { number, from, to } = entry.journey;
+  const { number, to } = entry.journey;
   const what = number || say.flight;
-  const text = comesHome(entry, ctx) ? say.arrival(what, from && cityName(from, locale)) : say.journey(what, to && cityName(to, locale));
+  const text = comesHome(entry, ctx) ? homewardText(entry, what, ctx) : say.journey(what, to && cityName(to, locale));
   return entry.about.length ? `${namesOf(entry.about, ctx)}: ${text}` : text;
 };
 
@@ -99,8 +107,21 @@ const lineFor = (entry, reason, ctx, { main = headline(entry, ctx), ...fields })
   until: entry.start,
   ids: [entry.id], // the entries it is about
   named: [], // the others it names
+  end: null, // when it lasts long: the text of its end
   ...fields,
 });
+
+// "Urlaub bis Freitag". A title that would get too long, or that speaks of an end itself, leaves it to the second row.
+//   end   the text of the end, or a falsy value
+// -> fields of the line
+const withEnd = (entry, end, detail, ctx) => {
+  if (!end) return { detail };
+  const until = ctx.say.until(end);
+  const main = headline({ ...entry, label: `${entry.label} ${until}` }, ctx);
+  if (!NAMES_AN_END.test(entry.label) && markPlan(main, entry, ctx).length <= ONE_ROW) return { main, detail, end };
+  const isSaid = fold(entry.label).endsWith(` ${fold(until)}`);
+  return { detail: isSaid ? detail : [...detail, plain(capital(until))], end };
+};
 
 // ---- clauses ----
 
@@ -214,11 +235,10 @@ const allDay = (entry, ctx) => {
     line: lineFor(entry, 'all_day', ctx, {
       rank: (isToday(entry, ctx) && 3) || (entry.bring.length ? 2 : 4),
       when: { day: capital(entry.day === tomorrow ? say.tomorrow : say.today), time: '' },
-      detail: [
+      ...withEnd(entry, entry.days > 1 && dayWord(lastDay, today, locale), [
         bringClause(entry.bring, ctx),
-        entry.days > 1 && plain(say.until(dayWord(lastDay, today, locale))),
         entry.about.some((person) => person.child) && rainClause(entry, outside, ctx),
-      ],
+      ], ctx),
       actAt: morning,
       until: end,
     }),
@@ -444,7 +464,7 @@ const single = (entry, ctx) => {
   return {
     line: lineFor(entry, reason, ctx, {
       rank: entry.moved ? Math.min(rank, 2) : rank,
-      detail: [...detail, isVisit && plain(say.until(clockOver(entry, entry.end, ctx)))],
+      ...withEnd(entry, isVisit && clockOver(entry, entry.end, ctx), detail, ctx),
       actAt,
     }),
   };
@@ -542,7 +562,7 @@ const buildLines = (ctx) => {
   });
 
   const named = new Set(lines.flatMap((line) => line.named));
-  const isRepeated = (line) => line.reason === 'single' && named.has(line.entryId) && !line.detail.some(Boolean);
+  const isRepeated = (line) => line.reason === 'single' && named.has(line.entryId) && !line.end && !line.detail.some(Boolean);
   lines.filter(isRepeated).forEach((line) => leave({ id: line.entryId, title: line.title }, 'named in another line'));
 
   return {

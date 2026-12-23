@@ -33,7 +33,7 @@ void main() {
     final backend = FakeBackend(card: cardOf(expectedCard('2026-03-19', '07:00', 'de'), until: after(60)));
     await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
     expect(textsOn(tester), [
-      '08:00', 'Heizung Wartung', 'Bis 12:00', //
+      '08:00', 'Heizung Wartung bis 12:00', //
       '10:00', 'Lena: Zahnarzt', 'Überschneidet sich mit Telefonat Steuerberater, 10:30 bis 11:00',
       '16:00', 'Ben abholen', 'Wer übernimmt? Jonas: Kundentermin bis 17:00\nLena: Teamtag bis 18:00',
       'Sturmböen, 12 bis 20 Uhr',

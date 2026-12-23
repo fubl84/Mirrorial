@@ -233,7 +233,7 @@ test('a train on its way home is there when its arrival says so, not when it lef
   await sync([timed(TODAY, '17:38', '19:26', 'ICE 802 von Berlin Hbf nach Hamburg Hbf', 'jonas', { location: 'Berlin Hbf' })]);
   goTo('17:30');
   await service().build('time');
-  const says = (delay) => eventually(async () => assert.deepEqual((await text()).map((line) => line.replace('> ', '')), [`19:26 Jonas: Ankunft ICE 802 aus Berlin / Etwa ${delay} statt 19:26`]));
+  const says = (delay) => eventually(async () => assert.deepEqual((await text()).map((line) => line.replace('> ', '')), [`19:26 Jonas: ICE 802 aus Berlin kommt an / Etwa ${delay} statt 19:26`]));
   await says('19:36');
   goTo('18:00');
   await service().build('time');

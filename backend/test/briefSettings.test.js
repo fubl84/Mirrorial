@@ -35,6 +35,8 @@ test('every switch takes its part from the card and nothing else', () => {
   assert.deepEqual(cardWith(off('household'), events), [afternoon, evening]);
   assert.deepEqual(cardWith(off('travel'), events), [now, evening]);
   assert.deepEqual(cardWith(off('highlights'), events), [now, afternoon]);
+  const craftsman = timed(DAY, '09:00', '12:00', 'Handwerker', 'family');
+  assert.deepEqual(cardWith(off('highlights'), [craftsman]), cardWith({}, [craftsman]), 'somebody has to be at home until 12:00');
   assert.deepEqual(cardWith({ signals: { commute: false, visitors: false } }, events), [now, afternoon, evening], 'the old brief guessed these');
 });
 

@@ -22,7 +22,7 @@ test('a family in Ahrensburg comes home by flying to Hamburg', () => {
     timed('2026-03-16', '10:00', '11:15', 'LH 2070 HAM - MUC', 'jonas'), timed('2026-03-18', '19:00', '20:15', 'LH 2091 MUC - HAM', 'jonas'),
   ];
   assert.deepEqual(textAt(events, '2026-03-17', '09:00', { household: AHRENSBURG }), ['~ Jonas ist in München, zurück morgen 20:15']);
-  assert.deepEqual(textAt(events, '2026-03-18', '07:00', { household: AHRENSBURG }), ['20:15 Jonas: Ankunft LH 2091 aus München']);
+  assert.deepEqual(textAt(events, '2026-03-18', '07:00', { household: AHRENSBURG }), ['20:15 Jonas: LH 2091 aus München kommt an']);
 });
 
 test('the airports around home are near it, and a train from the own town to them leaves home', () => {
@@ -37,22 +37,22 @@ test('the airports around home are near it, and a train from the own town to the
 
 test('a city 57 km away is home after a flight, but not after a train', () => {
   const at7 = (title, options) => textAt([timed('2026-03-16', '10:00', '12:00', title, 'jonas')], '2026-03-16', '07:00', options);
-  assert.deepEqual(at7('LH 2091 MUC - LBC'), ['12:00 Jonas: Ankunft LH 2091 aus München']);
+  assert.deepEqual(at7('LH 2091 MUC - LBC'), ['12:00 Jonas: LH 2091 aus München kommt an']);
   assert.deepEqual(at7('ICE 802 München - Lübeck'), ['10:00 Jonas: ICE 802 nach Lübeck']);
-  assert.deepEqual(at7('ICE 802 München - Lübeck', { household: AHRENSBURG }), ['12:00 Jonas: Ankunft ICE 802 aus München'], 'from Ahrensburg it is 36 km');
+  assert.deepEqual(at7('ICE 802 München - Lübeck', { household: AHRENSBURG }), ['12:00 Jonas: ICE 802 aus München kommt an'], 'from Ahrensburg it is 36 km');
 });
 
 test('away needs a way there and a way back', () => {
   const there = timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas');
   assert.deepEqual(textAt([there], '2026-03-17', '09:00'), []);
-  assert.deepEqual(textAt([timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')], '2026-03-17', '09:00'), ['~ Morgen 19:26 · Jonas: Ankunft ICE 802 aus Berlin']);
+  assert.deepEqual(textAt([timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')], '2026-03-17', '09:00'), ['~ Morgen 19:26 · Jonas: ICE 802 aus Berlin kommt an']);
 });
 
 test('nobody is anywhere while still on the way', () => {
   const events = [timed('2026-03-16', '08:36', '10:24', 'ICE 905 Hamburg - Berlin', 'jonas'), timed('2026-03-18', '17:38', '19:26', 'ICE 802 Berlin - Hamburg', 'jonas')];
-  assert.deepEqual(textAt(events, '2026-03-16', '09:00'), ['~ Mittwoch 19:26 · Jonas: Ankunft ICE 802 aus Berlin']);
+  assert.deepEqual(textAt(events, '2026-03-16', '09:00'), ['~ Mittwoch 19:26 · Jonas: ICE 802 aus Berlin kommt an']);
   assert.deepEqual(textAt(events, '2026-03-16', '10:30'), ['~ Jonas ist in Berlin, zurück Mittwoch 19:26']);
-  assert.deepEqual(textAt(events, '2026-03-18', '18:00'), ['> 19:26 Jonas: Ankunft ICE 802 aus Berlin']);
+  assert.deepEqual(textAt(events, '2026-03-18', '18:00'), ['> 19:26 Jonas: ICE 802 aus Berlin kommt an']);
 });
 
 test('a late train that no source talks about any more has not arrived at the planned time', () => {
@@ -197,7 +197,7 @@ test('somebody who is away cannot collect a child', () => {
 test('a trip the user confirmed: on its first and last day nobody knows where the person is', () => {
   const trip = allDay('2026-03-17', 4, 'Dienstreise', 'lena');
   const answers = [answer(words('Dienstreise'), { journey: { to: 'New York', zone: 'America/New_York' } })];
-  assert.deepEqual(textAt([trip], '2026-03-17', '07:00', { answers }), ['Heute Lena: Dienstreise / Bis Freitag']);
+  assert.deepEqual(textAt([trip], '2026-03-17', '07:00', { answers }), ['Heute Lena: Dienstreise bis Freitag']);
   assert.deepEqual(textAt([trip], '2026-03-18', '07:00', { answers }), ['~ Lena ist in New York, zurück Freitag, dort ist es 02:00']);
   assert.deepEqual(textAt([trip], '2026-03-20', '07:00', { answers }), []);
 });

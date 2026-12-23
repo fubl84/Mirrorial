@@ -808,7 +808,7 @@ const scenarios = [
     events: [
       ev('EW 254 HAM - VIE', '2026-03-10T15:10', '2026-03-10T16:45', 'jonas', { status: 'tentative' }), ev('EW 257 VIE - HAM', tomorrow('12:45'), tomorrow('14:20'), 'jonas', { status: 'tentative' }),
     ],
-    must: /EW 257 aus Wien \(noch nicht fest\)/,
+    must: /EW 257 aus Wien kommt an \(noch nicht fest\)/,
     untrue: AWAY,
   },
 ];

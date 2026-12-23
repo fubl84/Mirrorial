@@ -35,7 +35,9 @@ void main() {
   picture('longest_detail_560', longestDetail(), size: const Size(560, 160));
   picture('note_dropped', expectedCard('2026-03-19', '19:00', 'de'), size: const Size(1080, 370));
   picture('note_and_line_dropped', expectedCard('2026-03-19', '19:00', 'de'), size: const Size(1080, 300));
-  picture('not_fixed_yet', ['Morgen Jonas: Valencia (noch nicht fest)'], size: const Size(1080, 160));
+  // The longest title that the backend puts into one row (ONE_ROW in backend/src/brief/lines.js).
+  picture('not_fixed_yet', ['Morgen Jonas: Valencia bis Sonntag (noch nicht fest)'], size: const Size(1080, 160));
+  picture('not_fixed_yet_560', ['Morgen Jonas: Valencia bis Sonntag (noch nicht fest)'], size: const Size(560, 160));
 
   testMirror('empty_card_next_to_calendar', (tester) async {
     final backend = FakeBackend(card: {'lines': [], 'note': null}, events: [
