@@ -20,6 +20,7 @@ export const THINGS = [
 // Home Assistant answers by the address, and not only by the name of the computer as the other services of the tests.
 //   things  can be changed by the test, null = it does not answer
 //   refuses the key is not accepted
+//   asked   for its things. Whether it is there at all, the menu wants to know on every page
 // -> { things, refuses, asked }
 export const addHouse = (mirror) => {
   const house = { things: THINGS, refuses: false, asked: [] };
@@ -27,9 +28,11 @@ export const addHouse = (mirror) => {
   mirror.network.answer = (url, params, body) => {
     const { hostname, pathname } = new URL(url);
     if (hostname !== 'ha.example') return others(url, params, body);
-    house.asked.push(pathname);
+    const isGreeting = pathname === '/api/';
+    if (!isGreeting) house.asked.push(pathname);
     if (house.refuses) return refusal(401);
     if (!house.things) return null;
+    if (isGreeting) return { message: 'API running.' };
     const id = decodeURIComponent(pathname.split('/')[3] ?? '');
     if (!id) return house.things;
     const found = house.things.find(({ entity_id: each }) => each === id);

@@ -434,7 +434,8 @@ test('a link that is cut off opens the page', async () => {
 
 // ---- The mirror itself ----
 test('a picture that stands still is said on every page but Home, with the button that helps', async () => {
-  mirror.lastSeenAt = new Date(Date.now() - 6 * 60_000).toISOString();
+  const sixMinutesAgo = new Date(Date.now() - 6 * 60_000).toISOString();
+  await mirror.pretend(() => ({ startedAt: sixMinutesAgo, lastSeenAt: sixMinutesAgo }));
   const page = await open({ address: 'people' });
   await seen(page.getByText(en.shell.still.title));
   await page.getByRole('button', { name: en.shell.still.restart }).click();
@@ -453,7 +454,7 @@ test('a restart on purpose is no problem, and the page goes on by itself', async
   await page.waitForTimeout(11_000);
   await seen(notice);
   mirror.trouble.isDown = false;
-  mirror.state.mirror.startedAt = new Date().toISOString();
+  await mirror.pretend(() => ({ startedAt: new Date().toISOString() }));
   await notice.waitFor({ state: 'hidden', timeout: 10_000 });
   await seen(page.getByText(en.shell.mirror.on));
 });
@@ -766,9 +767,9 @@ test('a key is tested before it is saved, can be saved untested, and never comes
   ]);
   assert.ok(!(await page.content()).includes('geheim'));
 
-  await page.getByRole('button', { name: en.shell.remove, exact: true }).click();
+  await page.getByRole('button', { name: `${en.shell.remove}: Google Routes` }).click();
   await page.getByRole('dialog').getByRole('button', { name: en.shell.remove, exact: true }).click();
-  await seen(page.getByRole('button', { name: en.shell.secret.enter }));
+  await seen(page.getByRole('button', { name: `${en.shell.secret.enter}: Google Routes` }));
 });
 
 test('the page that the mirror gets opens, and has no page of the tests in it', async () => {

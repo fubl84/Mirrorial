@@ -36,6 +36,8 @@ const SERVICES = {
     hourly: { time: [] },
     daily: { time: [] },
   }),
+  'api.brightsky.dev': () => ({ alerts: [] }),
+  'openholidaysapi.org': () => [],
   'geocoding-api.open-meteo.com': ({ name }) => ({ results: TOWNS.filter((town) => town.name.startsWith(name)) }),
   'api.transitous.org': ({ text }) => [{
     type: 'ADDRESS', name: text.split(',')[0], zip: '28195', country: 'DE', lat: 53.0758, lon: 8.8072, tz: 'Europe/Berlin', areas: [{ name: 'Bremen', adminLevel: 6, matched: true, unique: true, default: true }],
@@ -48,7 +50,9 @@ const SERVICES = {
 //   url, port    what the browser opens
 //   token        can be changed: then the mirror wants another one
 //   requests     [{ method, path, body }] of the page
-//   answers      { 'GET /state': () => [status, body] }, what the backend does not answer itself
+//   answers      { 'GET /calendars': () => [status, body] }, given in the place of the backend
+//   pretend      see below
+//   atGoogle     what a person does in the window of Google: { code } or { error } to go back with, null = the window stays open
 //   services     { host: (params, body) => answer or refusal(401) }, the services out in the internet. Any other one is silent
 //   trouble      { losesAnswers: count, dropsSaves, isDown, holds: (method, path) -> Promise of [status, body] or of nothing }
 //   tree()       the settings as the mirror has them, `edit(change)` saves like another device: (tree) -> tree
@@ -60,6 +64,8 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     files.household.members.find(({ id }) => id === 'member_3').places.school = { address: '', location: null };
     return files;
   });
+  const services = { ...SERVICES };
+  family.network.answer = (url, params, body) => services[new URL(url).hostname]?.(params, body) ?? null;
   const wanted = contract('settings').sections;
   await family.save('people', () => wanted.people.value);
   await family.save('mirror', () => wanted.mirror.value);
@@ -70,7 +76,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     token,
     requests: [],
     trouble: {},
-    services: { ...SERVICES },
+    services,
     tree: readTree,
     states: async () => (await family.states()).states,
     edit: async (change) => {
@@ -78,14 +84,17 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
       const { status, text } = await family.ask('PUT', '/api/settings', changedSections(sections, change(treeOf(sections))));
       if (status !== 200) throw new Error(`The mirror did not take it: ${text}`);
     },
-    // How the mirror and its services are doing, as in the contract. It is alive, so the times are from now.
-    state: contract('state'),
-    lastSeenAt: null,
+    // Another answer of GET /api/state from now on, for what takes too long in a test: (mirror) => what is different in it
+    pretend: async (change) => {
+      const { json } = await family.ask('GET', '/api/state');
+      mirror.answers['GET /state'] = () => [200, { ...json, mirror: { ...json.mirror, ...change(json.mirror) } }];
+    },
+    answers: {},
+    atGoogle: null,
   };
-  mirror.answers = {
-    'GET /state': () => [200, { ...mirror.state, mirror: { ...mirror.state.mirror, lastSeenAt: mirror.lastSeenAt ?? new Date().toISOString() } }],
-  };
-  family.network.answer = (url, params, body) => mirror.services[new URL(url).hostname]?.(params, body) ?? null;
+  // The display is on, and has just asked for its card.
+  await family.ask('POST', '/api/display/status', { width: 1920, height: 1080, devicePixelRatio: 1 });
+  await family.ask('GET', `/api/display/context?shown=${contract('display').shown}`);
 
   const sendFile = (response, pathname) => {
     try {
@@ -97,20 +106,28 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
       response.end();
     }
   };
-  // The files of the live picture come from the backend, as bytes.
+  // The files of the live picture come from the backend, as bytes, and so does what the window of a sign-in sees.
   const pass = (request, response) => {
     const { method, url, headers } = request;
     ask({ host: '127.0.0.1', port: family.port, method, path: url, headers }, (answer) => {
-      response.writeHead(answer.statusCode, answer.headers);
+      // The window goes to an invented Google and never to the real one: another origin, but this computer.
+      const [, asked] = /^https:\/\/accounts\.google\.com\/[^?]*(\?.*)$/.exec(answer.headers.location) ?? [];
+      response.writeHead(answer.statusCode, { ...answer.headers, ...(asked ? { location: `http://localhost:${request.socket.localPort}/google${asked}` } : {}) });
       answer.pipe(response);
     }).on('error', () => response.destroy()).end();
+  };
+  const showGoogle = (response, params) => {
+    const back = mirror.atGoogle && `${params.get('redirect_uri')}?${new URLSearchParams({ ...mirror.atGoogle, state: params.get('state') })}`;
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end(`<title>Google</title>${back ? `<script>location.replace(${JSON.stringify(back)})</script>` : ''}`);
   };
   const isLoggedIn = (request) => !mirror.token || extractBearerToken(request) === mirror.token;
 
   const server = createServer(async (request, response) => {
-    const { pathname, search } = new URL(request.url, 'http://mirror');
+    const { pathname, search, searchParams } = new URL(request.url, 'http://mirror');
     if (mirror.trouble.isDown) return request.socket.destroy();
-    if (pathname.startsWith('/preview')) return pass(request, response);
+    if (pathname === '/google') return showGoogle(response, searchParams);
+    if (pathname.startsWith('/preview') || ['/api/auth/google/start', '/api/auth/google/callback'].includes(pathname)) return pass(request, response);
     if (!pathname.startsWith('/api/')) return sendFile(response, pathname);
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -120,7 +137,8 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     if (mirror.trouble.dropsSaves && method === 'PUT') return request.socket.destroy();
 
     const invented = await mirror.trouble.holds?.(method, path) ?? (isLoggedIn(request) && mirror.answers[`${method} ${path}`]?.());
-    const headers = { 'content-type': 'application/json', authorization: isLoggedIn(request) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
+    const { origin } = request.headers;
+    const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: isLoggedIn(request) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
     const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) } : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined });
     // It has done what it was asked for, and the page never hears about it.
     if (mirror.trouble.losesAnswers && method !== 'GET') {

@@ -418,7 +418,6 @@ test('an empty mirror offers a beginning', async () => {
 });
 
 test('the other side of the mirror has its own places, and says that it is not the one on the wall', async () => {
-  mirror.answers['GET /state'] = () => [200, { mirror: { width: 1920, height: 1080, startedAt: '2026-03-18T05:00:00.000Z', lastSeenAt: null }, checks: [], history: { newest: 1 } }];
   await mirror.edit((tree) => setAt(tree, '/system/rotation', 90));
   const page = await open();
   assert.equal(await button(page, words.sides.portrait).getAttribute('aria-pressed'), 'true', 'a screen of 1920 x 1080 that is turned hangs upright');

@@ -47,8 +47,8 @@ export const Row = ({ id, lead, title, sub, isAmber, state, end, action, to, chi
         <Text {...{ title, sub, state, isAmber }} />
         {isChanged && <NotSaved />}
         {end && <span className="flex max-w-full items-center gap-2 text-soft">{end}</span>}
+        {state && <span className="hidden max-w-full md:block">{state}</span>}
       </span>
-      {state && <span className="hidden md:block">{state}</span>}
     </>
   );
   const layout = 'flex min-h-[64px] w-full items-center gap-3.5 rounded-lg py-2.5 text-left';

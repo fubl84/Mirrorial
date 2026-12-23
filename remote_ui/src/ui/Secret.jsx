@@ -14,7 +14,7 @@ const routeOf = (name) => `/secrets/${encodeURIComponent(name)}`;
 // The service can be down although the key is right. A key that has no address is never right.
 const CAN_SAVE_ANYWAY = ['auth', 'limit', 'network', 'format', 'not_found'];
 
-const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onClose }) => {
+const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onSaved, onClose }) => {
   const { shell } = useTexts();
   const { secret } = shell;
   const [value, setValue] = useState('');
@@ -33,6 +33,7 @@ const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onClose }
       const body = { ...(value.trim() ? { value: value.trim() } : {}), ...(fields.includes('address') ? { address: address.trim() } : {}), ...(fields.includes('user') ? { user: user.trim() } : {}), ...more };
       settings.take(await api.put(routeOf(name), body, { patience: 60_000 }));
       onClose();
+      onSaved?.();
       announce(secret.isSaved);
     } catch (problem) {
       setIsBusy(false);
@@ -122,7 +123,8 @@ const RemoveSheet = ({ name, service, onClose }) => {
 //   isRefused   the service did not take it at the last try
 //   canBeEmpty  another address can do without a key, for example a server at home
 //   canRemove   false where a key without its thing makes no sense
-export const Secret = ({ name, service, title, where, fields = [], isRefused = false, canBeEmpty = false, canRemove = true }) => {
+//   onSaved     it is stored
+export const Secret = ({ name, service, title, where, fields = [], isRefused = false, canBeEmpty = false, canRemove = true, onSaved }) => {
   const { shell: { secret, remove } } = useTexts();
   const stored = useSettings().secrets[name] || null;
   const [open, setOpen] = useState('');
@@ -133,20 +135,20 @@ export const Secret = ({ name, service, title, where, fields = [], isRefused = f
     <div data-setting={`/secrets/${name}`}>
       {stored
         ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-input py-2 pl-3.5 pr-2">
+          <div className={`flex flex-wrap items-center gap-3 rounded-xl border py-2 pl-3.5 pr-2 ${isRefused ? 'border-amber/50 bg-amber/10' : 'border-green/50 bg-green/5'}`}>
             <Icon size={20} aria-hidden className={isRefused ? 'text-amber' : 'text-green'} />
-            <p className="min-w-0 flex-1 basis-48">
+            <p className="min-w-0 flex-1 basis-44">
               <span className={`block font-semibold ${isRefused ? 'text-amber' : ''}`}>{isRefused ? secret.refused : secret.saved}</span>
               <span className="block text-small text-soft">{about && <span className="block break-all">{about}</span>}{secret.neverShown}</span>
             </p>
-            <span className="flex flex-wrap gap-1">
-              <Button onClick={() => setOpen('replace')}>{secret.replace}</Button>
-              {canRemove && <Button kind="quiet" onClick={() => setOpen('remove')}>{remove}</Button>}
+            <span className="flex flex-wrap gap-2 max-md:w-full max-md:pb-1 max-md:pr-1.5 md:gap-1">
+              <Button onClick={() => setOpen('replace')} aria-label={`${secret.replace}: ${service}`} className="max-md:flex-1">{secret.replace}</Button>
+              {canRemove && <Button kind="quiet" onClick={() => setOpen('remove')} aria-label={`${remove}: ${service}`} className="max-md:flex-1 max-md:border-control max-md:text-ink">{remove}</Button>}
             </span>
           </div>
         )
-        : <><Button onClick={() => setOpen('replace')}>{secret.enter}</Button>{where && <p className="mt-1.5 text-small text-soft">{where}</p>}</>}
-      {open === 'replace' && <SecretSheet {...{ name, title, where, fields, stored, canBeEmpty }} onClose={close} />}
+        : <><Button onClick={() => setOpen('replace')} aria-label={`${secret.enter}: ${service}`}>{secret.enter}</Button>{where && <p className="mt-1.5 text-small text-soft">{where}</p>}</>}
+      {open === 'replace' && <SecretSheet {...{ name, title, where, fields, stored, canBeEmpty, onSaved }} onClose={close} />}
       {open === 'remove' && <RemoveSheet name={name} service={service} onClose={close} />}
     </div>
   );

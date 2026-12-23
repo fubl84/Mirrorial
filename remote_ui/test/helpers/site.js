@@ -23,11 +23,15 @@ export const buildSite = async ({ withTestPages = false } = {}) => {
 
 export const SIZES = { computer: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 
+// No page of a test reaches the internet: everything but this computer goes to a proxy that is not there. A route of Playwright
+// alone does not help, it does not see where a redirect leads.
+const ONLY_HERE = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1,localhost' };
+
 // Opens the page of a mirror like a new device.
 //   problems  what the browser complained about
 export const openPage = async (browser, mirror, { size = 'computer', language = 'en', address = '', token = mirror.token, ...more } = {}) => {
   const isPhone = size === 'phone';
-  const context = await browser.newContext({ viewport: SIZES[size] ?? size, locale: language === 'de' ? 'de-DE' : 'en-GB', timezoneId: 'Europe/Berlin', hasTouch: isPhone, isMobile: isPhone, ...more });
+  const context = await browser.newContext({ viewport: SIZES[size] ?? size, locale: language === 'de' ? 'de-DE' : 'en-GB', timezoneId: 'Europe/Berlin', hasTouch: isPhone, isMobile: isPhone, proxy: ONLY_HERE, ...more });
   if (token) await context.addInitScript((value) => { localStorage.setItem('mirrorial.accessToken', value); }, token);
   context.setDefaultTimeout(8000);
   const page = await context.newPage();
