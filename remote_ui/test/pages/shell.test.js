@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { MENU } from '../../src/app/menu.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
@@ -769,6 +770,20 @@ test('a key is tested before it is saved, can be saved untested, and never comes
   await page.getByRole('button', { name: en.shell.remove, exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: en.shell.remove, exact: true }).click();
   await seen(page.getByRole('button', { name: en.shell.secret.enter }));
+});
+
+test('after removing a key the page says in which old copies it still is, and leads there', async () => {
+  writeFileSync(mirror.dataFile('secrets.json.damaged-2026-03-17T18-20-00'), JSON.stringify(mirror.inFile('secrets')));
+  const page = await open({ address: 'connections/googleRoutes' });
+  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: en.shell.remove, exact: true }).click();
+  await sheet.getByRole('button', { name: en.shell.remove, exact: true }).click();
+  await seen(sheet.getByText(en.system.copies.stillIn(1)));
+  await seen(sheet.getByText(en.system.copies.endIt));
+  await checkRules(page, 'a key that is still in a copy');
+  await sheet.getByRole('link', { name: en.system.copies.toCopies }).click();
+  await gone(sheet);
+  await page.waitForFunction(() => window.location.hash === '#/system/copies');
 });
 
 test('the page that the mirror gets opens, and has no page of the tests in it', async () => {
