@@ -481,6 +481,22 @@ test('what the mirror does not answer can be asked for again', async () => {
   assert.equal(await page.getByText(t.codes.brief_unread).count(), 0);
 });
 
+test('a login that somebody has closed is not opened again by the card that looks every minute', async () => {
+  const page = await open();
+  await page.clock.install();
+  await page.reload();
+  await seen(onMirror(page).getByText('Benni: Kinderarzt'));
+  mirror.token = 'another one';
+  await page.clock.runFor(61000);
+  await sheet(page).getByRole('button', { name: en.shell.close }).click();
+  await gone(sheet(page));
+  const before = mirror.requests.length;
+  await page.clock.runFor(61000);
+  await page.waitForTimeout(300);
+  assert.ok(mirror.requests.length > before, 'it asked again');
+  assert.equal(await sheet(page).count(), 0);
+});
+
 // ---- The settings of this page ----
 
 test('every setting of this page has a field, and none of another page', async () => {

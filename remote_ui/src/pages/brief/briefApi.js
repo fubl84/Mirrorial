@@ -12,7 +12,8 @@ const inWords = async (answer) => {
     throw details ? new MirrorError(400, { details }) : error;
   }
 };
-const get = (path, params) => inWords(api.get(path, { params }));
+// The page asks by itself, the card every minute. So a login that somebody has closed stays closed.
+const get = (path, params) => inWords(api.get(path, { params, isByItself: true }));
 
 export const fetchQuestions = async () => (await get('/brief/questions')).questions;
 export const fetchRules = async () => (await get('/brief/rules')).rules;

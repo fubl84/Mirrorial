@@ -6,6 +6,7 @@ import { useSettings } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
 import { useLoaded } from '../../ui/useLoaded.js';
 import { fetchEvents, fetchQuestions, fetchRules } from './briefApi.js';
+import { isOfPerson } from './rules.js';
 import { useAnswers } from './useAnswers.js';
 import { makeWords } from './words.js';
 
@@ -31,7 +32,7 @@ const useTurn = () => {
 const useSheet = (rules) => {
   const [sheet, setSheet] = useState(null);
   const { parts: [id] } = useStore(route);
-  const rule = rules?.find((each) => each.id === id);
+  const rule = rules?.find((each) => each.id === id && !isOfPerson(each));
   useEffect(() => {
     if (rule) setSheet((current) => (current?.rule?.id === id ? current : { kind: 'edit', rule }));
     if (!id) setSheet((current) => (current?.kind === 'edit' ? null : current));
