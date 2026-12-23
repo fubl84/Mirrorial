@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/painting.dart' show PaintingBinding, TextAlign, TextPainter, TextScaler, TextSpan, TextStyle;
+import 'package:flutter/painting.dart' show PaintingBinding, TextAlign, TextBaseline, TextPainter, TextScaler, TextSpan, TextStyle;
 
 import '../sprites.dart';
 import '../words.dart';
@@ -46,8 +46,8 @@ class PartyTable {
   /// All of the room for the presents with the line above them.
   List<Rect> get rooms => [for (final shelf in _shelves) shelf.room];
 
-  /// How many presents there will be in the end.
-  int get size => _heap?.presents.length ?? 0;
+  /// Where the presents will be in the end.
+  List<Rect> get presents => [for (final standing in _heap?.presents ?? const <Standing>[]) (standing.present.bounds * _heap!.scale).shift(standing.foot)];
 
   /// Whether the clock leaves room for presents. Null as long as nothing was measured.
   bool? hasRoom;
@@ -111,27 +111,36 @@ class PartyTable {
     _wordPlaces = const [];
     if (_shelves.isEmpty) return;
     final painters = <TextPainter>[], places = <Offset>[];
-    void write(TextPainter painter, Rect room, [double below = 0]) {
+    void write(TextPainter painter, Rect room, {double below = 0, double? left}) {
       painters.add(painter);
-      places.add(Offset((room.center.dx - painter.width / 2).roundToDouble(), room.top.roundToDouble() + below));
+      places.add(Offset((left ?? room.center.dx - painter.width / 2).roundToDouble(), room.top.roundToDouble() + below));
     }
 
     final whose = TextSpan(text: line?.whose, style: styles.whose), when = TextSpan(text: line?.when, style: styles.when);
     if (line == null) {
       // The presents have all of the room.
     } else if (_shelves.length > 1) {
-      write(_fitted(whose, _shelves.first.room.width), _shelves.first.room);
-      write(_fitted(when, _shelves.last.room.width), _shelves.last.room);
+      final first = _shelves.first.room, last = _shelves.last.room;
+      write(_fitted(whose, first.width, height: first.height - _leastPresents), first);
+      write(_fitted(when, last.width, lines: 1), last);
     } else {
       final room = _shelves.single.room;
       final both = _fitted(TextSpan(children: [whose, const TextSpan(text: ' '), when]), room.width, lines: 1);
-      if (both.width <= room.width) {
+      if (!both.didExceedMaxLines) {
         write(both, room);
       } else {
-        // A name may be cut off, the day never.
+        // A name may be cut off, the day never. On a low shelf there is only room for one line above the presents.
         both.dispose();
-        write(_fitted(whose, room.width), room);
-        write(_fitted(when, room.width), room, painters.first.height);
+        final day = _fitted(when, room.width, lines: 1), name = _fitted(whose, room.width, height: room.height - _leastPresents - day.height);
+        if (name.height + day.height + _leastPresents <= room.height) {
+          write(name, room);
+          write(day, room, below: name.height);
+        } else {
+          name.dispose();
+          final beside = _fitted(whose, room.width - day.width - _space, lines: 1), left = room.center.dx - (beside.width + _space + day.width) / 2;
+          write(beside, room, below: _baseOf(day) - _baseOf(beside), left: left);
+          write(day, room, left: left + beside.width + _space);
+        }
       }
     }
     _wordPlaces = [for (final (i, painter) in painters.indexed) places[i] & painter.size];
@@ -157,16 +166,22 @@ class PartyTable {
     _batch = SpriteBatch(heap.presents.length * 2 + 24);
   }
 
-  /// The words get smaller when they are long, then they take more [lines].
-  static TextPainter _fitted(TextSpan text, double width, {int lines = 2}) {
-    TextPainter? painter;
+  static double _baseOf(TextPainter painter) => painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+
+  /// What the line leaves to the presents, or they would stand in it.
+  static const _leastPresents = 46.0, _space = 7.0;
+
+  /// The words get smaller when they are long, then they take more [lines] if those have room in the [height]. In the end they are
+  /// cut off.
+  static TextPainter _fitted(TextSpan text, double width, {int lines = 2, double height = double.infinity}) {
+    TextPainter written(double scale, int lines) =>
+        TextPainter(text: text, textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: lines, ellipsis: '…', textScaler: TextScaler.linear(scale))..layout(maxWidth: math.max(0, width));
     for (final (scale, lines) in [(1.0, 1), (0.9, 1), (0.8, 1), if (lines > 1) (0.8, lines)]) {
-      painter?.dispose();
-      painter = TextPainter(text: text, textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: lines, ellipsis: '…', textScaler: TextScaler.linear(scale))
-        ..layout(maxWidth: lines == 1 ? double.infinity : width);
-      if (painter.width <= width) break;
+      final painter = written(scale, lines);
+      if (lines == 1 ? !painter.didExceedMaxLines : painter.height <= height) return painter;
+      painter.dispose();
     }
-    return painter!;
+    return written(0.8, 1);
   }
 
   void paint(Canvas canvas, TableRoom room, double seconds,

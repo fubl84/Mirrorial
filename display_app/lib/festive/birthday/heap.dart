@@ -54,7 +54,7 @@ class Heap {
     const tallest = 84.0, overlap = 5.0; // two presents on each other with a bow
     final each = shelves.length == 1 ? _stacks.length : _stacks.length ~/ 2;
     List<(Present, Present?)> stacksOf(int shelf) => [for (var i = 0; i < each; i++) _stacks[(i + shelf * each) % _stacks.length]];
-    var scale = shelves.isEmpty ? 1.0 : (shelves.map((shelf) => shelf.room.height).reduce(math.min) / tallest).clamp(0.5, 1.5);
+    var scale = shelves.isEmpty ? 1.0 : (shelves.map((shelf) => shelf.room.height).reduce(math.min) / tallest).clamp(0.4, 1.5);
     final least = scale * _smaller;
     for (final (index, shelf) in shelves.indexed) {
       final fits = shelf.room.width / stacksOf(index).fold(overlap, (wide, stack) => wide + stack.$1.breadth - overlap);

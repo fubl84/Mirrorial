@@ -144,7 +144,7 @@ void main() {
         for (var day = 8; day < 15; day++) {
           now = clockFrom(tester, DateTime(2027, 3, day, 20, 0, 30));
           await watch(tester, const Duration(seconds: 63)); // the clock shows the day with its next minute
-          sizes.add(containerOf(tester).read(partyTableProvider).size);
+          sizes.add(containerOf(tester).read(partyTableProvider).presents.length);
         }
         expect(sizes, hasLength(1), reason: '$sizes presents');
       });
@@ -174,6 +174,29 @@ void main() {
           expect((Offset.zero & size).intersect(place), place);
           expect(wordsOf(tester).keys.where((word) => word.overlaps(place)), isEmpty);
         }
+      });
+    }
+  });
+
+  group('the line stands above the presents and not behind them, on a mirror with a free strip of', () {
+    const mirror = Size(768, 1366);
+    for (final (rows, names) in [(4, 3), (4, 1), (6, 3), (9, 3)]) {
+      testMirror('${(mirror.height * rows / 48).round()} pixels, with $names long names', (tester) async {
+        final birthdays = [for (final name in ['Maximiliana-Sophie', 'Bartholomäus-Konstantin', 'Friederike'].take(names)) {'name': name, 'day': '2027-03-14', 'turning': null}];
+        final config = mirrorOf(2, 48, [('weather', 0, rows, 2, 20), ('calendar', 0, 20 + rows, 2, 28 - rows)], gap: 0);
+        await pumpMirror(tester, partyBackend(birthdays), config: config, size: mirror, clock: clockFrom(tester, DateTime(2027, 3, 13, 22)), weather: weatherOf('cloudy'));
+        await watch(tester, const Duration(seconds: 4));
+        final table = containerOf(tester).read(partyTableProvider);
+        expect(table.line, isNotEmpty);
+        expect(table.presents, hasLength(greaterThan(4)));
+        for (final line in table.line) {
+          expect(table.rooms.single.inflate(1).expandToInclude(line), table.rooms.single.inflate(1));
+          for (final present in table.presents) {
+            // The bow of the tallest one may come near, but not up to the letters.
+            expect(present.top, greaterThan(line.bottom - 5));
+          }
+        }
+        if (table.line.length > 1) expect(table.line.first.overlaps(table.line.last), isFalse);
       });
     }
   });
