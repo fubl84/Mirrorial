@@ -71,6 +71,7 @@ class CalendarModule extends ConsumerWidget {
               now: now,
               locale: locale,
               density: density,
+              hasTitle: density != ModuleVisualDensity.compact && constraints.maxHeight >= _agendaTitle + _agendaRow,
               use24HourFormat: use24HourFormat,
             );
           },
@@ -82,13 +83,17 @@ class CalendarModule extends ConsumerWidget {
   }
 }
 
+/// The heights in the list: the line above it, and an entry with a title of one row.
+const _agendaTitle = 37.0, _agendaRow = 57.0;
+
 int _maxItemsForLayout(double height, ModuleVisualDensity density, Map config) {
   final configured = (config['maxItems'] as num?)?.toInt() ?? 5;
   if (density == ModuleVisualDensity.compact) {
-    return configured.clamp(2, 4).toInt();
+    return math.min(configured.clamp(2, 4).toInt(), (height / _agendaRow).floor().clamp(1, 4).toInt());
   }
 
-  final estimated = ((height - 48) / (density == ModuleVisualDensity.expanded ? 76 : 68)).floor().clamp(2, 10).toInt();
+  final least = height < _agendaTitle + 2 * _agendaRow ? 1 : 2;
+  final estimated = ((height - 48) / (density == ModuleVisualDensity.expanded ? 76 : 68)).floor().clamp(least, 10).toInt();
   return configured.clamp(1, estimated).toInt();
 }
 
@@ -102,6 +107,7 @@ class _AgendaCalendar extends StatelessWidget {
   final DateTime now;
   final String locale;
   final ModuleVisualDensity density;
+  final bool hasTitle;
   final bool use24HourFormat;
 
   const _AgendaCalendar({
@@ -109,6 +115,7 @@ class _AgendaCalendar extends StatelessWidget {
     required this.now,
     required this.locale,
     required this.density,
+    required this.hasTitle,
     required this.use24HourFormat,
   });
 
@@ -117,7 +124,7 @@ class _AgendaCalendar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (density != ModuleVisualDensity.compact) ...[
+        if (hasTitle) ...[
           Text(
             translateDisplayLabel('upcoming_events', locale),
             style: Theme.of(context).textTheme.titleLarge,
@@ -266,6 +273,7 @@ class _DayColumn extends StatelessWidget {
             hiddenCount: hiddenCount,
             lastEventEnd: processed.lastEventEnd,
             use24HourFormat: use24HourFormat,
+            compact: compact,
           );
 
           return Column(
@@ -505,7 +513,7 @@ class _DayFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(10),
@@ -701,15 +709,17 @@ List<CalendarEvent> _visibleTimedEventsForHeight(
     return const [];
   }
 
-  final headerHeight = compact ? 28.0 : 30.0;
-  final gapAfterHeader = compact ? 8.0 : 10.0;
-  final allDayHeight = hasAllDayStrip ? (compact ? 32.0 : 36.0) + (compact ? 8.0 : 10.0) : 0.0;
-  final eventTileHeight = compact ? 60.0 : 68.0;
-  const footerHeight = 32.0;
+  // As high as they are drawn, with the gap below each. At Christmas the days are lower, and a pixel too much here takes an
+  // entry away.
+  final headerHeight = compact ? 29.0 : 33.0;
+  final allDayHeight = hasAllDayStrip ? (compact ? 39.0 : 45.0) : 0.0;
+  final eventTileHeight = compact ? 58.0 : 69.0;
+  const footerHeight = 25.0;
 
-  int capacity = ((height - headerHeight - gapAfterHeader - allDayHeight) / eventTileHeight).floor().clamp(1, 12);
+  final room = height - headerHeight - allDayHeight;
+  int capacity = (room / eventTileHeight).floor().clamp(1, 12);
   if (timedEvents.length > capacity) {
-    capacity = ((height - headerHeight - gapAfterHeader - allDayHeight - footerHeight) / eventTileHeight).floor().clamp(1, 12);
+    capacity = ((room - footerHeight) / eventTileHeight).floor().clamp(1, 12);
   }
 
   return timedEvents.take(capacity).toList();
@@ -720,6 +730,7 @@ String? _buildFooterLabel({
   required int hiddenCount,
   required DateTime? lastEventEnd,
   required bool use24HourFormat,
+  required bool compact,
 }) {
   if (hiddenCount <= 0 || lastEventEnd == null) {
     return null;
@@ -727,6 +738,7 @@ String? _buildFooterLabel({
 
   final endLabel = _formatTime(lastEventEnd, locale, use24HourFormat);
   final moreLabel = locale == 'de' ? '+$hiddenCount mehr' : '+$hiddenCount more';
+  if (compact) return moreLabel; // a narrow day has one row for it
   return locale == 'de'
       ? 'Letzter Termin bis $endLabel · $moreLabel'
       : 'Last event until $endLabel · $moreLabel';
@@ -753,7 +765,7 @@ String _buildAgendaSubtitle(CalendarEvent event, String locale, bool use24HourFo
 String _buildDayHeader(DateTime date, DateTime now, String locale) => switch (_daysUntil(date, now)) {
       0 => translateDisplayLabel('today', locale),
       1 => translateDisplayLabel('tomorrow', locale),
-      _ => DateFormat(locale == 'de' ? 'E. d MMM' : 'E d MMM', locale).format(date),
+      _ => DateFormat('E d MMM', locale).format(date),
     };
 
 String _formatTime(DateTime value, String locale, bool use24HourFormat) =>

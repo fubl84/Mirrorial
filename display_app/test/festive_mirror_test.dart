@@ -147,6 +147,42 @@ void main() {
     }
   });
 
+  group('at the bottom every module gets lower and keeps its words inside its frame:', () {
+    // What is on them on a busy day.
+    final busy = backend()
+      ..routes = [
+        for (final (label, mode) in [('Zur Schule', 'car'), ('Zu Oma Rosi', 'public_transport'), ('Zum Chor', 'bike'), ('Zum Bahnhof', 'car')])
+          {'id': label, 'label': label, 'mode': mode, 'status': 'live', 'durationMinutes': 24, 'trafficSeverity': 'orange', 'trafficDelayMinutes': 4, 'lineDetails': ['S1', 'U6']},
+      ];
+    final configs = <String, Map<String, dynamic>>{
+      'clock': {},
+      'weather': {},
+      'daily_brief': {},
+      'calendar': {'maxItems': 10},
+      'home_assistant': {'entities': [for (final room in ['kueche', 'bad', 'flur']) {'entityId': 'sensor.$room', 'icon': 'auto', 'displayType': 'medium'}]},
+      'travel_time': {'items': [{'id': 'schule'}]},
+    };
+    // Up to the calendar of the hall. Nothing is free, so on Christmas Eve the greeting takes some room, too.
+    for (final MapEntry(key: type, value: settings) in configs.entries) {
+      for (final (rows, day) in [for (final rows in [4, 5, 6, 7, 14]) for (final day in [23, 24]) (rows, day)]) {
+        testMirror('$type, $rows rows, on $day December', (tester) async {
+          final config = mirrorOf(24, 48, [('clock', 0, 0, 24, 4), ('daily_brief', 0, 4, 24, 44 - rows), (type, 0, 48 - rows, 24, rows)]);
+          (config['gridLayout']['modules'] as List).last['config'] = settings;
+          config['services'] = {'travel': {'refreshMinutes': 5}};
+          await pumpMirror(tester, busy, config: config, size: portrait, clock: clockFrom(tester, DateTime(2026, 12, day, 12)), weather: weatherOf('cloudy'), overrides: [PlainLook().plugIn]);
+          await tester.pump(const Duration(seconds: 1));
+          final frame = ChristmasRoom.of(gridFor(config, portrait), portrait, isEve: day == 24).modules.last;
+          final words = find.descendant(of: find.byWidgetPredicate((widget) => widget is Positioned && widget.top == frame.top), matching: find.byType(RichText));
+          expect(words, findsWidgets);
+          for (var i = 0; i < words.evaluate().length; i++) {
+            final place = tester.getRect(words.at(i));
+            expect(place.top >= frame.top && place.bottom <= frame.bottom, isTrue, reason: '"${tester.widget<RichText>(words.at(i)).text.toPlainText()}" at $place, the frame is $frame');
+          }
+        });
+      }
+    }
+  });
+
   group('the room', () {
     ChristmasRoom roomOf(String layout) => ChristmasRoom.of(gridFor(layouts[layout]!.$1, layouts[layout]!.$2), layouts[layout]!.$2);
     List<Rect> everyday(String layout) => gridPlaces(gridFor(layouts[layout]!.$1, layouts[layout]!.$2), layouts[layout]!.$2);

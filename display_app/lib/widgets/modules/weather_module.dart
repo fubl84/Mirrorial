@@ -31,7 +31,9 @@ class WeatherModule extends ConsumerWidget {
         return LayoutBuilder(
           builder: (context, constraints) {
             final variant = _resolveWeatherVariant(constraints, layoutData);
-            final forecastCount = _forecastCountForVariant(variant, constraints.maxWidth, weather.forecast.length);
+            // Below this height the days would hang out of the module.
+            final hasRoomForDays = constraints.maxHeight >= 180;
+            final forecastCount = hasRoomForDays ? _forecastCountForVariant(variant, constraints.maxWidth, weather.forecast.length) : 0;
             final align = layoutData?.align ?? 'stretch';
 
             return AnimatedSwitcher(
@@ -465,7 +467,7 @@ class _ForecastRow extends StatelessWidget {
         final dayFontSize = math.min(cardHeight * 0.14, cardWidth * 0.22).clamp(15.0, largeCards ? 24.0 : 19.0);
         final highFontSize = math.min(cardHeight * 0.2, cardWidth * 0.28).clamp(22.0, largeCards ? 34.0 : 28.0);
         final lowFontSize = math.min(cardHeight * 0.12, cardWidth * 0.16).clamp(13.0, largeCards ? 19.0 : 16.0);
-        final verticalPadding = largeCards ? 14.0 : 12.0;
+        final verticalPadding = ((cardHeight - iconSize - dayFontSize - highFontSize - 5) / 2).clamp(2.0, largeCards ? 14.0 : 12.0);
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -318,7 +318,7 @@ _PackedTileLayout _buildPackedTileLayout({
   required int heightUnits,
 }) {
   final rowCount = heightUnits > 1 ? 2 : 1;
-  final minCellSize = rowCount == 1 ? 48.0 : 58.0;
+  final minCellSize = rowCount == 1 ? 44.0 : 58.0;
   final maxColumns = math.max(1, math.min(10, entities.length * 2));
 
   var bestCellSize = 0.0;

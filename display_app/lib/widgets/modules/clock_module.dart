@@ -233,21 +233,27 @@ class _ClockBannerLayout extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  weekdayString,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 24),
+              Flexible(
+                flex: 4,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    weekdayString,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 24),
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '$monthDayString • $quarterLabel • $calendarWeekLabel',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '$monthDayString • $quarterLabel • $calendarWeekLabel',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
+                  ),
                 ),
               ),
             ],

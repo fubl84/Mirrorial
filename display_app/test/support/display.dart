@@ -63,13 +63,17 @@ class FakeBackend {
   Map<String, dynamic>? card;
   Map<String, dynamic>? birthdayContext;
   List<Map<String, dynamic>> events;
+  List<Map<String, dynamic>> routes; // of the travel time
   final List<http.Request> asked = [];
 
-  FakeBackend({this.card, this.birthdayContext, this.events = const []});
+  FakeBackend({this.card, this.birthdayContext, this.events = const [], this.routes = const []});
 
   http.Client get client => MockClient((request) async {
         if (request.url.path == '/api/display/calendar/events') {
           return _json({'events': events});
+        }
+        if (request.url.path == '/api/display/travel-time' && routes.isNotEmpty) {
+          return _json({'updatedAt': '2026-12-24T12:00:00Z', 'items': routes});
         }
         if (request.url.path != '/api/display/context') {
           return http.Response('', 404);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,7 +56,8 @@ class TravelTimeModule extends ConsumerWidget {
           builder: (context, constraints) {
             final width = constraints.maxWidth.isFinite ? constraints.maxWidth : (layoutData?.bounds.width ?? 320);
             final height = constraints.maxHeight.isFinite ? constraints.maxHeight : (layoutData?.bounds.height ?? 180);
-            final updatedLabel = travelSnapshot.updatedAt != null
+            // On a low module the routes need the row of the label.
+            final updatedLabel = travelSnapshot.updatedAt != null && height >= 86
                 ? '${translateDisplayLabel('updated', locale)} ${formatClockTime(DateTime.parse(travelSnapshot.updatedAt!).toLocal(), locale, use24HourFormat: use24HourFormat)}'
                 : null;
             final gridPlan = _resolveGridPlan(
@@ -142,7 +144,7 @@ _TravelGridPlan _resolveGridPlan({
   final spacing = density == ModuleVisualDensity.compact ? 8.0 : 12.0;
   final labelHeight = hasUpdatedLabel ? (density == ModuleVisualDensity.compact ? 14.0 : 16.0) : 0.0;
   final labelSpacing = hasUpdatedLabel ? (density == ModuleVisualDensity.compact ? 6.0 : 10.0) : 0.0;
-  final usableHeight = (height - labelHeight - labelSpacing).clamp(60.0, height).toDouble();
+  final usableHeight = math.max(1.0, height - labelHeight - labelSpacing);
   final maxColumns = density == ModuleVisualDensity.expanded
       ? (width >= 900 ? 4 : width >= 600 ? 3 : 2)
       : (density == ModuleVisualDensity.medium
@@ -156,7 +158,7 @@ _TravelGridPlan _resolveGridPlan({
   for (var columns = maxColumns.clamp(1, safeCount); columns >= 1; columns--) {
     final rows = (safeCount / columns).ceil();
     final cardWidth = ((width - (spacing * (columns - 1))) / columns).clamp(96.0, width).toDouble();
-    final cardHeight = ((usableHeight - (spacing * (rows - 1))) / rows).clamp(48.0, usableHeight).toDouble();
+    final cardHeight = math.min(usableHeight, math.max(48.0, (usableHeight - (spacing * (rows - 1))) / rows));
     final candidate = _TravelGridPlan(
       spacing: spacing,
       columns: columns,
@@ -180,7 +182,7 @@ _TravelGridPlan _resolveGridPlan({
         columns: 1,
         rows: safeCount,
         cardWidth: width,
-        cardHeight: (usableHeight / safeCount).clamp(48.0, usableHeight).toDouble(),
+        cardHeight: math.min(usableHeight, math.max(48.0, usableHeight / safeCount)),
         labelSpacing: labelSpacing,
         timestampFontSize: density == ModuleVisualDensity.compact ? 10 : 11,
       );
@@ -285,7 +287,7 @@ class _TravelTimeCompactCard extends StatelessWidget {
         final indicatorColor = _trafficColor(route.trafficSeverity);
         final modeColor = _modeColor(route.mode);
         final compact = density == ModuleVisualDensity.compact || effectiveHeight <= 120;
-        final wideCompact = effectiveHeight <= 128;
+        final wideCompact = effectiveHeight <= 144;
         final ultraCompact = effectiveHeight <= 72;
         final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
               color: Colors.white,
