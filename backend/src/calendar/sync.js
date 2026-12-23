@@ -6,7 +6,7 @@ const { createCoalescedRunner } = require('../runtime/coalesce');
 const { readRuntimeJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { fetchCalendarSourceBundle } = require('./fetchers');
-const { keepPreviousOnError } = require('./merge');
+const { calendarsOfSource, keepPreviousOnError } = require('./merge');
 const { windowFor } = require('./window');
 
 const DEFAULT_CALENDAR_CACHE = {
@@ -73,14 +73,18 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
       })
       : null;
 
+    const { selectedCalendarIds: chosen } = googleBundle ?? config.services.google;
+    // Without an account nobody can say the names of the calendars that the family has chosen. The page still shows them.
+    const googleCalendars = googleResult?.calendars ?? calendarsOfSource(previousCalendarCache.calendars, 'google').filter(({ id }) => chosen.includes(id));
+
     const calendarCache = {
       syncedAt: new Date().toISOString(),
       connectedEmail: googleBundle?.connectedEmail || previousCalendarCache.connectedEmail || '',
       calendars: [
-        ...(googleResult?.calendars || []),
+        ...googleCalendars,
         ...externalBundles.flatMap((bundle) => bundle.calendars || []),
       ],
-      selectedCalendarIds: googleBundle?.selectedCalendarIds || config.services.google.selectedCalendarIds || [],
+      selectedCalendarIds: chosen,
       events: [
         ...(googleResult?.events || []),
         ...externalBundles.flatMap((bundle) => bundle.events || []),

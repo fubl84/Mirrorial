@@ -93,8 +93,6 @@ const buildGoogleCalendarErrorSource = (error) => {
   };
 };
 
-const isOfGoogle = ({ sourceId }) => !sourceId;
-
 const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => {
   //   previous  what the last read of all calendars has brought
   const fetchGoogleCalendarBundle = async ({ calendars: known = [] } = {}) => {
@@ -107,16 +105,14 @@ const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => 
     const calendarList = await googleRequest(client, 'https://www.googleapis.com/calendar/v3/users/me/calendarList');
     const calendars = Array.isArray(calendarList.items) ? calendarList.items.map(summarizeCalendar) : [];
 
-    let selectedCalendarIds = Array.isArray(config.services.google.selectedCalendarIds)
-      ? config.services.google.selectedCalendarIds.filter(Boolean)
-      : [];
-
+    let { selectedCalendarIds } = config.services.google;
     // The main calendar is chosen once, when an account is new here. Later nobody but the family chooses, also when that is none.
-    const isNew = !known.some(isOfGoogle) && !calendars.some(({ id }) => selectedCalendarIds.includes(id));
+    const isKnown = ({ id }) => selectedCalendarIds.includes(id) || known.some((calendar) => calendar.id === id);
     const main = calendars.find((calendar) => calendar.primary) || calendars[0];
-    if (isNew && main) {
-      selectedCalendarIds = [...selectedCalendarIds, main.id];
-      await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds), { isQuiet: true });
+    if (main && !calendars.some(isKnown)) {
+      // Somebody can have chosen one while Google was asked.
+      const withMain = (stored) => withSelectedCalendars(stored, [...new Set([...stored.services.google.selectedCalendarIds, main.id])]);
+      ({ selectedCalendarIds } = (await saveConfig(withMain, { isQuiet: true })).services.google);
     }
 
     const { timeMin, timeMax } = windowFor(config.services.context);

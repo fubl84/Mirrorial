@@ -65,6 +65,7 @@ const keepPreviousOnError = ({ bundle, previous, now = Date.now(), keepMs = STAL
 
 module.exports = {
   STALE_KEEP_MS,
+  calendarsOfSource,
   eventsOfSource,
   keepPreviousOnError,
 };

@@ -7,14 +7,16 @@ const { buildGoogleCalendarErrorSource, createGoogleCalendars } = require('../sr
 const ACCOUNT = [{ id: 'jonas@example.com', summary: 'Jonas', primary: true }, { id: 'familie@group.calendar.google.com', summary: 'Familie' }];
 const LINK = { id: 'calendar_1', summary: 'Schule 3b', sourceId: 'calendar_1' };
 
-const read = async ({ selected, known }) => {
+//   chosenMeanwhile  what somebody chooses while Google is asked
+const read = async ({ selected, known, chosenMeanwhile = selected }) => {
   let config = { services: { context: {}, google: { selectedCalendarIds: selected } } };
   const saves = [];
   const { fetchGoogleCalendarBundle } = createGoogleCalendars({
     readConfig: async () => config,
     saveConfig: async (change, options) => {
-      config = change(config);
+      config = change({ services: { ...config.services, google: { selectedCalendarIds: chosenMeanwhile } } });
       saves.push(options);
+      return config;
     },
     withGoogleClient: async () => ({ account: { email: '' }, client: { request: async ({ url }) => ({ data: { items: url.endsWith('/calendarList') ? ACCOUNT : [] } }) } }),
   });
@@ -36,6 +38,16 @@ test('the last calendar can be switched off, and nobody switches it on again', a
 test('an account that comes back keeps its choice, and another one gets its main calendar', async () => {
   assert.deepEqual(await read({ selected: ['familie@group.calendar.google.com'], known: [] }), { selectedCalendarIds: ['familie@group.calendar.google.com'], saves: [] });
   assert.deepEqual((await read({ selected: ['lena@example.com'], known: [] })).selectedCalendarIds, ['lena@example.com', 'jonas@example.com']);
+});
+
+test('another account gets its main calendar, also when the names of the last one are still known', async () => {
+  const known = [LINK, { id: 'lena@example.com', summary: 'Lena' }];
+  assert.deepEqual((await read({ selected: ['lena@example.com'], known })).selectedCalendarIds, ['lena@example.com', 'jonas@example.com']);
+});
+
+test('what somebody chooses while Google is asked stays chosen', async () => {
+  const { selectedCalendarIds } = await read({ selected: [], known: [], chosenMeanwhile: ['familie@group.calendar.google.com'] });
+  assert.deepEqual(selectedCalendarIds, ['familie@group.calendar.google.com', 'jonas@example.com']);
 });
 
 test('what went wrong at Google has a code for the page', () => {
