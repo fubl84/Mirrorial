@@ -112,7 +112,7 @@ class BirthdayLayer extends ConsumerWidget {
                     ? null
                     : (
                         paints: ref.watch(partyDayProvider),
-                        room: _dayRoomIn(config, constraints.biggest, needs, isBriefEmpty: ref.watch(visibleBriefProvider.select((card) => card.isEmpty))),
+                        room: _dayRoomIn(config, constraints.biggest, needs, isBriefEmpty: ref.watch(visibleBriefProvider.select((card) => card.isEmpty)), christmas: christmas?.evening == null ? null : translateDisplayLabel('merry_christmas', locale)),
                         party: party,
                         locale: locale,
                         christmasFrom: christmas?.evening?.lightsUp,
@@ -149,9 +149,9 @@ class BirthdayLayer extends ConsumerWidget {
   }
 }
 
-/// The mirror on the day, without the places of the presents: they are measured when it is painted. A module that has nothing to
-/// say is not to be seen, and wears nothing.
-DayRoom _dayRoomIn(Map<String, dynamic> config, Size size, RoomNeeds needs, {required bool isBriefEmpty}) {
+/// The mirror on the day, with the greeting of [christmas] when it is Christmas Eve, but without the places of the presents: they
+/// are measured when it is painted. A module that has nothing to say is not to be seen, and wears nothing.
+DayRoom _dayRoomIn(Map<String, dynamic> config, Size size, RoomNeeds needs, {required bool isBriefEmpty, required String? christmas}) {
   final grid = gridFor(config, size), room = FestiveRoom.of(grid, size, needs);
   final modules = [
     for (final (i, module) in (grid['modules'] as List).cast<Map<String, dynamic>>().indexed)
@@ -172,6 +172,7 @@ DayRoom _dayRoomIn(Map<String, dynamic> config, Size size, RoomNeeds needs, {req
     ],
     greeting: room.greetingRoom!,
     taken: [for (final place in [room.scene, room.lights, room.shelf]) if (place != null) place],
+    christmas: christmas == null ? null : (place: room.greeting!, text: christmas),
   );
 }
 

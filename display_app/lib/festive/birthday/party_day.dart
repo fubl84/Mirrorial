@@ -27,10 +27,13 @@ class DayRoom {
   final Rect greeting;
   final List<Rect> taken;
 
-  const DayRoom({required this.mirror, required this.modules, this.turning = const [], required this.greeting, this.taken = const []});
+  /// The greeting of Christmas Eve, which takes turns with this one. Null on other days.
+  final ({Rect place, String text})? christmas;
+
+  const DayRoom({required this.mirror, required this.modules, this.turning = const [], required this.greeting, this.taken = const [], this.christmas});
 
   /// Whether it is the same mirror, maybe with other modules.
-  bool isLike(DayRoom other) => other.mirror == mirror && other.greeting == greeting && listEquals(other.taken, taken);
+  bool isLike(DayRoom other) => other.mirror == mirror && other.greeting == greeting && other.christmas == christmas && listEquals(other.taken, taken);
 
   @override
   bool operator ==(Object other) => other is DayRoom && isLike(other) && listEquals(other.modules, modules) && listEquals(other.turning, turning);
@@ -50,7 +53,7 @@ class PartyDay {
   DayRoom? _room;
   double _start = 0, _measured = double.negativeInfinity, _looked = double.negativeInfinity;
 
-  /// When the day began on this mirror. The greeting is written then.
+  /// When the day began on this mirror, or the greeting got other words. It is written then.
   double _began = 0;
 
   /// When something can be hung up: the answers of the services arrive in the first seconds.
@@ -70,11 +73,15 @@ class PartyDay {
   List<Celebrated> _today = const [];
   (String, Rect, String?)? _wished;
   List<({Wish wish, List<Rect> covers})> _wishes = const [];
+  List<Rect> _christmas = const [];
   int _now = 0;
   double _written = 0;
 
   /// Where the greeting is now, so that no snowflake falls through it.
   List<Rect> get greeting => [if (_written > 0 && _now < _wishes.length) ..._wishes[_now].covers];
+
+  /// All that is written there in turn, also what is not to be seen now.
+  Iterable<Rect> get _greetings => _wishes.expand((wish) => wish.covers).followedBy(_christmas);
 
   /// What is written there. Empty while the greeting of Christmas is.
   String get text => _now < _wishes.length ? _wishes[_now].wish.text : '';
@@ -82,10 +89,11 @@ class PartyDay {
   /// What the modules wear.
   List<Worn> get worn => [for (final one in _worn) one.worn];
 
-  void _wish(List<Celebrated> today, String locale, Rect place, double unit, String? font) {
+  void _wish(List<Celebrated> today, String locale, Rect place, double unit, String? font, double seconds) {
     if (_wished == (locale, place, font) && listEquals(_today, today)) return;
     _wished = (locale, place, font);
     _today = today;
+    _began = seconds;
     _wishes = [
       for (final wish in wishesFor(today, locale, place.size, unit, font: font))
         (wish: wish, covers: [for (final column in Greeting.measure(place.size, wish.text, crest: wish.crest, font: font).covers) column.shift(place.topLeft)]),
@@ -95,7 +103,7 @@ class PartyDay {
   /// Looks whether a word has come near a decoration. That one goes, and the module gets something that has room beside it.
   void _dress(DayRoom room, WordPlaces places, double seconds, List<Rect> presents, int? age, {required bool hasExtras}) {
     if (room != _room) _enter(room, seconds);
-    if (seconds - _measured >= 1) _measure(room, places, seconds);
+    if (seconds - _measured >= 1) _measure(room, places, seconds, presents);
     if (seconds < _opens) return;
     final left = _worn.where((one) => one.leaves != null && seconds - one.leaves! > _Shown.goes).toList();
     final looksAround = seconds - _looked > _looksAgain || room.turning.any((page) => page.round > _looked - _start && page.round <= seconds - _start);
@@ -105,7 +113,7 @@ class PartyDay {
     final free = FreePlaces(Offset.zero & room.mirror, [
       ...room.taken,
       ...presents,
-      for (final (wish: _, :covers) in _wishes) for (final column in covers) column.inflate(9 * unit),
+      for (final column in _greetings) column.inflate(9 * unit),
       for (final word in _seen.keys) word.inflate(9 * unit),
       // Nobody knows yet what the other pages show.
       for (final page in room.turning) if (seconds - _start < page.round) _sweepOf(page.content, page),
@@ -146,11 +154,15 @@ class PartyDay {
     _began = seconds;
     _opens = seconds + 2;
     _seen.clear();
+    _christmas = switch (room.christmas) {
+      null => const [],
+      (:final place, :final text) => [for (final column in Greeting.measure(place.size, text).covers) column.shift(place.topLeft)],
+    };
     _worn = [];
     _keepSheet();
   }
 
-  void _measure(DayRoom room, WordPlaces places, double seconds) {
+  void _measure(DayRoom room, WordPlaces places, double seconds, List<Rect> presents) {
     _measured = seconds;
     final before = _words.toSet();
     _words = places.lines();
@@ -165,8 +177,10 @@ class PartyDay {
       _seen[word] = seconds;
     }
     _seen.removeWhere((_, time) => seconds - time > _remembers);
+    // The greeting gets longer, too, when a name is changed on the settings page.
+    final others = [for (final word in still) word.inflate(3), ...presents, ..._greetings];
     for (final one in _worn) {
-      if (one.leaves == null && still.any((word) => one.worn.decoration.covers.any(word.inflate(3).overlaps))) one.leaves = seconds;
+      if (one.leaves == null && one.worn.decoration.covers.any((cover) => others.any(cover.overlaps))) one.leaves = seconds;
     }
   }
 
@@ -205,7 +219,7 @@ class PartyDay {
       double shown = 1}) {
     final unit = room.mirror.shortestSide / 1080;
     final place = _placeIn(room.greeting, unit);
-    _wish(today, locale, place, unit, font);
+    _wish(today, locale, place, unit, font, seconds);
     // The lights and the snow of Christmas glitter enough.
     _dress(room, words, seconds, presents, ageOf(today), hasExtras: !isSnowing);
     final show = HourlyShow.at(now, ends: ends);

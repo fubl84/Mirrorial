@@ -6,7 +6,10 @@ import 'package:mirrorial_display/festive/birthday/birthday.dart';
 import 'package:mirrorial_display/festive/birthday/decoration.dart';
 import 'package:mirrorial_display/festive/birthday/hourly_show.dart';
 import 'package:mirrorial_display/festive/festive.dart';
+import 'package:mirrorial_display/festive/greeting.dart';
+import 'package:mirrorial_display/festive/room.dart';
 import 'package:mirrorial_display/festive/season.dart';
+import 'package:mirrorial_display/layout/layout_helpers.dart';
 import 'package:mirrorial_display/services/context_service.dart';
 
 import 'support/birthday.dart';
@@ -112,6 +115,48 @@ void main() {
     expect(after.map((one) => one.module.type), isNot(contains('daily_brief')));
     expect(after.map((one) => one.kind), contains(Kind.cake));
     expect(after.where(before.contains), hasLength(before.length - 1), reason: 'the others stay where they are');
+  });
+
+  group('no decoration stands in a greeting that', () {
+    for (final name in ['the hall', 'landscape, fine grid']) {
+      testMirror('gets longer because a name is changed, $name', (tester) async {
+        final (config, size) = layouts[name]!;
+        final backend = partyBackend();
+        await pumpMirror(tester, backend, config: {...config, 'system': {'displayLocale': 'en'}}, size: size, clock: clockFrom(tester, DateTime(2027, 3, 14, 9, 10)), weather: weatherOf('cloudy'));
+        await watch(tester, const Duration(seconds: 7));
+        final party = containerOf(tester).read(partyDayProvider);
+        void expectRoom() {
+          expect(party.greeting, isNotEmpty);
+          for (final one in party.worn) {
+            expect(one.decoration.covers.any((cover) => party.greeting.any(cover.overlaps)), isFalse, reason: '${one.kind.name} on "${party.text}"');
+          }
+        }
+
+        expectRoom();
+        backend.birthdays = [{'name': 'Maximiliana-Sophie', 'day': '2027-03-14', 'turning': 40}];
+        containerOf(tester).invalidate(contextSnapshotProvider);
+        while (!party.text.contains('Maximiliana')) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(party.greeting, isEmpty, reason: 'it is written anew');
+        await watch(tester, const Duration(seconds: 6));
+        expectRoom();
+      });
+    }
+
+    for (final MapEntry(key: name, value: (config, size)) in layouts.entries) {
+      testMirror('is there in turn with it on Christmas Eve, $name', (tester) async {
+        final eve = partyBackend(const [{'name': 'Mia', 'day': '2026-12-24', 'turning': 9}]);
+        await pumpMirror(tester, eve, config: config, size: size, clock: clockFrom(tester, DateTime(2026, 12, 24, 19, 10)), weather: weatherOf('cloudy'));
+        await watch(tester, const Duration(seconds: 5));
+        final room = FestiveRoom.of(gridFor(config, size), size, containerOf(tester).read(roomNeedsProvider)!).greeting!;
+        final letters = [for (final column in Greeting.measure(room.size, 'Frohe Weihnachten').covers) column.shift(room.topLeft)];
+        expect(wornBy(tester), isNotEmpty);
+        for (final one in wornBy(tester)) {
+          expect(one.decoration.covers.any((cover) => letters.any(cover.overlaps)), isFalse, reason: one.kind.name);
+        }
+      });
+    }
   });
 
   testMirror('at midnight the greeting is written and the cake lights up before the candles are blown out', (tester) async {
