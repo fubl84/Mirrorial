@@ -1,0 +1,81 @@
+# The contract of the new admin
+
+What backend, page and display agreed on, shown with one invented family. Tests on both sides read these files, and `backend/test/contract.test.js` keeps them true. A change here is a change for everybody: change the file, the test and this text together, and say so in your report.
+
+| File | What it is |
+|---|---|
+| `before.json` | `{ config, household, sources, secrets, calendarCache }`: the five files of a mirror of today, as today's backend writes them |
+| `after.json` | the same five files in version 2, as they lie on the mirror. A backend that starts with them answers `settings.json` |
+| `settings.json` | the answer of `GET /api/settings` for `after.json` |
+| `display.json` | what `forDisplay` makes of `settings.json` |
+| `state.json` | one answer of `GET /api/state` |
+| `answers.json` | short examples of the other routes that page and backend are built against at the same time |
+
+Everything secret in the files begins with `geheim-`. A test for leaks searches an answer for this word. The clock of the family stands at 18 March 2026, 07:02 in Berlin.
+
+## Settings
+
+**All settings are one tree.** The `value` of a section is cut out of it and keeps its place, so a setting has the same path in the file, in the section and in `homes.js`. No path is in two sections. A page can lay all values over each other, work on one tree and cut the sections out again for the save.
+
+| Root of the tree | File |
+|---|---|
+| `system`, `theme`, `festive`, `services`, `modules`, `layouts` | `config.json` |
+| `household` | `household.json` |
+| `sources` | the list in `calendar-sources.json` |
+
+- Every key is always there. A save sends the whole `value` of each section that it changes. A key that is missing or unknown is an error, not a gap.
+- `revision` is `sha256(JSON.stringify(value with sorted keys))` in hex, the first 16 characters. Lists keep their order. The page only sends it back.
+- `system.timezone` is `''` for "as the mirror". The old `UTC` means the same (`time/zone.js`) and becomes `''`. Somebody who wants UTC has `Etc/UTC`.
+- `gridLayouts`, `gridLayout`, `shown` and `festive.tryOut` are written for the display. They are in no section and are never read back.
+
+**Modules.**
+- `modules[id].config` has only what the type has in `moduleTypes[type].config`, which is also what a new part starts with. A type that the backend does not know keeps its config as it is.
+- A place in `layouts` always names a module. A module may stand in no place: it is set up, but not on the mirror.
+- The pages of a part that takes turns are modules too. There are at most three, and none of them takes turns itself.
+- Weather: `location` is the name of the place, `displayName` the name on the mirror, `''` means `location`. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
+- `size` is what a new part gets, `smallest` where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. They are help for the page and no rule: an older part may be smaller, and the backend does not refuse it. The smallest ones were drawn with the real display.
+
+**Calendars.**
+- The number of a calendar is `<source>` for a link and `<source>:<hash>` for a calendar of a CalDAV account. The hash is `sha256(path)` in hex, the first 8 characters. The path is `new URL(href, link of the account).pathname`, as the server writes it. Google calendars keep their number.
+- `services.calendars.colors[number]` is the colour. A colour at `<source>` of a CalDAV account counts for each of its calendars that has none. The list of all calendars with their names is `GET /api/calendars`, as today with the new numbers.
+- A link is a password. It stands in no number, no name (a calendar without a name is called like its host), no `htmlLink`, and in no `id` of an entry. Today it stands in all four, the last one for entries without a `UID`.
+
+## Secrets
+
+`secrets.json` is `{ version: 2, secrets: { [name]: { value, address, user } } }`, all three texts, `''` when there is none. A name that is not there is not stored.
+
+- `address` belongs to `homeAssistant`, `routes.openrouteservice` (`''` is the public server), `ai.custom` and `calendar.<source>`. For a calendar the `address` is the link, `user` and `value` are the login.
+- `GET /api/settings` says `false` or `{ host, user }` for each name of section 12 of the design and for each calendar source. `host` is the whole address, for a calendar only the host.
+- `PUT /api/secrets/:name` with a new `address` and no `value` is refused with `key_missing`. `value: ''` says that the new address needs no key.
+- PUT and DELETE answer `{ secrets: { [name]: false | { host, user } } }`, so the page can lay it over what it has.
+
+## Two functions
+
+```js
+// backend/src/settings/migrate.js. Pure. `config` comes without gridLayouts, gridLayout and shown: whoever writes the file adds them.
+toVersion2({ config, household, sources, secrets, calendarCache }) -> { config, household, sources, secrets, calendarCache }
+
+// backend/src/settings/forDisplay.mjs. Pure, for Node and the browser. Takes the tree or config.json of version 2.
+forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {}) -> { system, theme, festive, gridLayouts, gridLayout, shown }
+```
+
+- `toVersion2` has to look at the file itself for the settings of a second module of a type. `normalizeConfig` gives every module of a type the settings of the first one.
+- `homeAssistant` is the stored secret `{ address, value }`. Only the backend has it. Then the tiles get `url` and `token` too.
+- `shown` is FNV-1a with 32 bits over the UTF-8 bytes of the same JSON with sorted keys, as 8 hex characters. It covers the whole result, but not `url`, `token` and `festive.tryOut`. So the page gets the same `shown` as the backend and can compare it with the one in `GET /api/state`. (`crypto.subtle` does not exist on a plain `http://` page.)
+- `system.rotation` goes through as stored. The live picture is not turned, so `LiveMirror` sets it to 0.
+
+## Answers
+
+- **A path** in an answer is a place in the tree: `/household/members/member_4/birthdate`. In a list of things the `id` stands for the position, for a tile the `entityId`. `~` and `/` in a name are written `~0` and `~1`, as in a JSON Pointer.
+- **Codes of a refused value** (422 of `PUT /api/settings`): `missing`, `unknown`, `wrong_type`, `out_of_range`, `too_long`, `not_a_choice`, `unreadable` (a time, a day, a colour, an address), `twice` (an id), `no_such` (a place without its module, a page without its module).
+- **States.** A number names one state of the mirror, and the first in the list is the present one. Undo is `POST /api/history/<the one before>/restore`. `newest` is the number of the present state, in every answer that can change it. A save that changes nothing makes no state. A restored state gets a new number.
+- `changes` says what made this state. `name` is the name of the person, place, calendar or tile in the path, `module` the type of the module, otherwise `''`. The page makes the words. `secrets` names the keys that were replaced or removed after this state, and going back does not bring them back.
+- 200 and 409 of a save have the sections that were sent. After going back it is the sections that changed.
+- Every other error is `{ error, details, code }`.
+
+## State
+
+- `state` of a connection: `works`, `not_asked` (ready, no answer yet), `problem`, `key_unused` (key saved, service switched off), `no_key`, `off` (needs no key and is not used). `code` is only there for `problem`: `auth` (refuses the key), `limit`, `network`, `format`, `not_found`, as in `live/errors.js`, and `signed_out` for Google.
+- `weather` and `ai` are the service that is chosen. The other eight ids are always the same service.
+- `mirror.width` and `height` are as the display reports them, before the turn. `mirror.lastSeenAt` and `shown` are from its last question for the card with `shown` in it, and `null` before the first one. `startedAt` is the start of the backend. Times are ISO texts in UTC.
+- The question for the card arrives in `display/http.js`, and `state/http.js` answers with it. Both get the memory for it from 1A as `things.signs`: `note({ shown })`, `last() -> { lastSeenAt, shown }`. It is kept in memory only. `registerDisplayRoutes` runs before the brief, so it can note the question and pass it on with `next()`.

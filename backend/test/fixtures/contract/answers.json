@@ -1,0 +1,638 @@
+[
+  {
+    "name": "a change is saved",
+    "request": {
+      "method": "PUT",
+      "path": "/api/settings",
+      "body": {
+        "system": {
+          "revision": "258e1c4647441f8c",
+          "value": {
+            "system": {
+              "rotation": 90,
+              "timezone": "",
+              "displayLocale": "de",
+              "timeFormat": "12h",
+              "backendUrl": "http://127.0.0.1:3000",
+              "power": {
+                "autoShutdownEnabled": false,
+                "autoShutdownTime": "23:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "status": 200,
+    "answer": {
+      "sections": {
+        "system": {
+          "revision": "7ddb5a78cc2686f0",
+          "value": {
+            "system": {
+              "rotation": 90,
+              "timezone": "",
+              "displayLocale": "de",
+              "timeFormat": "12h",
+              "backendUrl": "http://127.0.0.1:3000",
+              "power": {
+                "autoShutdownEnabled": false,
+                "autoShutdownTime": "23:00"
+              }
+            }
+          }
+        }
+      },
+      "newest": 18
+    }
+  },
+  {
+    "name": "somebody else saved first",
+    "request": {
+      "method": "PUT",
+      "path": "/api/settings",
+      "body": {
+        "system": {
+          "revision": "258e1c4647441f8c",
+          "value": {
+            "system": {
+              "rotation": 90,
+              "timezone": "",
+              "displayLocale": "de",
+              "timeFormat": "12h",
+              "backendUrl": "http://127.0.0.1:3000",
+              "power": {
+                "autoShutdownEnabled": false,
+                "autoShutdownTime": "23:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "status": 409,
+    "answer": {
+      "sections": {
+        "system": {
+          "revision": "41114ff9803fd728",
+          "value": {
+            "system": {
+              "rotation": 90,
+              "timezone": "",
+              "displayLocale": "en",
+              "timeFormat": "24h",
+              "backendUrl": "http://127.0.0.1:3000",
+              "power": {
+                "autoShutdownEnabled": false,
+                "autoShutdownTime": "23:00"
+              }
+            }
+          }
+        }
+      },
+      "newest": 18
+    }
+  },
+  {
+    "name": "a value that cannot be",
+    "request": {
+      "method": "PUT",
+      "path": "/api/settings",
+      "body": {
+        "system": {
+          "revision": "258e1c4647441f8c",
+          "value": {
+            "system": {
+              "rotation": 90,
+              "timezone": "",
+              "displayLocale": "de",
+              "timeFormat": "24h",
+              "backendUrl": "http://127.0.0.1:3000",
+              "power": {
+                "autoShutdownEnabled": true,
+                "autoShutdownTime": "25:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "status": 422,
+    "answer": [
+      {
+        "path": "/system/power/autoShutdownTime",
+        "code": "unreadable"
+      }
+    ]
+  },
+  {
+    "name": "the states of the mirror",
+    "request": {
+      "method": "GET",
+      "path": "/api/history"
+    },
+    "status": 200,
+    "answer": {
+      "newest": 17,
+      "states": [
+        {
+          "id": 17,
+          "at": "2026-03-18T06:01:20.000Z",
+          "changes": [
+            {
+              "path": "/modules/weather_1/config/location",
+              "name": "",
+              "module": "weather"
+            },
+            {
+              "path": "/modules/weather_1/config/lat",
+              "name": "",
+              "module": "weather"
+            },
+            {
+              "path": "/modules/weather_1/config/lon",
+              "name": "",
+              "module": "weather"
+            }
+          ],
+          "secrets": []
+        },
+        {
+          "id": 16,
+          "at": "2026-03-17T18:20:03.000Z",
+          "changes": [
+            {
+              "path": "/household/members/member_3/places/school/address",
+              "name": "Mia",
+              "module": ""
+            }
+          ],
+          "secrets": [
+            "routes.google"
+          ]
+        },
+        {
+          "id": 15,
+          "at": "2026-03-16T16:11:47.000Z",
+          "changes": [
+            {
+              "path": "/modules/ha_1/config/entityCards/light.flur_eg/name",
+              "name": "Flur",
+              "module": "home_assistant"
+            },
+            {
+              "path": "/modules/ha_1/config/entityCards/sensor.sonde_bad_temperatur/name",
+              "name": "Bad",
+              "module": "home_assistant"
+            }
+          ],
+          "secrets": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "back to an earlier state",
+    "request": {
+      "method": "POST",
+      "path": "/api/history/16/restore",
+      "body": {
+        "newest": 17
+      }
+    },
+    "status": 200,
+    "answer": {
+      "sections": {
+        "mirror": {
+          "revision": "349195a5ba3ef006",
+          "value": {
+            "theme": {
+              "primaryColor": "#FFFFFF",
+              "secondaryColor": "#9AA3AF",
+              "accentColor": "#FF8BBF",
+              "fontSizeBase": 18,
+              "fontFamily": "Roboto"
+            },
+            "festive": {
+              "christmas": {
+                "enabled": true,
+                "from": "12-23",
+                "to": "12-27",
+                "look": "village"
+              },
+              "birthday": {
+                "enabled": true
+              }
+            },
+            "modules": {
+              "clock_1": {
+                "type": "clock",
+                "config": {
+                  "showSeconds": false
+                }
+              },
+              "weather_1": {
+                "type": "weather",
+                "config": {
+                  "displayName": "Bremen",
+                  "location": "Delmenhorst, Deutschland",
+                  "lat": 53.0508,
+                  "lon": 8.6316
+                }
+              },
+              "ha_1": {
+                "type": "home_assistant",
+                "config": {
+                  "entityCards": [
+                    {
+                      "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                      "icon": "thermometer",
+                      "displayType": "medium",
+                      "name": "Schlafzimmer",
+                      "color": "#38bdf8"
+                    },
+                    {
+                      "entityId": "sensor.sonde_bad_temperatur",
+                      "icon": "auto",
+                      "displayType": "medium",
+                      "name": "Bad",
+                      "color": ""
+                    },
+                    {
+                      "entityId": "light.flur_eg",
+                      "icon": "lightbulb",
+                      "displayType": "small",
+                      "name": "Flur",
+                      "color": ""
+                    },
+                    {
+                      "entityId": "binary_sensor.fenster_kueche",
+                      "icon": "auto",
+                      "displayType": "small",
+                      "name": "",
+                      "color": ""
+                    }
+                  ]
+                }
+              },
+              "travel_1": {
+                "type": "travel_time",
+                "config": {
+                  "items": [
+                    {
+                      "id": "travel_route_1",
+                      "label": "Büro",
+                      "enabled": true,
+                      "originType": "home",
+                      "originReferenceId": "",
+                      "originLabel": "",
+                      "originAddress": "",
+                      "destinationType": "member_work",
+                      "destinationReferenceId": "member_1",
+                      "destinationLabel": "",
+                      "destinationAddress": "",
+                      "mode": "car"
+                    },
+                    {
+                      "id": "travel_route_2",
+                      "label": "Schule",
+                      "enabled": true,
+                      "originType": "home",
+                      "originReferenceId": "",
+                      "originLabel": "",
+                      "originAddress": "",
+                      "destinationType": "member_school",
+                      "destinationReferenceId": "member_3",
+                      "destinationLabel": "",
+                      "destinationAddress": "",
+                      "mode": "bike"
+                    }
+                  ]
+                }
+              },
+              "brief_1": {
+                "type": "daily_brief",
+                "config": {}
+              },
+              "calendar_1": {
+                "type": "calendar",
+                "config": {
+                  "viewMode": "day_cards",
+                  "maxItems": 6,
+                  "daysToShow": 4
+                }
+              },
+              "rotator_1": {
+                "type": "module_rotator",
+                "config": {
+                  "rotationSeconds": 15,
+                  "animation": "blend",
+                  "pages": [
+                    {
+                      "id": "rotator_weather_1",
+                      "align": "center"
+                    },
+                    {
+                      "id": "rotator_home_assistant_1",
+                      "align": "stretch"
+                    }
+                  ]
+                }
+              },
+              "rotator_weather_1": {
+                "type": "weather",
+                "config": {
+                  "displayName": "Oma",
+                  "location": "Lübeck, Deutschland",
+                  "lat": 53.8689,
+                  "lon": 10.6873
+                }
+              },
+              "rotator_home_assistant_1": {
+                "type": "home_assistant",
+                "config": {
+                  "entityCards": [
+                    {
+                      "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                      "icon": "thermometer",
+                      "displayType": "medium",
+                      "name": "Schlafzimmer",
+                      "color": "#38bdf8"
+                    },
+                    {
+                      "entityId": "sensor.sonde_bad_temperatur",
+                      "icon": "auto",
+                      "displayType": "medium",
+                      "name": "Bad",
+                      "color": ""
+                    },
+                    {
+                      "entityId": "light.flur_eg",
+                      "icon": "lightbulb",
+                      "displayType": "small",
+                      "name": "Flur",
+                      "color": ""
+                    },
+                    {
+                      "entityId": "binary_sensor.fenster_kueche",
+                      "icon": "auto",
+                      "displayType": "small",
+                      "name": "",
+                      "color": ""
+                    }
+                  ]
+                }
+              }
+            },
+            "layouts": {
+              "portrait": {
+                "gap": 8,
+                "places": [
+                  {
+                    "id": "clock_1",
+                    "x": 0,
+                    "y": 0,
+                    "w": 12,
+                    "h": 9,
+                    "align": "start"
+                  },
+                  {
+                    "id": "weather_1",
+                    "x": 12,
+                    "y": 0,
+                    "w": 12,
+                    "h": 12,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "ha_1",
+                    "x": 0,
+                    "y": 9,
+                    "w": 12,
+                    "h": 10,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "travel_1",
+                    "x": 12,
+                    "y": 12,
+                    "w": 12,
+                    "h": 7,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "brief_1",
+                    "x": 0,
+                    "y": 19,
+                    "w": 24,
+                    "h": 12,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "calendar_1",
+                    "x": 0,
+                    "y": 31,
+                    "w": 24,
+                    "h": 17,
+                    "align": "stretch"
+                  }
+                ]
+              },
+              "landscape": {
+                "gap": 16,
+                "places": [
+                  {
+                    "id": "clock_1",
+                    "x": 0,
+                    "y": 0,
+                    "w": 10,
+                    "h": 10,
+                    "align": "start"
+                  },
+                  {
+                    "id": "weather_1",
+                    "x": 10,
+                    "y": 0,
+                    "w": 10,
+                    "h": 10,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "brief_1",
+                    "x": 20,
+                    "y": 0,
+                    "w": 10,
+                    "h": 10,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "calendar_1",
+                    "x": 0,
+                    "y": 10,
+                    "w": 15,
+                    "h": 10,
+                    "align": "stretch"
+                  },
+                  {
+                    "id": "rotator_1",
+                    "x": 15,
+                    "y": 10,
+                    "w": 15,
+                    "h": 10,
+                    "align": "stretch"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "newest": 18
+    }
+  },
+  {
+    "name": "back, but there is a newer state",
+    "request": {
+      "method": "POST",
+      "path": "/api/history/15/restore",
+      "body": {
+        "newest": 16
+      }
+    },
+    "status": 409,
+    "answer": {
+      "newest": 17,
+      "states": [
+        {
+          "id": 17,
+          "at": "2026-03-18T06:01:20.000Z",
+          "changes": [
+            {
+              "path": "/modules/weather_1/config/location",
+              "name": "",
+              "module": "weather"
+            },
+            {
+              "path": "/modules/weather_1/config/lat",
+              "name": "",
+              "module": "weather"
+            },
+            {
+              "path": "/modules/weather_1/config/lon",
+              "name": "",
+              "module": "weather"
+            }
+          ],
+          "secrets": []
+        },
+        {
+          "id": 16,
+          "at": "2026-03-17T18:20:03.000Z",
+          "changes": [
+            {
+              "path": "/household/members/member_3/places/school/address",
+              "name": "Mia",
+              "module": ""
+            }
+          ],
+          "secrets": [
+            "routes.google"
+          ]
+        },
+        {
+          "id": 15,
+          "at": "2026-03-16T16:11:47.000Z",
+          "changes": [
+            {
+              "path": "/modules/ha_1/config/entityCards/light.flur_eg/name",
+              "name": "Flur",
+              "module": "home_assistant"
+            },
+            {
+              "path": "/modules/ha_1/config/entityCards/sensor.sonde_bad_temperatur/name",
+              "name": "Bad",
+              "module": "home_assistant"
+            }
+          ],
+          "secrets": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "a key that works",
+    "request": {
+      "method": "PUT",
+      "path": "/api/secrets/flights.aviationstack",
+      "body": {
+        "value": "geheim-aviationstack"
+      }
+    },
+    "status": 200,
+    "answer": {
+      "secrets": {
+        "flights.aviationstack": {
+          "host": "",
+          "user": ""
+        }
+      }
+    }
+  },
+  {
+    "name": "a key that the service refuses",
+    "request": {
+      "method": "PUT",
+      "path": "/api/secrets/flights.aviationstack",
+      "body": {
+        "value": "geheim-falsch"
+      }
+    },
+    "status": 422,
+    "answer": {
+      "error": "The key was not saved",
+      "details": "Aviationstack refuses the key.",
+      "code": "auth"
+    }
+  },
+  {
+    "name": "another address without its key",
+    "request": {
+      "method": "PUT",
+      "path": "/api/secrets/homeAssistant",
+      "body": {
+        "address": "http://192.168.0.20:8123"
+      }
+    },
+    "status": 422,
+    "answer": {
+      "error": "The key was not saved",
+      "details": "A new address needs its key.",
+      "code": "key_missing"
+    }
+  },
+  {
+    "name": "a key is removed",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/secrets/routes.google"
+    },
+    "status": 200,
+    "answer": {
+      "secrets": {
+        "routes.google": false
+      }
+    }
+  },
+  {
+    "name": "an address that does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/api/config-of-an-old-tab"
+    },
+    "status": 404,
+    "answer": {
+      "error": "There is no such address.",
+      "code": "no_such_address"
+    }
+  }
+]

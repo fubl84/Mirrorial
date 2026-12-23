@@ -1,0 +1,456 @@
+{
+  "system": {
+    "rotation": 90,
+    "timezone": "",
+    "displayLocale": "de",
+    "timeFormat": "24h",
+    "backendUrl": "http://127.0.0.1:3000",
+    "power": {
+      "autoShutdownEnabled": false,
+      "autoShutdownTime": "23:00"
+    }
+  },
+  "theme": {
+    "primaryColor": "#FFFFFF",
+    "secondaryColor": "#9AA3AF",
+    "accentColor": "#FF8BBF",
+    "fontSizeBase": 18,
+    "fontFamily": "Roboto"
+  },
+  "festive": {
+    "christmas": {
+      "enabled": true,
+      "from": "12-23",
+      "to": "12-27",
+      "look": "village"
+    },
+    "birthday": {
+      "enabled": true
+    }
+  },
+  "gridLayouts": {
+    "portrait": {
+      "columns": 24,
+      "rows": 48,
+      "gap": 8,
+      "modules": [
+        {
+          "id": "clock_1",
+          "type": "clock",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 9,
+          "align": "start",
+          "config": {
+            "showSeconds": false
+          }
+        },
+        {
+          "id": "weather_1",
+          "type": "weather",
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "h": 12,
+          "align": "stretch",
+          "config": {
+            "displayName": "Bremen",
+            "location": "Bremen, Deutschland",
+            "lat": 53.0758,
+            "lon": 8.8072
+          }
+        },
+        {
+          "id": "ha_1",
+          "type": "home_assistant",
+          "x": 0,
+          "y": 9,
+          "w": 12,
+          "h": 10,
+          "align": "stretch",
+          "config": {
+            "enabled": true,
+            "entityCards": [
+              {
+                "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                "icon": "thermometer",
+                "displayType": "medium",
+                "name": "Schlafzimmer",
+                "color": "#38bdf8"
+              },
+              {
+                "entityId": "sensor.sonde_bad_temperatur",
+                "icon": "auto",
+                "displayType": "medium",
+                "name": "Bad",
+                "color": ""
+              },
+              {
+                "entityId": "light.flur_eg",
+                "icon": "lightbulb",
+                "displayType": "small",
+                "name": "Flur",
+                "color": ""
+              },
+              {
+                "entityId": "binary_sensor.fenster_kueche",
+                "icon": "auto",
+                "displayType": "small",
+                "name": "",
+                "color": ""
+              }
+            ],
+            "entities": [
+              "sensor.sonde_schlafzimmer_temperatur",
+              "sensor.sonde_bad_temperatur",
+              "light.flur_eg",
+              "binary_sensor.fenster_kueche"
+            ]
+          }
+        },
+        {
+          "id": "travel_1",
+          "type": "travel_time",
+          "x": 12,
+          "y": 12,
+          "w": 12,
+          "h": 7,
+          "align": "stretch",
+          "config": {
+            "items": [
+              {
+                "id": "travel_route_1",
+                "label": "Büro",
+                "enabled": true,
+                "originType": "home",
+                "originReferenceId": "",
+                "originLabel": "",
+                "originAddress": "",
+                "destinationType": "member_work",
+                "destinationReferenceId": "member_1",
+                "destinationLabel": "",
+                "destinationAddress": "",
+                "mode": "car"
+              },
+              {
+                "id": "travel_route_2",
+                "label": "Schule",
+                "enabled": true,
+                "originType": "home",
+                "originReferenceId": "",
+                "originLabel": "",
+                "originAddress": "",
+                "destinationType": "member_school",
+                "destinationReferenceId": "member_3",
+                "destinationLabel": "",
+                "destinationAddress": "",
+                "mode": "bike"
+              }
+            ]
+          }
+        },
+        {
+          "id": "brief_1",
+          "type": "daily_brief",
+          "x": 0,
+          "y": 19,
+          "w": 24,
+          "h": 12,
+          "align": "stretch",
+          "config": {}
+        },
+        {
+          "id": "calendar_1",
+          "type": "calendar",
+          "x": 0,
+          "y": 31,
+          "w": 24,
+          "h": 17,
+          "align": "stretch",
+          "config": {
+            "viewMode": "day_cards",
+            "maxItems": 6,
+            "daysToShow": 4
+          }
+        }
+      ]
+    },
+    "landscape": {
+      "columns": 30,
+      "rows": 20,
+      "gap": 16,
+      "modules": [
+        {
+          "id": "clock_1",
+          "type": "clock",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 10,
+          "align": "start",
+          "config": {
+            "showSeconds": false
+          }
+        },
+        {
+          "id": "weather_1",
+          "type": "weather",
+          "x": 10,
+          "y": 0,
+          "w": 10,
+          "h": 10,
+          "align": "stretch",
+          "config": {
+            "displayName": "Bremen",
+            "location": "Bremen, Deutschland",
+            "lat": 53.0758,
+            "lon": 8.8072
+          }
+        },
+        {
+          "id": "brief_1",
+          "type": "daily_brief",
+          "x": 20,
+          "y": 0,
+          "w": 10,
+          "h": 10,
+          "align": "stretch",
+          "config": {}
+        },
+        {
+          "id": "calendar_1",
+          "type": "calendar",
+          "x": 0,
+          "y": 10,
+          "w": 15,
+          "h": 10,
+          "align": "stretch",
+          "config": {
+            "viewMode": "day_cards",
+            "maxItems": 6,
+            "daysToShow": 4
+          }
+        },
+        {
+          "id": "rotator_1",
+          "type": "module_rotator",
+          "x": 15,
+          "y": 10,
+          "w": 15,
+          "h": 10,
+          "align": "stretch",
+          "config": {
+            "rotationSeconds": 15,
+            "animation": "blend",
+            "modules": [
+              {
+                "id": "rotator_weather_1",
+                "type": "weather",
+                "align": "center",
+                "config": {
+                  "displayName": "Oma",
+                  "location": "Lübeck, Deutschland",
+                  "lat": 53.8689,
+                  "lon": 10.6873
+                }
+              },
+              {
+                "id": "rotator_home_assistant_1",
+                "type": "home_assistant",
+                "align": "stretch",
+                "config": {
+                  "enabled": true,
+                  "entityCards": [
+                    {
+                      "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                      "icon": "thermometer",
+                      "displayType": "medium",
+                      "name": "Schlafzimmer",
+                      "color": "#38bdf8"
+                    },
+                    {
+                      "entityId": "sensor.sonde_bad_temperatur",
+                      "icon": "auto",
+                      "displayType": "medium",
+                      "name": "Bad",
+                      "color": ""
+                    },
+                    {
+                      "entityId": "light.flur_eg",
+                      "icon": "lightbulb",
+                      "displayType": "small",
+                      "name": "Flur",
+                      "color": ""
+                    },
+                    {
+                      "entityId": "binary_sensor.fenster_kueche",
+                      "icon": "auto",
+                      "displayType": "small",
+                      "name": "",
+                      "color": ""
+                    }
+                  ],
+                  "entities": [
+                    "sensor.sonde_schlafzimmer_temperatur",
+                    "sensor.sonde_bad_temperatur",
+                    "light.flur_eg",
+                    "binary_sensor.fenster_kueche"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "gridLayout": {
+    "columns": 24,
+    "rows": 48,
+    "gap": 8,
+    "modules": [
+      {
+        "id": "clock_1",
+        "type": "clock",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9,
+        "align": "start",
+        "config": {
+          "showSeconds": false
+        }
+      },
+      {
+        "id": "weather_1",
+        "type": "weather",
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 12,
+        "align": "stretch",
+        "config": {
+          "displayName": "Bremen",
+          "location": "Bremen, Deutschland",
+          "lat": 53.0758,
+          "lon": 8.8072
+        }
+      },
+      {
+        "id": "ha_1",
+        "type": "home_assistant",
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 10,
+        "align": "stretch",
+        "config": {
+          "enabled": true,
+          "entityCards": [
+            {
+              "entityId": "sensor.sonde_schlafzimmer_temperatur",
+              "icon": "thermometer",
+              "displayType": "medium",
+              "name": "Schlafzimmer",
+              "color": "#38bdf8"
+            },
+            {
+              "entityId": "sensor.sonde_bad_temperatur",
+              "icon": "auto",
+              "displayType": "medium",
+              "name": "Bad",
+              "color": ""
+            },
+            {
+              "entityId": "light.flur_eg",
+              "icon": "lightbulb",
+              "displayType": "small",
+              "name": "Flur",
+              "color": ""
+            },
+            {
+              "entityId": "binary_sensor.fenster_kueche",
+              "icon": "auto",
+              "displayType": "small",
+              "name": "",
+              "color": ""
+            }
+          ],
+          "entities": [
+            "sensor.sonde_schlafzimmer_temperatur",
+            "sensor.sonde_bad_temperatur",
+            "light.flur_eg",
+            "binary_sensor.fenster_kueche"
+          ]
+        }
+      },
+      {
+        "id": "travel_1",
+        "type": "travel_time",
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 7,
+        "align": "stretch",
+        "config": {
+          "items": [
+            {
+              "id": "travel_route_1",
+              "label": "Büro",
+              "enabled": true,
+              "originType": "home",
+              "originReferenceId": "",
+              "originLabel": "",
+              "originAddress": "",
+              "destinationType": "member_work",
+              "destinationReferenceId": "member_1",
+              "destinationLabel": "",
+              "destinationAddress": "",
+              "mode": "car"
+            },
+            {
+              "id": "travel_route_2",
+              "label": "Schule",
+              "enabled": true,
+              "originType": "home",
+              "originReferenceId": "",
+              "originLabel": "",
+              "originAddress": "",
+              "destinationType": "member_school",
+              "destinationReferenceId": "member_3",
+              "destinationLabel": "",
+              "destinationAddress": "",
+              "mode": "bike"
+            }
+          ]
+        }
+      },
+      {
+        "id": "brief_1",
+        "type": "daily_brief",
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 12,
+        "align": "stretch",
+        "config": {}
+      },
+      {
+        "id": "calendar_1",
+        "type": "calendar",
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 17,
+        "align": "stretch",
+        "config": {
+          "viewMode": "day_cards",
+          "maxItems": 6,
+          "daysToShow": 4
+        }
+      }
+    ]
+  },
+  "shown": "9c048b99"
+}

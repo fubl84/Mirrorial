@@ -1,0 +1,1451 @@
+{
+  "config": {
+    "version": 2,
+    "system": {
+      "rotation": 90,
+      "timezone": "",
+      "displayLocale": "de",
+      "timeFormat": "24h",
+      "backendUrl": "http://127.0.0.1:3000",
+      "power": {
+        "autoShutdownEnabled": false,
+        "autoShutdownTime": "23:00"
+      }
+    },
+    "theme": {
+      "primaryColor": "#FFFFFF",
+      "secondaryColor": "#9AA3AF",
+      "accentColor": "#FF8BBF",
+      "fontSizeBase": 18,
+      "fontFamily": "Roboto"
+    },
+    "festive": {
+      "christmas": {
+        "enabled": true,
+        "from": "12-23",
+        "to": "12-27",
+        "look": "village"
+      },
+      "birthday": {
+        "enabled": true
+      }
+    },
+    "services": {
+      "google": {
+        "clientId": "1234567890-lindenweg.apps.example.com",
+        "redirectUri": "http://localhost:3000/api/auth/google/callback",
+        "selectedCalendarIds": [
+          "familie-lindenweg@group.calendar.google.com",
+          "lena@example.com"
+        ]
+      },
+      "context": {
+        "tripLookaheadDays": 21,
+        "birthdayLookaheadDays": 10,
+        "eventHintRules": [
+          {
+            "id": "rule_schwimmen",
+            "origin": "answer",
+            "createdAt": "2026-02-12T17:05:00.000Z",
+            "enabled": true,
+            "match": {
+              "scope": "words",
+              "words": [
+                "Schwimmen"
+              ]
+            },
+            "people": [
+              "member_3"
+            ],
+            "placeId": "place_1",
+            "bring": "Badesachen und Handtuch"
+          },
+          {
+            "id": "rule_papier",
+            "origin": "answer",
+            "createdAt": "2026-03-04T18:40:00.000Z",
+            "enabled": true,
+            "match": {
+              "scope": "entry",
+              "id": "calendar_source_3:calendar_source_3:calendar_source_3:1",
+              "title": "Papiertonne",
+              "start": "2026-03-19"
+            },
+            "remind": "Am Abend an die Strasse stellen"
+          }
+        ],
+        "rules": {
+          "alwaysShow": [
+            "Zahnarzt"
+          ],
+          "neverShow": [
+            "Teamrunde"
+          ],
+          "routineHints": []
+        },
+        "briefCalendarMode": "exclude_selected",
+        "briefIncludedCalendarIds": [],
+        "briefExcludedCalendarIds": [
+          "calendar_source_1"
+        ],
+        "suppressRoutineRecurringEvents": true,
+        "calendarSyncMinutes": 15,
+        "maxLines": 3,
+        "signals": {
+          "travel": true,
+          "birthdays": true,
+          "household": true,
+          "nextEvent": false,
+          "highlights": true
+        }
+      },
+      "llm": {
+        "enabled": true,
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "privacyMode": "cloud-redacted",
+        "timeoutSeconds": 45
+      },
+      "travel": {
+        "transportProvider": "none",
+        "routingProvider": "none",
+        "googleRoutesEnabled": true,
+        "googleRoutesForAllModes": false,
+        "refreshMinutes": 20,
+        "homeAirport": "Flughafen Bremen",
+        "closestTrainStation": "Bremen Hauptbahnhof",
+        "closestBusStation": "Lindenplatz",
+        "closestTubeStation": ""
+      },
+      "weather": {
+        "provider": "open-meteo"
+      },
+      "calendars": {
+        "colors": {
+          "familie-lindenweg@group.calendar.google.com": "#A78BFA",
+          "lena@example.com": "#F472B6",
+          "calendar_source_1": "#38BDF8",
+          "calendar_source_2": "#F59E0B",
+          "calendar_source_5": "#34D399"
+        }
+      }
+    },
+    "modules": {
+      "clock_1": {
+        "type": "clock",
+        "config": {
+          "showSeconds": false
+        }
+      },
+      "weather_1": {
+        "type": "weather",
+        "config": {
+          "displayName": "Bremen",
+          "location": "Bremen, Deutschland",
+          "lat": 53.0758,
+          "lon": 8.8072
+        }
+      },
+      "ha_1": {
+        "type": "home_assistant",
+        "config": {
+          "entityCards": [
+            {
+              "entityId": "sensor.sonde_schlafzimmer_temperatur",
+              "icon": "thermometer",
+              "displayType": "medium",
+              "name": "Schlafzimmer",
+              "color": "#38bdf8"
+            },
+            {
+              "entityId": "sensor.sonde_bad_temperatur",
+              "icon": "auto",
+              "displayType": "medium",
+              "name": "Bad",
+              "color": ""
+            },
+            {
+              "entityId": "light.flur_eg",
+              "icon": "lightbulb",
+              "displayType": "small",
+              "name": "Flur",
+              "color": ""
+            },
+            {
+              "entityId": "binary_sensor.fenster_kueche",
+              "icon": "auto",
+              "displayType": "small",
+              "name": "",
+              "color": ""
+            }
+          ]
+        }
+      },
+      "travel_1": {
+        "type": "travel_time",
+        "config": {
+          "items": [
+            {
+              "id": "travel_route_1",
+              "label": "Büro",
+              "enabled": true,
+              "originType": "home",
+              "originReferenceId": "",
+              "originLabel": "",
+              "originAddress": "",
+              "destinationType": "member_work",
+              "destinationReferenceId": "member_1",
+              "destinationLabel": "",
+              "destinationAddress": "",
+              "mode": "car"
+            },
+            {
+              "id": "travel_route_2",
+              "label": "Schule",
+              "enabled": true,
+              "originType": "home",
+              "originReferenceId": "",
+              "originLabel": "",
+              "originAddress": "",
+              "destinationType": "member_school",
+              "destinationReferenceId": "member_3",
+              "destinationLabel": "",
+              "destinationAddress": "",
+              "mode": "bike"
+            }
+          ]
+        }
+      },
+      "brief_1": {
+        "type": "daily_brief",
+        "config": {}
+      },
+      "calendar_1": {
+        "type": "calendar",
+        "config": {
+          "viewMode": "day_cards",
+          "maxItems": 6,
+          "daysToShow": 4
+        }
+      },
+      "rotator_1": {
+        "type": "module_rotator",
+        "config": {
+          "rotationSeconds": 15,
+          "animation": "blend",
+          "pages": [
+            {
+              "id": "rotator_weather_1",
+              "align": "center"
+            },
+            {
+              "id": "rotator_home_assistant_1",
+              "align": "stretch"
+            }
+          ]
+        }
+      },
+      "rotator_weather_1": {
+        "type": "weather",
+        "config": {
+          "displayName": "Oma",
+          "location": "Lübeck, Deutschland",
+          "lat": 53.8689,
+          "lon": 10.6873
+        }
+      },
+      "rotator_home_assistant_1": {
+        "type": "home_assistant",
+        "config": {
+          "entityCards": [
+            {
+              "entityId": "sensor.sonde_schlafzimmer_temperatur",
+              "icon": "thermometer",
+              "displayType": "medium",
+              "name": "Schlafzimmer",
+              "color": "#38bdf8"
+            },
+            {
+              "entityId": "sensor.sonde_bad_temperatur",
+              "icon": "auto",
+              "displayType": "medium",
+              "name": "Bad",
+              "color": ""
+            },
+            {
+              "entityId": "light.flur_eg",
+              "icon": "lightbulb",
+              "displayType": "small",
+              "name": "Flur",
+              "color": ""
+            },
+            {
+              "entityId": "binary_sensor.fenster_kueche",
+              "icon": "auto",
+              "displayType": "small",
+              "name": "",
+              "color": ""
+            }
+          ]
+        }
+      }
+    },
+    "layouts": {
+      "portrait": {
+        "gap": 8,
+        "places": [
+          {
+            "id": "clock_1",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 9,
+            "align": "start"
+          },
+          {
+            "id": "weather_1",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 12,
+            "align": "stretch"
+          },
+          {
+            "id": "ha_1",
+            "x": 0,
+            "y": 9,
+            "w": 12,
+            "h": 10,
+            "align": "stretch"
+          },
+          {
+            "id": "travel_1",
+            "x": 12,
+            "y": 12,
+            "w": 12,
+            "h": 7,
+            "align": "stretch"
+          },
+          {
+            "id": "brief_1",
+            "x": 0,
+            "y": 19,
+            "w": 24,
+            "h": 12,
+            "align": "stretch"
+          },
+          {
+            "id": "calendar_1",
+            "x": 0,
+            "y": 31,
+            "w": 24,
+            "h": 17,
+            "align": "stretch"
+          }
+        ]
+      },
+      "landscape": {
+        "gap": 16,
+        "places": [
+          {
+            "id": "clock_1",
+            "x": 0,
+            "y": 0,
+            "w": 10,
+            "h": 10,
+            "align": "start"
+          },
+          {
+            "id": "weather_1",
+            "x": 10,
+            "y": 0,
+            "w": 10,
+            "h": 10,
+            "align": "stretch"
+          },
+          {
+            "id": "brief_1",
+            "x": 20,
+            "y": 0,
+            "w": 10,
+            "h": 10,
+            "align": "stretch"
+          },
+          {
+            "id": "calendar_1",
+            "x": 0,
+            "y": 10,
+            "w": 15,
+            "h": 10,
+            "align": "stretch"
+          },
+          {
+            "id": "rotator_1",
+            "x": 15,
+            "y": 10,
+            "w": 15,
+            "h": 10,
+            "align": "stretch"
+          }
+        ]
+      }
+    },
+    "gridLayouts": {
+      "portrait": {
+        "columns": 24,
+        "rows": 48,
+        "gap": 8,
+        "modules": [
+          {
+            "id": "clock_1",
+            "type": "clock",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 9,
+            "align": "start",
+            "config": {
+              "showSeconds": false
+            }
+          },
+          {
+            "id": "weather_1",
+            "type": "weather",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 12,
+            "align": "stretch",
+            "config": {
+              "displayName": "Bremen",
+              "location": "Bremen, Deutschland",
+              "lat": 53.0758,
+              "lon": 8.8072
+            }
+          },
+          {
+            "id": "ha_1",
+            "type": "home_assistant",
+            "x": 0,
+            "y": 9,
+            "w": 12,
+            "h": 10,
+            "align": "stretch",
+            "config": {
+              "enabled": true,
+              "entityCards": [
+                {
+                  "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                  "icon": "thermometer",
+                  "displayType": "medium",
+                  "name": "Schlafzimmer",
+                  "color": "#38bdf8"
+                },
+                {
+                  "entityId": "sensor.sonde_bad_temperatur",
+                  "icon": "auto",
+                  "displayType": "medium",
+                  "name": "Bad",
+                  "color": ""
+                },
+                {
+                  "entityId": "light.flur_eg",
+                  "icon": "lightbulb",
+                  "displayType": "small",
+                  "name": "Flur",
+                  "color": ""
+                },
+                {
+                  "entityId": "binary_sensor.fenster_kueche",
+                  "icon": "auto",
+                  "displayType": "small",
+                  "name": "",
+                  "color": ""
+                }
+              ],
+              "entities": [
+                "sensor.sonde_schlafzimmer_temperatur",
+                "sensor.sonde_bad_temperatur",
+                "light.flur_eg",
+                "binary_sensor.fenster_kueche"
+              ],
+              "url": "http://homeassistant.local:8123",
+              "token": "geheim-home-assistant"
+            }
+          },
+          {
+            "id": "travel_1",
+            "type": "travel_time",
+            "x": 12,
+            "y": 12,
+            "w": 12,
+            "h": 7,
+            "align": "stretch",
+            "config": {
+              "items": [
+                {
+                  "id": "travel_route_1",
+                  "label": "Büro",
+                  "enabled": true,
+                  "originType": "home",
+                  "originReferenceId": "",
+                  "originLabel": "",
+                  "originAddress": "",
+                  "destinationType": "member_work",
+                  "destinationReferenceId": "member_1",
+                  "destinationLabel": "",
+                  "destinationAddress": "",
+                  "mode": "car"
+                },
+                {
+                  "id": "travel_route_2",
+                  "label": "Schule",
+                  "enabled": true,
+                  "originType": "home",
+                  "originReferenceId": "",
+                  "originLabel": "",
+                  "originAddress": "",
+                  "destinationType": "member_school",
+                  "destinationReferenceId": "member_3",
+                  "destinationLabel": "",
+                  "destinationAddress": "",
+                  "mode": "bike"
+                }
+              ]
+            }
+          },
+          {
+            "id": "brief_1",
+            "type": "daily_brief",
+            "x": 0,
+            "y": 19,
+            "w": 24,
+            "h": 12,
+            "align": "stretch",
+            "config": {}
+          },
+          {
+            "id": "calendar_1",
+            "type": "calendar",
+            "x": 0,
+            "y": 31,
+            "w": 24,
+            "h": 17,
+            "align": "stretch",
+            "config": {
+              "viewMode": "day_cards",
+              "maxItems": 6,
+              "daysToShow": 4
+            }
+          }
+        ]
+      },
+      "landscape": {
+        "columns": 30,
+        "rows": 20,
+        "gap": 16,
+        "modules": [
+          {
+            "id": "clock_1",
+            "type": "clock",
+            "x": 0,
+            "y": 0,
+            "w": 10,
+            "h": 10,
+            "align": "start",
+            "config": {
+              "showSeconds": false
+            }
+          },
+          {
+            "id": "weather_1",
+            "type": "weather",
+            "x": 10,
+            "y": 0,
+            "w": 10,
+            "h": 10,
+            "align": "stretch",
+            "config": {
+              "displayName": "Bremen",
+              "location": "Bremen, Deutschland",
+              "lat": 53.0758,
+              "lon": 8.8072
+            }
+          },
+          {
+            "id": "brief_1",
+            "type": "daily_brief",
+            "x": 20,
+            "y": 0,
+            "w": 10,
+            "h": 10,
+            "align": "stretch",
+            "config": {}
+          },
+          {
+            "id": "calendar_1",
+            "type": "calendar",
+            "x": 0,
+            "y": 10,
+            "w": 15,
+            "h": 10,
+            "align": "stretch",
+            "config": {
+              "viewMode": "day_cards",
+              "maxItems": 6,
+              "daysToShow": 4
+            }
+          },
+          {
+            "id": "rotator_1",
+            "type": "module_rotator",
+            "x": 15,
+            "y": 10,
+            "w": 15,
+            "h": 10,
+            "align": "stretch",
+            "config": {
+              "rotationSeconds": 15,
+              "animation": "blend",
+              "modules": [
+                {
+                  "id": "rotator_weather_1",
+                  "type": "weather",
+                  "align": "center",
+                  "config": {
+                    "displayName": "Oma",
+                    "location": "Lübeck, Deutschland",
+                    "lat": 53.8689,
+                    "lon": 10.6873
+                  }
+                },
+                {
+                  "id": "rotator_home_assistant_1",
+                  "type": "home_assistant",
+                  "align": "stretch",
+                  "config": {
+                    "enabled": true,
+                    "entityCards": [
+                      {
+                        "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                        "icon": "thermometer",
+                        "displayType": "medium",
+                        "name": "Schlafzimmer",
+                        "color": "#38bdf8"
+                      },
+                      {
+                        "entityId": "sensor.sonde_bad_temperatur",
+                        "icon": "auto",
+                        "displayType": "medium",
+                        "name": "Bad",
+                        "color": ""
+                      },
+                      {
+                        "entityId": "light.flur_eg",
+                        "icon": "lightbulb",
+                        "displayType": "small",
+                        "name": "Flur",
+                        "color": ""
+                      },
+                      {
+                        "entityId": "binary_sensor.fenster_kueche",
+                        "icon": "auto",
+                        "displayType": "small",
+                        "name": "",
+                        "color": ""
+                      }
+                    ],
+                    "entities": [
+                      "sensor.sonde_schlafzimmer_temperatur",
+                      "sensor.sonde_bad_temperatur",
+                      "light.flur_eg",
+                      "binary_sensor.fenster_kueche"
+                    ],
+                    "url": "http://homeassistant.local:8123",
+                    "token": "geheim-home-assistant"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "gridLayout": {
+      "columns": 24,
+      "rows": 48,
+      "gap": 8,
+      "modules": [
+        {
+          "id": "clock_1",
+          "type": "clock",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 9,
+          "align": "start",
+          "config": {
+            "showSeconds": false
+          }
+        },
+        {
+          "id": "weather_1",
+          "type": "weather",
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "h": 12,
+          "align": "stretch",
+          "config": {
+            "displayName": "Bremen",
+            "location": "Bremen, Deutschland",
+            "lat": 53.0758,
+            "lon": 8.8072
+          }
+        },
+        {
+          "id": "ha_1",
+          "type": "home_assistant",
+          "x": 0,
+          "y": 9,
+          "w": 12,
+          "h": 10,
+          "align": "stretch",
+          "config": {
+            "enabled": true,
+            "entityCards": [
+              {
+                "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                "icon": "thermometer",
+                "displayType": "medium",
+                "name": "Schlafzimmer",
+                "color": "#38bdf8"
+              },
+              {
+                "entityId": "sensor.sonde_bad_temperatur",
+                "icon": "auto",
+                "displayType": "medium",
+                "name": "Bad",
+                "color": ""
+              },
+              {
+                "entityId": "light.flur_eg",
+                "icon": "lightbulb",
+                "displayType": "small",
+                "name": "Flur",
+                "color": ""
+              },
+              {
+                "entityId": "binary_sensor.fenster_kueche",
+                "icon": "auto",
+                "displayType": "small",
+                "name": "",
+                "color": ""
+              }
+            ],
+            "entities": [
+              "sensor.sonde_schlafzimmer_temperatur",
+              "sensor.sonde_bad_temperatur",
+              "light.flur_eg",
+              "binary_sensor.fenster_kueche"
+            ],
+            "url": "http://homeassistant.local:8123",
+            "token": "geheim-home-assistant"
+          }
+        },
+        {
+          "id": "travel_1",
+          "type": "travel_time",
+          "x": 12,
+          "y": 12,
+          "w": 12,
+          "h": 7,
+          "align": "stretch",
+          "config": {
+            "items": [
+              {
+                "id": "travel_route_1",
+                "label": "Büro",
+                "enabled": true,
+                "originType": "home",
+                "originReferenceId": "",
+                "originLabel": "",
+                "originAddress": "",
+                "destinationType": "member_work",
+                "destinationReferenceId": "member_1",
+                "destinationLabel": "",
+                "destinationAddress": "",
+                "mode": "car"
+              },
+              {
+                "id": "travel_route_2",
+                "label": "Schule",
+                "enabled": true,
+                "originType": "home",
+                "originReferenceId": "",
+                "originLabel": "",
+                "originAddress": "",
+                "destinationType": "member_school",
+                "destinationReferenceId": "member_3",
+                "destinationLabel": "",
+                "destinationAddress": "",
+                "mode": "bike"
+              }
+            ]
+          }
+        },
+        {
+          "id": "brief_1",
+          "type": "daily_brief",
+          "x": 0,
+          "y": 19,
+          "w": 24,
+          "h": 12,
+          "align": "stretch",
+          "config": {}
+        },
+        {
+          "id": "calendar_1",
+          "type": "calendar",
+          "x": 0,
+          "y": 31,
+          "w": 24,
+          "h": 17,
+          "align": "stretch",
+          "config": {
+            "viewMode": "day_cards",
+            "maxItems": 6,
+            "daysToShow": 4
+          }
+        }
+      ]
+    },
+    "shown": "9c048b99"
+  },
+  "household": {
+    "home": {
+      "label": "Zuhause",
+      "address": "Lindenweg 4, Bremen",
+      "location": {
+        "label": "Lindenweg 4, Bremen, Deutschland",
+        "name": "Bremen",
+        "admin1": "Bremen",
+        "country": "Deutschland",
+        "latitude": 53.0841,
+        "longitude": 8.8312,
+        "timezone": "Europe/Berlin",
+        "address": "Lindenweg 4, Bremen",
+        "picked": true
+      }
+    },
+    "members": [
+      {
+        "id": "member_1",
+        "name": "Jonas",
+        "nickname": "",
+        "birthdate": "1986-11-02",
+        "emails": [
+          "jonas@example.com"
+        ],
+        "calendarIds": [
+          "calendar_source_1"
+        ],
+        "tags": [],
+        "shareInBrief": true,
+        "allowAgeReveal": false,
+        "commute": {
+          "mode": "car"
+        },
+        "places": {
+          "work": {
+            "label": "Hafenbüro",
+            "address": "Hafenstrasse 20, Bremen",
+            "location": {
+              "label": "Hafenstrasse 20, Bremen, Deutschland",
+              "name": "Bremen",
+              "admin1": "Bremen",
+              "country": "Deutschland",
+              "latitude": 53.0967,
+              "longitude": 8.7705,
+              "timezone": "Europe/Berlin",
+              "address": "Hafenstrasse 20, Bremen",
+              "resolvedAt": "2026-02-11T18:20:41.000Z"
+            }
+          },
+          "school": {
+            "label": "School",
+            "address": "",
+            "location": null
+          }
+        }
+      },
+      {
+        "id": "member_2",
+        "name": "Lena",
+        "nickname": "Leni",
+        "birthdate": "1988-06-21",
+        "emails": [
+          "lena@example.com"
+        ],
+        "calendarIds": [
+          "lena@example.com"
+        ],
+        "tags": [
+          "Mama"
+        ],
+        "shareInBrief": true,
+        "allowAgeReveal": false,
+        "commute": {
+          "mode": "bike"
+        },
+        "places": {
+          "work": {
+            "label": "Uferklinik",
+            "address": "Am Ufer 3, Bremen",
+            "location": {
+              "label": "Am Ufer 3, Bremen, Deutschland",
+              "name": "Bremen",
+              "admin1": "Bremen",
+              "country": "Deutschland",
+              "latitude": 53.0702,
+              "longitude": 8.8214,
+              "timezone": "Europe/Berlin",
+              "address": "Am Ufer 3, Bremen",
+              "resolvedAt": "2026-02-11T18:20:41.000Z"
+            }
+          },
+          "school": {
+            "label": "School",
+            "address": "",
+            "location": null
+          }
+        }
+      },
+      {
+        "id": "member_3",
+        "name": "Mia",
+        "nickname": "",
+        "birthdate": "2016-09-14",
+        "emails": [],
+        "calendarIds": [
+          "calendar_source_2"
+        ],
+        "tags": [
+          "3b"
+        ],
+        "shareInBrief": true,
+        "allowAgeReveal": true,
+        "commute": {
+          "mode": "auto"
+        },
+        "places": {
+          "work": {
+            "label": "Work",
+            "address": "",
+            "location": null
+          },
+          "school": {
+            "label": "Lindenschule",
+            "address": "Schulgasse 1, Bremen",
+            "location": {
+              "label": "Schulgasse 1, Bremen, Deutschland",
+              "name": "Bremen",
+              "admin1": "Bremen",
+              "country": "Deutschland",
+              "latitude": 53.0868,
+              "longitude": 8.8263,
+              "timezone": "Europe/Berlin",
+              "address": "Schulgasse 1, Bremen",
+              "resolvedAt": "2026-02-11T18:20:41.000Z"
+            }
+          }
+        }
+      },
+      {
+        "id": "member_4",
+        "name": "Ben",
+        "nickname": "Benni",
+        "birthdate": "2021-05-04",
+        "emails": [],
+        "calendarIds": [
+          "calendar_source_5:ba083477"
+        ],
+        "tags": [],
+        "shareInBrief": true,
+        "allowAgeReveal": true,
+        "commute": {
+          "mode": "auto"
+        },
+        "places": {
+          "work": {
+            "label": "Work",
+            "address": "",
+            "location": null
+          },
+          "school": {
+            "label": "Regenbogen",
+            "address": "Kita Regenbogen, Gartenhof",
+            "location": null
+          }
+        }
+      }
+    ],
+    "savedPlaces": [
+      {
+        "id": "place_1",
+        "name": "Schwimmbad",
+        "address": "Uferstrasse 12, Bremen",
+        "category": "general",
+        "indoor": true,
+        "tags": [
+          "Bad",
+          "Schwimmhalle"
+        ],
+        "location": {
+          "label": "Uferstrasse 12, Bremen, Deutschland",
+          "name": "Bremen",
+          "admin1": "Bremen",
+          "country": "Deutschland",
+          "latitude": 53.0755,
+          "longitude": 8.8402,
+          "timezone": "Europe/Berlin",
+          "address": "Uferstrasse 12, Bremen",
+          "picked": true
+        }
+      }
+    ],
+    "calendarRoles": {
+      "familie-lindenweg@group.calendar.google.com": {
+        "role": "shared",
+        "info": null,
+        "work": false
+      },
+      "lena@example.com": {
+        "role": "person",
+        "info": null,
+        "work": false
+      },
+      "calendar_source_1": {
+        "role": "person",
+        "info": null,
+        "work": true
+      },
+      "calendar_source_2": {
+        "role": "person",
+        "info": null,
+        "work": false
+      },
+      "calendar_source_3": {
+        "role": "info",
+        "info": "bins",
+        "work": false
+      },
+      "calendar_source_5:ba083477": {
+        "role": "person",
+        "info": null,
+        "work": false
+      },
+      "calendar_source_5:a73025a9": {
+        "role": "ignore",
+        "info": null,
+        "work": false
+      }
+    },
+    "travelMode": "car"
+  },
+  "sources": {
+    "sources": [
+      {
+        "id": "calendar_source_1",
+        "type": "ics",
+        "name": "Jonas Arbeit",
+        "enabled": true,
+        "ownerEmails": [
+          "jonas@example.com"
+        ]
+      },
+      {
+        "id": "calendar_source_2",
+        "type": "ics",
+        "name": "Schule 3b",
+        "enabled": true,
+        "ownerEmails": []
+      },
+      {
+        "id": "calendar_source_3",
+        "type": "ics",
+        "name": "Müllabfuhr",
+        "enabled": true,
+        "ownerEmails": []
+      },
+      {
+        "id": "calendar_source_4",
+        "type": "ics",
+        "name": "Schulferien",
+        "enabled": false,
+        "ownerEmails": []
+      },
+      {
+        "id": "calendar_source_5",
+        "type": "caldav",
+        "name": "Sportverein",
+        "enabled": true,
+        "ownerEmails": []
+      }
+    ]
+  },
+  "secrets": {
+    "version": 2,
+    "secrets": {
+      "google.clientSecret": {
+        "value": "geheim-google",
+        "address": "",
+        "user": ""
+      },
+      "homeAssistant": {
+        "value": "geheim-home-assistant",
+        "address": "http://homeassistant.local:8123",
+        "user": ""
+      },
+      "routes.google": {
+        "value": "geheim-google-routes",
+        "address": "",
+        "user": ""
+      },
+      "routes.openrouteservice": {
+        "value": "geheim-openrouteservice",
+        "address": "",
+        "user": ""
+      },
+      "ai.anthropic": {
+        "value": "geheim-anthropic",
+        "address": "",
+        "user": ""
+      },
+      "calendar.calendar_source_1": {
+        "value": "",
+        "address": "https://calendar.example.com/ical/jonas/geheim-kalender-arbeit/basic.ics",
+        "user": ""
+      },
+      "calendar.calendar_source_2": {
+        "value": "",
+        "address": "https://school.example.org/3b/geheim-kalender-schule.ics",
+        "user": ""
+      },
+      "calendar.calendar_source_3": {
+        "value": "",
+        "address": "https://city.example.org/muell/geheim-kalender-muell.ics",
+        "user": ""
+      },
+      "calendar.calendar_source_4": {
+        "value": "",
+        "address": "https://holidays.example.org/geheim-kalender-ferien.ics",
+        "user": ""
+      },
+      "calendar.calendar_source_5": {
+        "value": "geheim-kalender-verein",
+        "address": "https://cloud.example.net/remote.php/dav/calendars/jonas/",
+        "user": "jonas"
+      }
+    }
+  },
+  "calendarCache": {
+    "syncedAt": "2026-03-18T05:55:00.000Z",
+    "connectedEmail": "jonas@example.com",
+    "calendars": [
+      {
+        "id": "jonas@example.com",
+        "summary": "jonas@example.com",
+        "primary": true,
+        "backgroundColor": "#9a9cff",
+        "foregroundColor": "#000000",
+        "accessRole": "owner"
+      },
+      {
+        "id": "familie-lindenweg@group.calendar.google.com",
+        "summary": "Familie",
+        "primary": false,
+        "backgroundColor": "#9fe1e7",
+        "foregroundColor": "#000000",
+        "accessRole": "owner"
+      },
+      {
+        "id": "lena@example.com",
+        "summary": "Lena",
+        "primary": false,
+        "backgroundColor": "#f691b2",
+        "foregroundColor": "#000000",
+        "accessRole": "reader"
+      },
+      {
+        "id": "de.german#holiday@group.v.calendar.google.com",
+        "summary": "Feiertage in Deutschland",
+        "primary": false,
+        "backgroundColor": "#16a765",
+        "foregroundColor": "#000000",
+        "accessRole": "reader"
+      },
+      {
+        "id": "addressbook#contacts@group.v.calendar.google.com",
+        "summary": "Geburtstage",
+        "primary": false,
+        "backgroundColor": "#92e1c0",
+        "foregroundColor": "#000000",
+        "accessRole": "reader"
+      },
+      {
+        "id": "calendar_source_1",
+        "summary": "Jonas Arbeit",
+        "primary": false,
+        "backgroundColor": "#38BDF8",
+        "foregroundColor": "",
+        "accessRole": "ics",
+        "sourceId": "calendar_source_1",
+        "sourceType": "ics"
+      },
+      {
+        "id": "calendar_source_2",
+        "summary": "Schule 3b",
+        "primary": false,
+        "backgroundColor": "#888888",
+        "foregroundColor": "",
+        "accessRole": "ics",
+        "sourceId": "calendar_source_2",
+        "sourceType": "ics"
+      },
+      {
+        "id": "calendar_source_3",
+        "summary": "Müllabfuhr",
+        "primary": false,
+        "backgroundColor": "",
+        "foregroundColor": "",
+        "accessRole": "ics",
+        "sourceId": "calendar_source_3",
+        "sourceType": "ics"
+      },
+      {
+        "id": "calendar_source_5:ba083477",
+        "summary": "Training Bambini",
+        "primary": false,
+        "backgroundColor": "#34D399",
+        "foregroundColor": "",
+        "accessRole": "caldav",
+        "sourceId": "calendar_source_5",
+        "sourceType": "caldav"
+      },
+      {
+        "id": "calendar_source_5:a73025a9",
+        "summary": "Vereinsfeste",
+        "primary": false,
+        "backgroundColor": "#34D399",
+        "foregroundColor": "",
+        "accessRole": "caldav",
+        "sourceId": "calendar_source_5",
+        "sourceType": "caldav"
+      }
+    ],
+    "selectedCalendarIds": [
+      "familie-lindenweg@group.calendar.google.com",
+      "lena@example.com"
+    ],
+    "events": [
+      {
+        "id": "g1kinderarzt",
+        "status": "confirmed",
+        "title": "Kinderarzt Ben",
+        "description": "",
+        "location": "",
+        "start": "2026-03-18T08:10:00+01:00",
+        "end": "2026-03-18T08:40:00+01:00",
+        "isAllDay": false,
+        "htmlLink": "https://calendar.google.com/calendar/event?eid=g1kinderarzt",
+        "calendarId": "familie-lindenweg@group.calendar.google.com",
+        "calendarSummary": "Familie",
+        "calendarColor": "#9fe1e7",
+        "calendarTextColor": "#000000",
+        "isRecurring": false,
+        "recurringEventId": "",
+        "attendees": [],
+        "declined": false
+      },
+      {
+        "id": "calendar_source_1:standup@calendar.example.com",
+        "sourceId": "calendar_source_1",
+        "status": "confirmed",
+        "title": "Teamrunde",
+        "description": "",
+        "location": "",
+        "start": "2026-03-18T08:30:00Z",
+        "end": "2026-03-18T08:45:00Z",
+        "isAllDay": false,
+        "htmlLink": "",
+        "calendarId": "calendar_source_1",
+        "calendarSummary": "Jonas Arbeit",
+        "calendarColor": "#38BDF8",
+        "calendarTextColor": "",
+        "isRecurring": false,
+        "everyDays": null,
+        "recurringEventId": "standup@calendar.example.com",
+        "attendees": [],
+        "declined": false
+      },
+      {
+        "id": "calendar_source_3:calendar_source_3:calendar_source_3:1",
+        "sourceId": "calendar_source_3",
+        "status": "confirmed",
+        "title": "Papiertonne",
+        "description": "",
+        "location": "",
+        "start": "2026-03-19",
+        "end": "2026-03-20",
+        "isAllDay": true,
+        "htmlLink": "",
+        "calendarId": "calendar_source_3",
+        "calendarSummary": "Müllabfuhr",
+        "calendarColor": "",
+        "calendarTextColor": "",
+        "isRecurring": false,
+        "everyDays": null,
+        "recurringEventId": "",
+        "attendees": [],
+        "declined": false
+      },
+      {
+        "id": "g2klavier",
+        "status": "confirmed",
+        "title": "Klavier",
+        "description": "",
+        "location": "",
+        "start": "2026-03-19T16:00:00+01:00",
+        "end": "2026-03-19T16:45:00+01:00",
+        "isAllDay": false,
+        "htmlLink": "https://calendar.google.com/calendar/event?eid=g2klavier",
+        "calendarId": "lena@example.com",
+        "calendarSummary": "Lena",
+        "calendarColor": "#f691b2",
+        "calendarTextColor": "#000000",
+        "isRecurring": false,
+        "recurringEventId": "",
+        "attendees": [],
+        "declined": false
+      },
+      {
+        "id": "calendar_source_2:elternabend@school.example.org",
+        "sourceId": "calendar_source_2",
+        "status": "confirmed",
+        "title": "Elternabend 3b",
+        "description": "",
+        "location": "Lindenschule",
+        "start": "2026-03-19T18:00:00Z",
+        "end": "2026-03-19T19:30:00Z",
+        "isAllDay": false,
+        "htmlLink": "https://school.example.org/termine",
+        "calendarId": "calendar_source_2",
+        "calendarSummary": "Schule 3b",
+        "calendarColor": "#888888",
+        "calendarTextColor": "",
+        "isRecurring": false,
+        "everyDays": null,
+        "recurringEventId": "elternabend@school.example.org",
+        "attendees": [],
+        "declined": false
+      },
+      {
+        "id": "calendar_source_3:calendar_source_3:calendar_source_3:2",
+        "sourceId": "calendar_source_3",
+        "status": "confirmed",
+        "title": "Biotonne",
+        "description": "",
+        "location": "",
+        "start": "2026-03-20",
+        "end": "2026-03-21",
+        "isAllDay": true,
+        "htmlLink": "",
+        "calendarId": "calendar_source_3",
+        "calendarSummary": "Müllabfuhr",
+        "calendarColor": "",
+        "calendarTextColor": "",
+        "isRecurring": false,
+        "everyDays": null,
+        "recurringEventId": "",
+        "attendees": [],
+        "declined": false
+      },
+      {
+        "id": "calendar_source_5:training-1@cloud.example.net",
+        "sourceId": "calendar_source_5",
+        "status": "confirmed",
+        "title": "Training",
+        "description": "",
+        "location": "",
+        "start": "2026-03-20T15:30:00Z",
+        "end": "2026-03-20T16:30:00Z",
+        "isAllDay": false,
+        "htmlLink": "",
+        "calendarId": "calendar_source_5:ba083477",
+        "calendarSummary": "Training Bambini",
+        "calendarColor": "#34D399",
+        "calendarTextColor": "",
+        "isRecurring": false,
+        "everyDays": null,
+        "recurringEventId": "training-1@cloud.example.net",
+        "attendees": [],
+        "declined": false
+      }
+    ],
+    "sources": [
+      {
+        "id": "google",
+        "type": "google",
+        "name": "Google Calendar",
+        "status": "error",
+        "error": "Google Calendar authorization expired. Reconnect Google Calendar.",
+        "reconnectRequired": true,
+        "stale": true,
+        "lastSuccessAt": "2026-03-17T05:50:00.000Z",
+        "eventCount": 2
+      },
+      {
+        "id": "calendar_source_1",
+        "type": "ics",
+        "name": "Jonas Arbeit",
+        "status": "ready",
+        "eventCount": 1,
+        "stale": false,
+        "lastSuccessAt": "2026-03-18T05:55:00.000Z"
+      },
+      {
+        "id": "calendar_source_2",
+        "type": "ics",
+        "name": "Schule 3b",
+        "status": "ready",
+        "eventCount": 1,
+        "stale": false,
+        "lastSuccessAt": "2026-03-18T05:55:00.000Z"
+      },
+      {
+        "id": "calendar_source_3",
+        "type": "ics",
+        "name": "Müllabfuhr",
+        "status": "ready",
+        "eventCount": 2,
+        "stale": false,
+        "lastSuccessAt": "2026-03-18T05:55:00.000Z"
+      },
+      {
+        "id": "calendar_source_4",
+        "type": "ics",
+        "status": "disabled"
+      },
+      {
+        "id": "calendar_source_5",
+        "type": "caldav",
+        "name": "Sportverein",
+        "status": "ready",
+        "eventCount": 1,
+        "stale": false,
+        "lastSuccessAt": "2026-03-18T05:55:00.000Z"
+      }
+    ]
+  }
+}

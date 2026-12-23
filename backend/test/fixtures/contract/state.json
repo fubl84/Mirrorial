@@ -1,0 +1,77 @@
+{
+  "mirror": {
+    "lastSeenAt": "2026-03-18T06:01:42.000Z",
+    "shown": "9c048b99",
+    "width": 1920,
+    "height": 1080,
+    "startedAt": "2026-03-14T17:22:08.000Z"
+  },
+  "connections": [
+    {
+      "id": "googleRoutes",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-18T05:58:10.000Z"
+    },
+    {
+      "id": "openRouteService",
+      "state": "key_unused",
+      "code": null,
+      "lastAnswerAt": null
+    },
+    {
+      "id": "transitous",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-17T17:31:55.000Z"
+    },
+    {
+      "id": "aviationStack",
+      "state": "no_key",
+      "code": null,
+      "lastAnswerAt": null
+    },
+    {
+      "id": "googleCalendar",
+      "state": "problem",
+      "code": "signed_out",
+      "lastAnswerAt": "2026-03-17T05:50:00.000Z"
+    },
+    {
+      "id": "homeAssistant",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-18T06:01:12.000Z"
+    },
+    {
+      "id": "weather",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-18T05:45:03.000Z"
+    },
+    {
+      "id": "ai",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-18T05:55:09.000Z"
+    },
+    {
+      "id": "brightSky",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-18T05:30:00.000Z"
+    },
+    {
+      "id": "openHolidays",
+      "state": "works",
+      "code": null,
+      "lastAnswerAt": "2026-03-16T04:00:21.000Z"
+    }
+  ],
+  "versions": {
+    "name": "2.0",
+    "backend": "3f2c1ab",
+    "admin": "3f2c1ab",
+    "display": "3f2c1ab"
+  }
+}

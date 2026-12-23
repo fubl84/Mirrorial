@@ -1,0 +1,894 @@
+{
+  "version": 2,
+  "sections": {
+    "mirror": {
+      "revision": "6f853e9943dc87c6",
+      "value": {
+        "theme": {
+          "primaryColor": "#FFFFFF",
+          "secondaryColor": "#9AA3AF",
+          "accentColor": "#FF8BBF",
+          "fontSizeBase": 18,
+          "fontFamily": "Roboto"
+        },
+        "festive": {
+          "christmas": {
+            "enabled": true,
+            "from": "12-23",
+            "to": "12-27",
+            "look": "village"
+          },
+          "birthday": {
+            "enabled": true
+          }
+        },
+        "modules": {
+          "clock_1": {
+            "type": "clock",
+            "config": {
+              "showSeconds": false
+            }
+          },
+          "weather_1": {
+            "type": "weather",
+            "config": {
+              "displayName": "Bremen",
+              "location": "Bremen, Deutschland",
+              "lat": 53.0758,
+              "lon": 8.8072
+            }
+          },
+          "ha_1": {
+            "type": "home_assistant",
+            "config": {
+              "entityCards": [
+                {
+                  "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                  "icon": "thermometer",
+                  "displayType": "medium",
+                  "name": "Schlafzimmer",
+                  "color": "#38bdf8"
+                },
+                {
+                  "entityId": "sensor.sonde_bad_temperatur",
+                  "icon": "auto",
+                  "displayType": "medium",
+                  "name": "Bad",
+                  "color": ""
+                },
+                {
+                  "entityId": "light.flur_eg",
+                  "icon": "lightbulb",
+                  "displayType": "small",
+                  "name": "Flur",
+                  "color": ""
+                },
+                {
+                  "entityId": "binary_sensor.fenster_kueche",
+                  "icon": "auto",
+                  "displayType": "small",
+                  "name": "",
+                  "color": ""
+                }
+              ]
+            }
+          },
+          "travel_1": {
+            "type": "travel_time",
+            "config": {
+              "items": [
+                {
+                  "id": "travel_route_1",
+                  "label": "Büro",
+                  "enabled": true,
+                  "originType": "home",
+                  "originReferenceId": "",
+                  "originLabel": "",
+                  "originAddress": "",
+                  "destinationType": "member_work",
+                  "destinationReferenceId": "member_1",
+                  "destinationLabel": "",
+                  "destinationAddress": "",
+                  "mode": "car"
+                },
+                {
+                  "id": "travel_route_2",
+                  "label": "Schule",
+                  "enabled": true,
+                  "originType": "home",
+                  "originReferenceId": "",
+                  "originLabel": "",
+                  "originAddress": "",
+                  "destinationType": "member_school",
+                  "destinationReferenceId": "member_3",
+                  "destinationLabel": "",
+                  "destinationAddress": "",
+                  "mode": "bike"
+                }
+              ]
+            }
+          },
+          "brief_1": {
+            "type": "daily_brief",
+            "config": {}
+          },
+          "calendar_1": {
+            "type": "calendar",
+            "config": {
+              "viewMode": "day_cards",
+              "maxItems": 6,
+              "daysToShow": 4
+            }
+          },
+          "rotator_1": {
+            "type": "module_rotator",
+            "config": {
+              "rotationSeconds": 15,
+              "animation": "blend",
+              "pages": [
+                {
+                  "id": "rotator_weather_1",
+                  "align": "center"
+                },
+                {
+                  "id": "rotator_home_assistant_1",
+                  "align": "stretch"
+                }
+              ]
+            }
+          },
+          "rotator_weather_1": {
+            "type": "weather",
+            "config": {
+              "displayName": "Oma",
+              "location": "Lübeck, Deutschland",
+              "lat": 53.8689,
+              "lon": 10.6873
+            }
+          },
+          "rotator_home_assistant_1": {
+            "type": "home_assistant",
+            "config": {
+              "entityCards": [
+                {
+                  "entityId": "sensor.sonde_schlafzimmer_temperatur",
+                  "icon": "thermometer",
+                  "displayType": "medium",
+                  "name": "Schlafzimmer",
+                  "color": "#38bdf8"
+                },
+                {
+                  "entityId": "sensor.sonde_bad_temperatur",
+                  "icon": "auto",
+                  "displayType": "medium",
+                  "name": "Bad",
+                  "color": ""
+                },
+                {
+                  "entityId": "light.flur_eg",
+                  "icon": "lightbulb",
+                  "displayType": "small",
+                  "name": "Flur",
+                  "color": ""
+                },
+                {
+                  "entityId": "binary_sensor.fenster_kueche",
+                  "icon": "auto",
+                  "displayType": "small",
+                  "name": "",
+                  "color": ""
+                }
+              ]
+            }
+          }
+        },
+        "layouts": {
+          "portrait": {
+            "gap": 8,
+            "places": [
+              {
+                "id": "clock_1",
+                "x": 0,
+                "y": 0,
+                "w": 12,
+                "h": 9,
+                "align": "start"
+              },
+              {
+                "id": "weather_1",
+                "x": 12,
+                "y": 0,
+                "w": 12,
+                "h": 12,
+                "align": "stretch"
+              },
+              {
+                "id": "ha_1",
+                "x": 0,
+                "y": 9,
+                "w": 12,
+                "h": 10,
+                "align": "stretch"
+              },
+              {
+                "id": "travel_1",
+                "x": 12,
+                "y": 12,
+                "w": 12,
+                "h": 7,
+                "align": "stretch"
+              },
+              {
+                "id": "brief_1",
+                "x": 0,
+                "y": 19,
+                "w": 24,
+                "h": 12,
+                "align": "stretch"
+              },
+              {
+                "id": "calendar_1",
+                "x": 0,
+                "y": 31,
+                "w": 24,
+                "h": 17,
+                "align": "stretch"
+              }
+            ]
+          },
+          "landscape": {
+            "gap": 16,
+            "places": [
+              {
+                "id": "clock_1",
+                "x": 0,
+                "y": 0,
+                "w": 10,
+                "h": 10,
+                "align": "start"
+              },
+              {
+                "id": "weather_1",
+                "x": 10,
+                "y": 0,
+                "w": 10,
+                "h": 10,
+                "align": "stretch"
+              },
+              {
+                "id": "brief_1",
+                "x": 20,
+                "y": 0,
+                "w": 10,
+                "h": 10,
+                "align": "stretch"
+              },
+              {
+                "id": "calendar_1",
+                "x": 0,
+                "y": 10,
+                "w": 15,
+                "h": 10,
+                "align": "stretch"
+              },
+              {
+                "id": "rotator_1",
+                "x": 15,
+                "y": 10,
+                "w": 15,
+                "h": 10,
+                "align": "stretch"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "brief": {
+      "revision": "b427d84166d0804a",
+      "value": {
+        "services": {
+          "context": {
+            "tripLookaheadDays": 21,
+            "birthdayLookaheadDays": 10,
+            "briefCalendarMode": "exclude_selected",
+            "briefIncludedCalendarIds": [],
+            "briefExcludedCalendarIds": [
+              "calendar_source_1"
+            ],
+            "suppressRoutineRecurringEvents": true,
+            "calendarSyncMinutes": 15,
+            "maxLines": 3,
+            "signals": {
+              "travel": true,
+              "birthdays": true,
+              "household": true,
+              "nextEvent": false,
+              "highlights": true
+            }
+          },
+          "llm": {
+            "enabled": true,
+            "privacyMode": "cloud-redacted"
+          }
+        }
+      }
+    },
+    "people": {
+      "revision": "a837ac080006d67f",
+      "value": {
+        "household": {
+          "home": {
+            "label": "Zuhause",
+            "address": "Lindenweg 4, Bremen",
+            "location": {
+              "label": "Lindenweg 4, Bremen, Deutschland",
+              "name": "Bremen",
+              "admin1": "Bremen",
+              "country": "Deutschland",
+              "latitude": 53.0841,
+              "longitude": 8.8312,
+              "timezone": "Europe/Berlin",
+              "address": "Lindenweg 4, Bremen",
+              "picked": true
+            }
+          },
+          "members": [
+            {
+              "id": "member_1",
+              "name": "Jonas",
+              "nickname": "",
+              "birthdate": "1986-11-02",
+              "emails": [
+                "jonas@example.com"
+              ],
+              "calendarIds": [
+                "calendar_source_1"
+              ],
+              "tags": [],
+              "shareInBrief": true,
+              "allowAgeReveal": false,
+              "commute": {
+                "mode": "car"
+              },
+              "places": {
+                "work": {
+                  "label": "Hafenbüro",
+                  "address": "Hafenstrasse 20, Bremen",
+                  "location": {
+                    "label": "Hafenstrasse 20, Bremen, Deutschland",
+                    "name": "Bremen",
+                    "admin1": "Bremen",
+                    "country": "Deutschland",
+                    "latitude": 53.0967,
+                    "longitude": 8.7705,
+                    "timezone": "Europe/Berlin",
+                    "address": "Hafenstrasse 20, Bremen",
+                    "resolvedAt": "2026-02-11T18:20:41.000Z"
+                  }
+                },
+                "school": {
+                  "label": "School",
+                  "address": "",
+                  "location": null
+                }
+              }
+            },
+            {
+              "id": "member_2",
+              "name": "Lena",
+              "nickname": "Leni",
+              "birthdate": "1988-06-21",
+              "emails": [
+                "lena@example.com"
+              ],
+              "calendarIds": [
+                "lena@example.com"
+              ],
+              "tags": [
+                "Mama"
+              ],
+              "shareInBrief": true,
+              "allowAgeReveal": false,
+              "commute": {
+                "mode": "bike"
+              },
+              "places": {
+                "work": {
+                  "label": "Uferklinik",
+                  "address": "Am Ufer 3, Bremen",
+                  "location": {
+                    "label": "Am Ufer 3, Bremen, Deutschland",
+                    "name": "Bremen",
+                    "admin1": "Bremen",
+                    "country": "Deutschland",
+                    "latitude": 53.0702,
+                    "longitude": 8.8214,
+                    "timezone": "Europe/Berlin",
+                    "address": "Am Ufer 3, Bremen",
+                    "resolvedAt": "2026-02-11T18:20:41.000Z"
+                  }
+                },
+                "school": {
+                  "label": "School",
+                  "address": "",
+                  "location": null
+                }
+              }
+            },
+            {
+              "id": "member_3",
+              "name": "Mia",
+              "nickname": "",
+              "birthdate": "2016-09-14",
+              "emails": [],
+              "calendarIds": [
+                "calendar_source_2"
+              ],
+              "tags": [
+                "3b"
+              ],
+              "shareInBrief": true,
+              "allowAgeReveal": true,
+              "commute": {
+                "mode": "auto"
+              },
+              "places": {
+                "work": {
+                  "label": "Work",
+                  "address": "",
+                  "location": null
+                },
+                "school": {
+                  "label": "Lindenschule",
+                  "address": "Schulgasse 1, Bremen",
+                  "location": {
+                    "label": "Schulgasse 1, Bremen, Deutschland",
+                    "name": "Bremen",
+                    "admin1": "Bremen",
+                    "country": "Deutschland",
+                    "latitude": 53.0868,
+                    "longitude": 8.8263,
+                    "timezone": "Europe/Berlin",
+                    "address": "Schulgasse 1, Bremen",
+                    "resolvedAt": "2026-02-11T18:20:41.000Z"
+                  }
+                }
+              }
+            },
+            {
+              "id": "member_4",
+              "name": "Ben",
+              "nickname": "Benni",
+              "birthdate": "2021-05-04",
+              "emails": [],
+              "calendarIds": [
+                "calendar_source_5:ba083477"
+              ],
+              "tags": [],
+              "shareInBrief": true,
+              "allowAgeReveal": true,
+              "commute": {
+                "mode": "auto"
+              },
+              "places": {
+                "work": {
+                  "label": "Work",
+                  "address": "",
+                  "location": null
+                },
+                "school": {
+                  "label": "Regenbogen",
+                  "address": "Kita Regenbogen, Gartenhof",
+                  "location": null
+                }
+              }
+            }
+          ],
+          "savedPlaces": [
+            {
+              "id": "place_1",
+              "name": "Schwimmbad",
+              "address": "Uferstrasse 12, Bremen",
+              "category": "general",
+              "indoor": true,
+              "tags": [
+                "Bad",
+                "Schwimmhalle"
+              ],
+              "location": {
+                "label": "Uferstrasse 12, Bremen, Deutschland",
+                "name": "Bremen",
+                "admin1": "Bremen",
+                "country": "Deutschland",
+                "latitude": 53.0755,
+                "longitude": 8.8402,
+                "timezone": "Europe/Berlin",
+                "address": "Uferstrasse 12, Bremen",
+                "picked": true
+              }
+            }
+          ],
+          "calendarRoles": {
+            "familie-lindenweg@group.calendar.google.com": {
+              "role": "shared",
+              "info": null,
+              "work": false
+            },
+            "lena@example.com": {
+              "role": "person",
+              "info": null,
+              "work": false
+            },
+            "calendar_source_1": {
+              "role": "person",
+              "info": null,
+              "work": true
+            },
+            "calendar_source_2": {
+              "role": "person",
+              "info": null,
+              "work": false
+            },
+            "calendar_source_3": {
+              "role": "info",
+              "info": "bins",
+              "work": false
+            },
+            "calendar_source_5:ba083477": {
+              "role": "person",
+              "info": null,
+              "work": false
+            },
+            "calendar_source_5:a73025a9": {
+              "role": "ignore",
+              "info": null,
+              "work": false
+            }
+          },
+          "travelMode": "car"
+        },
+        "services": {
+          "travel": {
+            "homeAirport": "Flughafen Bremen",
+            "closestTrainStation": "Bremen Hauptbahnhof",
+            "closestBusStation": "Lindenplatz",
+            "closestTubeStation": ""
+          }
+        }
+      }
+    },
+    "calendars": {
+      "revision": "51cdc97181bd4db7",
+      "value": {
+        "sources": [
+          {
+            "id": "calendar_source_1",
+            "type": "ics",
+            "name": "Jonas Arbeit",
+            "enabled": true,
+            "ownerEmails": [
+              "jonas@example.com"
+            ]
+          },
+          {
+            "id": "calendar_source_2",
+            "type": "ics",
+            "name": "Schule 3b",
+            "enabled": true,
+            "ownerEmails": []
+          },
+          {
+            "id": "calendar_source_3",
+            "type": "ics",
+            "name": "Müllabfuhr",
+            "enabled": true,
+            "ownerEmails": []
+          },
+          {
+            "id": "calendar_source_4",
+            "type": "ics",
+            "name": "Schulferien",
+            "enabled": false,
+            "ownerEmails": []
+          },
+          {
+            "id": "calendar_source_5",
+            "type": "caldav",
+            "name": "Sportverein",
+            "enabled": true,
+            "ownerEmails": []
+          }
+        ],
+        "services": {
+          "google": {
+            "selectedCalendarIds": [
+              "familie-lindenweg@group.calendar.google.com",
+              "lena@example.com"
+            ]
+          },
+          "calendars": {
+            "colors": {
+              "familie-lindenweg@group.calendar.google.com": "#A78BFA",
+              "lena@example.com": "#F472B6",
+              "calendar_source_1": "#38BDF8",
+              "calendar_source_2": "#F59E0B",
+              "calendar_source_5": "#34D399"
+            }
+          }
+        }
+      }
+    },
+    "connections": {
+      "revision": "64426202a358d4ab",
+      "value": {
+        "services": {
+          "travel": {
+            "transportProvider": "none",
+            "routingProvider": "none",
+            "googleRoutesEnabled": true,
+            "googleRoutesForAllModes": false,
+            "refreshMinutes": 20
+          },
+          "weather": {
+            "provider": "open-meteo"
+          },
+          "llm": {
+            "provider": "anthropic",
+            "model": "claude-haiku-5-5",
+            "timeoutSeconds": 45
+          },
+          "google": {
+            "clientId": "1234567890-lindenweg.apps.example.com",
+            "redirectUri": "http://localhost:3000/api/auth/google/callback"
+          }
+        }
+      }
+    },
+    "system": {
+      "revision": "258e1c4647441f8c",
+      "value": {
+        "system": {
+          "rotation": 90,
+          "timezone": "",
+          "displayLocale": "de",
+          "timeFormat": "24h",
+          "backendUrl": "http://127.0.0.1:3000",
+          "power": {
+            "autoShutdownEnabled": false,
+            "autoShutdownTime": "23:00"
+          }
+        }
+      }
+    }
+  },
+  "secrets": {
+    "google.clientSecret": {
+      "host": "",
+      "user": ""
+    },
+    "homeAssistant": {
+      "host": "http://homeassistant.local:8123",
+      "user": ""
+    },
+    "weather.openweathermap": false,
+    "routes.google": {
+      "host": "",
+      "user": ""
+    },
+    "routes.openrouteservice": {
+      "host": "",
+      "user": ""
+    },
+    "flights.aviationstack": false,
+    "ai.anthropic": {
+      "host": "",
+      "user": ""
+    },
+    "ai.openai": false,
+    "ai.google": false,
+    "ai.custom": false,
+    "calendar.calendar_source_1": {
+      "host": "calendar.example.com",
+      "user": ""
+    },
+    "calendar.calendar_source_2": {
+      "host": "school.example.org",
+      "user": ""
+    },
+    "calendar.calendar_source_3": {
+      "host": "city.example.org",
+      "user": ""
+    },
+    "calendar.calendar_source_4": {
+      "host": "holidays.example.org",
+      "user": ""
+    },
+    "calendar.calendar_source_5": {
+      "host": "cloud.example.net",
+      "user": "jonas"
+    }
+  },
+  "moduleTypes": {
+    "clock": {
+      "config": {
+        "showSeconds": false
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 9
+        },
+        "landscape": {
+          "w": 10,
+          "h": 8
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 6,
+          "h": 4
+        },
+        "landscape": {
+          "w": 5,
+          "h": 3
+        }
+      }
+    },
+    "weather": {
+      "config": {
+        "displayName": "",
+        "location": "",
+        "lat": null,
+        "lon": null
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 12
+        },
+        "landscape": {
+          "w": 10,
+          "h": 10
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 6,
+          "h": 4
+        },
+        "landscape": {
+          "w": 5,
+          "h": 3
+        }
+      }
+    },
+    "calendar": {
+      "config": {
+        "viewMode": "list",
+        "maxItems": 5,
+        "daysToShow": 4
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 12
+        },
+        "landscape": {
+          "w": 10,
+          "h": 10
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 8,
+          "h": 8
+        },
+        "landscape": {
+          "w": 6,
+          "h": 6
+        }
+      }
+    },
+    "daily_brief": {
+      "config": {},
+      "size": {
+        "portrait": {
+          "w": 24,
+          "h": 12
+        },
+        "landscape": {
+          "w": 15,
+          "h": 8
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 10,
+          "h": 5
+        },
+        "landscape": {
+          "w": 8,
+          "h": 4
+        }
+      }
+    },
+    "home_assistant": {
+      "config": {
+        "entityCards": []
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 10
+        },
+        "landscape": {
+          "w": 10,
+          "h": 8
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 5,
+          "h": 4
+        },
+        "landscape": {
+          "w": 4,
+          "h": 3
+        }
+      }
+    },
+    "travel_time": {
+      "config": {
+        "items": []
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 7
+        },
+        "landscape": {
+          "w": 10,
+          "h": 6
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 8,
+          "h": 5
+        },
+        "landscape": {
+          "w": 6,
+          "h": 3
+        }
+      }
+    },
+    "module_rotator": {
+      "config": {
+        "rotationSeconds": 10,
+        "animation": "swipe",
+        "pages": []
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 12
+        },
+        "landscape": {
+          "w": 10,
+          "h": 10
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 8,
+          "h": 6
+        },
+        "landscape": {
+          "w": 6,
+          "h": 5
+        }
+      }
+    }
+  }
+}
