@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
 import { placesOf } from '../../mirror/bridge.js';
+import { isSame } from '../../settings/merge.js';
 import { choose, designer } from './actions.js';
 import { iconOf } from './partIcon.js';
 import { ownerOf, withPageShown, withPlaces } from './parts.js';
@@ -29,7 +30,7 @@ const useWidth = (ref) => {
 };
 
 // Which edges a handle pulls, in cells.
-const pulled = (name, part, { x, y }) => {
+const boxAfter = (name, part, { x, y }) => {
   const box = { ...part };
   if (name.includes('w')) Object.assign(box, { x: part.x + x, w: part.w - x });
   if (name.includes('e')) box.w = part.w + x;
@@ -93,7 +94,8 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
   const width = useWidth(layer);
   const scale = width / size.width;
   const begin = usePull();
-  const [move, setMove] = useState(null); // { id, rect, photo, by, result }
+  const [pulled, setPulled] = useState(null); // { id, rect, photo, by, result, places }, `places` as they were when it began
+  const move = pulled && isSame(pulled.places, places) ? pulled : null;
   const active = chosen && (places.some(({ id }) => id === chosen) ? chosen : ownerOf(tree, chosen));
   const cellsIn = ({ x, y }) => ({ x: Math.round((x / width) * grid.columns), y: Math.round((y / width) * (size.width / size.height) * grid.rows) });
 
@@ -114,14 +116,14 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
         const under = places.find((other) => other.id !== id && holds(rectOf(other.id), at));
         const cells = cellsIn(by);
         result = actions.dropAt(id, { x: part.x + cells.x, y: part.y + cells.y }, under ? { id: under.id, isMiddle: holds(middleOf(rectOf(under.id)), at) } : null);
-        setMove({ id, rect, photo, by, result });
+        setPulled({ id, rect, photo, by, result, places });
       },
       onEnd: () => {
-        setMove(null);
+        setPulled(null);
         takeFocus(button);
         actions.finish(id, result);
       },
-      onCancel: () => setMove(null),
+      onCancel: () => setPulled(null),
     });
   };
   const pressHandle = (event, name) => {
@@ -130,7 +132,7 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
     let wanted = part;
     begin(event, {
       onMove: (by) => {
-        wanted = pulled(name, part, cellsIn(by));
+        wanted = boxAfter(name, part, cellsIn(by));
         next = actions.pull(active, wanted);
         onPull(next);
       },
@@ -204,7 +206,8 @@ export const Stage = ({ now, actions }) => {
   const { width, height } = sizeOf(side);
   const size = useMemo(() => ({ width, height }), [width, height]);
   const [drawn, setDrawn] = useState([]);
-  const [stretched, setStretched] = useState(null); // the places while an edge is pulled
+  const [edge, setEdge] = useState(null); // { before, after }, the places while an edge is pulled
+  const stretched = edge && isSame(edge.before, places) ? edge.after : null;
   const box = useRef(null);
 
   const shown = useMemo(() => {
@@ -223,7 +226,7 @@ export const Stage = ({ now, actions }) => {
         <div ref={box} className="relative">
           {/* Without the live picture the names stand in the boxes, and in full in the list. */}
           <div data-may-cut>{picture}</div>
-          <Parts {...{ now, actions, rectOf, rectsFor, size }} frameOf={() => box.current.querySelector('iframe')} onPull={setStretched} />
+          <Parts {...{ now, actions, rectOf, rectsFor, size }} frameOf={() => box.current.querySelector('iframe')} onPull={(after) => setEdge(after && { before: places, after })} />
         </div>
       </div>
     </div>

@@ -111,9 +111,12 @@ export const actionsFor = (now) => {
   const { tree, saved, moduleTypes, texts, shell, side, grid, places, least, nameOf, typeOf, typeName } = now;
   const partAt = (list, id) => list.find((each) => each.id === id);
   const put = (next, isGoingOn) => act((draft) => withPlaces(draft, side, next), isGoingOn);
+  // While somebody drags a part, Undo or another device can change where the parts are. Then the drag counts for nothing.
+  const isOld = () => !isSame(placesAt(settings.get().draft, side), places);
 
   //   result  of drop(), moveBy() or moveTo()
   const finish = (id, { kind, places: next, other }, { isGoingOn = false, why = texts.why.noRoom } = {}) => {
+    if (isOld()) return undefined;
     if (kind === 'none') return refuse(why);
     if (isSame(next, places)) return designer.set({ note: '' });
     put(next, isGoingOn && kind === 'place');
@@ -121,6 +124,7 @@ export const actionsFor = (now) => {
   };
   //   wanted  { w, h }
   const finishSize = (id, next, wanted, { isGoingOn = false, isSmaller = wanted.w < partAt(places, id).w || wanted.h < partAt(places, id).h } = {}) => {
+    if (isOld()) return undefined;
     const [before, after] = [partAt(places, id), partAt(next ?? places, id)];
     if (isSame(before, after)) return refuse(isSmaller ? texts.why.smallest : texts.why.noRoom);
     put(next, isGoingOn);

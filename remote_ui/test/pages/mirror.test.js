@@ -123,6 +123,42 @@ test('a part that is dragged into the middle of another one changes places with 
   assert.deepEqual(page.problems, []);
 });
 
+test('Undo or another device during a drag: what they did stays, and the drag counts for nothing', async () => {
+  const page = await open();
+  const hold = async () => dragWithMouse(page, await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'travel_1')), { letsGo: false });
+  const swap = page.getByText(words.swapWith('Ways'));
+  await part(page, 'clock_1').focus();
+  await page.keyboard.press('ArrowDown');
+  await hold();
+  await swap.waitFor();
+  await page.keyboard.press('Control+z');
+  await swap.waitFor({ state: 'hidden' });
+  await page.mouse.up();
+  assert.deepEqual(await shown(page), AT_START);
+
+  const { travel_1: _, ...withoutWays } = AT_START;
+  await hold();
+  await swap.waitFor();
+  await mirror.edit((tree) => setAt(tree, '/layouts/portrait/places/travel_1', undefined));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await part(page, 'travel_1').waitFor({ state: 'detached' });
+  await page.mouse.move(700, 500);
+  await page.mouse.up();
+  assert.deepEqual(await shown(page), withoutWays);
+
+  // The same while an edge is pulled, and a part comes.
+  await part(page, 'weather_1').click();
+  const [x, y] = await middleOf(page.locator('[data-handle="s"] > span'));
+  await dragWithMouse(page, [x, y], [x, y + 60], { letsGo: false });
+  await mirror.edit((tree) => setAt(tree, '/layouts/portrait/places/travel_1', { id: 'travel_1', x: 12, y: 12, w: 12, h: 7, align: 'stretch' }));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await part(page, 'travel_1').waitFor();
+  await page.mouse.up();
+  assert.deepEqual(await shown(page), AT_START);
+  assert.equal(await bar(page).count(), 0);
+  assert.deepEqual(page.problems, []);
+});
+
 test('A7: finger, mouse, keyboard and buttons do the same', async () => {
   const ways = {
     finger: async (page) => dragWithFinger(page, 'weather_1', await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'ha_1'))),
