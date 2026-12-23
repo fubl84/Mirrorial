@@ -228,7 +228,13 @@ const createBriefService = ({
     const { household, rules, isOff, routineIsSingle, timeZone } = settings;
     const known = new Set(entries.flatMap(({ ids }) => ids));
     state.questions ??= buildQuestions({ events: events.filter(({ id }) => known.has(id)), household, rules, readings: read, isOff, routineIsSingle, now: now(), timeZone });
-    return state.questions;
+    // For the words of the page: whom it is about already, who can be the answer, and the title without the names around it.
+    const members = membersOf(household, now(), timeZone).filter((member) => !member.isPrivate);
+    return (await state.questions).map((question) => {
+      const { about, label } = entries.find(({ ids }) => ids.includes(question.eventId));
+      const people = members.filter((member) => !about.length || !member.child);
+      return { ...question, label, about: about.map(({ id }) => id), people: people.map(({ id }) => id) };
+    });
   };
 
   const eventsHitBy = (rule, { settings: { household }, events }) => {
