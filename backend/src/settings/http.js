@@ -23,7 +23,7 @@ const FOR_BRIEF = ['brief', 'rules', 'people', 'connections', 'system'];
 const FOR_BRIEF_KEY = /^(ai|routes|flights)\./;
 
 const registerSettingsRoutes = (app, {
-  briefService, checkAccessCode, limitExpensive, settings, syncCalendarData,
+  briefService, checkAccessCode, limitExpensive, oldCopies, settings, syncCalendarData,
 }) => {
   const answer = (failure, handler) => async (req, res) => {
     try {
@@ -72,14 +72,14 @@ const registerSettingsRoutes = (app, {
     return { values, stored: secrets[name] };
   };
 
-  const storeSecret = async (res, name, seen, secret) => {
+  //   -> the key for the answer
+  const storeSecret = async (name, seen, secret) => {
     await settings.commit(({ secrets: { [name]: present, ...others } }) => {
       // It decided which key goes to which address.
       if (!isDeepStrictEqual(present, seen)) throw new PublicError('Somebody else has just changed this key.', 409, 'changed');
       return { secrets: secret ? { ...others, [name]: secret } : others };
     });
-    res.json({ secrets: { [name]: outlineOf(name, secret) } });
-    followUp({ secrets: [name] });
+    return { [name]: outlineOf(name, secret) };
   };
 
   app.put('/api/secrets/:name', limitExpensive, answer('The key was not saved', async (req, res) => {
@@ -88,13 +88,32 @@ const registerSettingsRoutes = (app, {
     const { values, stored } = await knownSecret(name);
     const secret = nextSecret(name, asked, stored);
     if (asked.untested !== true) await testSecret(name, secret, values);
-    await storeSecret(res, name, stored, secret);
+    res.json({ secrets: await storeSecret(name, stored, secret) });
+    followUp({ secrets: [name] });
   }));
 
   app.delete('/api/secrets/:name', answer('The key was not removed', async (req, res) => {
     const { name } = req.params;
     const { stored } = await knownSecret(name);
-    await storeSecret(res, name, stored, null);
+    const secrets = await storeSecret(name, stored, null);
+    // It is gone from the settings, also when the copies cannot be read.
+    const inCopies = await oldCopies.holding([stored?.value, calendarOf(name) && stored?.address]).catch((error) => {
+      console.error(`[settings] The old copies could not be read: ${error.message}`);
+      return null;
+    });
+    res.json({ secrets, oldCopies: inCopies });
+    followUp({ secrets: [name] });
+  }));
+
+  // ---- old copies ----
+
+  app.get('/api/settings/old-copies', answer('The old copies could not be read', async (req, res) => {
+    res.json({ oldCopies: await oldCopies.list() });
+  }));
+
+  app.delete('/api/settings/old-copies/:name', answer('The old copy was not deleted', async (req, res) => {
+    if (!await oldCopies.remove(req.params.name)) throw new PublicError('There is no such copy.', 404, 'no_such_copy');
+    res.json({ oldCopies: await oldCopies.list() });
   }));
 
   // ---- earlier states ----

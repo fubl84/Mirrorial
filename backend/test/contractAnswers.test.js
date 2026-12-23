@@ -64,6 +64,17 @@ test('adding a calendar', async (t) => {
   }
 });
 
+test('removing a key, and the old copies that still hold it', async (t) => {
+  const mirror = await startMirror();
+  t.after(() => mirror.close());
+  const folder = mirror.dataFile('before-admin');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(`${folder}/config.json`, JSON.stringify({ services: { routes: { apiKey: 'geheim-anders' } } }));
+  const examples = ['a key is removed', 'what is kept beside the settings', 'an old copy is deleted'].map((wanted) => contract('answers').find(({ name }) => name === wanted));
+  fs.utimesSync(folder, ...Array(2).fill(new Date(examples[1].answer.oldCopies[0].at)));
+  for (const example of examples) await play(mirror, example);
+});
+
 test('going back', async (t) => {
   const mirror = await startMirror();
   t.after(() => mirror.close());

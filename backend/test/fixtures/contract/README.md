@@ -75,6 +75,14 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - Every other error is `{ error, details, code }`. 401 is only about the login: `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route.
 - **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service. Line breaks and invisible characters that came along with a copied key are left out.
 
+## Old copies
+
+A removed key is gone from the settings, and older copies of them can still hold it. `oldCopies` in the answer of `DELETE /api/secrets/:name` names those in which it stands, `[]` for none and `null` when they could not be read. The page has to say so, because the key itself stays valid until its service ends it.
+- `GET /api/settings/old-copies` lists all copies, `DELETE /api/settings/old-copies/:name` deletes one for good and answers with the others. 404 is `no_such_copy`.
+- `kind` is `before` (the settings from before the update), `after` (the settings that somebody had when the older ones came back) or `damaged` (a file that could not be read). `at` is when the copy was made.
+- `scripts/settings-from-before.sh` goes back to `before-admin`. When that is deleted, there is no way back to the version from before the update that keeps the settings. The page says this before it deletes.
+- The backup files that somebody has downloaded are not in the list.
+
 ## Backup file
 
 The normal file has all settings and no key, no link and no login. A page loads it with `GET /api/backup`.

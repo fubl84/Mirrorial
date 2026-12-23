@@ -128,10 +128,10 @@ test('a calendar gets another link and is read again', async () => {
 });
 
 test('a key is removed, and removing it again changes nothing', async () => {
-  const { status, answer } = example('a key is removed');
+  const { status, answer: { secrets } } = example('a key is removed');
   for (const time of ['first', 'second']) {
     const removed = await play(example('a key is removed'));
-    assert.deepEqual([removed.status, removed.json], [status, answer], time);
+    assert.deepEqual([removed.status, removed.json], [status, { secrets, oldCopies: [] }], time);
   }
   assert.equal(stored('routes.google'), undefined);
   assert.deepEqual((await mirror.states()).states[0].secrets, ['routes.google']);

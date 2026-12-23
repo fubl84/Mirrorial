@@ -32,6 +32,7 @@ const { readPaths } = require('./src/runtime/paths');
 const { createSigns, startedAt } = require('./src/runtime/signs');
 const { registerSettingsRoutes } = require('./src/settings/http');
 const { carryOver, toVersion2 } = require('./src/settings/migrate');
+const { createOldCopies } = require('./src/settings/oldCopies');
 const { createSettings } = require('./src/settings/store');
 const { registerStateRoutes } = require('./src/state/http');
 const { registerSystemRoutes } = require('./src/system/http');
@@ -119,6 +120,7 @@ const things = {
   startedAt,
   briefService,
   settings,
+  oldCopies: createOldCopies(paths),
   ...files,
   ...geocodeCache,
   ...store,

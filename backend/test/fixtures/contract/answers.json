@@ -632,7 +632,38 @@
     "answer": {
       "secrets": {
         "routes.google": false
-      }
+      },
+      "oldCopies": [
+        "before-admin"
+      ]
+    }
+  },
+  {
+    "name": "what is kept beside the settings",
+    "request": {
+      "method": "GET",
+      "path": "/api/settings/old-copies"
+    },
+    "status": 200,
+    "answer": {
+      "oldCopies": [
+        {
+          "name": "before-admin",
+          "kind": "before",
+          "at": "2026-03-01T05:30:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "an old copy is deleted",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/settings/old-copies/before-admin"
+    },
+    "status": 200,
+    "answer": {
+      "oldCopies": []
     }
   },
   {
