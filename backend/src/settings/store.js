@@ -253,7 +253,8 @@ const createSettings = ({
     const values = Object.fromEntries(names.map((name) => [name, sent[name].value]));
     if (values.people) {
       const { household } = values.people;
-      values.people = { ...values.people, household: await withSpots(household, stored.values.people.household, { readGeocodeCache, writeGeocodeCache }) };
+      const { privacyMode } = (values.brief ?? stored.values.brief).services.llm;
+      values.people = { ...values.people, household: await withSpots(household, stored.values.people.household, { privacyMode, readGeocodeCache, writeGeocodeCache }) };
     }
 
     const result = await commit(async (present) => {

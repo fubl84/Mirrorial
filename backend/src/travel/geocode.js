@@ -29,18 +29,20 @@ const geocodeWithOpenMeteo = async (trimmedAddress) => {
   } : null;
 };
 
-const geocodeAddress = async (address, geocodeCache) => {
+const geocodeAddress = async (address, geocodeCache, mayLeave) => {
   const trimmedAddress = address.trim();
   const cacheKey = normalizeAddressKey(trimmedAddress);
   if (geocodeCache.entries[cacheKey]) {
     return geocodeCache.entries[cacheKey];
   }
+  if (!mayLeave) return null;
   const location = await geocodeWithOpenMeteo(trimmedAddress).catch(() => null);
   geocodeCache.entries[cacheKey] = location;
   return location;
 };
 
-const resolveStoredPlace = async (place, geocodeCache) => {
+//   mayLeave  false: an address stays in the house, and only what is known already gives it a spot
+const resolveStoredPlace = async (place, geocodeCache, { mayLeave }) => {
   const nextPlace = {
     label: place?.label || '',
     address: place?.address || '',
@@ -57,7 +59,7 @@ const resolveStoredPlace = async (place, geocodeCache) => {
     return nextPlace;
   }
 
-  const resolvedLocation = await geocodeAddress(nextPlace.address, geocodeCache);
+  const resolvedLocation = await geocodeAddress(nextPlace.address, geocodeCache, mayLeave);
   nextPlace.location = resolvedLocation
     ? {
       ...resolvedLocation,

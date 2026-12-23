@@ -14,12 +14,14 @@ const hasItsSpot = ({ address, location }, known) => {
   return location !== null && (location.address === address || known.some((other) => isDeepStrictEqual(other, { address, location })));
 };
 
-//   stored  the household before the save
-const withSpots = async (household, stored, { readGeocodeCache, writeGeocodeCache }) => {
+//   stored       the household before the save
+//   privacyMode  "Nothing leaves the house" is for addresses too, as in the search of the page
+const withSpots = async (household, stored, { privacyMode, readGeocodeCache, writeGeocodeCache }) => {
   const known = placesOf(stored).map(outline);
   if (placesOf(household).every((place) => hasItsSpot(place, known))) return household;
   const cache = await readGeocodeCache();
-  const complete = async (place) => (hasItsSpot(place, known) ? place : { ...place, location: (await resolveStoredPlace(place, cache)).location });
+  const mayLeave = privacyMode !== 'local-only';
+  const complete = async (place) => (hasItsSpot(place, known) ? place : { ...place, location: (await resolveStoredPlace(place, cache, { mayLeave })).location });
   const next = {
     ...household,
     home: await complete(household.home),

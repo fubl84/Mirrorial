@@ -121,8 +121,8 @@ const createConfigStore = ({
   };
 
   const saveHousehold = async (rawHousehold) => {
-    const stored = await readHousehold();
-    const household = await withSpots(updateHousehold(stored, rawHousehold), stored, { readGeocodeCache, writeGeocodeCache });
+    const { people: { household: stored }, brief: { services: { llm: { privacyMode } } } } = (await read()).values;
+    const household = await withSpots(updateHousehold(stored, rawHousehold), stored, { privacyMode, readGeocodeCache, writeGeocodeCache });
     return changePeople((present) => updateHousehold(present, household));
   };
 

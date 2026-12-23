@@ -226,6 +226,24 @@ test('a typed address gets its spot on the map, and the ones that are known are 
   assert.deepEqual(asked.filter((name) => name !== 'Kita Regenbogen, Gartenhof'), ['Deichweg 5, Bremen']);
 });
 
+test('when nothing may leave the house, no address is looked up, and it is made up for later', async () => {
+  const [address, moved] = ['Geheimgasse 7, Bremen', 'Geheimgasse 8, Bremen'];
+  mirror.network.answer = (url) => (url.includes('geocoding-api') ? { results: [{ name: 'Bremen', latitude: 53.1, longitude: 8.9, country: 'Deutschland', timezone: 'Europe/Berlin' }] } : null);
+  const wasSent = (text) => mirror.network.requests.some((request) => decodeURIComponent(JSON.stringify(request)).includes(text));
+  const allow = (privacyMode) => mirror.save('brief', ({ services }) => { services.llm.privacyMode = privacyMode; });
+  const spotOf = (saved) => saved.json.sections.people.value.household.home.location;
+  await allow('full');
+  await mirror.save('people', ({ household }) => { Object.assign(household.home, { address, location: null }); });
+  assert.ok(wasSent(address));
+  assert.equal((await allow('local-only')).status, 200);
+  assert.equal(spotOf(await mirror.save('people', ({ household }) => { Object.assign(household.home, { address: moved }); })), null, 'the spot of the old address does not stay');
+  assert.equal(spotOf(await mirror.save('people', ({ household }) => { Object.assign(household.home, { address }); })).latitude, 53.1, 'what is known needs no question');
+  await mirror.save('people', ({ household }) => { Object.assign(household.home, { address: moved }); });
+  assert.equal(wasSent(moved), false);
+  await allow('cloud-redacted');
+  assert.equal(spotOf(await mirror.save('people', ({ household }) => { household.savedPlaces[0].name = 'Bad'; })).address, moved);
+});
+
 test('a calendar that is removed leaves its number nowhere', async () => {
   await mirror.save('people', ({ household }) => { household.members[0].calendarIds.push('calendar_source_5:ba083477'); });
   const saved = await mirror.save('calendars', (value) => { value.sources = value.sources.filter(({ id }) => !['calendar_source_1', 'calendar_source_5'].includes(id)); });
