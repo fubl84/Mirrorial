@@ -273,12 +273,18 @@ test('a corner that is pulled changes the size as far as there is room, and Esca
     const [x, y] = await corner(name);
     await dragWithMouse(page, [x, y], [x + across * cell, y + down * cell], options);
   };
+  const [, before] = await corner('se');
   await pull('se', 0, 5, { letsGo: false });
   assert.deepEqual((await shown(page)).weather_1, [12, 0, 12, 12], 'the settings wait until it is let go');
   await page.keyboard.press('Escape');
   await page.mouse.up();
   assert.deepEqual((await shown(page)).weather_1, [12, 0, 12, 12]);
   assert.equal(await bar(page).count(), 0);
+  // The frame stands where the picture draws the part, and the picture needs a moment. A hand is slower than that.
+  await page.waitForFunction((y) => {
+    const box = document.querySelector('[data-handle="se"] > span').getBoundingClientRect();
+    return Math.abs(box.y + box.height / 2 - y) < 1;
+  }, before);
 
   await pull('se', 0, 5);
   await says(page, words.sized('Weather', { w: 12, h: 17 }));
