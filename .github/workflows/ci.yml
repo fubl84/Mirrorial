@@ -68,7 +68,7 @@ jobs:
       - run: npm ci
       - run: npm ci # the page tests start the real backend
         working-directory: backend
-      - name: Lint (errors fail, warnings are shown)
+      - name: Lint
         run: npm run lint
       - run: npm run build
       - name: Build the live picture

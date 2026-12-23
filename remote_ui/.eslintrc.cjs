@@ -1,6 +1,5 @@
-// Lint setup for the remote UI. `npm run lint` existed in package.json but there was no config, so it could
-// never run. The rule set is deliberately small: it is there to catch real mistakes (undefined names, broken
-// hooks, duplicate keys), not to restyle 5000 lines of existing code.
+// The rules are few on purpose: they are there to catch real mistakes (undefined names, broken hooks, duplicate keys), not to
+// decide how code looks.
 module.exports = {
   root: true,
   env: { browser: true, es2022: true },
@@ -22,8 +21,7 @@ module.exports = {
   },
   overrides: [
     {
-      // Every word that a person reads stands in src/texts, in both languages. A file from before the new admin still has its
-      // words in the code and says so in its first line. The line goes when its page is built.
+      // Every word that a person reads stands in src/texts, in both languages.
       files: ['src/pages/**/*.jsx', 'src/modules/**/*.jsx', 'src/app/**/*.jsx', 'src/ui/**/*.jsx'],
       rules: {
         'react/jsx-no-literals': ['error', { noStrings: false, ignoreProps: true, allowedStrings: ['Mirrorial', ',', '?'] }],
