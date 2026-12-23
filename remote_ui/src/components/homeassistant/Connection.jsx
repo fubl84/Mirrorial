@@ -1,32 +1,42 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Check } from 'lucide-react';
 import { Field, Tick } from '../Field';
 import { BUTTON_CLASS, LABEL_CLASS, QUIET_BUTTON_CLASS } from '../styles';
 import { tokenState } from './things.js';
 
 const Token = ({ token, hasStored, onChange }) => {
-  const [isOpen, setIsOpen] = useState(false); // the field, while nothing is typed yet
-  if (hasStored && !token && !isOpen) {
+  const [typed, setTyped] = useState(null); // null until somebody wants to replace the stored one
+  const replaceButton = useRef(null);
+  // A token that was saved or discarded is gone from here, and with it the field. An empty field stays, somebody is typing.
+  if (hasStored && !token && typed !== '') {
     return (
       <div>
         <div className={LABEL_CLASS}>Access token</div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-sm text-emerald-200"><Check size={18} aria-hidden /> Saved on the mirror</span>
-          <button type="button" onClick={() => setIsOpen(true)} className={BUTTON_CLASS}>Replace the token</button>
+          <button ref={replaceButton} type="button" onClick={() => setTyped('')} className={BUTTON_CLASS}>Replace the token</button>
         </div>
       </div>
     );
   }
   const type = (text) => {
-    setIsOpen(false);
+    setTyped(text);
     onChange(text);
+  };
+  const keep = () => {
+    flushSync(() => {
+      setTyped(null);
+      onChange('');
+    });
+    replaceButton.current.focus();
   };
   return (
     <div>
       <Field label="Access token" help="In Home Assistant: your profile, Security, Long-lived access tokens, Create token.">
-        {(control) => <input {...control} type="password" autoComplete="new-password" autoFocus={isOpen} value={token} onChange={(event) => type(event.target.value)} />}
+        {(control) => <input {...control} type="password" autoComplete="new-password" autoFocus={typed === ''} value={token} onChange={(event) => type(event.target.value)} />}
       </Field>
-      {hasStored && <button type="button" onClick={() => type('')} className={`-ml-3 mt-1 ${QUIET_BUTTON_CLASS}`}>Keep the saved one</button>}
+      {hasStored && <button type="button" onClick={keep} className={`-ml-3 mt-1 ${QUIET_BUTTON_CLASS}`}>Keep the saved one</button>}
     </div>
   );
 };
@@ -46,6 +56,6 @@ export const Connection = ({ settings, saved, isAsking, onChange, onConnect }) =
       <p className="text-sm text-amber-300">The saved token belongs to {saved.url}. Enter one for the new address.</p>
     )}
     <Token token={settings.token} hasStored={tokenState(saved, { ...settings, token: '' }) === 'stored'} onChange={(token) => onChange((current) => ({ ...current, token }))} />
-    <button type="button" onClick={onConnect} disabled={isAsking || !settings.url || tokenState(saved, settings) === 'missing'} className={BUTTON_CLASS}>{isAsking ? 'Connecting…' : 'Test the connection'}</button>
+    <button type="button" onClick={onConnect} disabled={!settings.url || tokenState(saved, settings) === 'missing'} className={BUTTON_CLASS}>{isAsking ? 'Connecting…' : 'Test the connection'}</button>
   </div>
 );

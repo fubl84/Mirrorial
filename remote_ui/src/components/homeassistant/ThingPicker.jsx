@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Check, Plus } from 'lucide-react';
 import { Field } from '../Field';
-import { BUTTON_CLASS, chipClass } from '../styles';
+import { BUTTON_CLASS, FOCUS, chipClass } from '../styles';
 import { findThings, kindsOf } from './things.js';
 import { hasValue } from './tiles.js';
 
 const AT_ONCE = 12;
+const ADDED_CLASS = `min-h-[44px] cursor-default rounded-xl px-3 text-sm text-emerald-300 ${FOCUS}`;
 
 // Everything that Home Assistant knows, to find something and put it on the mirror.
 //   chosenIds  the ids of the tiles
@@ -15,11 +17,17 @@ export const ThingPicker = ({ things, chosenIds, onAdd }) => {
   const [kind, setKind] = useState('');
   const [limit, setLimit] = useState(AT_ONCE);
   const [said, setSaid] = useState('');
+  const list = useRef(null);
   const found = findThings(things, text, kind);
   const search = (change) => {
     change();
     setLimit(AT_ONCE);
     setSaid('');
+  };
+  // The button goes away with the last ones, so the first new one gets the focus.
+  const showMore = () => {
+    flushSync(() => setLimit(limit + 4 * AT_ONCE));
+    list.current.children[limit].querySelector('button').focus();
   };
 
   return (
@@ -33,7 +41,7 @@ export const ThingPicker = ({ things, chosenIds, onAdd }) => {
         ))}
       </div>
       <p role="status" className="text-sm text-slate-400">{said || (found.length === 0 ? 'Nothing found. Try another word or another kind.' : `${found.length} found`)}</p>
-      <ul className="grid gap-2 lg:grid-cols-2">
+      <ul ref={list} className="grid gap-2 lg:grid-cols-2">
         {found.slice(0, limit).map((thing) => {
           const isChosen = chosenIds.includes(thing.id);
           return (
@@ -42,26 +50,24 @@ export const ThingPicker = ({ things, chosenIds, onAdd }) => {
                 <span className="block break-words font-medium text-white">{thing.name}</span>
                 <span className="block break-all text-xs text-slate-400">{hasValue(thing) ? `${thing.state}${thing.unit ?? ''}` : 'no value'} · {thing.id}</span>
               </span>
-              {isChosen
-                ? <span className="flex min-h-[44px] shrink-0 items-center gap-1 px-3 text-sm text-emerald-300"><Check size={16} aria-hidden /> Added</span>
-                : (
-                  <button
-                    type="button"
-                    aria-label={`Add ${thing.name}`}
-                    onClick={() => {
-                      onAdd(thing);
-                      setSaid(`${thing.name} is the last tile now.`);
-                    }}
-                    className={`flex shrink-0 items-center gap-1 ${BUTTON_CLASS}`}
-                  >
-                    <Plus size={16} aria-hidden /> Add
-                  </button>
-                )}
+              <button
+                type="button"
+                aria-label={isChosen ? `Added: ${thing.name}` : `Add ${thing.name}`}
+                aria-disabled={isChosen}
+                onClick={() => {
+                  if (isChosen) return;
+                  onAdd(thing);
+                  setSaid(`${thing.name} is the last tile now.`);
+                }}
+                className={`flex shrink-0 items-center gap-1 ${isChosen ? ADDED_CLASS : BUTTON_CLASS}`}
+              >
+                {isChosen ? <><Check size={16} aria-hidden /> Added</> : <><Plus size={16} aria-hidden /> Add</>}
+              </button>
             </li>
           );
         })}
       </ul>
-      {found.length > limit && <button type="button" onClick={() => setLimit(limit + 4 * AT_ONCE)} className={BUTTON_CLASS}>Show more</button>}
+      {found.length > limit && <button type="button" onClick={showMore} className={BUTTON_CLASS}>Show more</button>}
     </div>
   );
 };

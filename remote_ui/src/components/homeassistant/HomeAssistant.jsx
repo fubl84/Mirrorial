@@ -52,7 +52,7 @@ export const HomeAssistant = ({ settings, saved, onChange }) => {
         {!settings.enabled && <p className="text-sm text-amber-300">Home Assistant is switched off under Connection, so the mirror shows none of them.</p>}
         <TileList tiles={tiles} things={things} missing={missing} onChange={changeTiles} />
         {things && tiles.length > 0 && (
-          <button type="button" onClick={ask} disabled={loading} className={`flex items-center gap-2 ${BUTTON_CLASS}`}><RefreshCcw size={16} aria-hidden /> Read the values again</button>
+          <button type="button" onClick={ask} className={`flex items-center gap-2 ${BUTTON_CLASS}`}><RefreshCcw size={16} aria-hidden /> Read the values again</button>
         )}
       </Panel>
       <Panel title="Add a tile">
