@@ -78,6 +78,11 @@ void main() {
   picture('day_at_christmas', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas);
   picture('day_at_christmas_landscape', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas, size: _landscape);
 
+  picture('day_at_christmas_paper', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas, change: (config) => config
+    ..['festive'] = {
+      'christmas': {'look': 'paper'},
+    });
+
   picture('day_no_clock', DateTime(2027, 3, 14, 9, 41), change: (config) => config..['gridLayout']['modules'].removeAt(0));
   picture('day_full', DateTime(2027, 3, 14, 9, 41), brief: _full, change: _withoutFreeRoom);
   picture('day_full_at_christmas', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas, brief: _full, change: _withoutFreeRoom);
