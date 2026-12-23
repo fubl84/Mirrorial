@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Lock, LockKeyhole } from 'lucide-react';
 import { api } from '../app/api.js';
 import { problemOf } from '../app/problem.js';
@@ -22,6 +22,7 @@ const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onClose }
   const [user, setUser] = useState(stored?.user ?? '');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState(null);
+  const formId = useId();
   const isTouched = Boolean(value) || address !== (stored?.host ?? '') || user !== (stored?.user ?? '');
 
   const send = async (more = {}) => {
@@ -55,19 +56,28 @@ const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onClose }
           <Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button>
           {canBeEmpty && error?.code === 'key_missing' && <Button isWaiting={isBusy} onClick={() => send({ value: '' })}>{secret.needsNone}</Button>}
           {canSaveAnyway && <Button isWaiting={isBusy} onClick={() => send({ untested: true })}>{secret.saveAnyway}</Button>}
-          <Button kind="main" isWaiting={isBusy || !(value.trim() || (fields.includes('address') && isTouched))} onClick={() => send()}>{isBusy ? secret.testing : secret.testAndSave}</Button>
+          <Button kind="main" isWaiting={isBusy || !(value.trim() || (fields.includes('address') && isTouched))} type="submit" form={formId}>{isBusy ? secret.testing : secret.testAndSave}</Button>
         </>
       )}
     >
-      {fields.includes('address') && <TextField label={secret.address} value={address} onChange={typing(setAddress)} inputMode="url" autoCapitalize="none" />}
-      {fields.includes('user') && <TextField label={secret.user} value={user} onChange={typing(setUser)} autoCapitalize="none" />}
-      <SecretInput
-        label={stored ? secret.newKey : secret.key}
-        help={where}
-        value={value}
-        onChange={typing(setValue)}
-        error={error ? [problemOf(error, secret.codes), secret.didNotWork, canSaveAnyway && error.code !== 'auth' && secret.maybeDown].filter(Boolean).join(' ') : undefined}
-      />
+      <form
+        id={formId}
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
+        }}
+        className="grid gap-4"
+      >
+        {fields.includes('address') && <TextField label={secret.address} value={address} onChange={typing(setAddress)} inputMode="url" autoCapitalize="none" />}
+        {fields.includes('user') && <TextField label={secret.user} value={user} onChange={typing(setUser)} autoCapitalize="none" />}
+        <SecretInput
+          label={stored ? secret.newKey : secret.key}
+          help={where}
+          value={value}
+          onChange={typing(setValue)}
+          error={error ? [problemOf(error, secret.codes), secret.didNotWork, canSaveAnyway && error.code !== 'auth' && secret.maybeDown].filter(Boolean).join(' ') : undefined}
+        />
+      </form>
       {stored && <p className="text-soft">{secret.oldStays}</p>}
     </Sheet>
   );
@@ -95,7 +105,7 @@ const RemoveSheet = ({ name, service, onClose }) => {
       title={secret.removeTitle(service)}
       isBusy={isBusy}
       onClose={onClose}
-      footer={<><Button kind="quiet" autoFocus isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button><Button kind="danger" isWaiting={isBusy} onClick={remove}>{shell.remove}</Button></>}
+      footer={<><Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button><Button kind="danger" isWaiting={isBusy} onClick={remove}>{shell.remove}</Button></>}
     >
       <p>{secret.removeText}</p>
       {problem && <p className="font-semibold text-red">{problem}</p>}

@@ -3,7 +3,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useTexts } from '../texts/index.js';
 import { Field } from './Field.jsx';
 
-// A key or a password while somebody types it. The eye shows it, because a long key is hard to check.
+// A key or a password while somebody types it. The eye shows it, because a long key is hard to check. "new-password" keeps the
+// browser from filling in the access token of the mirror, which would then go to the service that the key is for.
 export const SecretInput = ({ label, help, error, value, onChange, ...input }) => {
   const { shell } = useTexts();
   const [isShown, setIsShown] = useState(false);
@@ -13,7 +14,7 @@ export const SecretInput = ({ label, help, error, value, onChange, ...input }) =
       {(control) => (
         <span className="relative block">
           <input
-            autoComplete="off"
+            autoComplete="new-password"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}

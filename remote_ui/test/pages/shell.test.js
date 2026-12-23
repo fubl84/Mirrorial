@@ -687,8 +687,11 @@ test('a key is tested before it is saved, can be saved untested, and never comes
   const sheet = page.getByRole('dialog', { name: 'Replace the Google Routes key' });
   await checkRules(page, 'the sheet for a key');
   mirror.trouble.refusesKeys = 'network';
+  // Else Chrome puts the access token of the mirror into it.
+  assert.equal(await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).getAttribute('autocomplete'), 'new-password');
+  await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).press('Enter'); // nothing to send yet
   await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).fill('geheim-neu');
-  await sheet.getByRole('button', { name: en.shell.secret.testAndSave }).click();
+  await page.keyboard.press('Enter');
   await seen(sheet.getByText(new RegExp(en.shell.secret.codes.network)));
   await checkTargets(page, 'a key that did not work');
   await sheet.getByRole('button', { name: en.shell.secret.saveAnyway }).click();
