@@ -1,7 +1,8 @@
 // The ways of the travel module, each with its time, or with the reason why there is none.
 //
-//   { id, label, originLabel, destinationLabel, mode, status, code, durationMinutes, distanceKm, fetchedAt, severity,
+//   { id, label, originLabel, destinationLabel, mode, status, code, service, durationMinutes, distanceKm, fetchedAt, severity,
 //     trafficSeverity, trafficDelayMinutes, lineDetails, lineDetailsDetailed }
+//     service  who was asked: google_routes, openrouteservice or ''
 //     status   live | estimated | missing_location | unsupported_provider. The display reads it
 //     code     '' or what is wrong:
 //                no_from, no_to             nobody has entered the place yet
@@ -55,7 +56,7 @@ const severityOf = (minutes, mode) => {
 };
 
 const WITHOUT_ROUTE = {
-  durationMinutes: null, distanceKm: null, trafficSeverity: 'neutral', trafficDelayMinutes: null, lineDetails: [], lineDetailsDetailed: [],
+  service: '', durationMinutes: null, distanceKm: null, trafficSeverity: 'neutral', trafficDelayMinutes: null, lineDetails: [], lineDetailsDetailed: [],
 };
 
 const kindOf = (error) => (error instanceof ProviderError ? error.kind : 'format');
@@ -106,10 +107,11 @@ const createTravelTimes = ({ readConfig, readHousehold, readSecrets, now = Date.
     }
 
     const { route, code } = service ? await askFor(service, { from, to, mode }, context) : { route: null, code: '' };
-    if (route) return { status: 'live', code, ...route };
+    const asked = { code, service: service?.id ?? '' };
+    if (route) return { status: 'live', ...asked, ...route };
     const estimate = mode === 'public_transport' ? null : estimateRouteFallback(from.spot, to.spot, mode);
     // Without any time the display says "check the way".
-    return estimate ? { status: 'estimated', code, ...estimate } : { status: 'missing_location', code };
+    return estimate ? { status: 'estimated', ...asked, ...estimate } : { status: 'missing_location', ...asked };
   };
 
   let last = { updatedAt: null, items: [], config: {} };

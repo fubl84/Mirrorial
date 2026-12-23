@@ -70,8 +70,8 @@ test('the way of travel decides which roads count, whatever is stored as the pro
 
 test('Google is asked for the drive now, and the traffic is told', async () => {
   const mirror = createMirror({ google: 'key', answer: () => route(1200, 240) });
-  const [{ status, durationMinutes, trafficDelayMinutes, trafficSeverity, fetchedAt }] = await mirror.see(toSchool('car'));
-  assert.deepEqual([status, durationMinutes, trafficDelayMinutes, trafficSeverity, fetchedAt], ['live', 24, 4, 'orange', '2026-03-18T06:00:00.000Z']);
+  const [{ status, service, durationMinutes, trafficDelayMinutes, trafficSeverity, fetchedAt }] = await mirror.see(toSchool('car'));
+  assert.deepEqual([status, service, durationMinutes, trafficDelayMinutes, trafficSeverity, fetchedAt], ['live', 'google_routes', 24, 4, 'orange', '2026-03-18T06:00:00.000Z']);
   assert.equal('departureTime' in mirror.asked[0].body, false, 'Google refuses a drive that has begun a moment ago');
   assert.equal(mirror.asked[0].body.routingPreference, 'TRAFFIC_AWARE_OPTIMAL');
 });
