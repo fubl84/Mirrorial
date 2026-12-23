@@ -104,6 +104,72 @@ void main() {
     expect(find.text('Stand ${formatClockTime(morning, 'de', use24HourFormat: true)}'), findsOneWidget);
   });
 
+  testMirror('weather that is half a day old is none, also when the backend has forgotten it', (tester) async {
+    final backend = WeatherBackend((_) => bremen);
+    await pumpMirror(tester, backend, config: mirrorOf([part(inBremen)]), size: wide, clock: clockFrom(tester, morning));
+    backend.answer = (_) => null;
+    for (var minute = 0; minute < 11 * 60; minute += 1) {
+      await tester.pump(const Duration(minutes: 1));
+    }
+    expect(find.text('6°'), findsOneWidget);
+    for (var minute = 0; minute < 80; minute += 1) {
+      await tester.pump(const Duration(minutes: 1));
+    }
+    expect(find.text('6°'), findsNothing);
+    expect(find.text('Kein Wetter im Moment'), findsOneWidget);
+  });
+
+  testMirror('without weather the part asks every minute, so a key or the Wi-Fi is noticed', (tester) async {
+    final backend = WeatherBackend((_) => null);
+    await pumpMirror(tester, backend, config: mirrorOf([part(inBremen)]), size: wide, clock: clockFrom(tester, morning));
+    Future<void> wait(int minutes) async {
+      for (var second = 0; second < 60 * minutes; second += 5) {
+        await tester.pump(const Duration(seconds: 5));
+      }
+    }
+
+    await wait(20);
+    expect(find.text('Kein Wetter im Moment'), findsOneWidget);
+    final before = backend.questions.length;
+    expect(before, inInclusiveRange(15, 25));
+    backend.answer = (_) => bremen;
+    await wait(2);
+    expect(find.text('6°'), findsOneWidget);
+    await wait(30);
+    expect(backend.questions.length, lessThanOrEqualTo(before + 4), reason: 'with weather every ten minutes');
+  });
+
+  const longName = 'Sankt Martin an der Raab bei Oma und Opa';
+  for (final align in ['stretch', 'end']) {
+    testMirror('neither a long name nor the mark for old weather covers the temperature ($align)', (tester) async {
+      final settings = part({...inBremen, 'displayName': longName})..['align'] = align;
+      await pumpMirror(tester, WeatherBackend((_) => bremen..['isOld'] = true), config: mirrorOf([settings]), size: const Size(400, 400), clock: clockFrom(tester, morning.add(const Duration(hours: 2))));
+      final temperature = tester.getRect(find.text('6°'));
+      expect(temperature.right, lessThanOrEqualTo(400));
+      for (final other in [find.text(longName), find.textContaining('Stand')]) {
+        expect(tester.getRect(other).overlaps(temperature), isFalse);
+      }
+    });
+  }
+
+  for (final (name, parts, names) in [
+    ('one small part does not need the name of its town', [part(inBremen)], <String>[]),
+    ('small parts for two towns say which town', [part(inBremen), part(inLuebeck, x: 1)], ['Bremen', 'Oma']),
+  ]) {
+    testMirror(name, (tester) async {
+      await pumpMirror(tester, WeatherBackend((_) => bremen), config: mirrorOf(parts), size: Size(400.0 * parts.length, 140), clock: clockFrom(tester, morning));
+      expect(find.text('Leicht bewölkt'), findsNWidgets(parts.length));
+      for (final town in ['Bremen', 'Oma']) {
+        expect(find.text(town), names.contains(town) ? findsOneWidget : findsNothing);
+      }
+    });
+  }
+
+  testMirror('without a name of its own the part shows the town', (tester) async {
+    await pumpMirror(tester, WeatherBackend((_) => bremen), config: mirrorOf([part({...inBremen, 'displayName': ' '})]), size: wide, clock: clockFrom(tester, morning));
+    expect(find.text('Bremen'), findsOneWidget);
+  });
+
   testMirror('an old answer of the backend says from when it is', (tester) async {
     await pumpMirror(tester, WeatherBackend((_) => bremen..['isOld'] = true), config: mirrorOf([part(inBremen)]), size: wide, clock: clockFrom(tester, morning.add(const Duration(hours: 2))));
     expect(find.text('6°'), findsOneWidget);

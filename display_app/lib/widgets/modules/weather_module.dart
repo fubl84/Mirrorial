@@ -20,7 +20,16 @@ class WeatherModule extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final question = weatherQuestionOf(config);
     final locale = resolveDisplayLocale(rootConfig);
-    final place = [config['displayName'], config['location']].whereType<String>().map((name) => name.trim()).firstWhere((name) => name.isNotEmpty, orElse: () => '');
+    // Without a name of its own it is the town alone, as the page says it: "Bremen" of "Bremen, Deutschland".
+    final place = [config['displayName'], '${config['location'] ?? ''}'.split(',').first]
+        .whereType<String>()
+        .map((name) => name.trim())
+        .firstWhere((name) => name.isNotEmpty, orElse: () => '');
+    // Nobody can tell small parts for several towns apart without their names. A single one stays without.
+    final towns = {
+      for (final part in getAllModules(rootConfig ?? const {}))
+        if (part['type'] == 'weather') weatherQuestionOf(part['config'] as Map),
+    };
 
     return ref.watch(weatherProvider(question)).when(
       data: (result) {
@@ -40,6 +49,7 @@ class WeatherModule extends ConsumerWidget {
           stale: weather.stale ?? result.stale,
           locale: locale,
           use24HourFormat: resolveUse24HourFormat(null, rootConfig),
+          hasOwnLine: true,
           child: LayoutBuilder(
           builder: (context, constraints) {
             final variant = _resolveWeatherVariant(constraints, layoutData);
@@ -54,6 +64,7 @@ class WeatherModule extends ConsumerWidget {
                 _WeatherVariant.compact => _CompactWeather(
                     key: const ValueKey('weather-compact'),
                     weather: weather,
+                    place: towns.length > 1 && constraints.maxHeight >= 80 ? place : '',
                     locale: locale,
                     align: align,
                   ),
@@ -133,10 +144,11 @@ int _forecastCountForVariant(_WeatherVariant variant, double width, int availabl
 
 class _CompactWeather extends StatelessWidget {
   final WeatherData weather;
+  final String place;
   final String locale;
   final String align;
 
-  const _CompactWeather({super.key, required this.weather, required this.locale, required this.align});
+  const _CompactWeather({super.key, required this.weather, required this.place, required this.locale, required this.align});
 
   @override
   Widget build(BuildContext context) {
@@ -147,24 +159,34 @@ class _CompactWeather extends StatelessWidget {
         children: [
           _AnimatedWeatherHeroIcon(kind: weather.visualKind, size: 46),
           const SizedBox(width: 12),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${weather.temp.round()}°',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: Theme.of(context).textTheme.displayLarge?.color,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              Text(
-                translateDisplayLabel('weather_${weather.visualKind}', locale),
-                style: Theme.of(context).textTheme.bodyMedium,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+          Flexible(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (place.isNotEmpty)
+                  Text(
+                    place,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color, fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                Text(
+                  '${weather.temp.round()}°',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        color: Theme.of(context).textTheme.displayLarge?.color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                Text(
+                  translateDisplayLabel('weather_${weather.visualKind}', locale),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -308,7 +330,7 @@ class _HeroAndChangeBlock extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              weatherHero,
+              Flexible(child: weatherHero),
               const SizedBox(width: 16),
               upcoming,
             ],
@@ -356,27 +378,29 @@ class _CurrentWeatherHero extends StatelessWidget {
       children: [
         _AnimatedWeatherHeroIcon(kind: weather.visualKind, size: iconSize),
         const SizedBox(width: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              place,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              translateDisplayLabel('weather_${weather.visualKind}', locale),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+        Flexible( // a long name gives way to the temperature
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                place,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                translateDisplayLabel('weather_${weather.visualKind}', locale),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
         const SizedBox(width: 12),
         Column(
@@ -761,23 +785,24 @@ class _WeatherGlyph extends StatelessWidget {
   }
 
   List<Widget> _buildSnow(Color accent) {
-    final cloud = _outlinedIcon(Icons.cloud_rounded, size * 0.76, Colors.white.withValues(alpha: 0.84));
-
+    // The flakes fall out of the cloud: in front of it they are white on white.
     return [
-      Positioned(
-        top: size * 0.12,
-        child: cloud,
-      ),
-      ...List.generate(4, (index) {
-        final localProgress = (progress + (index * 0.19)) % 1.0;
-        final drift = math.sin((localProgress * math.pi * 2) + index) * 5;
-        final topBase = size * (0.58 + (localProgress * 0.2));
+      ...List.generate(3, (index) {
+        final fallen = (progress + (index * 0.4)) % 1.0;
+        final drift = math.sin((fallen * math.pi * 2) + index) * size * 0.03;
         return Positioned(
-          left: size * (0.24 + (index * 0.18)) + drift,
-          top: topBase,
-          child: Icon(Icons.ac_unit_rounded, size: size * 0.11, color: Colors.white.withValues(alpha: 0.94)),
+          left: size * (0.2 + (index * 0.22)) + drift,
+          top: size * (0.68 + (fallen * 0.2)),
+          child: Opacity(
+            opacity: math.min(1, (1 - fallen) * 5), // the last bit of the way it melts
+            child: Icon(Icons.ac_unit_rounded, size: size * 0.18, color: Colors.white),
+          ),
         );
       }),
+      Positioned(
+        top: size * 0.06,
+        child: _outlinedIcon(Icons.cloud_rounded, size * 0.76, Colors.white.withValues(alpha: 0.84)),
+      ),
     ];
   }
 

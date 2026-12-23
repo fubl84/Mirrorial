@@ -114,10 +114,13 @@ class PollMemory<T> {
 class PollMemories<T> {
   static const _most = 20;
 
+  final PollTracker Function() _newTracker;
   final _all = <String, PollMemory<T>>{};
 
+  PollMemories([this._newTracker = PollTracker.new]);
+
   PollMemory<T> of(String question) {
-    final memory = _all.remove(question) ?? PollMemory<T>();
+    final memory = _all.remove(question) ?? PollMemory<T>(_newTracker());
     _all[question] = memory;
     if (_all.length > _most) {
       _all.remove(_all.keys.first);

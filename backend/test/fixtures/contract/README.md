@@ -34,7 +34,7 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - `modules[id].config` has only what the type has in `moduleTypes[type].config`, which is also what a new part starts with. A type that the backend does not know keeps its config as it is.
 - A place in `layouts` always names a module. A module may stand in no place: it is set up, but not on the mirror.
 - The pages of a part that takes turns are modules too. There are at most three, and none of them takes turns itself.
-- Weather: `location` is the name of the place, `displayName` the name on the mirror, `''` means `location`. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
+- Weather: `location` is the name of the place, `displayName` the name on the mirror. `''` means the town of `location`, which is the text before the first comma. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
 - `size` is what a new part gets, `smallest` where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. They are help for the page and no rule: an older part may be smaller, and the backend does not refuse it. The smallest ones were drawn with the real display.
 
 **Calendars.**
@@ -121,7 +121,7 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 ## Weather
 
 `GET /api/display/weather?lat&lon`, or `?q` with the name of a place that has no coordinates. The backend asks the service that is chosen in Connections, and all parts with the same place share one answer for 30 minutes.
-- `at` is when the service gave the answer. While it is silent the last answer stays for 12 hours, and from the first hour on `isOld` is true.
+- `at` is when the service gave the answer. While it is silent the last answer stays for 12 hours, and from the first hour on `isOld` is true. The display keeps it for 12 hours too, so a restart of the backend does not take it off the wall.
 - `kind` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `rain`, `rain_showers`, `snow`, `snow_showers`, `storm`. The one table for the numbers of the services is `weather/kinds.js`.
 - `hours` begins with the present hour, `days` with today at the place, as `YYYY-MM-DD`. OpenWeather gives neither, so both are empty. `feelsLike` can be `null`.
 - 404 `not_found`: nobody knows the place. 400 `unreadable`: there is no place in the question. 503 with `key_missing`, `auth`, `limit`, `network` or `format`: there is no weather, and why.

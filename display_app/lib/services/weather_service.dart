@@ -12,6 +12,9 @@ class WeatherData {
   final List<WeatherHour> hours;
   final List<WeatherForecastItem> forecast;
 
+  /// When the weather service gave the answer.
+  final DateTime? at;
+
   /// Set when the weather service has been silent for a while.
   final StaleInfo? stale;
 
@@ -21,11 +24,13 @@ class WeatherData {
     this.feelsLike,
     this.hours = const [],
     this.forecast = const [],
+    this.at,
     this.stale,
   });
 
   factory WeatherData.fromJson(Map<String, dynamic> json) {
     final now = json['now'] as Map<String, dynamic>;
+    final at = DateTime.parse(json['at'] as String);
     return WeatherData(
       temp: (now['temp'] as num).toDouble(),
       feelsLike: (now['feelsLike'] as num?)?.toDouble(),
@@ -40,7 +45,8 @@ class WeatherData {
             visualKind: day['kind'] as String,
           ),
       ],
-      stale: json['isOld'] == true ? StaleInfo(DateTime.parse(json['at'] as String)) : null,
+      at: at,
+      stale: json['isOld'] == true ? StaleInfo(at) : null,
     );
   }
 
@@ -102,8 +108,11 @@ String? weatherQuestionOf(Map config) {
 }
 
 class WeatherService {
+  static const _noWeather = (weather: null, whyNot: 'weather_none');
+  static const _worthless = Duration(hours: 12); // as in the backend
+
   final Ref ref;
-  final _memories = PollMemories<WeatherAnswer>();
+  final _memories = PollMemories<WeatherAnswer>(() => PollTracker(maxBackoff: const Duration(minutes: 1)));
 
   WeatherService(this.ref);
 
@@ -119,13 +128,22 @@ class WeatherService {
     }
   }
 
-  Stream<PollResult<WeatherAnswer>> watch(String question) => pollWithLastGood(
-        fetch: () => fetch(question),
-        interval: () => const Duration(minutes: 10), // the backend asks the weather service every 30
-        placeholder: () => (weather: null, whyNot: 'weather_none'),
-        memory: _memories.of(question),
-        now: ref.read(briefClockProvider),
-      );
+  Stream<PollResult<WeatherAnswer>> watch(String question) {
+    final memory = _memories.of(question);
+    final now = ref.read(briefClockProvider);
+    return pollWithLastGood<WeatherAnswer>(
+      fetch: () => fetch(question),
+      // The backend asks the weather service every 30 minutes at the most. Without weather its next answer can be a better one
+      // at any time: the Wi-Fi is back, or somebody has entered the key.
+      interval: () => Duration(minutes: memory.value?.weather == null ? 1 : 10),
+      placeholder: () => _noWeather,
+      memory: memory,
+      now: now,
+    ).map((result) => switch (result.value.weather?.at) {
+          final at? when now().difference(at) >= _worthless => PollResult(_noWeather, result.stale),
+          _ => result,
+        });
+  }
 }
 
 final weatherServiceProvider = Provider((ref) => WeatherService(ref));
