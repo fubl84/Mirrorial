@@ -447,18 +447,18 @@ const ifThere = (reading) => reading.catch((error) => {
   if (error.code === 'ENOENT') return null;
   throw error;
 });
-// -> { [name]: { text, mode } or null }
+// -> { [name]: { data, mode } or null }. As bytes, because a file that was edited by hand can hold what is no UTF-8.
 const readAll = async (files) => Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, file]) => {
-  const text = await ifThere(fs.promises.readFile(file, 'utf8'));
-  return [name, text === null ? null : { text, mode: (await fs.promises.stat(file)).mode & 0o777 }];
+  const data = await ifThere(fs.promises.readFile(file));
+  return [name, data && { data, mode: (await fs.promises.stat(file)).mode & 0o777 }];
 })));
-const isSame = (one, other) => one?.text === other?.text;
+const isSame = (one, other) => (one && other ? one.data.equals(other.data) : one === other);
 
 // What JSON.parse says about a broken file shows a piece of it, and that can be a key.
 const parse = (files, name) => {
   if (!files[name]) return undefined;
   try {
-    const content = JSON.parse(files[name].text);
+    const content = JSON.parse(new TextDecoder().decode(files[name].data)); // without the mark that some editors write first
     if (isObject(content)) return content;
   } catch (error) { /* said below */ }
   throw new Error(`${name} is damaged and cannot be read.`);
@@ -486,7 +486,7 @@ const make = async (files) => {
     'config.json': { ...next.config, ...forDisplay(next.config, { homeAssistant: next.secrets.secrets.homeAssistant }) },
   };
   return Object.fromEntries(Object.keys(files).map((name) => [
-    name, contents[name] ? { text: `${JSON.stringify(contents[name], null, 2)}\n`, mode: PRIVATE } : files[name],
+    name, contents[name] ? { data: Buffer.from(`${JSON.stringify(contents[name], null, 2)}\n`), mode: PRIVATE } : files[name],
   ]));
 };
 
@@ -494,17 +494,28 @@ const make = async (files) => {
 const writeAll = async (files, targets, there = {}) => {
   for (const [name, content] of Object.entries(files)) {
     if (!content) await fs.promises.rm(targets[name], { force: true });
-    else if (!isSame(content, there[name])) await writeFileAtomic(targets[name], content.text, { mode: content.mode });
+    else if (!isSame(content, there[name])) await writeFileAtomic(targets[name], content.data, { mode: content.mode });
   }
 };
 
-// The folder gets its name when all files are in it.
+// The folder gets its name when all files are in it. Each start fills one of its own, so two at once take nothing away from each other.
+const UNFINISHED = /^(before|after)-admin.*\.part-\w+$/;
+const removeFolder = (folder) => fs.promises.rm(folder, { recursive: true, force: true });
 const keep = async (files, folder) => {
-  const unfinished = `${folder}.part`;
-  await fs.promises.rm(unfinished, { recursive: true, force: true });
-  await fs.promises.mkdir(unfinished, { recursive: true, mode: 0o700 });
-  await writeAll(files, filesIn(unfinished));
-  await fs.promises.rename(unfinished, folder);
+  await fs.promises.mkdir(path.dirname(folder), { recursive: true });
+  const unfinished = await fs.promises.mkdtemp(`${folder}.part-`); // for nobody else to read
+  try {
+    await writeAll(files, filesIn(unfinished));
+    await fs.promises.rename(unfinished, folder);
+  } catch (error) {
+    await removeFolder(unfinished).catch(() => {});
+    throw error;
+  }
+};
+// What a start left behind that was cut off. It holds keys. Once before-admin/ is there, no unfinished folder can take its name any more.
+const removeUnfinished = async (dataRoot) => {
+  const names = await fs.promises.readdir(dataRoot);
+  await Promise.all(names.filter((name) => UNFINISHED.test(name)).map((name) => removeFolder(path.join(dataRoot, name))));
 };
 
 // The files to start from: the present ones, or those in the folder when an earlier start was cut off.
@@ -529,19 +540,21 @@ const carryOver = async ({ paths = readPaths(), now = () => new Date(), log = co
   const folder = path.join(paths.dataRoot, FOLDER);
   const dated = (name) => path.join(paths.dataRoot, `${name}-${now().toISOString().slice(0, 19).replaceAll(':', '-')}`);
   const present = await readAll(files);
+  let state = 'are as before';
   try {
     if (!present['config.json'] || isCarriedOver(present)) return false;
     const before = await findBefore(present, folder, dated);
     const next = await make(before ?? present);
     if (!before) await keep(present, folder);
+    await removeUnfinished(paths.dataRoot).catch(() => {});
     try {
       await writeAll(next, files, present);
     } catch (error) {
-      await writeAll(present, files).catch(() => {});
+      await writeAll(present, files, await readAll(files)).catch(() => { state = `are as before only in ${folder}`; });
       throw error;
     }
   } catch (error) {
-    throw new Error(`The settings could not be carried over and are as before: ${error.message}`, { cause: error });
+    throw new Error(`The settings could not be carried over and ${state}: ${error.message}`, { cause: error });
   }
   log(`The settings are carried over. The ones from before are in ${folder}, and scripts/settings-from-before.sh goes back to them.`);
   return true;

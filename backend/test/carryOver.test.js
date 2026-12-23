@@ -163,21 +163,87 @@ test('a file that cannot be read stops the start with one sentence that shows no
   await assert.rejects(createMirror({ config: { version: 3 } }).start(), /from a newer Mirrorial \(version 3\)/);
 });
 
+test('a file that somebody edited by hand is read as today, and kept to the byte', async () => {
+  const mirror = createMirror();
+  // The mark that some editors write first, and a name that is no UTF-8.
+  const text = JSON.stringify({ ...contract('before').household, home: { label: 'Zuhause', address: 'Grüner Weg 1' } });
+  const edited = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(text, 'latin1')]);
+  fs.writeFileSync(mirror.paths.household, edited);
+  assert.equal(await mirror.start(), true);
+  assert.match(mirror.contents().household.home.address, /^Gr.ner Weg 1$/);
+  assert.deepEqual(fs.readFileSync(path.join(mirror.paths.dataRoot, 'before-admin/household.json')), edited);
+});
+
+// `change` may do something else before a file gets its name.
+const withRename = async (change, run) => {
+  const real = fs.promises.rename;
+  fs.promises.rename = async (from, to) => {
+    await change(from, to);
+    return real(from, to);
+  };
+  try {
+    return await run();
+  } finally {
+    fs.promises.rename = real;
+  }
+};
+
+test('two starts at once take nothing away from each other', async () => {
+  const mirror = createMirror();
+  const before = mirror.texts();
+  // The second one begins when the first has copied three files. When it has begun to copy, the first goes on to its end.
+  let second;
+  let goOn;
+  const hasBegun = new Promise((resolve) => { goOn = resolve; });
+  const real = fs.promises.open;
+  let copies = 0;
+  fs.promises.open = async (file, flags, mode) => {
+    if (flags === 'w' && file.includes('-admin.part')) {
+      copies += 1;
+      if (copies === 4) {
+        second = mirror.start().catch((error) => error.message);
+        await hasBegun;
+      } else if (copies === 5) {
+        goOn();
+        await first;
+      }
+    }
+    return real(file, flags, mode);
+  };
+  const first = mirror.start().catch((error) => error.message);
+  try {
+    assert.equal(await first, true);
+    assert.match(await second, /could not be carried over/); // it is started again, and then there is nothing left to do
+  } finally {
+    fs.promises.open = real;
+  }
+  assert.deepEqual([mirror.contents(), mirror.kept(), mirror.folders()], [contract('after'), before, ['before-admin']]);
+  assert.equal(await mirror.start(), false);
+});
+
+test('a disk that takes nothing more keeps no half copy of the keys, and the message says where the old files are', async () => {
+  const mirror = createMirror();
+  const before = mirror.texts();
+  const refuse = (isRefused) => (from, to) => { if (isRefused(to)) throw new Error('disk full'); };
+  await withRename(refuse((to) => to.includes('.part') && to.endsWith('config.json')), () => assert.rejects(mirror.start(), /are as before: disk full/));
+  assert.deepEqual([mirror.texts(), mirror.folders()], [before, []]);
+
+  // From the third new file on nothing can be written, so the first two cannot be put back either.
+  let isFull = false;
+  await withRename(refuse((to) => { isFull ||= to === mirror.paths.secrets; return isFull; }), () => (
+    assert.rejects(mirror.start(), /are as before only in .*before-admin: disk full/)
+  ));
+  assert.deepEqual(mirror.kept(), before);
+  assert.equal(await mirror.start(), true);
+  assert.deepEqual([mirror.contents(), mirror.kept()], [contract('after'), before]);
+});
+
 test('when the disk refuses a file, all of them are as before', async () => {
   const { secrets, ...others } = contract('before'); // the keys only come out of config.json here
   const mirror = createMirror({ ...others, secrets });
   mirror.remove('secrets');
   const before = mirror.texts();
-  const real = fs.promises.rename;
-  fs.promises.rename = async (from, to) => {
-    if (to === mirror.paths.config && JSON.parse(fs.readFileSync(from, 'utf8')).version) throw new Error('disk full');
-    return real(from, to);
-  };
-  try {
-    await assert.rejects(mirror.start(), /are as before: disk full/);
-  } finally {
-    fs.promises.rename = real;
-  }
+  await withRename((from, to) => { if (to === mirror.paths.config) throw new Error('disk full'); }, () => assert.rejects(mirror.start(), /are as before: disk full/));
   assert.deepEqual(mirror.texts(), before);
   assert.equal(await mirror.start(), true);
   assert.equal(mirror.contents().secrets.secrets.homeAssistant.value, 'geheim-home-assistant');
