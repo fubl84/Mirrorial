@@ -10,7 +10,7 @@ const OPEN_WEATHER = [
   [700, 799, 'fog'], [800, 800, 'clear'], [801, 802, 'partly_cloudy'], [803, 804, 'cloudy'],
 ];
 
-// For a number that is new here, clouds promise the least.
-const readKind = (table) => (code) => table.find(([from, to]) => code >= from && code <= to)?.[2] ?? 'cloudy';
+// For a number that is new here or missing, clouds promise the least.
+const readKind = (table) => (code) => (Number.isFinite(code) && table.find(([from, to]) => code >= from && code <= to)?.[2]) || 'cloudy';
 
 module.exports = { kindOfWmo: readKind(WMO), kindOfOpenWeather: readKind(OPEN_WEATHER) };

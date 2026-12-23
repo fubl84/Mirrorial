@@ -24,7 +24,8 @@ const fetch = async ({ lat, lon }, { http, signal }) => {
   return {
     offset,
     now: { temp: current.temperature_2m, feelsLike: current.apparent_temperature ?? null, kind: kindOfWmo(current.weather_code) },
-    hours: hourly.time.map((time, index) => ({ t: time * 1000, temp: hourly.temperature_2m[index], kind: kindOfWmo(hourly.weather_code[index]) })),
+    hours: hourly.time.map((time, index) => ({ t: time * 1000, temp: hourly.temperature_2m[index], kind: kindOfWmo(hourly.weather_code[index]) }))
+      .filter(({ temp }) => Number.isFinite(temp)),
     // A day starts at midnight of the place. Its noon is on the same date, also when the clocks are changed in between.
     days: daily.time.map((time, index) => ({
       day: new Date((time + offset + 12 * 3600) * 1000).toISOString().slice(0, 10),

@@ -16,15 +16,18 @@ const { PublicError } = require('../security/errors');
 
 const SERVICES = { 'open-meteo': require('./openMeteo'), openweathermap: require('./openWeather') };
 
-const MIN = 60 * 1000;
+const SECOND = 1000;
+const MIN = 60 * SECOND;
 const HOUR = 60 * MIN;
 const FRESH = 30 * MIN;
 const OLD = HOUR; // from then on the wall says from when it is
 const WORTHLESS = 12 * HOUR;
-const TIMEOUT_MS = 8 * 1000; // the display waits 10 seconds
+const TIMEOUT_MS = 8 * SECOND; // the display waits 10 seconds
 
-// After a failure the service is left alone for this long.
-const WAIT = { network: 5 * MIN, format: 30 * MIN, limit: HOUR, auth: HOUR, not_found: 24 * HOUR };
+// After a failure the service is left alone for this long. Without a network it is asked again soon, and then less and less
+// often: a mirror that was just switched on has no Wi-Fi yet.
+const WAIT = { format: 30 * MIN, limit: HOUR, auth: HOUR, not_found: 24 * HOUR };
+const waitForNetwork = (tries) => Math.min(15 * SECOND * 2 ** tries, 5 * MIN);
 const MOST_PLACES = 20;
 
 const SENTENCES = {
@@ -47,7 +50,7 @@ const withoutNumbers = (text) => text.replace(/\d[\d-]*/g, '').split(',').map((p
 const isoOf = (time) => new Date(time).toISOString();
 
 const createWeather = ({ http, store, now, readService, log = console.error }) => {
-  //   Failure = { code, until, key }
+  //   Failure = { code, until, key, tries }
   const services = {}; // id -> { lastAnswerAt, failure }
   const answers = new Map(); // `${id} ${place}` -> { at, value, failure, asking }
   const spots = new Map(Object.entries(recordsIn(store.read())).filter(([, { lat, lon }]) => Number.isFinite(lat) && Number.isFinite(lon)));
@@ -78,7 +81,10 @@ const createWeather = ({ http, store, now, readService, log = console.error }) =
       services[id] = { lastAnswerAt: isoOf(now()), failure: null };
     } catch (error) {
       const code = error instanceof ProviderError ? error.kind : 'format';
-      const failure = { code, until: now() + Math.max(WAIT[code], error.retryAfterMs ?? 0), key };
+      const before = services[id]?.failure;
+      // Several places that fail in the same moment are one try.
+      const tries = before?.code === code ? before.tries + (now() >= before.until ? 1 : 0) : 0;
+      const failure = { code, until: now() + Math.max(WAIT[code] ?? waitForNetwork(tries), error.retryAfterMs ?? 0), key, tries };
       entry.failure = failure;
       // A place that nobody knows is no trouble of the service.
       services[id] = code === 'not_found' ? { lastAnswerAt: isoOf(now()), failure: null } : { lastAnswerAt: services[id]?.lastAnswerAt ?? null, failure };
@@ -87,11 +93,11 @@ const createWeather = ({ http, store, now, readService, log = console.error }) =
   };
 
   const entryOf = (name) => {
-    if (!answers.has(name)) {
-      if (answers.size >= MOST_PLACES) answers.delete(answers.keys().next().value);
-      answers.set(name, { at: -Infinity, value: null, failure: null, asking: null });
-    }
-    return answers.get(name);
+    const entry = answers.get(name) ?? { at: -Infinity, value: null, failure: null, asking: null };
+    answers.delete(name); // to the end: the place that nobody has asked for the longest goes first
+    answers.set(name, entry);
+    if (answers.size > MOST_PLACES) answers.delete(answers.keys().next().value);
+    return entry;
   };
 
   // Another key is a new chance.

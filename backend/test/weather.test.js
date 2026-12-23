@@ -112,14 +112,48 @@ test('while the service is silent the last answer stays, after an hour with a ma
   assert.equal((await mirror.read(BREMEN)).isOld, false);
 });
 
-test('a silent service is asked every five minutes, also for several places', async () => {
+test('a silent service is asked soon again and then every five minutes, also for several places', async () => {
   const mirror = start({ answer: () => trouble('network') });
-  for (let minute = 0; minute < 15; minute += 1) {
-    await assert.rejects(mirror.read(BREMEN), refuses('network', 503));
-    await assert.rejects(mirror.read(LUEBECK), refuses('network', 503));
-    mirror.wait(MIN);
+  const times = [];
+  for (let second = 0; second < 30 * 60; second += 5) {
+    const before = mirror.asked().length;
+    await Promise.all([BREMEN, LUEBECK].map((place) => assert.rejects(mirror.read(place), refuses('network', 503))));
+    if (mirror.asked().length > before) times.push(second);
+    mirror.wait(5 * 1000);
   }
-  assert.equal(mirror.asked().length, 3);
+  assert.deepEqual(times, [0, 15, 45, 105, 225, 465, 765, 1065, 1365, 1665]);
+
+  mirror.answer = () => sample('weatherOpenMeteo');
+  mirror.wait(5 * MIN);
+  await mirror.read(BREMEN);
+  mirror.answer = () => trouble('network');
+  mirror.wait(HOUR);
+  const before = mirror.asked().length;
+  await mirror.read(BREMEN);
+  mirror.wait(15 * 1000);
+  await mirror.read(BREMEN);
+  assert.equal(mirror.asked().length, before + 2, 'after an answer it begins with a short wait again');
+});
+
+test('in the morning the weather is there as soon as the Wi-Fi is', async () => {
+  const mirror = start({ answer: () => (mirror.at - START < 25 * 1000 ? trouble('network') : sample('weatherOpenMeteo')) });
+  // The wall asks again after 15 seconds, then after 30, and then every minute.
+  await assert.rejects(mirror.read(BREMEN), refuses('network', 503));
+  mirror.wait(15 * 1000);
+  await assert.rejects(mirror.read(BREMEN), refuses('network', 503));
+  mirror.wait(30 * 1000);
+  assert.equal((await mirror.read(BREMEN)).now.temp, 5.9);
+});
+
+test('somebody who tries many places while the service is silent does not take the weather off the wall', async () => {
+  const mirror = start();
+  await mirror.read(BREMEN);
+  mirror.answer = () => trouble('network');
+  mirror.wait(40 * MIN);
+  for (let lat = 20; lat < 45; lat += 1) {
+    await assert.rejects(mirror.read({ lat, lon: 8 }), refuses('network', 503));
+    assert.equal((await mirror.read(BREMEN)).now.temp, 5.9);
+  }
 });
 
 test('a service that says when to come back is left alone until then', async () => {
@@ -224,5 +258,8 @@ test('an answer that nobody can read is a problem and no weather', async () => {
   }
   const gaps = sample('weatherOpenMeteo');
   gaps.daily.temperature_2m_max[6] = null;
-  assert.equal((await start({ answer: () => gaps }).read(BREMEN)).days.length, 6);
+  gaps.hourly.temperature_2m[11] = null;
+  gaps.current.weather_code = null;
+  const { now, hours, days } = await start({ answer: () => gaps }).read(BREMEN);
+  assert.deepEqual([now.kind, hours.length, days.length], ['cloudy', 11, 6], 'a missing number is no sunshine');
 });
