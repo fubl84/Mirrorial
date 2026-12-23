@@ -114,6 +114,7 @@ export default {
     isEstimate: 'The time is an estimate.',
     estimate: 'This time is estimated from the distance. With Google Routes or OpenRouteService it follows the roads.',
     writeAddress: 'Write the street with its number and the town.',
+    takeAsItIs: (button) => `Nothing is changed yet. Press "${button}".`,
     googleLeftOut: 'This time is estimated from the distance. Google Routes can work it out when it may also be used for bike and foot.',
     toAddress: 'To the address',
     toService: (name) => `To ${name}`,

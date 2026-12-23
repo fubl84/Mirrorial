@@ -15,6 +15,8 @@ export const PlaceChoice = ({ side, end, places, onChange, ...field }) => {
   const { ways } = texts.modules;
   const { draft } = useSettings();
   const [text, setText] = useState('');
+  const canSearch = draft.services.llm.privacyMode !== 'local-only';
+  const isOpen = canSearch ? texts.shell.place.notChosen : ways.takeAsItIs(texts.shell.place.asItIs);
   const chosen = end ? keyOf(end) : '';
   const known = places.filter(({ key, address }) => address?.trim() || key === chosen).map(({ key, name }) => [key, name]);
   const options = [
@@ -29,9 +31,9 @@ export const PlaceChoice = ({ side, end, places, onChange, ...field }) => {
       {end?.type === OTHER && (
         <PlacePicker
           label={ways.addressOf[side]}
-          help={text ? texts.shell.place.notChosen : ways.writeAddress}
+          help={text ? isOpen : ways.writeAddress}
           value={end.address && nameOfEnd(end, places, texts)}
-          canSearch={draft.services.llm.privacyMode !== 'local-only'}
+          canSearch={canSearch}
           onText={setText}
           onPick={({ address, typed }) => onChange({ type: OTHER, address: address ?? typed })}
           onClear={() => onChange({ type: OTHER })}

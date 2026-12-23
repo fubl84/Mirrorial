@@ -110,6 +110,7 @@ export default {
     isEstimate: 'Die Zeit ist geschätzt.',
     estimate: 'Diese Zeit ist nach der Entfernung geschätzt. Mit Google Routes oder OpenRouteService folgt sie den Straßen.',
     writeAddress: 'Schreib die Straße mit Hausnummer und den Ort.',
+    takeAsItIs: (button) => `Noch ist nichts geändert. Drück auf "${button}".`,
     googleLeftOut: 'Diese Zeit ist nach der Entfernung geschätzt. Google Routes kann sie berechnen, wenn der Spiegel es auch für Rad und zu Fuß nutzen darf.',
     toAddress: 'Zur Adresse',
     toService: (name) => `Zu ${name}`,

@@ -41,7 +41,7 @@ const TileRow = ({ id, tile, thing, origin, missing, isBesideGrip, onRemove, chi
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
         <TilePreview {...{ tile, thing, origin, missing }} />
         <div className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-1">
           <div className="min-w-0 flex-1 basis-36">
@@ -78,7 +78,7 @@ const Connection = ({ isConnected, isAsking }) => {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <State is={is}>{words}</State>
-        <a href={hrefOf('connections/homeAssistant')} className="inline-flex min-h-[44px] items-center rounded-lg px-1 font-semibold text-pink">{open}</a>
+        <a href={hrefOf('connections/homeAssistant')} className="-mx-1 inline-flex min-h-[44px] items-center rounded-lg px-1 font-semibold text-pink">{open}</a>
       </div>
     </Card>
   );

@@ -401,6 +401,21 @@ test('a way to another address is worked out after it was chosen, not while some
   assert.match(way.destinationAddress, /^Lindenweg 4/);
 });
 
+test('when nothing may leave the house, an address is taken as it is, and the way says why it has no time', async () => {
+  await mirror.edit((tree) => setAt(tree, '/services', { ...tree.services, llm: { ...tree.services.llm, privacyMode: 'local-only' }, travel: { ...tree.services.travel, googleRoutesEnabled: false } }));
+  const page = await open('mirror/travel_1/travel_route_1');
+  await input(page, `${WAYS}/travel_route_1/destinationType`).selectOption({ label: WAY.other });
+  await page.getByLabel(WAY.addressOf.to).fill('Lindenallee 3, Bremen');
+  const asItIs = en.shell.place.asItIs;
+  await seen(page.getByText(WAY.takeAsItIs(asItIs)));
+  await gone(page.getByText(en.shell.place.notChosen));
+  await button(page, asItIs).click();
+  await seen(page.getByText(WAY.problems.search_off()).last());
+  assert.equal(await page.getByRole('link', { name: en.modules.brief.open }).getAttribute('href'), '#/brief');
+  await save(page);
+  assert.equal(await stored(`${WAYS}/travel_route_1/destinationAddress`), 'Lindenallee 3, Bremen');
+});
+
 test('a way that cannot be worked out says why in its row, and leads to where it can be put right', async () => {
   google.minutes = refusal(403);
   const page = await open('mirror/travel_1');
