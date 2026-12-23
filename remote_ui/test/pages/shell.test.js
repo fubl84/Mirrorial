@@ -49,7 +49,8 @@ const save = (page) => bar(page).getByRole('button', { name: en.shell.save }).cl
 const menuItem = (page, id) => page.locator(`nav a[href="#/${id}"]`).filter({ visible: true });
 const live = (page) => page.locator('[role=status]').last();
 const says = (page, text) => page.waitForFunction((wanted) => [...document.querySelectorAll('[role=status]')].some((element) => element.textContent.includes(wanted)), text);
-const seen = (locator) => locator.waitFor({ state: 'visible', timeout: 5000 });
+// What is read out stands in the page a second time.
+const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).waitFor({ state: 'visible', timeout: 5000 });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 5000 });
 const focused = (page) => page.evaluate(() => document.activeElement.outerHTML);
 // The locator changes with every row that opens.
@@ -544,6 +545,23 @@ test('Undo whose answer got lost does not say that somebody else has saved', asy
   assert.equal(await page.getByRole('dialog').count(), 0);
   assert.equal((await mirror.states()).length, length + 1);
   assert.equal(await stored(`${BEN}/name`), 'Ben');
+});
+
+test('when going back has failed, the list is still there to try it again', async () => {
+  const page = await open({ address: 'people' });
+  mirror.trouble.losesAnswers = 9;
+  const last = page.getByRole('region', { name: en.shell.last.title });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await last.getByRole('button', { name: en.shell.undo }).click();
+  const failed = page.getByRole('dialog', { name: en.shell.back.failed });
+  await seen(failed);
+  mirror.trouble.losesAnswers = 0;
+  await failed.getByRole('button', { name: en.shell.close }).last().click();
+  await gone(failed);
+  await last.getByRole('button', { name: en.shell.undo }).click();
+  await seen(bar(page).getByText(en.shell.bar.restored));
+  await page.getByRole('heading', { level: 1 }).click();
+  await gone(last);
 });
 
 test('Last changes says who is new and who is gone', async () => {
