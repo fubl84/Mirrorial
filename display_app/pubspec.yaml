@@ -16,6 +16,7 @@ dependencies:
   google_fonts: ^6.2.1
   watcher: ^1.1.0
   intl: ^0.20.2
+  web: ^1.1.0 # only for lib/preview_main.dart, the picture in the settings page
   web_socket_channel: ^3.0.1
 
 dev_dependencies:
@@ -29,5 +30,15 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    # google_fonts looks here before it downloads. These are the weights of Roboto that buildDisplayTheme() asks for.
+    # google_fonts looks here before it downloads. These are the weights that buildDisplayTheme() asks for, of each font that
+    # the settings page offers.
     - fonts/
+  fonts:
+    # Without a font of this name the picture in the settings page loads one from Google at every start.
+    - family: Roboto
+      fonts:
+        - asset: fonts/Roboto-Regular.ttf
+        - asset: fonts/Roboto-Medium.ttf
+          weight: 500
+        - asset: fonts/Roboto-Bold.ttf
+          weight: 700

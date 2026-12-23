@@ -41,11 +41,6 @@ run_user_shell() {
   fi
 }
 
-is_remote_bundle_source() {
-  local source="$1"
-  [[ "$source" =~ ^https?:// ]]
-}
-
 ensure_sudo_access() {
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "ℹ️ Dry run: skipping sudo credential validation."
@@ -119,6 +114,9 @@ install_node_dependencies() {
   echo "📦 Installing backend dependencies..."
   run_user_shell "cd \"$PROJECT_ROOT/backend\" && npm install"
 
+  if [[ -n "${ARCHIVE_SOURCE:-}" ]]; then
+    return 0 # the settings page is in the archive
+  fi
   echo "📦 Installing remote UI dependencies..."
   run_user_shell "cd \"$PROJECT_ROOT/remote_ui\" && npm install && npm run build"
 }
@@ -131,53 +129,12 @@ install_engine_and_bundle() {
     run_repo_script "$PROJECT_ROOT/scripts/install_engine.sh"
   fi
 
-  if [[ -n "${DISPLAY_BUNDLE_SOURCE:-}" ]]; then
-    echo "📦 Installing prebuilt display bundle from: $DISPLAY_BUNDLE_SOURCE"
-    install_prebuilt_display_bundle
+  if [[ -n "${ARCHIVE_SOURCE:-}" ]]; then
+    echo "📦 Installing the settings page and the display from: $ARCHIVE_SOURCE"
+    run_user_shell "bash \"$PROJECT_ROOT/scripts/install_archive.sh\" \"$ARCHIVE_SOURCE\""
   else
     echo "🏗️ Building display bundle locally..."
     run_user_shell "cd \"$PROJECT_ROOT\" && MIRRORIAL_SKIP_RESTART=1 bash \"$PROJECT_ROOT/scripts/build_display.sh\""
-  fi
-}
-
-install_prebuilt_display_bundle() {
-  local destination="$PROJECT_ROOT/display_app"
-  local bundle_dir="$destination/bundle"
-  local source="$DISPLAY_BUNDLE_SOURCE"
-
-  if [[ "$DRY_RUN" == "true" ]]; then
-    echo "+ [${ACTUAL_USER}] extract prebuilt bundle \"$source\" into \"$destination\""
-    return 0
-  fi
-
-  if ! is_remote_bundle_source "$source" && [[ ! -f "$source" ]]; then
-    echo "❌ Prebuilt display bundle not found: $source" >&2
-    exit 1
-  fi
-
-  if is_remote_bundle_source "$source"; then
-    run_user_shell "
-      set -euo pipefail
-      mkdir -p \"$ACTUAL_HOME/.mirrorial_tmp\"
-      archive=\$(mktemp \"$ACTUAL_HOME/.mirrorial_tmp/prebuilt-bundle.XXXXXX\")
-      curl -L --fail \"$source\" -o \"\$archive\"
-      rm -rf \"$bundle_dir\"
-      mkdir -p \"$destination\"
-      bash \"$PROJECT_ROOT/scripts/install_display_bundle_archive.sh\" \"\$archive\" \"$destination\" \"$source\"
-      rm -f \"\$archive\"
-    "
-  else
-    run_user_shell "
-      set -euo pipefail
-      rm -rf \"$bundle_dir\"
-      mkdir -p \"$destination\"
-      bash \"$PROJECT_ROOT/scripts/install_display_bundle_archive.sh\" \"$source\" \"$destination\" \"$source\"
-    "
-  fi
-
-  if [[ ! -f "$bundle_dir/app.so" ]]; then
-    echo "❌ Extracted bundle is missing app.so: $bundle_dir/app.so" >&2
-    exit 1
   fi
 }
 
