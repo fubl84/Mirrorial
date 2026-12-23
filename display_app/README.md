@@ -17,6 +17,10 @@ If the wrapper cannot find a Flutter SDK, follow [../FLUTTER_SETUP.md](../FLUTTE
 
 `fonts/` holds the three weights that the display uses of each font that can be chosen: Roboto (Apache License 2.0), Inter, Open Sans and Montserrat (SIL Open Font License 1.1). They are part of the bundle, so the display needs no internet for them, also at the first start after an update. They are the files that `google_fonts` would download. A new font in the settings page needs its three files here, and `test/fonts_test.dart` checks that.
 
+## Picture for the settings page
+
+`lib/preview_main.dart` starts the same app in a frame of the settings page. There it gets settings and data from the page, and never talks to the network itself. `../scripts/build_preview.sh` builds it, `../remote_ui/test/livePicture.test.js` tests it in a browser.
+
 ## Pictures of the brief
 
 `test/goldens/` holds pictures of the daily brief with this font. They are compared on Linux x64 with Flutter 3.38.4, the version of `scripts/build_display.sh`, and skipped everywhere else. After a wanted change, draw them again and look at each one:
