@@ -1,9 +1,13 @@
-// The settings over HTTP: reading and saving them, the keys and the earlier states.
+// The settings over HTTP: reading and saving them, the keys, the earlier states and the backup file.
 // test/fixtures/contract/ has an example of every answer.
 
 const { isDeepStrictEqual } = require('node:util');
-const { PublicError, answerWithError } = require('../security');
+const {
+  PublicError, answerWithError, createRateLimiter, rateLimitMiddleware,
+} = require('../security');
 const { isObject } = require('../runtime/jsonStore');
+const { getLocalDateKey, resolveTimeZone } = require('../time/zone');
+const { pack, unpack } = require('./backup');
 const { moduleTypes } = require('./moduleTypes');
 const {
   calendarOf, kindOf, nextSecret, outlineAll, outlineOf,
@@ -12,12 +16,14 @@ const { testSecret } = require('./secretTests');
 const { NAMES } = require('./sections');
 const { VERSION, idsOf } = require('./store');
 
+const BACKUP_LIMIT = { windowMs: 60000, max: 20 };
+
 // Sections that the brief is made of, and the keys it uses.
 const FOR_BRIEF = ['brief', 'rules', 'people', 'connections', 'system'];
 const FOR_BRIEF_KEY = /^(ai|routes|flights)\./;
 
 const registerSettingsRoutes = (app, {
-  briefService, limitExpensive, settings, syncCalendarData,
+  briefService, checkAccessCode, limitExpensive, settings, syncCalendarData,
 }) => {
   const answer = (failure, handler) => async (req, res) => {
     try {
@@ -35,10 +41,10 @@ const registerSettingsRoutes = (app, {
   };
 
   // Everything is another state now. The page asks for the rules again right after this, so the brief has to know them first.
-  const answerReplaced = async (res, { status, answer: body, changed }) => {
+  const answerReplaced = async (res, { status, answer: body, changed, changedSecrets }) => {
     if (changed.includes('rules')) await briefService.build('settings');
     res.status(status).json(body);
-    followUp({ sections: changed });
+    followUp({ sections: changed, secrets: changedSecrets });
   };
 
   // ---- settings ----
@@ -98,6 +104,43 @@ const registerSettingsRoutes = (app, {
 
   app.post('/api/history/:id/restore', answer('The mirror did not go back', async (req, res) => {
     await answerReplaced(res, await settings.restore(Number(req.params.id), req.body?.newest));
+  }));
+
+  // ---- backup ----
+
+  const limitBackups = rateLimitMiddleware(createRateLimiter(BACKUP_LIMIT));
+
+  const sendBackup = async (res, withKeys) => {
+    const { values, secrets } = await settings.read();
+    const now = Date.now();
+    const day = getLocalDateKey(now, resolveTimeZone(values.system.system.timezone));
+    const saved = Object.entries(outlineAll(values, secrets)).filter(([, outline]) => outline).map(([name]) => [name, secrets[name]]);
+    res.set('Content-Disposition', `attachment; filename="mirrorial-${day}${withKeys ? '-with-keys' : ''}.json"`);
+    res.json(pack({ values, secrets: withKeys ? Object.fromEntries(saved) : null, version: VERSION, now }));
+  };
+
+  app.get('/api/backup', limitBackups, answer('The backup file could not be made', (req, res) => sendBackup(res, false)));
+
+  // The code comes in the body, because an address is written to the log.
+  app.post('/api/backup/with-keys', answer('The backup file could not be made', async (req, res) => {
+    checkAccessCode(req.body?.code);
+    await sendBackup(res, true);
+  }));
+
+  // { file, newest, code? } loads the file, { file, check: true, code? } only says what would change.
+  app.post('/api/backup', limitBackups, answer('The backup file was not loaded', async (req, res) => {
+    const { file, newest, code, check } = isObject(req.body) ? req.body : {};
+    // Also for a look: the answer says which stored keys are the ones in the file.
+    if (isObject(file) && file.secrets !== undefined) checkAccessCode(code);
+    let content;
+    try {
+      content = unpack(file, VERSION);
+    } catch (error) {
+      if (!error.problems) throw error;
+      return res.status(error.status).json({ error: 'The backup file was not loaded', details: error.message, code: error.code, problems: error.problems });
+    }
+    if (check === true) return res.json(await settings.compare(content));
+    return answerReplaced(res, await settings.load(content, newest));
   }));
 };
 

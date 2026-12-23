@@ -22,7 +22,7 @@ const { PublicError } = require('../security/errors');
 const { describeChanges } = require('./changes');
 const { createHistory } = require('./history');
 const { newProblems } = require('./schema');
-const { calendarOf, readSecretsFile } = require('./secrets');
+const { calendarOf, outlineOf, readSecretsFile } = require('./secrets');
 const {
   NAMES, SECTIONS, cutAll, pasteAll, revisionOf,
 } = require('./sections');
@@ -79,7 +79,7 @@ const completed = (tree) => {
     sources: (Array.isArray(tree.sources) ? tree.sources : []).filter(isObject).map(normalizeCalendarSource),
   };
 };
-// A state from before a setting existed gets the usual value for it.
+// A state or a backup file from before a setting existed gets the usual value for it.
 const valuesOf = (sections) => {
   const whole = Object.fromEntries(NAMES.map((name) => [name, SECTIONS[name].read(sections[name])]));
   return cutAll(completed(pasteAll({}, whole)));
@@ -277,21 +277,46 @@ const createSettings = ({
   // Another complete state takes the place of the present one. `newest` is the number of the state that the page took for the
   // present one: what somebody else saved in the meantime must not go unseen.
   const replaceAll = async (newest, content) => {
-    const result = await commit(async () => {
+    let changedSecrets = [];
+    const result = await commit(async (stored) => {
       if ((await history.present()).id !== newest) return { stop: { status: 409, answer: await listStates(), changed: [] } };
-      return { values: valuesOf(await content()) };
+      const { sections, secrets = {} } = await content();
+      changedSecrets = Object.keys(secrets).filter((name) => !isDeepStrictEqual(secrets[name], stored.secrets[name]));
+      return { values: valuesOf(sections), secrets: { ...stored.secrets, ...secrets } };
     });
     if (result.stop) return result.stop;
-    const { values, changed, newest: id } = result;
-    return { status: 200, answer: { sections: outline(values, changed), newest: id }, changed };
+    const { values, changed, secrets, newest: id } = result;
+    return { status: 200, answer: { sections: outline(values, changed), newest: id }, changed, changedSecrets, secrets };
   };
 
   // Back to an earlier state.
   const restore = (id, newest) => replaceAll(newest, async () => {
     const state = await history.read(id);
     if (!state) throw new PublicError('This state is not there any more.', 404, 'no_such_state');
-    return state.values;
+    return { sections: state.values };
   });
+
+  // What is in a backup file, as unpack() gives it. Its keys take the place of the stored ones, and the others stay.
+  const load = async ({ sections, secrets }, newest) => {
+    const loaded = await replaceAll(newest, async () => ({ sections, secrets: secrets ?? {} }));
+    if (loaded.status !== 200) return loaded;
+    const outlines = Object.fromEntries(loaded.changedSecrets.map((name) => [name, outlineOf(name, loaded.secrets[name])]));
+    return { ...loaded, answer: { ...loaded.answer, secrets: outlines } };
+  };
+
+  //   -> { newest, changes, secrets: { [name]: 'new' | 'replaced' | 'same' } }
+  const compare = async ({ sections, secrets }) => {
+    const stored = await read();
+    const fateOf = ([name, secret]) => {
+      if (!stored.secrets[name]) return [name, 'new'];
+      return [name, isDeepStrictEqual(secret, stored.secrets[name]) ? 'same' : 'replaced'];
+    };
+    return {
+      newest: (await history.present()).id,
+      changes: await listChanges(stored.values, valuesOf(sections)),
+      secrets: Object.fromEntries(Object.entries(secrets ?? {}).map(fateOf)),
+    };
+  };
 
   // "Show it now" of the festive days. It ends by itself, so it is no setting.
   const showNow = (tryOut) => inTurn(async () => {
@@ -300,7 +325,7 @@ const createSettings = ({
   });
 
   return {
-    commit, ensureConfig, listStates, outline, read, readNewest, restore, save, showNow,
+    commit, compare, ensureConfig, listStates, load, outline, read, readNewest, restore, save, showNow,
   };
 };
 

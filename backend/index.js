@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const {
   buildCorsOptions,
   createAuthMiddleware,
+  createCodeCheck,
   createRateLimiter,
   loadOrCreateAccessToken,
   rateLimitMiddleware,
@@ -113,6 +114,7 @@ const briefService = createBriefService({
 const things = {
   paths,
   limitExpensive,
+  checkAccessCode: createCodeCheck({ getToken: getAccessToken }),
   signs: createSigns(),
   startedAt,
   briefService,

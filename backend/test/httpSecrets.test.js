@@ -157,7 +157,7 @@ test('no key and no link is in any answer, any log line or any file but the two 
   await mirror.ask('PUT', '/api/secrets/calendar.calendar_source_1', { value: '', address: 'https://calendar.example.com/geheim-neu.ics' });
   await mirror.ask('POST', '/api/calendars', { address: 'https://calendar.example.com/geheim-neu.ics' });
   const answers = await Promise.all([
-    '/api/config', '/api/calendar-sources', '/api/settings', '/api/history', '/api/household', '/api/calendars', '/api/display/calendar/events', '/api/display/context',
+    '/api/config', '/api/calendar-sources', '/api/settings', '/api/history', '/api/backup', '/api/household', '/api/calendars', '/api/display/calendar/events', '/api/display/context',
     '/api/display/status', '/api/brief/explain', '/api/brief/questions', '/api/brief/rules', '/api/brief/sources', '/api/auth/google/status',
     '/api/llm/providers', '/api/llm/notice', '/api/ha/entities', '/api/debug/travel-time', '/api/system/capabilities', '/api/security/status',
   ].map(async (url) => {

@@ -1,0 +1,210 @@
+[
+  {
+    "name": "a backup file",
+    "request": {
+      "method": "GET",
+      "path": "/api/backup"
+    },
+    "status": 200,
+    "answer": {
+      "format": "mirrorial-backup",
+      "version": 2,
+      "madeAt": "2026-03-18T06:02:00.000Z",
+      "sections": "<all seven sections>"
+    }
+  },
+  {
+    "name": "a backup file with keys",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup/with-keys",
+      "body": {
+        "code": "<the access code>"
+      }
+    },
+    "status": 200,
+    "answer": {
+      "format": "mirrorial-backup",
+      "version": 2,
+      "madeAt": "2026-03-18T06:02:00.000Z",
+      "sections": "<all seven sections>",
+      "secrets": "<secrets.json>"
+    }
+  },
+  {
+    "name": "a backup file with keys, but the code is wrong",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup/with-keys",
+      "body": {
+        "code": "wrong"
+      }
+    },
+    "status": 403,
+    "answer": {
+      "error": "The backup file could not be made",
+      "details": "This is not the access code of the mirror.",
+      "code": "code_wrong"
+    }
+  },
+  {
+    "name": "a look at what a file with keys changes",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": "<the file with keys>",
+        "code": "<the access code>",
+        "check": true
+      }
+    },
+    "status": 200,
+    "answer": {
+      "newest": 17,
+      "changes": [
+        {
+          "path": "/theme/accentColor",
+          "name": "",
+          "module": ""
+        }
+      ],
+      "secrets": {
+        "google.clientSecret": "same",
+        "homeAssistant": "new",
+        "routes.google": "replaced",
+        "routes.openrouteservice": "same",
+        "ai.anthropic": "same",
+        "calendar.calendar_source_1": "same",
+        "calendar.calendar_source_2": "same",
+        "calendar.calendar_source_3": "same",
+        "calendar.calendar_source_4": "same",
+        "calendar.calendar_source_5": "same"
+      }
+    }
+  },
+  {
+    "name": "a file with keys without the code",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": "<the file with keys>",
+        "check": true
+      }
+    },
+    "status": 403,
+    "answer": {
+      "error": "The backup file was not loaded",
+      "details": "This is not the access code of the mirror.",
+      "code": "code_wrong"
+    }
+  },
+  {
+    "name": "no backup file",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": {
+          "anything": "else"
+        },
+        "newest": 17
+      }
+    },
+    "status": 422,
+    "answer": {
+      "error": "The backup file was not loaded",
+      "details": "This is not a backup file of a mirror.",
+      "code": "not_a_backup"
+    }
+  },
+  {
+    "name": "a file of a newer version",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": {
+          "format": "mirrorial-backup",
+          "version": 3
+        },
+        "newest": 17
+      }
+    },
+    "status": 422,
+    "answer": {
+      "error": "The backup file was not loaded",
+      "details": "The file is from a newer version. Update the mirror first.",
+      "code": "newer_version"
+    }
+  },
+  {
+    "name": "a damaged file",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": {
+          "format": "mirrorial-backup",
+          "version": 2,
+          "sections": "<all but people>"
+        },
+        "newest": 17
+      }
+    },
+    "status": 422,
+    "answer": {
+      "error": "The backup file was not loaded",
+      "details": "The file is damaged. Nothing was changed.",
+      "code": "damaged",
+      "problems": [
+        {
+          "path": "/people",
+          "code": "missing"
+        }
+      ]
+    }
+  },
+  {
+    "name": "somebody saved after the look",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": "<the file>",
+        "newest": 16
+      }
+    },
+    "status": 409,
+    "answer": "<the answer of GET /api/history>"
+  },
+  {
+    "name": "a file with keys is loaded",
+    "request": {
+      "method": "POST",
+      "path": "/api/backup",
+      "body": {
+        "file": "<the file with keys>",
+        "code": "<the access code>",
+        "newest": 17
+      }
+    },
+    "status": 200,
+    "answer": {
+      "sections": {
+        "mirror": "<the section>"
+      },
+      "newest": 18,
+      "secrets": {
+        "homeAssistant": {
+          "host": "http://homeassistant.local:8123",
+          "user": ""
+        },
+        "routes.google": {
+          "host": "",
+          "user": ""
+        }
+      }
+    }
+  }
+]

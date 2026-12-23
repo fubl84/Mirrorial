@@ -5,7 +5,7 @@
 
 const { getSubscriptionUrlCandidates } = require('../calendar/subscription');
 const { PublicError } = require('../security/errors');
-const { assertSafeOutboundUrl } = require('../security/urlGuard');
+const { assertSafeOutboundUrl, isSafeOutboundUrl } = require('../security/urlGuard');
 const { isObject } = require('../runtime/jsonStore');
 
 const MOST_CHARACTERS = 4000;
@@ -64,6 +64,11 @@ const outlineAll = (values, secrets) => Object.fromEntries(namesFor(values).map(
 
 const refuse = (details, code) => { throw new PublicError(details, 422, code); };
 
+// Whether a record out of a file can be stored: a key never comes without its address.
+const isSecret = (name, secret) => kindOf(name) !== null && isObject(secret)
+  && [secret.value, secret.address, secret.user].every((part) => typeof part === 'string' && part.length <= MOST_CHARACTERS)
+  && (!secret.address || isSafeOutboundUrl(webAddressOf(secret.address)));
+
 const assertAddress = (address) => {
   try {
     assertSafeOutboundUrl(webAddressOf(address), 'The address');
@@ -94,5 +99,5 @@ const nextSecret = (name, asked, stored) => {
 };
 
 module.exports = {
-  calendarOf, kindOf, nameOfCalendar, nextSecret, outlineAll, outlineOf, readSecretsFile,
+  calendarOf, isSecret, kindOf, nameOfCalendar, nextSecret, outlineAll, outlineOf, readSecretsFile, recordOf,
 };

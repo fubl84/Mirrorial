@@ -10,7 +10,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `display.json` | what `forDisplay` makes of `settings.json` |
 | `state.json` | one answer of `GET /api/state` |
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
-| `calendars.json` | examples of adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
+| `backup.json`, `calendars.json` | examples of the routes for the backup file and for adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
 
 Everything secret in the files begins with `geheim-`. A test for leaks searches an answer for this word. The clock of the family stands at 18 March 2026, 07:02 in Berlin.
 
@@ -74,6 +74,21 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - 200 and 409 of a save have the sections that were sent. After going back it is the sections that changed.
 - Every other error is `{ error, details, code }`. 401 is only about the login: `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route.
 - **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service.
+
+## Backup file
+
+The normal file has all settings and no key, no link and no login. A page loads it with `GET /api/backup`.
+
+The file with keys is made only for somebody who types the access code of the mirror again. Being logged in is not enough.
+- `POST /api/backup/with-keys` with `{ code }`. The code is in the body, because an address is written to the log. A wrong one is 403 `code_wrong`, never 401: 401 means that the login has ended. After five wrong ones everybody waits 15 minutes, 429 `too_many_tries`.
+- The name of the file ends in `-with-keys.json`. It stands in `Content-Disposition`.
+- Each key is in the file together with its address, as in `secrets.json`. The access code itself is never in a file, and neither is the sign-in at Google: after loading, Google is connected again.
+
+Loading has two steps, both `POST /api/backup`.
+1. `{ file, check: true }` changes nothing. `changes` is as in the history. `secrets` says for each key in the file `new`, `replaced` or `same`.
+2. `{ file, newest }` with the `newest` of step 1. If somebody saved in between, nothing is loaded: 409 with the answer of `GET /api/history`. The answer has the sections and the keys that are different now.
+
+A file with keys needs `code` in both steps. Stored keys that are not in the file stay. Loading is one state, so it can be undone, but the keys do not come back. A file that is refused changes nothing. An odd value in it is no reason to refuse it, and what it does not know yet gets the usual value.
 
 ## Adding a calendar
 
