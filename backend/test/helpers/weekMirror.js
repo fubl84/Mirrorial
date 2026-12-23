@@ -77,14 +77,8 @@ const startWeekMirror = async () => {
   };
   const post = (path, body) => request('POST', path, body);
 
-  const idOf = (name) => `${name}:${calendars.urlOf(name)}`; // of a calendar, as the sync names it
   const { members, calendarRoles, travelMode } = households.assigned;
-  await post('/api/household', {
-    home: { label: 'Zuhause', address: HOME_ADDRESS },
-    members: members.map((member) => ({ ...member, calendarIds: member.calendarIds.map(idOf) })),
-    calendarRoles: Object.fromEntries(Object.entries(calendarRoles).map(([name, role]) => [idOf(name), role])),
-    travelMode,
-  });
+  await post('/api/household', { home: { label: 'Zuhause', address: HOME_ADDRESS }, members, calendarRoles, travelMode });
   const config = await request('GET', '/api/config');
   await post('/api/config', {
     ...config,

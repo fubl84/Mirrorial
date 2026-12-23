@@ -6,16 +6,16 @@
 
 const axios = require('axios');
 const { assertSafeOutboundUrl } = require('../security/urlGuard');
-const { PublicError } = require('../security/errors');
 const {
-  INCOMPLETE_CALENDAR_MESSAGE,
   MAX_ICS_BYTES,
   assertSafeRedirectTarget,
-  describeFetchError,
+  explainFetchError,
   fetchSubscriptionText,
+  incompleteCalendar,
 } = require('./subscription');
 const { getCalendarNameFromIcs } = require('./icsMeta');
 const { parseIcsEvents } = require('./icsParser');
+const { calendarNumber, hostOf } = require('./ids');
 
 const decodeXmlEntities = (value = '') => value
   .replace(/&lt;/g, '<')
@@ -33,12 +33,9 @@ const formatCalDavDateTime = (value) => {
   return `${iso.slice(0, 15)}Z`;
 };
 
-
-const buildSourceCalendarId = (sourceId, rawCalendarId) => `${sourceId}:${rawCalendarId}`;
-
-const buildSourceCalendar = ({ source, rawCalendarId, summary }) => ({
-  id: buildSourceCalendarId(source.id, rawCalendarId),
-  summary: summary || source.name || source.url || source.id,
+const buildSourceCalendar = ({ source, href, summary }) => ({
+  id: calendarNumber(source, href),
+  summary: summary || source.name || hostOf(source.url) || source.id,
   primary: false,
   backgroundColor: source.color || '',
   foregroundColor: '',
@@ -63,7 +60,7 @@ const buildBasicAuthConfig = (username, password = '') => {
 // The answer to PROPFIND and to REPORT is one <multistatus>. Without its end some of the calendars or events are missing.
 const parseXmlResponseBlocks = (xml) => {
   if (!/<\/([\w.-]+:)?multistatus\s*>|<([\w.-]+:)?multistatus\b[^>]*\/>/i.test(xml)) {
-    throw new PublicError(INCOMPLETE_CALENDAR_MESSAGE);
+    throw incompleteCalendar();
   }
   const matches = xml.match(/<[^>]*response[^>]*>[\s\S]*?<\/[^>]*response>/gi);
   return matches || [];
@@ -105,16 +102,16 @@ const discoverCalDavCalendars = async ({ source, password }) => {
 
   const blocks = parseXmlResponseBlocks(response.data);
   const calendars = blocks
-    .map((block, index) => {
+    .map((block) => {
       const href = extractXmlTagValue(block, 'href');
       const isCalendar = /<[^>]*calendar\b/i.test(block);
       if (!href || !isCalendar) {
         return null;
       }
       return {
-        rawId: href || `${source.id}_${index + 1}`,
+        href,
         url: normalizeCalendarPath(source.url, href),
-        summary: extractXmlTagValue(block, 'displayname') || source.name || href,
+        summary: extractXmlTagValue(block, 'displayname'),
       };
     })
     .filter(Boolean);
@@ -122,9 +119,9 @@ const discoverCalDavCalendars = async ({ source, password }) => {
   return calendars.length
     ? calendars
     : [{
-      rawId: source.url,
+      href: source.url,
       url: source.url,
-      summary: source.name || source.url,
+      summary: '',
     }];
 };
 
@@ -175,7 +172,7 @@ const fetchCalDavEvents = async ({ source, password, timeMin, timeMax }) => {
       }
       const normalizedCalendar = buildSourceCalendar({
         source,
-        rawCalendarId: calendar.rawId,
+        href: calendar.href,
         summary: calendar.summary,
       });
       results.push(
@@ -185,7 +182,6 @@ const fetchCalDavEvents = async ({ source, password, timeMin, timeMax }) => {
           calendarSummary: normalizedCalendar.summary,
           calendarColor: normalizedCalendar.backgroundColor,
           text: calendarData,
-          defaultUrl: calendar.url,
           timeMin,
           timeMax,
           ownerEmails: source.ownerEmails,
@@ -197,7 +193,7 @@ const fetchCalDavEvents = async ({ source, password, timeMin, timeMax }) => {
   return {
     calendars: calendars.map((calendar) => buildSourceCalendar({
       source,
-      rawCalendarId: calendar.rawId,
+      href: calendar.href,
       summary: calendar.summary,
     })),
     events: results,
@@ -205,7 +201,7 @@ const fetchCalDavEvents = async ({ source, password, timeMin, timeMax }) => {
 };
 
 const fetchIcsEvents = async ({ source, password, timeMin, timeMax }) => {
-  const { text, url } = await fetchSubscriptionText({
+  const { text } = await fetchSubscriptionText({
     url: source.url,
     request: async (candidateUrl) => {
       const response = await axios.get(candidateUrl, {
@@ -221,8 +217,7 @@ const fetchIcsEvents = async ({ source, password, timeMin, timeMax }) => {
   const feedName = getCalendarNameFromIcs(text);
   const calendar = buildSourceCalendar({
     source,
-    rawCalendarId: source.url,
-    summary: source.name || feedName || source.url,
+    summary: source.name || feedName,
   });
 
   return {
@@ -234,7 +229,6 @@ const fetchIcsEvents = async ({ source, password, timeMin, timeMax }) => {
       calendarSummary: calendar.summary,
       calendarColor: calendar.backgroundColor,
       text,
-      defaultUrl: url,
       timeMin,
       timeMax,
       ownerEmails: source.ownerEmails,
@@ -258,21 +252,23 @@ const fetchCalendarSourceBundle = async ({ source, secrets, timeMin, timeMax }) 
       source: {
         id: source.id,
         type: source.type,
-        name: source.name || payload.feedName || source.url,
+        name: source.name || payload.feedName || hostOf(source.url),
         status: 'ready',
         eventCount: payload.events.length,
       },
     };
   } catch (error) {
+    const { code, message } = explainFetchError(error);
     return {
       calendars: [],
       events: [],
       source: {
         id: source.id,
         type: source.type,
-        name: source.name || source.url,
+        name: source.name || hostOf(source.url),
         status: 'error',
-        error: describeFetchError(error),
+        error: message,
+        code,
       },
     };
   }

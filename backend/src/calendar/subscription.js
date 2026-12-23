@@ -7,6 +7,8 @@ const { PublicError } = require('../security/errors');
 
 const MAX_ICS_BYTES = 25 * 1024 * 1024;
 
+const refusal = (code, message) => Object.assign(new PublicError(message), { code });
+
 // webcal:// is not a transport, it just means "subscribe to this iCalendar feed". Providers serve it over
 // https nowadays; some old servers only speak http, so plain webcal:// falls back to http as a last resort.
 const getSubscriptionUrlCandidates = (value) => {
@@ -41,62 +43,64 @@ const assertSafeRedirectTarget = (options = {}) => {
   try {
     assertSafeOutboundUrl(`${options.protocol || 'https:'}//${hostPart}${port}${options.path || '/'}`, 'Redirect target');
   } catch (error) {
-    throw new PublicError(error.message);
+    throw refusal('address', error.message);
   }
 };
 
-const INCOMPLETE_CALENDAR_MESSAGE = 'The calendar arrived incomplete. Mirrorial will try again later.';
+const incompleteCalendar = () => refusal('incomplete', 'The calendar arrived incomplete. Mirrorial will try again later.');
 const ICS_NOT_A_CALENDAR_MESSAGE = 'The link did not return a calendar (ICS) file. Check that you copied the iCal/subscription link and that it is shared.';
 
-// Turns transport errors into a sentence a non-technical user can act on. Never includes hosts, IPs or headers.
-const describeFetchError = (error) => {
+// What went wrong, as a code for the page and as a sentence a non-technical user can act on. The codes are those of
+// live/errors.js, and: address, incomplete, too_large, no_link. The sentence never includes hosts, IPs or headers.
+const explainFetchError = (error) => {
   if (error?.expose === true) {
-    return error.message;
+    return { code: error.code || '', message: error.message };
   }
   // follow-redirects wraps anything thrown inside `beforeRedirect` into a generic ERR_FR_REDIRECTION_FAILURE
   // (the original PublicError is not kept), so the code is the only reliable signal. The only thing that
   // throws there is the URL guard, so the cause is always "redirect to a blocked address".
   if (error?.code === 'ERR_FR_REDIRECTION_FAILURE') {
-    return 'The calendar link redirects to an address that is not allowed.';
+    return { code: 'address', message: 'The calendar link redirects to an address that is not allowed.' };
   }
   if (error?.code === 'ERR_FR_TOO_MANY_REDIRECTS') {
-    return 'The calendar link redirects too many times.';
+    return { code: 'address', message: 'The calendar link redirects too many times.' };
   }
   const status = error?.response?.status;
   if (status === 401 || status === 403) {
-    return 'The calendar server refused access. Check the link, or the username and password.';
+    return { code: 'auth', message: 'The calendar server refused access. Check the link, or the username and password.' };
   }
   if (status === 404 || status === 410) {
-    return 'The calendar link was not found. It may have been reset or un-shared.';
+    return { code: 'not_found', message: 'The calendar link was not found. It may have been reset or un-shared.' };
   }
   if (status === 429) {
-    return 'The calendar server is limiting requests. Mirrorial will try again later.';
+    return { code: 'limit', message: 'The calendar server is limiting requests. Mirrorial will try again later.' };
   }
   if (status >= 500) {
-    return `The calendar server reported an error (${status}). Mirrorial will try again later.`;
+    return { code: 'network', message: `The calendar server reported an error (${status}). Mirrorial will try again later.` };
   }
 
   const code = `${error?.code || ''}`;
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
-    return 'The calendar server name could not be found. Check the link and the internet connection.';
+    return { code: 'network', message: 'The calendar server name could not be found. Check the link and the internet connection.' };
   }
   if (code === 'ECONNREFUSED' || code === 'ECONNRESET') {
-    return 'The calendar server refused the connection.';
+    return { code: 'network', message: 'The calendar server refused the connection.' };
   }
   if (code === 'ETIMEDOUT' || code === 'ECONNABORTED') {
-    return 'The calendar server did not answer in time.';
+    return { code: 'network', message: 'The calendar server did not answer in time.' };
   }
   if (code === 'ERR_FR_MAX_BODY_LENGTH_EXCEEDED' || /maxContentLength/i.test(`${error?.message || ''}`)) {
-    return 'The calendar file is too large.';
+    return { code: 'too_large', message: 'The calendar file is too large.' };
   }
-  return 'The calendar could not be loaded.';
+  return { code: 'network', message: 'The calendar could not be loaded.' };
 };
+const describeFetchError = (error) => explainFetchError(error).message;
 
 // Fetches the first candidate that answers with a calendar. `request(url)` must return the response body text.
 const fetchSubscriptionText = async ({ url, request }) => {
   const candidates = getSubscriptionUrlCandidates(url);
   if (candidates.length === 0) {
-    throw new PublicError('No calendar link configured.');
+    throw refusal('no_link', 'No calendar link configured.');
   }
 
   let lastError = null;
@@ -105,14 +109,14 @@ const fetchSubscriptionText = async ({ url, request }) => {
       try {
         assertSafeOutboundUrl(candidate, 'Calendar URL');
       } catch (error) {
-        throw new PublicError(error.message);
+        throw refusal('address', error.message);
       }
       const text = await request(candidate);
       if (!looksLikeIcs(text)) {
-        throw new PublicError(ICS_NOT_A_CALENDAR_MESSAGE);
+        throw refusal('format', ICS_NOT_A_CALENDAR_MESSAGE);
       }
       if (!isIcsComplete(text)) {
-        throw new PublicError(INCOMPLETE_CALENDAR_MESSAGE);
+        throw incompleteCalendar();
       }
       return { text, url: candidate };
     } catch (error) {
@@ -128,11 +132,12 @@ const fetchSubscriptionText = async ({ url, request }) => {
 
 module.exports = {
   ICS_NOT_A_CALENDAR_MESSAGE,
-  INCOMPLETE_CALENDAR_MESSAGE,
   MAX_ICS_BYTES,
   assertSafeRedirectTarget,
   describeFetchError,
+  explainFetchError,
   fetchSubscriptionText,
   getSubscriptionUrlCandidates,
+  incompleteCalendar,
   looksLikeIcs,
 };
