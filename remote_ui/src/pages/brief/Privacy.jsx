@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import { OpenLink } from '../../modules/Beside.jsx';
-import { useSetting } from '../../settings/index.js';
+import { useSetting, useSettings } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
 import { NotSaved } from '../../ui/Field.jsx';
 import { ChoiceField, SwitchField } from '../../ui/fields.jsx';
@@ -14,13 +14,21 @@ export const Privacy = () => {
   const { brief: { privacy: t } } = useTexts();
   const [ai, leaves] = [useSetting(USE_AI), useSetting(MAY_LEAVE)];
   const isChanged = ai.isChanged || leaves.isChanged;
+  const { draft: { services: { llm: { provider } } }, secrets } = useSettings();
+  // A server of your own may need none.
+  const lacksKey = provider !== 'custom' && !secrets[`ai.${provider}`];
+  const howItIs = () => {
+    if (leaves.value === 'local-only') return t.aiGets[leaves.value];
+    if (!ai.value) return t.aiOff;
+    return lacksKey ? t.noKey : t.aiGets[leaves.value];
+  };
   return (
     <details className="group rounded-card border border-line bg-card p-4 md:px-[22px] md:py-5">
       <summary className="flex cursor-pointer flex-wrap items-center gap-3.5 rounded-lg">
         <IconTile icon={ShieldCheck} />
         <span className="min-w-0 flex-1 basis-36">
           <h2 className="text-title font-bold leading-snug">{t.title}</h2>
-          <span className="block text-small text-soft">{ai.value || leaves.value === 'local-only' ? t.aiGets[leaves.value] : t.aiOff}</span>
+          <span className="block text-small text-soft">{howItIs()}</span>
           {isChanged && <span className="group-open:hidden"><NotSaved /></span>}
         </span>
         <span className={`${BUTTON_CLASS} group-open:hidden`}>{t.change}</span>

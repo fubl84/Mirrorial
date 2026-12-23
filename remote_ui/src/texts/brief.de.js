@@ -255,6 +255,7 @@ export default {
     change: 'Ändern',
     close: 'Schließen',
     aiOff: 'Die KI ist aus.',
+    noKey: 'Die KI ist an, hat aber noch keinen Schlüssel. Sie bekommt nichts.',
     aiGets: {
       full: 'Die KI ist an. Sie bekommt Titel, Notizen und Orte.',
       'cloud-redacted': 'Die KI ist an. Sie bekommt Titel, aber keine Notizen und keine Orte.',

@@ -154,6 +154,7 @@ test('a question is asked as people ask it', () => {
   assert.equal(ask('en', { ...mia, label: 'Elternabend 3b' }, single), 'Who goes to "Elternabend 3b" on Saturday?');
   assert.equal(ask('de', { ...mia, label: 'Elternabend 3b' }, single), 'Wer geht am Samstag zu "Elternabend 3b"?');
   assert.equal(ask('de', {}, thursday), 'Für wen ist "Schwimmen" morgen?');
+  assert.equal(ask('en', {}, thursday), 'Who is "Schwimmen" for tomorrow?');
   assert.equal(ask('de', { kind: 'trip', label: 'Messe' }, far), 'Ist "Messe" am 2. April eine Reise?');
   assert.equal(ask('en', { kind: 'trip', label: 'Messe' }, far), 'Is "Messe" on 2 April a trip away from home?');
 });
@@ -511,6 +512,16 @@ test('a rule is added, changed, switched off and deleted, and each step can be t
   assert.equal((await storedRule('Klavier')).bring, 'Noten');
 });
 
+test('after a rule is deleted the keyboard goes on at the rules', async () => {
+  const page = await open();
+  await rules(page).getByRole('link', { name: /^"Papiertonne"/ }).press('Enter');
+  await sheet(page).getByRole('button', { name: t.sheet.delete }).press('Enter');
+  await sheet(page).getByRole('group', { name: t.outcome.deleted }).getByRole('button', { name: t.outcome.done }).press('Enter');
+  await gone(sheet(page));
+  await page.keyboard.press('Tab');
+  assert.ok(await rules(page).evaluate((box) => box.contains(document.activeElement)));
+});
+
 test('Back closes a rule, and typed words are not thrown away without a question', async () => {
   const page = await open();
   const link = rules(page).getByRole('link', { name: /^"Papiertonne"/ });
@@ -646,6 +657,14 @@ test('the AI and what may leave the house say in one sentence how things are', a
   await seen(bar(page).getByText(en.shell.bar.saved));
   const { llm } = (await mirror.tree()).services;
   assert.deepEqual({ enabled: llm.enabled, privacyMode: llm.privacyMode }, { enabled: false, privacyMode: 'full' });
+});
+
+test('an AI without a key gets nothing, and the page says so', async () => {
+  await mirror.edit((tree) => ({ ...tree, services: { ...tree.services, llm: { ...tree.services.llm, enabled: true, provider: 'google' } } }));
+  const page = await open();
+  const summary = page.locator('summary').filter({ hasText: t.privacy.title });
+  await seen(summary.getByText(t.privacy.noKey));
+  assert.equal(await summary.getByText(t.privacy.aiGets['cloud-redacted']).count(), 0);
 });
 
 test('in the mode in which nothing leaves the house no place is searched', async () => {

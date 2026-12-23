@@ -33,7 +33,7 @@ export default {
     // `when` is "on Wednesdays", "on Wednesday" or "tomorrow".
     takes: (person, title, when) => `Who takes ${person} to "${title}" ${when}?`,
     goes: (title, when) => `Who goes to "${title}" ${when}?`,
-    forWhom: (title, when) => `Who is "${title}" ${when} for?`,
+    forWhom: (title, when) => `Who is "${title}" for ${when}?`,
     trip: (title, when) => `Is "${title}" ${when} a trip away from home?`,
     alone: (person) => `${person} goes alone`,
     differs: 'Different each time',
@@ -255,6 +255,7 @@ export default {
     change: 'Change',
     close: 'Close',
     aiOff: 'The AI is off.',
+    noKey: 'The AI is on, but it has no key yet. It gets nothing.',
     aiGets: {
       full: 'The AI is on. It gets titles, notes and places.',
       'cloud-redacted': 'The AI is on. It gets titles, but no notes and no places.',
