@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
 import { placesOf } from '../../mirror/bridge.js';
-import { iconOf } from '../../modules/icons.js';
+import { iconOf } from '../../modules/index.js';
 import { isSame } from '../../settings/merge.js';
 import { choose, designer } from './actions.js';
 import { ownerOf, withPageShown, withPlaces } from './parts.js';

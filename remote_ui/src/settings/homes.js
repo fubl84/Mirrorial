@@ -180,6 +180,9 @@ const rows = HOMES.map(([path, address, label], rank) => ({ path, address, label
 
 export const rowsFor = (path, type = '') => rows.filter((row) => (!row.type || row.type === type) && row.pattern.test(path));
 
+// A newer mirror can store something for a part that this page has no field for. It belongs to the part.
+const OF_A_PART = { address: 'mirror/$1', pattern: /^\/modules\/([^/]*)\/.*$/ };
+
 const known = new Map();
 // Where a setting is found.
 //   type  of the part, for a path that begins with /modules/
@@ -189,7 +192,7 @@ const known = new Map();
 export const homeOf = (path, type) => {
   const name = `${type ?? ''}${path}`;
   if (!known.has(name)) {
-    const [{ address, label, pattern, rank = HOMES.length } = {}] = rowsFor(path, type);
+    const [{ address, label, pattern, rank = HOMES.length } = OF_A_PART.pattern.test(path) ? OF_A_PART : {}] = rowsFor(path, type);
     const ids = pattern ? path.match(pattern).slice(1) : [];
     const [page, ...rest] = (address ?? '').replace(/\$(\d)/g, (all, number) => ids[number - 1]).split('/');
     const full = [page, ...rest].join('/');

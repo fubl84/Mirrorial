@@ -24,7 +24,7 @@ let browser;
 let mirror;
 before(async () => {
   if (options.skip) return;
-  site = await buildSite({ withTestPages: true });
+  site = await buildSite('test/helpers/site.html');
   browser = await openBrowser();
 });
 after(async () => {

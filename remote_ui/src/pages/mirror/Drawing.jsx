@@ -1,4 +1,4 @@
-import { iconOf } from '../../modules/icons.js';
+import { iconOf } from '../../modules/index.js';
 import { GRID } from './layout.js';
 
 // The mirror as a small drawing: where the parts of one side stand.

@@ -102,9 +102,6 @@ export default {
     added: (name) => `${name} ist jetzt auf dem Spiegel`,
     throwAway: (name) => `Einstellungen von ${name} löschen`,
     thrownAway: (name) => `Die Einstellungen von ${name} sind gelöscht`,
-    about: {
-      clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes kommt', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', module_rotator: 'Mehrere Teile wechseln sich an einer Stelle ab',
-    },
   },
 
   readyMade: {

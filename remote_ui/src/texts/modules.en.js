@@ -1,6 +1,10 @@
 export default {
   // What a part on the mirror is called, by its type.
   types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Ways', home_assistant: 'Smart Home', daily_brief: 'Daily brief', module_rotator: 'Changing parts' },
+  // What it shows, for somebody who looks for a new one.
+  about: {
+    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long the way takes', home_assistant: 'Lamps, doors and temperatures', daily_brief: 'What matters today', module_rotator: 'Several parts take turns at one place',
+  },
   // The sentence under the title, for a part with a page of its own.
   sub: {
     home_assistant: 'The tiles of Home Assistant, with their values of now.',

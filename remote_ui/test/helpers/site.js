@@ -10,14 +10,16 @@ export { openBrowser } from './browser.js';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 // Builds the page as the mirror gets it, into a folder for the test.
-//   withTestPages  pages with every part of ui/ stand in the place of some real ones (TestPages.jsx)
+//   start  another first file than index.html, for a page with something of the test in it: test/helpers/site.html has pages with
+//          every part of ui/ in the place of some real ones, test/modules/site.html one page for the forms of the parts, and
+//          test/newPart/site.html a kind of part that does not exist
 // -> { folder, remove }
-export const buildSite = async ({ withTestPages = false } = {}) => {
+export const buildSite = async (start = 'index.html') => {
   const folder = mkdtempSync(join(tmpdir(), 'mirrorial-page-'));
   process.chdir(ROOT); // Tailwind looks for its files from here
-  if (withTestPages) process.env.MIRRORIAL_TEST_PAGES = '1';
-  await build({ root: ROOT, logLevel: 'error', build: { outDir: folder, emptyOutDir: true, ...(withTestPages ? { rollupOptions: { input: join(ROOT, 'test/helpers/site.html') } } : {}) } });
-  if (withTestPages) renameSync(join(folder, 'test/helpers/site.html'), join(folder, 'index.html'));
+  if (start !== 'index.html') process.env.MIRRORIAL_TEST_PAGES = '1';
+  await build({ root: ROOT, logLevel: 'error', build: { outDir: folder, emptyOutDir: true, rollupOptions: { input: join(ROOT, start) } } });
+  if (start !== 'index.html') renameSync(join(folder, start), join(folder, 'index.html'));
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
 };
 

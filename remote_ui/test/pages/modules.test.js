@@ -6,8 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { openBrowser, openPage } from '../helpers/site.js';
-import { buildModules } from '../modules/buildModules.js';
+import { buildSite, openBrowser, openPage } from '../helpers/site.js';
 import { addGoogle, addHouse } from '../modules/house.js';
 
 // The settings of every part in a real browser, with the real backend behind them. Home Assistant and Google are invented
@@ -27,7 +26,7 @@ let mirror;
 let house;
 let google;
 before(async () => {
-  site = await buildModules();
+  site = await buildSite('test/modules/site.html');
   browser = await openBrowser();
 });
 after(async () => {

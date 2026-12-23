@@ -15,8 +15,7 @@ import { ChoiceField, NumberField } from '../../ui/fields.jsx';
 import { Beside } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
-import { iconOf } from '../icons.js';
-import { MODULES } from '../index.js';
+import { MODULES, iconOf } from '../index.js';
 import { MOST_PAGES, addNewPage, addPage, putBack, setUpBefore, takeOut, typesForPages } from './turns.js';
 
 const useParts = () => {

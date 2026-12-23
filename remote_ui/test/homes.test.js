@@ -47,6 +47,19 @@ test('every home is on a page of the menu and has a name in both languages', () 
   }
 });
 
+test('every kind of part has a name and a sentence about it in both languages', () => {
+  for (const [type, language] of Object.keys(moduleTypes).flatMap((each) => [[each, 'en'], [each, 'de']])) {
+    const { types, about } = TEXTS[language].modules;
+    assert.ok(types[type] && about[type], `${type} in modules.${language}.js`);
+  }
+});
+
+test('what a newer mirror stores for a part belongs to the part', () => {
+  const { address, page, label } = homeOf('/modules/clock_1/config/newThing', 'clock');
+  assert.deepEqual({ address, page, label }, { address: 'mirror/clock_1', page: 'mirror', label: 'other' });
+  assert.notEqual(homeOf('/modules/clock_1/config/newThing', 'clock').key, homeOf('/modules/clock_1/config/otherThing', 'clock').key);
+});
+
 test('what is one setting for a person has one home', () => {
   const keyOf = (path, type) => homeOf(path, type).key;
   assert.equal(keyOf('/modules/weather_1/config/lat', 'weather'), keyOf('/modules/weather_1/config/location', 'weather'));

@@ -6,7 +6,7 @@ import { mirror } from '../../app/mirror.js';
 import { goToSetting, hrefOf } from '../../app/route.js';
 import { uprightSize } from '../../mirror/bridge.js';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
-import { iconOf } from '../../modules/icons.js';
+import { iconOf } from '../../modules/index.js';
 import { useStore } from '../../settings/createStore.js';
 import { useSettings } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
