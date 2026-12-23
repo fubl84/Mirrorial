@@ -348,6 +348,25 @@ describe('the backup file', () => {
     assert.equal(now['calendar.calendar_source_2'].address, 'https://other.example.org/secret-path.ics');
   });
 
+  test('from another mirror: the page says which calendar would get the link of another one', async () => {
+    const file = await backupOf(false);
+    file.sections.calendars.sources.find(({ id }) => id === 'calendar_source_2').name = 'Fußball';
+    const page = await open();
+    await upload(page, file);
+    await seen(sheet(page).getByText(t.backup.open.taken));
+    await seen(sheet(page).getByText(t.backup.open.takes('Fußball', 'Schule 3b')));
+    await checkRules(page, 'a file from another mirror');
+    await button(sheet(page), en.shell.cancel).click();
+    // With its own link in the file it is no question.
+    const own = await backupOf(true);
+    own.sections.calendars.sources.find(({ id }) => id === 'calendar_source_2').name = 'Fußball';
+    await upload(page, own);
+    await code(page).fill(CODE);
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByRole('button', { name: t.backup.open.load }));
+    assert.equal(await sheet(page).getByText(t.backup.open.taken).count(), 0);
+  });
+
   test('that holds what the mirror has already is not loaded', async () => {
     const page = await open();
     await upload(page, await backupOf(false));

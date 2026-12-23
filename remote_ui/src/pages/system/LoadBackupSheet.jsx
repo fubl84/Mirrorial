@@ -11,7 +11,7 @@ import { More } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { CodeField, FileProblem } from './CodeField.jsx';
-import { isAboutCode, keysIn, readFile, reasonOf } from './backupFile.js';
+import { isAboutCode, keysIn, linksTaken, readFile, reasonOf } from './backupFile.js';
 
 const SHOWN = 8;
 const PATIENCE = 90_000; // after loading the mirror works out its day anew before it answers
@@ -51,7 +51,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
   const texts = useTexts();
   const { shell, system: { backup }, format } = texts;
   const { open: words } = backup;
-  const { secrets: stored } = useSettings();
+  const { secrets: stored, saved } = useSettings();
   const [file, setFile] = useState(null);
   const [code, setCode] = useState('');
   const [found, setFound] = useState(null); // the answer to a look
@@ -105,6 +105,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
   });
 
   const keys = found ? keysIn(file, found.secrets, stored, texts) : [];
+  const taken = found ? linksTaken(file, saved, stored) : [];
   const isNothing = Boolean(found) && !found.changes.length && !keys.length;
   const replaced = keys.filter(({ how }) => how === 'replaced');
   const wantsCode = hasKeys && !found && !isDone;
@@ -144,6 +145,12 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
           <Changes changes={found.changes} />
           <Keys title={words.replaces} keys={replaced} instead={words.instead} />
           <Keys title={words.brings} keys={keys.filter(({ how }) => how === 'new')} />
+          {taken.length > 0 && (
+            <Notice tone="amber" title={words.taken}>
+              {taken.map(({ name, before }) => <span key={name} className="block [overflow-wrap:anywhere]">{words.takes(name, before)}</span>)}
+              {words.takenText}
+            </Notice>
+          )}
           <p className="text-small text-soft">{[hasKeys ? words.otherKeysStay : words.keysStay, replaced.length ? words.noWayBack : words.wayBack].join(' ')}</p>
         </>
       )}

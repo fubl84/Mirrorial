@@ -106,6 +106,10 @@ export default {
       brings: 'The file brings back',
       instead: (address) => `instead of ${address}`,
       link: (name) => `the link of ${name}`,
+      // A calendar of the file has the number of another calendar here.
+      taken: 'Is this file from this mirror?',
+      takes: (name, before) => `"${name}" will use the link that "${before}" has now.`,
+      takenText: 'That is right if you only renamed the calendar. If the file is from another mirror, enter the right link afterwards.',
       keysStay: 'All keys, passwords and calendar links on the mirror stay.',
       otherKeysStay: 'Other keys on the mirror stay as they are.',
       wayBack: 'Afterwards you can return to your present settings under "Earlier states".',

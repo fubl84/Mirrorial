@@ -53,3 +53,12 @@ export const keysIn = ({ secrets = {}, sections }, found, stored, { connections,
   const source = sections.calendars.sources.find(({ id }) => id === calendar);
   return { ...about, text: source?.name ? system.backup.open.link(source.name) : connections.secrets.calendar };
 });
+
+// Calendars of the file that get the link of a calendar with another name. That is right when somebody has only renamed it, and
+// wrong when the file is from another mirror, because every mirror counts its calendars from 1.
+//   -> [{ name, before }]
+export const linksTaken = ({ secrets = {}, sections }, saved, stored) => sections.calendars.sources.flatMap(({ id, name }) => {
+  const before = saved.sources.find((source) => source.id === id)?.name;
+  const key = `calendar.${id}`;
+  return stored[key] && !secrets[key] && name && before && before !== name ? [{ name, before }] : [];
+});
