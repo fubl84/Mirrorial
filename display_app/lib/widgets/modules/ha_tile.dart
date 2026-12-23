@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../models/ha_tile_colors.dart';
@@ -186,20 +188,40 @@ class _Look {
         overflow: TextOverflow.ellipsis,
         textAlign: align,
         textScaler: TextScaler.noScaling,
-        style: style.copyWith(fontSize: px(size), height: 1.15, letterSpacing: 0, color: color ?? colors.ink),
+        style: _styleOf(style, size, color ?? colors.ink),
       );
 
-  Text name(String text, {required double size, required double room, required int rows, TextAlign? align}) {
-    final parts = rows == 1 ? [text] : text.split(RegExp(r'[\s-]+'));
-    final longest = parts.map((part) => part.length).reduce((a, b) => a > b ? a : b);
-    return _text(text, texts.titleMedium!, fittingSize(longest, size: size, room: room, atLeast: size * 0.7), rows: rows, align: align);
+  TextStyle _styleOf(TextStyle style, double size, Color color) =>
+      style.copyWith(fontSize: px(size), height: 1.15, letterSpacing: 0, color: color);
+
+  /// The text at a size at which its longest word has room in the tile, so that no word breaks in the middle.
+  /// In a single row the whole text counts as one word.
+  Widget _fitted(String text, TextStyle style, {required double size, required double atLeast, required double room, Color? color, int rows = 1, TextAlign? align}) {
+    final words = rows == 1 ? [text] : text.split(RegExp(r'(?<=-)|\s+'));
+    final guess = fittingSize(words.map((word) => word.length).reduce(math.max), size: size, room: room, atLeast: atLeast);
+    return LayoutBuilder(builder: (context, constraints) {
+      final drawn = _styleOf(style, guess, color ?? colors.ink);
+      final widest = words.map((word) => _widthOf(word, DefaultTextStyle.of(context).style.merge(drawn))).reduce(math.max);
+      final fits = widest <= constraints.maxWidth ? guess : math.max(atLeast, guess * constraints.maxWidth / (widest + 1));
+      return _text(text, style, fits, color: color, rows: rows, align: align);
+    });
   }
 
-  Text value(String text, {required double size, required double room}) =>
-      _text(text, texts.titleLarge!, fittingSize(text.length, size: size, room: room, atLeast: size * 0.4));
+  static double _widthOf(String word, TextStyle style) {
+    final painter = TextPainter(text: TextSpan(text: word, style: style), textDirection: TextDirection.ltr, maxLines: 1)..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 
-  Text state(String text, {required double size, required double room}) =>
-      _text(text, texts.titleLarge!, fittingSize(text.length, size: size, room: room, atLeast: size * 0.6), color: colors.accent);
+  Widget name(String text, {required double size, required double room, required int rows, TextAlign? align}) =>
+      _fitted(text, texts.titleMedium!, size: size, atLeast: size * 0.7, room: room, rows: rows, align: align);
+
+  Widget value(String text, {required double size, required double room}) =>
+      _fitted(text, texts.titleLarge!, size: size, atLeast: size * 0.4, room: room);
+
+  Widget state(String text, {required double size, required double room}) =>
+      _fitted(text, texts.titleLarge!, size: size, atLeast: size * 0.6, room: room, color: colors.accent);
 
   Text reason(String text, {required double size}) => _text(text, texts.bodyLarge!, size, color: colors.accent, rows: 2);
 
