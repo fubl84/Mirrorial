@@ -1,0 +1,32 @@
+export default {
+  title: 'Verbindungen',
+  sub: 'Die Dienste, von denen dein Spiegel seine Daten hat.',
+  settings: {
+    use: 'Nutzen',
+    allWays: 'Auch für Rad und zu Fuß nutzen',
+    clientId: 'Client-ID',
+    redirectUri: 'Adresse für den Rückweg',
+    provider: 'Dienst',
+    model: 'Modell',
+    longestWait: 'Höchstens so lange warten, in Sekunden',
+    key: 'Schlüssel',
+  },
+  short: { use: 'genutzt oder nicht', allWays: 'auch für Rad und zu Fuß', longestWait: 'Wartezeit' },
+  choices: {
+    provider: { 'open-meteo': 'Open-Meteo', openweathermap: 'OpenWeatherMap', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', custom: 'Eine andere Adresse' },
+  },
+  names: { googleRoutes: 'Google Routes', openRouteService: 'OpenRouteService', transitous: 'Transitous', aviationStack: 'AviationStack', googleCalendar: 'Google Kalender', homeAssistant: 'Home Assistant', weather: 'Wetter', ai: 'KI', brightSky: 'Bright Sky', openHolidays: 'OpenHolidays' },
+  secrets: {
+    'google.clientSecret': 'den Schlüssel für Google Kalender',
+    homeAssistant: 'den Schlüssel für Home Assistant',
+    'weather.openweathermap': 'den Schlüssel für OpenWeatherMap',
+    'routes.google': 'den Schlüssel für Google Routes',
+    'routes.openrouteservice': 'den Schlüssel für OpenRouteService',
+    'flights.aviationstack': 'den Schlüssel für AviationStack',
+    'ai.openai': 'den Schlüssel für OpenAI',
+    'ai.anthropic': 'den Schlüssel für Anthropic',
+    'ai.google': 'den Schlüssel für Google',
+    'ai.custom': 'den Schlüssel für die KI',
+    calendar: 'den Link eines Kalenders',
+  },
+};
