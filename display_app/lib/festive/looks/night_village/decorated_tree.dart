@@ -10,25 +10,27 @@ typedef TreeLight = ({Offset at, double phase, double speed, int rgb});
 
 const _spread = 0.355;
 
-/// The one decorated tree, lit from within. Returns its lamps, which the scene lets twinkle.
-List<TreeLight> paintDecoratedTree(Canvas canvas, Offset foot, double height) {
+/// The one decorated tree, lit from within or still dark. Returns its lamps, which the scene lets twinkle.
+List<TreeLight> paintDecoratedTree(Canvas canvas, Offset foot, double height, {bool isLit = true}) {
   final dice = math.Random(24);
   final middle = foot - Offset(0, height * 0.42);
   final bounds = Rect.fromLTRB(foot.dx - height * 0.55, foot.dy - height * 1.12, foot.dx + height * 0.55, foot.dy + 4);
 
   // First the light in the air behind it.
-  drawLight(canvas, middle, height * 0.86, const Color(0xFFFFA64D), strength: 0.40, squash: 1.05);
+  if (isLit) drawLight(canvas, middle, height * 0.86, const Color(0xFFFFA64D), strength: 0.40, squash: 1.05);
 
   canvas.saveLayer(bounds, Paint());
   paintFir(canvas, foot: foot, height: height, seed: 61, tones: FirTones.decorated, light: -0.6, spread: _spread);
   // The lamps warm the boughs from inside, the edges stay cool.
-  canvas
-    ..drawRect(
+  if (isLit) {
+    canvas.drawRect(
       bounds,
       Paint()
         ..blendMode = BlendMode.srcATop
         ..shader = lightPool(foot - Offset(0, height * 0.36), height * 0.52, const Color(0xFFFFC766), strength: 0.26, squash: 1.35),
-    )
+    );
+  }
+  canvas
     ..drawRect(
       bounds,
       Paint()
@@ -79,6 +81,13 @@ List<TreeLight> paintDecoratedTree(Canvas canvas, Offset foot, double height) {
     paintBauble(canvas, at, r, colour);
   }
   for (final l in lights) {
+    if (!isLit) {
+      // A lamp of glass, with the moon in it.
+      canvas
+        ..drawCircle(l.at, 1.9, Paint()..color = Color(0xFF000000 | l.rgb).to(const Color(0xFF2A2036), 0.45))
+        ..drawCircle(l.at - const Offset(0.6, 0.7), 0.6, Paint()..color = Night.moon.fade(0.8));
+      continue;
+    }
     drawLight(canvas, l.at, 9.5, Color(0xFF000000 | l.rgb), strength: 0.55);
     canvas.drawCircle(l.at, 1.5, Paint()..color = const Color(0xFFFFE9BE).to(Color(0xFF000000 | l.rgb), 0.35));
   }
@@ -88,8 +97,8 @@ List<TreeLight> paintDecoratedTree(Canvas canvas, Offset foot, double height) {
 /// Where the star sits on a tree of this place and height.
 Offset starOn(Offset foot, double height) => foot - Offset(-height * 0.004, height * 1.02);
 
-void paintStar(Canvas canvas, Offset centre, double r) {
-  drawLight(canvas, centre, r * 5.2, const Color(0xFFFFC865), strength: 0.62);
+void paintStar(Canvas canvas, Offset centre, double r, {bool isLit = true}) {
+  if (isLit) drawLight(canvas, centre, r * 5.2, const Color(0xFFFFC865), strength: 0.62);
   Offset corner(int i, double radius) => centre + Offset(math.sin(i * math.pi / 5 + 0.06), -math.cos(i * math.pi / 5 + 0.06)) * radius;
   final outline = Path();
   for (var i = 0; i < 10; i++) {

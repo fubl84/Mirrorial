@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import '../../tree_glow.dart';
 import 'palette.dart';
 import 'sprites.dart';
 
@@ -39,10 +40,16 @@ class Light {
   final double period;
   final double own;
 
-  const Light(this.kind, this.at, {this.scale = 1, required this.low, required this.high, required this.period, this.own = 0});
+  /// Where it is on the tree, from the foot (0) to the star (1). Null for the lights that are always on.
+  final double? height;
 
-  double levelAt(double seconds) {
+  const Light(this.kind, this.at, {this.scale = 1, required this.low, required this.high, required this.period, this.own = 0, this.height});
+
+  double levelAt(double seconds, TreeGlow tree) {
     final wave = 0.5 + 0.5 * math.sin(2 * math.pi * seconds / period + own);
-    return low + (high - low) * wave * wave * (3 - 2 * wave);
+    final level = low + (high - low) * wave * wave * (3 - 2 * wave);
+    return height == null ? level : level * tree.at(height!) + 0.7 * flashAt(tree);
   }
+
+  double flashAt(TreeGlow tree) => height == null || height == 0 ? 0 : tree.flashAt(height!);
 }

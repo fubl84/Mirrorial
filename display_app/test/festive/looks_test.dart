@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/look.dart';
 import 'package:mirrorial_display/festive/looks/night_village/night_village.dart';
 import 'package:mirrorial_display/festive/looks/paper_lantern/paper_lantern.dart';
+import 'package:mirrorial_display/festive/tree_glow.dart';
 
 /// What the mirror expects of every look.
 const _mirror = Size(1080, 1920), _strip = Size(1080, 240);
@@ -39,6 +40,17 @@ int lightIn(Glass glass, Rect place) {
   return sum;
 }
 
+/// The points of a place that shine as only a lamp does.
+int shining(Glass glass, Rect place) {
+  var points = 0;
+  for (var y = place.top.round(); y < place.bottom.round(); y++) {
+    for (var x = place.left.round(); x < place.right.round(); x++) {
+      if (glass.light[y * glass.width + x] > 225) points += 1;
+    }
+  }
+  return points;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -62,6 +74,76 @@ void main() {
           expect(all, greaterThan(10000));
           expect(half / all, closeTo(0.5, 0.1), reason: '$size');
         }
+      });
+
+      group('the tree of Christmas Eve', () {
+        // Most of the tree of both looks is in here without the snowman beside it, and all of its star.
+        const tree = Rect.fromLTRB(730, 55, 880, 238), star = Rect.fromLTRB(690, 0, 880, 55);
+        const lower = Rect.fromLTRB(640, 160, 880, 200), upper = Rect.fromLTRB(640, 60, 880, 100), village = Rect.fromLTRB(150, 0, 400, 240);
+        Future<Glass> scene(TreeGlow glow) => drawn(_strip, (canvas) => look.paintScene(canvas, _strip, 3, tree: glow));
+
+        test('is dark all day, its star too, and the rest is as ever', () async {
+          final [dark, lit] = [await scene(TreeGlow.dark), await scene(TreeGlow.lit)];
+          expect([shining(dark, star), shining(dark, tree)], [0, 0]);
+          expect(shining(lit, star), greaterThan(100));
+          expect(shining(lit, tree), greaterThan(100));
+          expect(lightIn(dark, tree), greaterThan(100000), reason: 'it can still be seen');
+          expect(lightIn(dark, village) / lightIn(lit, village), closeTo(1, 0.05));
+        });
+
+        test('lights up from below', () async {
+          final [dark, half, lit] = [await scene(TreeGlow.dark), await scene(const TreeGlow(lamps: 0.5, star: 0)), await scene(TreeGlow.lit)];
+          expect(lightIn(half, lower) / lightIn(lit, lower), closeTo(1, 0.05));
+          expect(lightIn(half, upper) / lightIn(dark, upper), closeTo(1, 0.05));
+        });
+
+        test('goes over from dark to lit without a jump', () async {
+          Future<int> jump(TreeGlow from, TreeGlow to) async {
+            final [before, after] = [await scene(from), await scene(to)];
+            return [for (var i = 0; i < before.light.length; i++) (before.light[i] - after.light[i]).abs()].reduce((a, b) => a > b ? a : b);
+          }
+
+          expect(await jump(TreeGlow.dark, const TreeGlow(lamps: 0.0001, star: 0)), lessThan(8));
+          expect(await jump(const TreeGlow(lamps: 1, star: 0.9999), TreeGlow.lit), lessThan(8));
+        });
+
+        test('needs no picture more when it is lit', () async {
+          final open = <Image>{};
+          Image.onCreate = open.add;
+          Image.onDispose = open.remove;
+          addTearDown(() => Image.onCreate = Image.onDispose = null);
+          void paint(TreeGlow glow) => look.paintScene(Canvas(PictureRecorder()), _strip, 3, tree: glow);
+          paint(TreeGlow.lit);
+          final everyDay = {...open};
+          paint(TreeGlow.dark);
+          final onTheEve = {...open};
+          expect(onTheEve.length, greaterThan(everyDay.length));
+          paint(const TreeGlow(lamps: 0.3, star: 0));
+          paint(const TreeGlow(lamps: 1, star: 0.5));
+          expect(open, onTheEve, reason: 'nothing is drawn anew in the moment itself');
+          paint(TreeGlow.lit);
+          expect(open, everyDay);
+          look.dispose();
+          expect(open, isEmpty);
+        });
+      });
+
+      test('the greeting is written from left to right, stays in its place and can be read in both languages', () async {
+        const size = Size(780, 150), around = Size(980, 350), place = Rect.fromLTWH(100, 100, 780, 150);
+        Future<Glass> greeting(String text, double written) => drawn(around, (canvas) {
+              canvas.translate(100, 100);
+              look.paintGreeting(canvas, size, 3, text, written: written);
+            });
+        final all = Offset.zero & around;
+        for (final text in ['Frohe Weihnachten', 'Merry Christmas']) {
+          final [none, some, whole] = [for (final written in [0.0, 0.4, 1.0]) await greeting(text, written)];
+          expect(lightIn(none, all), 0);
+          expect(lightIn(some, Rect.fromLTRB(place.center.dx + 60, 0, around.width, around.height)), 0);
+          expect(lightIn(some, all) / lightIn(whole, all), inInclusiveRange(0.2, 0.6));
+          expect(lightIn(whole, place), lightIn(whole, all));
+          expect(whole.light.where((light) => light > 200).length, greaterThan(5000), reason: 'it is bright enough to read');
+        }
+        expect((await greeting('Frohe Weihnachten', 1)).light, isNot((await greeting('Merry Christmas', 1)).light));
       });
 
       test('no flake is on a word or right beside it, and it snows as before everywhere else', () async {

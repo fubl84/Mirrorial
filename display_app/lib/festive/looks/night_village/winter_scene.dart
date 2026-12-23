@@ -2,6 +2,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show Axis;
+
+import '../../strips.dart';
+import '../../tree_glow.dart';
 import 'brush.dart';
 import 'decorated_tree.dart';
 import 'fir.dart';
@@ -20,6 +24,9 @@ class WinterScene {
   Size? _size;
   double _pixelRatio = 1;
   Image? _picture;
+
+  /// The same without the light of the tree, and with it. They are only kept while the tree is not all lit.
+  ({Strips dark, Strips lit})? _change;
   Image? _sheet;
   SpriteBatch? _batch;
   late _Landscape _land;
@@ -31,20 +38,36 @@ class WinterScene {
     dispose();
     _size = size;
     _pixelRatio = pixelRatio;
-    final unit = size.height / _high;
-    _picture = keepPicture(size, pixelRatio, (canvas) {
-      canvas.scale(unit);
-      _land = _Landscape(size.width / unit)..paint(canvas);
-    });
+    _picture = _draw(_land = _Landscape(size.width * _high / size.height));
     _sheet = _Sheet.draw();
     _batch = SpriteBatch(_land.lights.length * 2 + _land.sparks.length + _smokePuffs + 6);
   }
 
-  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
+  Image _draw(_Landscape land) => keepPicture(_size!, _pixelRatio, (canvas) {
+        canvas.scale(_size!.height / _high);
+        land.paint(canvas);
+      });
+
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1, TreeGlow tree = TreeGlow.lit}) {
     if (size.isEmpty) return;
     prepare(size, pixelRatio: _pixelRatio);
+    if (tree.isLit) {
+      _forgetTheDark();
+    } else {
+      _change ??= (
+        dark: Strips(_draw(_Landscape(_land.w, isLit: false)), Axis.vertical, pixelRatio: _pixelRatio),
+        lit: Strips(_picture!, Axis.vertical, pixelRatio: _pixelRatio),
+      );
+    }
     if (shown == 0) return;
-    drawKept(canvas, _picture!, _pixelRatio, _paint..color = Color.fromRGBO(0, 0, 0, shown));
+    final change = _change;
+    if (change == null || tree.isDark) {
+      drawKept(canvas, change?.dark.picture ?? _picture!, _pixelRatio, _paint..color = Color.fromRGBO(0, 0, 0, shown));
+    } else {
+      double level(double y) => tree.at(_land.heightOnTree(y * _high / size.height));
+      change.dark.draw(canvas, (y) => 1 - level(y), shown: shown);
+      change.lit.draw(canvas, level, shown: shown, blend: BlendMode.plus);
+    }
 
     final batch = _batch!..clear();
     final u = size.height / _high;
@@ -55,15 +78,20 @@ class WinterScene {
     for (final l in _land.lights) {
       // Two slow waves that never meet again at once: calm, but never the same.
       final wave = 0.5 + 0.32 * math.sin(seconds * l.speed + l.phase) + 0.18 * math.sin(seconds * l.speed * 2.7 + l.phase * 3);
-      put(_Sheet.glow, l.at, 26, rgb: l.rgb, alpha: 0.16 + 0.62 * wave);
-      put(_Sheet.dot, l.at, 6.4, rgb: 0xFFF3D6, alpha: 0.35 + 0.65 * wave);
+      final height = _land.heightOnTree(l.at.dy) + 0.02 * math.sin(l.phase);
+      final on = tree.at(height), flash = tree.flashAt(height);
+      put(_Sheet.glow, l.at, 26 + 22 * flash, rgb: l.rgb, alpha: on * (0.16 + 0.62 * wave) + 0.4 * flash);
+      put(_Sheet.dot, l.at, 6.4 + 3 * flash, rgb: 0xFFF3D6, alpha: on * (0.35 + 0.65 * wave) + 0.6 * flash);
     }
     final breath = 0.5 + 0.5 * math.sin(seconds * 0.9);
-    put(_Sheet.glow, _land.star, 96, rgb: 0xFFC766, alpha: 0.20 + 0.18 * breath);
-    put(_Sheet.glint, _land.star, 58 + 12 * breath, turn: 0.06 * math.sin(seconds * 0.5), rgb: 0xFFF0C8, alpha: 0.55 + 0.4 * breath);
+    final flash = tree.flashAt(1);
+    put(_Sheet.glow, _land.star, 96 + 90 * flash, rgb: 0xFFC766, alpha: tree.star * (0.20 + 0.18 * breath) + 0.5 * flash);
+    put(_Sheet.glint, _land.star, 58 + 12 * breath + 70 * flash,
+        turn: 0.06 * math.sin(seconds * 0.5) + 0.5 * flash, rgb: 0xFFF0C8, alpha: tree.star * (0.55 + 0.4 * breath) + 0.6 * flash);
     for (final (i, s) in _land.sparks.indexed) {
       final beat = math.sin(seconds * 0.55 + i * 2.4);
-      if (beat > 0.72) put(_Sheet.glint, s.at, 13, rgb: s.rgb, alpha: (beat - 0.72) * 3.2);
+      final rgb = s.isWarm && tree.at(0) > 0.5 ? 0xFFE2B0 : 0xD6E0FF;
+      if (beat > 0.72) put(_Sheet.glint, s.at, 13, rgb: rgb, alpha: (beat - 0.72) * 3.2);
     }
     batch.draw(canvas, _sheet!, shown: shown);
   }
@@ -77,8 +105,14 @@ class WinterScene {
     }
   }
 
+  void _forgetTheDark() {
+    _change?.dark.picture.dispose();
+    _change = null;
+  }
+
   void dispose() {
     _picture?.dispose();
+    _forgetTheDark();
     _sheet?.dispose();
     _picture = null;
     _sheet = null;
@@ -121,17 +155,22 @@ abstract final class _Sheet {
 /// The picture itself, in units of which the strip is 240 high.
 class _Landscape {
   final double w;
-  final List<({Offset at, int rgb})> sparks = [];
+
+  /// Whether the tree shines on it. Everything is in the same place either way.
+  final bool isLit;
+  final List<({Offset at, bool isWarm})> sparks = [];
   late final List<TreeLight> lights;
   late final Offset chimney;
   late final Offset star;
 
-  _Landscape(this.w);
+  _Landscape(this.w, {this.isLit = true});
 
   Offset get _moon => Offset(w * 0.475, 34);
   double get _village => w * 0.285;
   Offset get _tree => Offset(w * 0.735, 213);
   static const _treeHigh = 166.0;
+  double heightOnTree(double y) => (_tree.dy - y) / _treeHigh;
+
   Offset get _snowman => _tree + const Offset(-132, 12);
   Offset get _hareSits => _snowman + const Offset(-116, 7);
 
@@ -174,13 +213,22 @@ class _Landscape {
         stride: 10);
     _fence(canvas, _village - 128, 7);
     _dusk(canvas);
-    _light(canvas);
+    if (isLit) _light(canvas);
     _hollowUnderTheTree(canvas);
-    lights = paintDecoratedTree(canvas, _tree, _treeHigh);
     star = starOn(_tree, _treeHigh);
-    paintStar(canvas, star, 10.5);
-    _hare(canvas, _hareSits);
-    paintSnowman(canvas, _snowman, scale: 0.93);
+    final around = Offset.zero & Size(w, 240);
+    if (isLit) {
+      lights = paintDecoratedTree(canvas, _tree, _treeHigh);
+      paintStar(canvas, star, 10.5);
+      _hare(canvas, _hareSits);
+    } else {
+      inTheNight(canvas, around, 0.42, () {
+        lights = paintDecoratedTree(canvas, _tree, _treeHigh, isLit: false);
+        inTheNight(canvas, around, 0.45, () => paintStar(canvas, star, 10.5, isLit: false));
+      });
+      inTheNight(canvas, around, 0.2, () => _hare(canvas, _hareSits));
+    }
+    paintSnowman(canvas, _snowman, scale: 0.93, isTreeLit: isLit);
     _sparks(canvas);
   }
 
@@ -477,6 +525,7 @@ class _Landscape {
   /// The boughs touch the snow: a dark hollow at the trunk, and the light of the lowest lamps around it.
   void _hollowUnderTheTree(Canvas canvas) {
     drawLight(canvas, _tree + const Offset(0, 1), 58, const Color(0xFF1A1238), strength: 1.5, squash: 0.15, blend: BlendMode.srcOver);
+    if (!isLit) return;
     for (final (dx, r) in const [(-30.0, 66.0), (34.0, 62.0)]) {
       drawLight(canvas, _tree + Offset(dx, 9), r, const Color(0xFFFFDFA8), strength: 0.5, squash: 0.17);
     }
@@ -645,9 +694,9 @@ class _Landscape {
           ((at.dx - _tree.dx).abs() < 72 && at.dy < 222)) {
         continue;
       }
-      final warm = (at.dx - _tree.dx).abs() < 130;
-      canvas.drawCircle(at, 0.7, Paint()..color = (warm ? const Color(0xFFFFE9C4) : Night.moon).fade(0.6));
-      if (i.isEven) sparks.add((at: at, rgb: warm ? 0xFFE2B0 : 0xD6E0FF));
+      final isWarm = (at.dx - _tree.dx).abs() < 130;
+      canvas.drawCircle(at, 0.7, Paint()..color = (isWarm && isLit ? const Color(0xFFFFE9C4) : Night.moon).fade(0.6));
+      if (i.isEven) sparks.add((at: at, isWarm: isWarm));
     }
   }
 }

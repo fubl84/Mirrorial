@@ -8,26 +8,48 @@ import 'spruce.dart';
 
 /// The one decorated tree: green paper skirts with a gold thread, balls and lights, and a folded star.
 ///
-/// The paper is unlit. All of its light comes from the lights that [paint] returns.
+/// The paper is unlit. Its light comes from the lights that [paint] returns and, when the tree is lit, from behind.
 class ChristmasTree {
   static const _height = 170.0;
   static const _width = 124.0;
 
   final Offset foot;
+  final bool isLit;
   final _random = math.Random(7);
   late final _spruce = Spruce(_random, foot: foot, height: _height, width: _width, count: 6, unevenness: 0.05);
 
-  ChristmasTree(this.foot);
+  ChristmasTree(this.foot, {this.isLit = true});
+
+  /// The part of the tree on [foot] that is below [y], up to 1 at the star.
+  static double heightOf(Offset foot, double y) => (foot.dy - y) / (_height + 7);
 
   Offset get _star => foot + const Offset(0, -_height - 7);
 
   List<Light> paint(Canvas canvas) {
+    if (isLit) {
+      return _paint(canvas);
+    }
+    // The night lies on it. Only the lamps of paper can still be told apart.
+    final around = Rect.fromLTRB(foot.dx - _width, 0, foot.dx + _width, foot.dy + 20);
+    canvas.saveLayer(around, Paint());
+    final lights = _paint(canvas);
+    canvas.drawRect(
+      around,
+      Paint()
+        ..blendMode = BlendMode.srcATop
+        ..color = const Color(0x8A14214A),
+    );
+    canvas.restore();
+    return lights;
+  }
+
+  List<Light> _paint(Canvas canvas) {
     final whole = Path();
     _spruce.addTo(whole);
     canvas.drawPath(
       whole,
       Paint()
-        ..color = const Color(0x77FFC680)
+        ..color = isLit ? const Color(0x77FFC680) : const Color(0x558FA8DC)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
     );
     canvas.drawOval(
@@ -38,8 +60,8 @@ class ChristmasTree {
     );
     canvas.drawPath(_spruce.trunk, Paint()..color = const Color(0xFF3B2418));
     final lights = [
-      Light(LightKind.pool, foot.translate(0, -70), scale: 1.5, low: 0.10, high: 0.16, period: 7),
-      Light(LightKind.star, _star, low: 0.45, high: 0.72, period: 6.5),
+      Light(LightKind.pool, foot.translate(0, -70), scale: 1.5, low: 0.10, high: 0.16, period: 7, height: 0),
+      Light(LightKind.star, _star, low: 0.45, high: 0.72, period: 6.5, height: 1),
     ];
     for (final (index, skirt) in _spruce.skirts.indexed) {
       _paintSkirt(canvas, skirt);
@@ -121,6 +143,7 @@ class ChristmasTree {
         high: 1,
         period: 3.6 + 3.4 * _random.nextDouble(),
         own: _random.nextDouble() * 2 * math.pi,
+        height: heightOf(foot, at.dy),
       ));
     }
     return lights;

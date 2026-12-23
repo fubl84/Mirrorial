@@ -1,18 +1,23 @@
+import 'eve.dart';
+
 /// The Christmas settings of config.json, as `config.festive`. What is missing or no day is as in
 /// backend/src/config/festive.js, because a file from before the update has none of it.
 typedef ChristmasSettings = ({bool isEnabled, String from, String to, LookName look, TryOut? tryOut});
 
-/// "Show it now" for one of the looks.
-typedef TryOut = ({LookName look, DateTime until});
+/// "Show it now" for one of the looks, as on any day or as on Christmas Eve.
+typedef TryOut = ({LookName look, DateTime until, bool isEve});
 
 /// The looks in looks/.
 enum LookName { village, paper }
 
-/// What of Christmas is on the mirror.
-typedef Christmas = ({LookName look});
+/// What of Christmas is on the mirror. The tree is lit all day, only on Christmas Eve it is dark until [treeLightsUp].
+typedef Christmas = ({LookName look, DateTime? treeLightsUp});
 
 /// How long "Show it now" shows it.
 const tryOutTime = Duration(minutes: 2);
+
+/// How long the tree is dark in a try-out of Christmas Eve: enough to see that it is, and to walk to the mirror.
+const tryOutDark = Duration(seconds: 12);
 
 ChristmasSettings christmasSettings(Map<String, dynamic>? config) {
   final festive = _map(config?['festive']);
@@ -26,7 +31,9 @@ ChristmasSettings christmasSettings(Map<String, dynamic>? config) {
     from: areDays ? from as String : '12-23',
     to: areDays ? to as String : '12-27',
     look: _lookOf(christmas['look']),
-    tryOut: tryOut['mode'] == 'christmas' && until != null ? (look: _lookOf(tryOut['look']), until: until) : null,
+    tryOut: (tryOut['mode'] == 'christmas' || tryOut['mode'] == 'christmas_eve') && until != null
+        ? (look: _lookOf(tryOut['look']), until: until, isEve: tryOut['mode'] == 'christmas_eve')
+        : null,
   );
 }
 
@@ -36,8 +43,14 @@ extension ChristmasDays on ChristmasSettings {
   /// What is on the mirror at a time, as its own clock shows it: from the first minute of the first day to the last minute of
   /// the last one, and in a try-out. Null at all other times.
   Christmas? at(DateTime now) {
-    if (isTryOutAt(now)) return (look: tryOut!.look);
-    return isEnabled && _isInRange(now.toLocal()) ? (look: look) : null;
+    if (isTryOutAt(now)) {
+      final (:look, :until, :isEve) = tryOut!;
+      return (look: look, treeLightsUp: isEve ? until.subtract(tryOutTime - tryOutDark) : null);
+    }
+    final today = now.toLocal();
+    if (!isEnabled || !_isInRange(today)) return null;
+    final isEve = today.month == 12 && today.day == 24;
+    return (look: look, treeLightsUp: isEve ? DateTime(today.year, 12, 24, eveHour) : null);
   }
 
   /// A try-out that is further away than it can be was asked for before the clock of the board was set back.

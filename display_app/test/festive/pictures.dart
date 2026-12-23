@@ -31,6 +31,11 @@ void main() {
     for (final (name, size, time) in [
       ('day', _portrait, DateTime(2026, 12, 25, 15, 40)),
       ('day_landscape', _landscape, DateTime(2026, 12, 25, 15, 40)),
+      ('eve_1_afternoon', _portrait, DateTime(2026, 12, 24, 15, 40)),
+      ('eve_2_lamps', _portrait, DateTime(2026, 12, 24, 17, 59, 58)),
+      ('eve_3_greeting', _portrait, DateTime(2026, 12, 24, 18, 0, 5, 500)),
+      ('eve_4_evening', _portrait, DateTime(2026, 12, 24, 20, 15)),
+      ('eve_5_evening_landscape', _landscape, DateTime(2026, 12, 24, 20, 15)),
     ]) {
       testMirror('${look.name}_$name', (tester) async {
         await _hang(tester, look, size, time);
@@ -38,6 +43,12 @@ void main() {
         await _save(tester, '${look.name}_$name');
       });
     }
+
+    testMirror('${look.name}_film', skip: Platform.environment['FILM'] != '1', (tester) async {
+      await _hang(tester, look, _portrait, DateTime(2026, 12, 24, 17, 59, 50));
+      await _pass(tester, const Duration(seconds: 6));
+      await _film(tester, '${look.name}_eve_18_00', const Duration(seconds: 24));
+    });
   }
 }
 
@@ -72,6 +83,30 @@ Future<void> _save(WidgetTester tester, String name) async {
     File('$_folder/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
   image.dispose();
+}
+
+/// Fifteen pictures a second, as on the mirror, at half its size.
+Future<void> _film(WidgetTester tester, String name, Duration length) async {
+  final ffmpeg = (await tester.runAsync(() => Process.start('ffmpeg', [
+        ...['-y', '-loglevel', 'error', '-threads', '4', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1080x1920', '-r', '15', '-i', '-'],
+        ...['-vf', 'scale=iw/2:ih/2:flags=area', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'],
+        '$_folder/$name.mp4',
+      ])))!;
+  const picture = Duration(microseconds: 1000000 ~/ 15);
+  for (var passed = Duration.zero; passed < length; passed += picture) {
+    await tester.pump(picture);
+    final image = pictureOfGlass(tester);
+    await tester.runAsync(() async {
+      ffmpeg.stdin.add((await image.toByteData())!.buffer.asUint8List());
+      await ffmpeg.stdin.flush();
+    });
+    image.dispose();
+  }
+  final exitCode = await tester.runAsync(() async {
+    await ffmpeg.stdin.close();
+    return ffmpeg.exitCode;
+  });
+  expect(exitCode, 0);
 }
 
 /// The icons of the modules. Tests know only the fonts that they load themselves.

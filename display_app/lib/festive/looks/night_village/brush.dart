@@ -54,6 +54,19 @@ void drawLight(Canvas canvas, Offset centre, double radius, Color colour,
   );
 }
 
+/// Draws what is not lit by the tree: the night lies on it, and only the moon is left. [strength] is how much of the night.
+void inTheNight(Canvas canvas, Rect bounds, double strength, VoidCallback paint) {
+  canvas.saveLayer(bounds, Paint());
+  paint();
+  canvas
+    ..drawRect(
+        bounds,
+        Paint()
+          ..blendMode = BlendMode.srcATop
+          ..color = const Color(0xFF161D52).fade(strength))
+    ..restore();
+}
+
 /// A soft line through all [points], as a hand would draw it.
 Path strokeThrough(List<Offset> points, {bool closed = false, double tension = 0.5}) {
   final path = Path()..moveTo(points.first.dx, points.first.dy);

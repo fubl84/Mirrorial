@@ -75,6 +75,29 @@ void main() {
     expect(lookOf(christmas({'look': 7})), LookName.village);
   });
 
+  group('Christmas Eve', () {
+    DateTime? lightsUp(Map<String, dynamic> config, DateTime now) => christmasSettings(config).at(now)?.treeLightsUp;
+
+    test('is all of 24 December, and the tree lights up at six by the clock of the mirror', () {
+      final six = DateTime(2026, 12, 24, 18);
+      for (final now in [DateTime(2026, 12, 24), DateTime(2026, 12, 24, 17, 59), six, DateTime(2026, 12, 24, 23, 59, 59)]) {
+        expect(lightsUp({}, now), six, reason: '$now');
+        expect(lightsUp({}, now.toUtc()), six, reason: '$now');
+      }
+      for (final now in [DateTime(2026, 12, 23, 23, 59, 59), DateTime(2026, 12, 25), DateTime(2026, 12, 27, 18)]) {
+        expect(christmasSettings({}).at(now), isNotNull);
+        expect(lightsUp({}, now), isNull, reason: '$now');
+      }
+    });
+
+    test('is no special day when Christmas is not on that day', () {
+      final now = DateTime(2026, 12, 24, 18, 30);
+      expect(christmasSettings(christmas({'from': '12-25', 'to': '12-27'})).at(now), isNull);
+      expect(christmasSettings(christmas({'enabled': false})).at(now), isNull);
+      expect(lightsUp(christmas({'from': '12-01', 'to': '01-06'}), now), DateTime(2026, 12, 24, 18));
+    });
+  });
+
   group('the try-out', () {
     final start = DateTime(2026, 7, 14, 12);
     Map<String, dynamic> tryOut(DateTime until, {bool enabled = true, String mode = 'christmas'}) => {
@@ -103,6 +126,20 @@ void main() {
       };
       expect(christmasSettings(config).at(start)?.look, LookName.paper);
       expect(christmasSettings(tryOut(until)).at(start)?.look, LookName.village);
+    });
+
+    test('of Christmas Eve lights the tree after some seconds, on any day', () {
+      final settings = christmasSettings(tryOut(start.add(tryOutTime), mode: 'christmas_eve'));
+      expect(settings.at(start)?.treeLightsUp?.difference(start), tryOutDark);
+      expect(settings.at(start.add(const Duration(seconds: 119)))?.treeLightsUp?.difference(start), tryOutDark);
+      expect(settings.at(start.add(tryOutTime)), isNull);
+    });
+
+    test('of any other day shows the lit tree, also on the morning of 24 December', () {
+      final morning = DateTime(2026, 12, 24, 9);
+      final settings = christmasSettings(tryOut(morning.add(tryOutTime)));
+      expect(settings.at(morning), (look: LookName.village, treeLightsUp: null));
+      expect(settings.at(morning.add(tryOutTime))?.treeLightsUp, DateTime(2026, 12, 24, 18));
     });
 
     test('does not come back when the clock of the board starts in the past', () {

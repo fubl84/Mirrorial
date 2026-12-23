@@ -23,7 +23,7 @@ class FlexGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final configAsync = ref.watch(configStreamProvider);
     final isBriefEmpty = ref.watch(visibleBriefProvider.select((card) => card.isEmpty));
-    final isChristmas = ref.watch(christmasProvider.select((christmas) => christmas != null));
+    final today = ref.watch(christmasProvider);
 
     return configAsync.when(
       data: (config) {
@@ -35,7 +35,7 @@ class FlexGrid extends ConsumerWidget {
             final rows = grid['rows'] as int;
             final modules = (grid['modules'] as List).whereType<Map<String, dynamic>>().toList();
             final everyday = gridPlaces(grid, size);
-            final christmas = isChristmas ? ChristmasRoom.of(grid, size) : null;
+            final christmas = today == null ? null : ChristmasRoom.of(grid, size, isEve: today.treeLightsUp != null);
             final legacyReference = _legacyReference[size.width > size.height ? 'landscape' : 'portrait']!;
 
             return Stack(

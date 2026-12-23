@@ -10,6 +10,7 @@ import 'package:mirrorial_display/festive/festive.dart';
 import 'package:mirrorial_display/festive/look.dart';
 import 'package:mirrorial_display/festive/room.dart';
 import 'package:mirrorial_display/festive/season.dart';
+import 'package:mirrorial_display/festive/tree_glow.dart';
 import 'package:mirrorial_display/layout/layout_helpers.dart';
 import 'package:mirrorial_display/main.dart';
 import 'package:mirrorial_display/services/config_service.dart';
@@ -27,6 +28,8 @@ class PlainLook implements ChristmasLook {
 
   int made = 0, disposed = 0, painted = 0;
   List<Rect> words = const [];
+  TreeGlow? tree;
+  (String, double)? greeting;
 
   late final Override plugIn = christmasLookProvider.overrideWith((ref) {
     made += 1;
@@ -37,7 +40,10 @@ class PlainLook implements ChristmasLook {
   void _fill(Canvas canvas, Rect place, Color color, double shown) => canvas.drawRect(place, Paint()..color = color.withValues(alpha: shown));
 
   @override
-  void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1}) => _fill(canvas, Offset.zero & size, landscape, shown);
+  void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1, TreeGlow tree = TreeGlow.lit}) {
+    this.tree = tree;
+    _fill(canvas, Offset.zero & size, landscape, shown);
+  }
 
   /// One flake over the left half of the mirror.
   @override
@@ -46,6 +52,10 @@ class PlainLook implements ChristmasLook {
     this.words = words;
     _fill(canvas, Offset.zero & Size(size.width / 2, size.height), snow, shown);
   }
+
+  @override
+  void paintGreeting(Canvas canvas, Size size, double seconds, String text, {double shown = 1, double written = 1}) =>
+      greeting = (text, shown * written);
 
   @override
   void paintLights(Canvas canvas, Size size, double seconds, {double shown = 1}) => _fill(canvas, Offset.zero & size, lights, shown);
@@ -111,11 +121,15 @@ void main() {
     'landscape, fine grid': (mirrorOf(48, 24, [('clock', 0, 0, 20, 5), ('weather', 20, 0, 28, 12), ('daily_brief', 0, 5, 20, 10), ('calendar', 0, 15, 48, 9)]), landscape),
   };
 
-  group('no light and no hill covers a word:', () {
+  group('on Christmas Eve no light, no hill and no greeting covers a word:', () {
     for (final MapEntry(key: name, value: (config, size)) in layouts.entries) {
       testMirror(name, (tester) async {
         await pumpMirror(tester, backend(), config: config, size: size, clock: clockFrom(tester, eve), weather: weatherOf('cloudy'));
-        final room = ChristmasRoom.of(gridFor(config, size), size);
+        final room = ChristmasRoom.of(gridFor(config, size), size, isEve: true);
+        final greeting = room.greeting!;
+        expect(greeting.width, greaterThan(size.shortestSide * 0.4), reason: 'it can be read');
+        expect((Offset.zero & size).intersect(greeting), greeting);
+        expect(greeting.overlaps(room.scene) || greeting.overlaps(room.lights), isFalse);
         expect(room.scene, Rect.fromLTRB(0, size.height * 7 / 8, size.width, size.height));
         expect(room.lights.width, size.width);
 
@@ -127,6 +141,7 @@ void main() {
           final text = (word.widget as RichText).text.toPlainText();
           expect(place.overlaps(room.scene), isFalse, reason: '"$text" at $place is in the scene ${room.scene}');
           expect(place.overlaps(room.lights), isFalse, reason: '"$text" at $place is in the lights ${room.lights}');
+          expect(place.overlaps(greeting), isFalse, reason: '"$text" at $place is in the greeting $greeting');
         }
       });
     }
@@ -153,6 +168,24 @@ void main() {
       expect(room.modules.last.height, greaterThan(before.last.height * 0.8));
       expect(room.modules.last.bottom, lessThanOrEqualTo(room.scene.top - 15.9));
       expect(room.lights.top, closeTo(room.modules.last.top - 16, 0.1), reason: 'the lights are at the clock, wherever it is');
+    });
+
+    test('the greeting is in the free room of the hall and changes nothing else', () {
+      final (config, size) = layouts['the hall']!;
+      final everyDay = ChristmasRoom.of(gridFor(config, size), size), eve = ChristmasRoom.of(gridFor(config, size), size, isEve: true);
+      final (brief, calendar) = (eve.modules[3], eve.modules[4]);
+      expect(everyDay.greeting, isNull);
+      expect(eve.modules, everyDay.modules);
+      expect(eve.greeting!.top - brief.bottom, closeTo(calendar.top - eve.greeting!.bottom, 1), reason: 'in the middle');
+      expect(eve.greeting!.width, greaterThan(800));
+    });
+
+    test('without a free room the modules make some above the landscape', () {
+      final (config, size) = layouts['only a calendar over everything']!;
+      final room = ChristmasRoom.of(gridFor(config, size), size, isEve: true);
+      expect(room.greeting!.bottom, closeTo(room.scene.top, 0.01));
+      expect(room.modules.single.bottom, lessThan(room.greeting!.top));
+      expect(room.modules.single.height, greaterThan(size.height * 0.7));
     });
 
     test('the lights hang at the top when there is no clock and when they would cut through a module', () {
@@ -241,6 +274,71 @@ void main() {
     expect(look.painted / 60, closeTo(15, 0.5));
     expect(pictures / 60, lessThan(25), reason: 'the snow, the weather and the pages share their pictures');
     expect([look.made, look.disposed], [1, 0]);
+  });
+
+  group('24 December', () {
+    Future<PlainLook> hang(WidgetTester tester, DateTime start, {Map<String, dynamic> festive = const {}, String locale = 'de'}) async {
+      final look = PlainLook();
+      final config = {...hallMirror(festive: festive), 'system': {'displayLocale': locale}};
+      await pumpMirror(tester, backend(), config: config, size: portrait, clock: clockFrom(tester, start), weather: weatherOf('cloudy'), overrides: [look.plugIn]);
+      await watch(tester, const Duration(seconds: 4));
+      return look;
+    }
+
+    testMirror('the tree is dark until six, then it lights up and the greeting is written', (tester) async {
+      final look = await hang(tester, DateTime(2026, 12, 24, 17, 59, 50));
+      expect(look.tree!.isDark, isTrue);
+      expect(look.greeting, ('Frohe Weihnachten', 0));
+      await watch(tester, const Duration(seconds: 8));
+      expect([look.tree!.isDark, look.tree!.isLit], [false, false]);
+      await watch(tester, const Duration(seconds: 20));
+      expect(look.tree!.isLit, isTrue);
+      expect(look.greeting, ('Frohe Weihnachten', 1));
+      final greeting = ChristmasRoom.of(gridFor(hallMirror(), portrait), portrait, isEve: true).greeting;
+      expect(look.words, contains(greeting), reason: 'the snow keeps away from it');
+    });
+
+    testMirror('a mirror that starts later shows the lit tree at once', (tester) async {
+      final look = await hang(tester, DateTime(2026, 12, 24, 19, 10), locale: 'en');
+      expect(look.tree!.isLit, isTrue);
+      expect(look.greeting, ('Merry Christmas', 1));
+      expect((await colorsAt(tester, const [Offset(800, 1800)])).values.single, PlainLook.landscape);
+    });
+
+    testMirror('the evening draws no more pictures than any other', (tester) async {
+      final look = await hang(tester, DateTime(2026, 12, 24, 20));
+      look.painted = 0;
+      final pictures = await countPictures(tester, const Duration(seconds: 60));
+      expect(look.painted / 60, closeTo(15, 0.5));
+      expect(pictures / 60, lessThan(25));
+    });
+
+    testMirror('is a day like any other when it is not one of the days of Christmas', (tester) async {
+      final look = await hang(tester, DateTime(2026, 12, 24, 17, 59, 50), festive: {'christmas': {'from': '12-25', 'to': '12-27'}});
+      await watch(tester, const Duration(seconds: 20));
+      expect([look.made, look.tree, look.greeting], [0, null, null]);
+    });
+
+    for (final start in [DateTime(2026, 12, 23, 9), DateTime(2026, 12, 25, 18, 0, 1)]) {
+      testMirror('on ${start.day} December the tree is lit all day and nothing is written', (tester) async {
+        final look = await hang(tester, start, festive: {'christmas': {'from': '12-01', 'to': '12-27'}});
+        expect(look.tree!.isLit, isTrue);
+        expect(look.greeting, isNull);
+      });
+    }
+
+    testMirror('can be tried out on any day', (tester) async {
+      final start = DateTime(2026, 7, 14, 12);
+      final look = await hang(tester, start, festive: {
+        'tryOut': {'mode': 'christmas_eve', 'until': start.add(tryOutTime).toUtc().toIso8601String()},
+      });
+      expect(look.tree!.isDark, isTrue);
+      await watch(tester, const Duration(seconds: 30));
+      expect(look.tree!.isLit, isTrue);
+      expect(look.greeting, ('Frohe Weihnachten', 1));
+      await watch(tester, const Duration(seconds: 100));
+      expect(look.disposed, 1);
+    });
   });
 
   testMirror('it comes and goes at midnight, and gives everything back', (tester) async {

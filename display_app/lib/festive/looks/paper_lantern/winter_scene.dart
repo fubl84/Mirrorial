@@ -1,6 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/painting.dart' show Axis;
+
+import '../../strips.dart';
+import '../../tree_glow.dart';
 import 'christmas_tree.dart';
 import 'lights.dart';
 import 'palette.dart';
@@ -18,6 +22,10 @@ class WinterScene {
   Size? _size;
   double _unit = 1;
   Image? _paper;
+
+  /// The same without the light of the tree, and with it. They are only kept while the tree is not all lit.
+  ({Strips dark, Strips lit})? _change;
+  late _Landscape _landscape;
   SpriteSheet? _sheet;
   late SpriteBatch _batch;
   List<Light> _lights = const [];
@@ -35,37 +43,63 @@ class WinterScene {
     dispose();
     _size = size;
     _unit = size.height / designHeight;
-    final landscape = _Landscape(size.width / _unit);
-    _paper = keepPicture(size, (canvas) {
-      canvas.scale(_unit);
-      _lights = landscape.paint(canvas);
-    });
+    _landscape = _Landscape(size.width / _unit);
+    _paper = _draw(_landscape);
     _sheet = SpriteSheet([for (final kind in LightKind.values) kind.sprite(_unit)]);
     _batch = SpriteBatch(_sheet!, _lights.length);
   }
 
-  void paint(Canvas canvas, Size size, double seconds, {double shown = 1}) {
+  Image _draw(_Landscape landscape) => keepPicture(_size!, (canvas) {
+        canvas.scale(_unit);
+        _lights = landscape.paint(canvas);
+      });
+
+  void paint(Canvas canvas, Size size, double seconds, {double shown = 1, TreeGlow tree = TreeGlow.lit}) {
     prepare(size);
     final paper = _paper;
-    if (paper == null || shown == 0) {
+    if (paper == null) {
+      return;
+    }
+    if (tree.isLit) {
+      _forgetTheDark();
+    } else {
+      _change ??= (
+        dark: Strips(_draw(_Landscape(_landscape.width, isLit: false)), Axis.vertical),
+        lit: Strips(paper, Axis.vertical),
+      );
+    }
+    if (shown == 0) {
       return;
     }
     _keep.color = _shine.color = Color.fromRGBO(0, 0, 0, shown);
-    canvas.drawImage(paper, Offset.zero, _keep);
+    final change = _change;
+    if (change == null || tree.isDark) {
+      canvas.drawImage(change?.dark.picture ?? paper, Offset.zero, _keep);
+    } else {
+      double level(double y) => tree.at(_landscape.heightOnTree(y / _unit));
+      change.dark.draw(canvas, (y) => 1 - level(y), shown: shown);
+      change.lit.draw(canvas, level, shown: shown, blend: BlendMode.plus);
+    }
     for (final light in _lights) {
       _batch.add(
         light.kind.index,
         light.at.dx * _unit,
         light.at.dy * _unit,
-        scale: light.scale,
-        alpha: light.levelAt(seconds),
+        scale: light.scale * (1 + 0.8 * light.flashAt(tree)),
+        alpha: light.levelAt(seconds, tree),
       );
     }
     _batch.draw(canvas, _shine);
   }
 
+  void _forgetTheDark() {
+    _change?.dark.picture.dispose();
+    _change = null;
+  }
+
   void dispose() {
     _paper?.dispose();
+    _forgetTheDark();
     _sheet?.dispose();
     _paper = null;
     _sheet = null;
@@ -77,14 +111,19 @@ class WinterScene {
 /// Where everything stands on a strip that is [width] wide and [WinterScene.designHeight] high.
 class _Landscape {
   final double width;
+
+  /// Whether the tree shines on it. Everything is in the same place either way.
+  final bool isLit;
   final _windows = <Light>[];
   final _random = math.Random(2412);
 
-  _Landscape(this.width);
+  _Landscape(this.width, {this.isLit = true});
 
   static const _height = WinterScene.designHeight;
 
   double get _treeX => width * 0.665;
+  Offset get _tree => Offset(_treeX, _stage(_treeX) + 5);
+  double heightOnTree(double y) => ChristmasTree.heightOf(_tree, y);
   double get _snowmanX => _treeX - 172;
 
   double get _villageX => width * 0.235;
@@ -109,7 +148,7 @@ class _Landscape {
     _paintSheet(canvas, _ridge(_near), Palette.paperNear, top: 185, snow: 1.8, light: 0.62, softSnow: 0.2);
     _paintNearTrees(canvas);
     _paintSheet(canvas, _ridge(_stage), Palette.stage, top: 205, snow: 2.2, light: 0.85, softSnow: 0.45);
-    final tree = ChristmasTree(Offset(_treeX, _stage(_treeX) + 5)).paint(canvas);
+    final tree = ChristmasTree(_tree, isLit: isLit).paint(canvas);
     final lantern = Snowman(Offset(_snowmanX, _stage(_snowmanX) + 6)).paint(canvas);
     _paintSheet(canvas, _ridge(_front), Palette.night, top: 224, snow: 1, light: 0.22);
     _paintPinholes(canvas);
@@ -138,11 +177,16 @@ class _Landscape {
       Offset.zero,
       112,
       Paint()
-        ..shader = Gradient.radial(Offset.zero, 112, const [
+        ..shader = Gradient.radial(Offset.zero, 112, isLit ? const [
           Color(0xCCF0A654),
           Color(0x7AB8703F),
           Color(0x2E6E4454),
           Color(0x00483458),
+        ] : const [
+          Color(0x805C78BE),
+          Color(0x4D44609F),
+          Color(0x1F2C4684),
+          Color(0x002C4684),
         ], const [
           0,
           0.32,
@@ -163,18 +207,12 @@ class _Landscape {
       ..close();
   }
 
-  /// Cool light over the width, warm around the tree.
-  Shader _light(double alpha) => Gradient.linear(Offset(_treeX - 330, 0), Offset(_treeX + 270, 0), [
-        Palette.snow.withValues(alpha: alpha * 0.8),
-        const Color(0xFFFFDCA8).withValues(alpha: alpha),
-        const Color(0xFFFFDCA8).withValues(alpha: alpha),
-        Palette.snow.withValues(alpha: alpha * 0.8),
-      ], const [
-        0,
-        0.45,
-        0.65,
-        1,
-      ]);
+  /// Cool light over the width, warm around the tree when it is lit.
+  Shader _light(double alpha) {
+    final far = Palette.snow.withValues(alpha: alpha * 0.8);
+    final near = isLit ? const Color(0xFFFFDCA8).withValues(alpha: alpha) : far;
+    return Gradient.linear(Offset(_treeX - 330, 0), Offset(_treeX + 270, 0), [far, near, near, far], const [0, 0.45, 0.65, 1]);
+  }
 
   /// One sheet: the light that comes past its edge, snow on every edge that looks up, and the dark paper.
   void _paintSheet(

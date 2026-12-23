@@ -13,7 +13,7 @@ const _cream = Color(0xFFEAD9C8);
 
 /// The snowman helps with the tree: he looks up at it and holds the next bauble. A robin sits on his other hand.
 /// The moon lights him from the upper left, the tree from the right. He is about 142 units high.
-void paintSnowman(Canvas canvas, Offset foot, {double scale = 1}) {
+void paintSnowman(Canvas canvas, Offset foot, {double scale = 1, bool isTreeLit = true}) {
   final dice = math.Random(7);
   canvas
     ..save()
@@ -31,10 +31,10 @@ void paintSnowman(Canvas canvas, Offset foot, {double scale = 1}) {
   ]);
   _scarfInTheWind(canvas);
 
-  _ball(canvas, const Offset(0, -27), 35, 30, dice);
-  _ball(canvas, const Offset(2, -69), 26, 23, dice);
+  _ball(canvas, const Offset(0, -27), 35, 30, dice, isTreeLit);
+  _ball(canvas, const Offset(2, -69), 26, 23, dice, isTreeLit);
   _coalButtons(canvas);
-  _ball(canvas, const Offset(5, -103), 19, 17.5, dice);
+  _ball(canvas, const Offset(5, -103), 19, 17.5, dice, isTreeLit);
   _face(canvas);
   _scarf(canvas);
   _hat(canvas, dice);
@@ -50,11 +50,11 @@ void paintSnowman(Canvas canvas, Offset foot, {double scale = 1}) {
   ]);
   _bauble(canvas, const Offset(62, -96));
   _robin(canvas, const Offset(-41, -99));
-  _snowAtTheFoot(canvas);
+  _snowAtTheFoot(canvas, isTreeLit);
   canvas.restore();
 }
 
-void _ball(Canvas canvas, Offset c, double rx, double ry, math.Random dice) {
+void _ball(Canvas canvas, Offset c, double rx, double ry, math.Random dice, bool isTreeLit) {
   final shape = blob(c, rx, ry, dice, wobble: 0.018, points: 14);
   canvas
     ..save()
@@ -82,9 +82,11 @@ void _ball(Canvas canvas, Offset c, double rx, double ry, math.Random dice) {
         ..color = (i.isEven ? const Color(0xFFFFFFFF) : const Color(0xFF2A3678)).fade(0.07),
     );
   }
-  final right = c + Offset(rx * 1.05, -ry * 0.02);
-  drawLight(canvas, right, rx * 1.3, const Color(0xFFFFB45C), strength: 0.95, blend: BlendMode.srcOver);
-  drawLight(canvas, c + Offset(rx * 1.02, -ry * 0.05), rx * 0.85, const Color(0xFFFFE3B0), strength: 0.75, blend: BlendMode.srcOver);
+  if (isTreeLit) {
+    final right = c + Offset(rx * 1.05, -ry * 0.02);
+    drawLight(canvas, right, rx * 1.3, const Color(0xFFFFB45C), strength: 0.95, blend: BlendMode.srcOver);
+    drawLight(canvas, c + Offset(rx * 1.02, -ry * 0.05), rx * 0.85, const Color(0xFFFFE3B0), strength: 0.75, blend: BlendMode.srcOver);
+  }
   canvas
     ..drawPath(
       shape,
@@ -480,7 +482,7 @@ void _robin(Canvas canvas, Offset foot) {
     ..restore();
 }
 
-void _snowAtTheFoot(Canvas canvas) {
+void _snowAtTheFoot(Canvas canvas, bool isTreeLit) {
   // Soft drifts that have gathered around him. They run out into the snow of the ground.
   for (final (points, cold, warm) in const [
     (
@@ -497,7 +499,7 @@ void _snowAtTheFoot(Canvas canvas) {
     final heap = strokeThrough(points, closed: true);
     canvas
       ..saveLayer(const Rect.fromLTRB(-60, -12, 60, 14), Paint())
-      ..drawPath(heap, Paint()..shader = Gradient.linear(points.first, points[5], [cold, warm]))
+      ..drawPath(heap, Paint()..shader = Gradient.linear(points.first, points[5], [cold, isTreeLit ? warm : cold]))
       ..drawRect(
         const Rect.fromLTRB(-60, -12, 60, 14),
         Paint()
