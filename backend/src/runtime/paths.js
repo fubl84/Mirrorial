@@ -25,9 +25,7 @@ const readPaths = () => {
     briefLive: inData('cache', 'brief-live.json'),
     briefReadings: inData('cache', 'brief-readings.json'),
     places: inData('cache', 'places.json'),
-    travelTimeDebug: inData('cache', 'travel-time-debug.json'),
     geocodeCache: inData('cache', 'geocode.json'),
-    routingCache: inData('cache', 'routing.json'),
     displayStatus: inData('cache', 'display-status.json'),
   };
 };

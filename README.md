@@ -137,7 +137,7 @@ Runtime data is stored outside the repository, primarily in:
 - `~/.config/mirrorial/accounts/google-account.json`
 - `~/.config/mirrorial/cache/`
 
-At every start the server deletes three files of earlier versions from its cache folder: `context.json`, `daily-brief-debug.json` and `transport-live.json`. Nothing reads them any more, and they hold the titles of calendar entries.
+At every start the server deletes five files of earlier versions from its cache folder: `context.json`, `daily-brief-debug.json`, `transport-live.json`, `routing.json` and `travel-time-debug.json`. Nothing reads them any more, and they hold titles of calendar entries and addresses.
 
 ## Raspberry Pi and self-hosted deployment
 
