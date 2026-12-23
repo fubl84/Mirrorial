@@ -275,6 +275,9 @@ test('a new tile is found by its name or its kind, and stands at the end', async
   const page = await openTiles();
   await button(page, TILE.add).click();
   const sheet = page.getByRole('dialog');
+  await page.keyboard.type('Steck'); // at once, the house has not answered yet
+  await seen(sheet.getByText(TILE.search.found(14)));
+  await sheet.getByLabel(TILE.search.label).fill('');
   await seen(sheet.getByText(TILE.search.found(21)));
   await button(sheet, TILE.search.more).click();
   assert.equal(await sheet.getByRole('listitem').count(), 21);

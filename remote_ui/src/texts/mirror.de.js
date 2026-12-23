@@ -116,8 +116,8 @@ export default {
   },
   gapNow: (gap) => `Wie jetzt (${gap})`,
   hardToRead: 'Diese Farbe ist auf dem schwarzen Spiegel schwer zu lesen. Eine hellere ist besser.',
-  textSmaller: 'Kleinerer Text',
-  textLarger: 'Größerer Text',
+  textSmaller: 'Text kleiner',
+  textLarger: 'Text größer',
 
   celebrations: {
     title: 'Feste',

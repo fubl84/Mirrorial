@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
 import { mirror } from '../app/mirror.js';
+import { hrefOf } from '../app/route.js';
 import LiveMirror from '../mirror/LiveMirror.jsx';
 import { findPart, uprightSize } from '../mirror/bridge.js';
 import { useStore } from '../settings/createStore.js';
@@ -28,6 +29,9 @@ const OnMirror = ({ id }) => {
     </Card>
   );
 };
+
+// To the service that a part gets its values from.
+export const OpenLink = ({ to, children }) => <a href={hrefOf(to)} className="-mx-1 inline-flex min-h-[44px] items-center rounded-lg px-1 font-semibold text-pink">{children}</a>;
 
 // The page of a part: its things, and beside them how it looks on the mirror.
 //   id    of the part

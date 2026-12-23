@@ -8,6 +8,7 @@ import { useReorder } from './useReorder.js';
 // that stand in an open row.
 //   rows    [{ id, name }] in their order
 //   onMove  (id, place) -> void
+//   In front of a higher row the grip stands lower with [--grip:22px] on something around the list
 //   children  (row, { move }) -> what stands beside the grip. move(place) is for MoveButtons
 export const SortableList = ({ label, rows, onMove, children }) => {
   const { shell: { order } } = useTexts();
@@ -24,7 +25,7 @@ export const SortableList = ({ label, rows, onMove, children }) => {
         {rows.map((row, index) => (
           <li key={row.id} style={styleOf(row.id)} className={`flex items-start gap-1 bg-card ${dragged === row.id ? 'rounded-control bg-raised shadow-[0_10px_30px_#000]' : ''}`}>
             {rows.length > 1 && (
-              <button type="button" {...gripOf(row.id)} aria-label={order.grip(row.name, index + 1, rows.length)} className="-ml-2 mt-2.5 grid h-11 w-11 shrink-0 cursor-grab place-items-center rounded-control text-soft hover:text-ink active:cursor-grabbing">
+              <button type="button" {...gripOf(row.id)} aria-label={order.grip(row.name, index + 1, rows.length)} className="-ml-2 mt-[var(--grip,10px)] grid h-11 w-11 shrink-0 cursor-grab place-items-center rounded-control text-soft hover:text-ink active:cursor-grabbing">
                 <GripVertical size={20} aria-hidden />
               </button>
             )}

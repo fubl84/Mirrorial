@@ -28,13 +28,15 @@ const Thing = ({ thing, isChosen, onAdd }) => {
   );
 };
 
+// Somebody can type before the house has answered.
+//   things  null = not yet
 const Search = ({ things, chosenIds, onAdd }) => {
-  const { search: texts } = useTexts().modules.tiles;
+  const { search: texts, isAsking } = useTexts().modules.tiles;
   const [text, setText] = useState('');
   const [kind, setKind] = useState('');
   const [limit, setLimit] = useState(AT_ONCE);
   const list = useRef(null);
-  const found = findThings(things, text, kind);
+  const found = findThings(things ?? [], text, kind);
   const change = (set) => (value) => {
     set(value);
     setLimit(AT_ONCE);
@@ -47,8 +49,8 @@ const Search = ({ things, chosenIds, onAdd }) => {
   return (
     <>
       <TextField type="search" label={texts.label} placeholder={texts.example} value={text} onChange={change(setText)} />
-      <SelectField label={texts.kind} value={kind} onChange={change(setKind)} options={[['', `${texts.all} (${things.length})`], ...kindsOf(things, texts.kinds).map(({ id, label, count }) => [id, `${label} (${count})`])]} />
-      <p role="status" className="text-small text-soft">{found.length === 0 ? texts.nothing : texts.found(found.length)}</p>
+      {things && <SelectField label={texts.kind} value={kind} onChange={change(setKind)} options={[['', `${texts.all} (${things.length})`], ...kindsOf(things, texts.kinds).map(({ id, label, count }) => [id, `${label} (${count})`])]} />}
+      <p role="status" className="text-small text-soft">{things ? (found.length && texts.found(found.length)) || texts.nothing : isAsking}</p>
       <ul ref={list} className="divide-y divide-line">
         {found.slice(0, limit).map((thing) => (
           <Thing
@@ -75,9 +77,8 @@ export const ThingPicker = ({ onClose, ...props }) => {
   const { things, problem, reload } = useWholeHouse();
   return (
     <Sheet title={texts.add} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{texts.search.done}</Button>}>
-      {things && <Search things={things} {...props} />}
+      {(things || !problem) && <Search things={things} {...props} />}
       {problem && <Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice>}
-      {!things && !problem && <p className="text-soft">{texts.isAsking}</p>}
     </Sheet>
   );
 };

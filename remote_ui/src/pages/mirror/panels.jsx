@@ -37,8 +37,8 @@ export const LookPanel = ({ now }) => {
       <div className="grid gap-2">
         <NumberField path="/theme/fontSizeBase" {...TEXT} />
         <div className="flex flex-wrap gap-2">
-          <Button icon={Minus} isWaiting={!(size > TEXT.min)} onClick={() => set(size - 1)}>{texts.textSmaller}</Button>
-          <Button icon={Plus} isWaiting={!(size < TEXT.max)} onClick={() => set(size + 1)}>{texts.textLarger}</Button>
+          <Button icon={Minus} isWaiting={!(size > TEXT.min)} aria-label={texts.textSmaller} onClick={() => set(size - 1)}>{texts.smaller}</Button>
+          <Button icon={Plus} isWaiting={!(size < TEXT.max)} aria-label={texts.textLarger} onClick={() => set(size + 1)}>{texts.larger}</Button>
         </div>
       </div>
       <SelectField path="/theme/fontFamily" />

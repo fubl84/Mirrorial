@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { mirror } from '../../app/mirror.js';
-import { hrefOf, route } from '../../app/route.js';
+import { route } from '../../app/route.js';
 import { useStore } from '../../settings/createStore.js';
 import { settings, useIsChangedAt, useSettings } from '../../settings/index.js';
 import { getAt, pathTo, rowsOf, setAt } from '../../settings/paths.js';
@@ -12,7 +12,7 @@ import { NotSaved } from '../../ui/Field.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { State } from '../../ui/State.jsx';
 import { PlaceContext, useAddressOf } from '../../ui/place.js';
-import { Beside } from '../Beside.jsx';
+import { Beside, OpenLink } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
 import { ThingPicker } from './ThingPicker.jsx';
@@ -78,7 +78,7 @@ const Connection = ({ isConnected, isAsking }) => {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <State is={is}>{words}</State>
-        <a href={hrefOf('connections/homeAssistant')} className="-mx-1 inline-flex min-h-[44px] items-center rounded-lg px-1 font-semibold text-pink">{open}</a>
+        <OpenLink to="connections/homeAssistant">{open}</OpenLink>
       </div>
     </Card>
   );
@@ -104,7 +104,7 @@ export const TilesPage = ({ id, path }) => {
   return (
     <div style={{ '--mirror-font': `"${draft.theme.fontFamily}"` }}>
       <Beside id={id} more={<Connection isConnected={isConnected} isAsking={isAsking} />}>
-        <Card title={texts.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{texts.add}</Button>}>
+        <Card title={texts.title} className="[--grip:22px]" action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{texts.add}</Button>}>
           {tiles.length === 0 && <p className="text-soft">{texts.none}</p>}
           {problem && <div className="my-2"><Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice></div>}
           <SortableThings path={list} label={texts.title} nameOf={(tile) => nameOf(tile, originOf(tile.entityId))}>
