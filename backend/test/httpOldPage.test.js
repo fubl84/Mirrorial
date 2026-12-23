@@ -41,12 +41,13 @@ test('a key that is typed into the old page is stored with its address and in no
   const saved = await saveConfig((config) => {
     config.services.llm.apiKey = 'geheim-ki';
     config.services.travel.googleRoutesApiKey = 'geheim-wege';
+    config.moduleSettings.weather.apiKey = 'geheim-wetter';
   });
   assert.equal(saved.status, 200);
   assert.doesNotMatch(saved.text, /geheim/);
   assert.doesNotMatch((await mirror.ask('GET', '/api/config')).text, /geheim/);
   const { secrets } = mirror.inFile('secrets');
-  assert.deepEqual(['ai.anthropic', 'routes.google'].map((name) => secrets[name].value), ['geheim-ki', 'geheim-wege']);
+  assert.deepEqual(['ai.anthropic', 'routes.google', 'weather.openweathermap'].map((name) => secrets[name].value), ['geheim-ki', 'geheim-wege', 'geheim-wetter']);
   assert.equal((await saveConfig(() => {})).status, 200);
   assert.deepEqual(mirror.inFile('secrets').secrets, secrets, 'and stays there when the fields come back empty');
 });

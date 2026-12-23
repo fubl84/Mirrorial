@@ -9,7 +9,7 @@
 // test/secretsCharacterization.test.js, which also asserts the security properties directly.
 
 const { parseOwnerEmails } = require('../calendar/icsMeta');
-const { stripHomeAssistantToken } = require('../security/haToken');
+const { forEachConfigOf, stripHomeAssistantToken } = require('../security/haToken');
 const { clone, normalizeConfig } = require('../settings/version1');
 
 const sanitizeConfigForClient = (config, secrets) => {
@@ -29,6 +29,8 @@ const sanitizeConfigForClient = (config, secrets) => {
   safeConfig.services.travel.googleRoutesApiKey = '';
   safeConfig.services.travel.googleRoutesApiKeyConfigured = Boolean(secrets.routing?.googleRoutesApiKey);
   stripHomeAssistantToken(safeConfig);
+  // The page can only write this one. Empty means that nobody typed a new one.
+  forEachConfigOf(safeConfig, 'weather', (weather) => { if (weather.apiKey) weather.apiKey = ''; });
   return safeConfig;
 };
 

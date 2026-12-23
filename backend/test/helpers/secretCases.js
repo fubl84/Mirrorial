@@ -81,6 +81,15 @@ const sanitizeCases = {
     config: { ...configCases.example, moduleSettings: { ...(configCases.example.moduleSettings || {}), home_assistant: { url: 'http://ha.local:8123', token: 'SECRET-ha-token', entities: [] } } },
     secrets: emptySecrets(),
   },
+  // In the settings of the part and in a part of its own on the mirror.
+  openWeatherKey: {
+    config: {
+      ...configCases.example,
+      moduleSettings: { weather: { provider: 'openweathermap', apiKey: 'SECRET-openweather' } },
+      gridLayouts: { portrait: { columns: 24, rows: 48, modules: [{ id: 'weather_2', type: 'weather', x: 0, y: 0, w: 8, h: 8, config: { provider: 'openweathermap', apiKey: 'SECRET-openweather-tile' } }] } },
+    },
+    secrets: emptySecrets(),
+  },
 };
 
 // Calendar sources.

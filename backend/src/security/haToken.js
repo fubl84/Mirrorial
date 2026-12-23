@@ -4,22 +4,22 @@
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-// Visits every config object that holds Home Assistant settings:
-// moduleSettings.home_assistant, grid layout modules and modules nested in a rotator.
-const forEachHomeAssistantConfig = (config, visitor) => {
+// Visits every config object that holds the settings of one kind of module:
+// moduleSettings[type], grid layout modules and modules nested in a rotator.
+const forEachConfigOf = (config, type, visitor) => {
   if (!isObject(config)) {
     return;
   }
 
-  if (isObject(config.moduleSettings?.home_assistant)) {
-    visitor(config.moduleSettings.home_assistant);
+  if (isObject(config.moduleSettings?.[type])) {
+    visitor(config.moduleSettings[type]);
   }
 
   const visitModule = (module) => {
     if (!isObject(module)) {
       return;
     }
-    if (module.type === 'home_assistant' && isObject(module.config)) {
+    if (module.type === type && isObject(module.config)) {
       visitor(module.config);
     }
     if (module.type === 'module_rotator' && Array.isArray(module.config?.modules)) {
@@ -33,6 +33,8 @@ const forEachHomeAssistantConfig = (config, visitor) => {
   }
   layouts.forEach((layout) => (Array.isArray(layout?.modules) ? layout.modules.forEach(visitModule) : null));
 };
+
+const forEachHomeAssistantConfig = (config, visitor) => forEachConfigOf(config, 'home_assistant', visitor);
 
 const extractHomeAssistantToken = (config) => {
   let found = { token: '', url: '' };
@@ -71,6 +73,7 @@ const restoreHomeAssistantToken = (nextConfig, previousConfig, isSameEndpoint) =
 
 module.exports = {
   extractHomeAssistantToken,
+  forEachConfigOf,
   forEachHomeAssistantConfig,
   restoreHomeAssistantToken,
   stripHomeAssistantToken,
