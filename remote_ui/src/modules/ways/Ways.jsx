@@ -18,7 +18,7 @@ import { Fields, Inside } from '../forms.jsx';
 import { PlaceChoice } from './PlaceChoice.jsx';
 import { useWayTimes } from './useWayTimes.js';
 import {
-  endOf, isChosen, isGoogleLeftOut, nameOfEnd, nameOfWay, newWay, placesIn, problemOfWay, usualMode, withEnd,
+  endOf, isChosen, isGoogleLeftOut, nameByGoal, nameOfEnd, nameOfWay, newWay, placesIn, problemOfWay, usualMode, withEnd,
 } from './ways.js';
 
 const ICONS = { car: Car, bike: Bike, walk: Footprints, public_transport: TrainFront };
@@ -70,7 +70,7 @@ const Way = ({ path, way, name, places, before, time, order, onRemove }) => {
             <PlaceChoice side="to" path={`${path}/destinationType`} end={to} places={places} onChange={setEnd('to')} />
           </FieldPair>
           <ChoiceField path={`${path}/mode`} />
-          <TextField path={`${path}/label`} help={words.emptyName} placeholder={nameOfEnd(to, places, texts)} />
+          <TextField path={`${path}/label`} help={words.emptyName} placeholder={nameByGoal(way, places, texts)} />
           <SwitchField path={`${path}/enabled`} />
           <div className="flex flex-wrap justify-between gap-2">
             {order.count > 1 ? <MoveButtons {...order} /> : <span />}

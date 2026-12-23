@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
+import { endFrom, nameOfWay, newWay, placesIn } from '../../src/modules/ways/ways.js';
 import { homeOf } from '../../src/settings/homes.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
@@ -358,6 +359,16 @@ test('a way has its time beside it, and a question for each is enough', async ()
   await page.waitForTimeout(1500);
   assert.equal(mirror.requests.filter(({ path }) => path === '/display/travel-time').length, 2, 'only the new order was asked for');
   assert.equal(google.asked.length, 1);
+});
+
+test('a way without a name is called the same on the page and on the wall', async () => {
+  const tree = await mirror.tree();
+  const words = TEXTS[tree.system.displayLocale];
+  const places = placesIn(tree, words);
+  const ways = places.filter(({ address }) => address).map(({ key }, at) => newWay(`way_${at}`, { from: { type: 'home' }, to: endFrom(key), mode: 'bike' }));
+  assert.ok(ways.length >= 7);
+  const { json: { items } } = await mirror.ask('POST', '/api/display/travel-time', { items: ways });
+  assert.deepEqual(ways.map((way) => nameOfWay(way, places, words)), items.map(({ label }) => label));
 });
 
 test('a new way goes to a place that the mirror knows, as this person usually travels', async () => {

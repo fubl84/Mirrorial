@@ -21,16 +21,25 @@ export const endFrom = (key) => {
 
 const NEAR_US = [['home_airport', 'homeAirport', 'airport'], ['closest_train_station', 'closestTrainStation', 'trainStation'], ['closest_bus_station', 'closestBusStation', 'busStation'], ['closest_tube_station', 'closestTubeStation', 'tubeStation']];
 
+// What nobody has named is stored with the English word.
+const NAMELESS = { home: 'Home', work: 'Work', school: 'School' };
+
 // Every place of the settings that a way can begin or end at, also one without an address.
-//   -> [{ key, name, address, page }]. `page` is where its address is entered
+//   -> [{ key, name, onMirror, address, page }]
+//      onMirror  what the mirror calls a way that goes there (nameOf() in backend/src/travel/items.js)
+//      page      where its address is entered
 export const placesIn = ({ household, services }, { people: { names, settings: labels }, modules: { ways: texts } }) => {
-  const ofPerson = ({ id, name, places }) => [['member_work', places.work, labels.work], ['member_school', places.school, labels.school]]
-    .map(([type, { address }, label]) => ({ key: keyOf({ type, id }), name: texts.placeOf(name, label), address, page: `people/${id}` }));
+  const place = (key, name, { label, address = '', location }, page) => ({ key, name, onMirror: label || location?.label || address, address, page });
+  const labelOf = (kind, { label }) => (label && label !== NAMELESS[kind] ? label : texts[kind]);
+  const ofPerson = ({ id, name, places }) => ['work', 'school'].map((kind) => {
+    const label = labelOf(kind, places[kind]);
+    return place(keyOf({ type: `member_${kind}`, id }), texts.placeOf(name, label), { ...places[kind], label }, `people/${id}`);
+  });
   return [
-    { key: 'home', name: names.home, address: household.home.address, page: 'people/home' },
+    place('home', names.home, { ...household.home, label: labelOf('home', household.home) }, 'people/home'),
     ...household.members.flatMap(ofPerson),
-    ...household.savedPlaces.map(({ id, name, address }) => ({ key: keyOf({ type: 'saved_place', id }), name, address, page: `people/${id}` })),
-    ...NEAR_US.map(([type, setting, label]) => ({ key: type, name: labels[label], address: services.travel[setting], page: 'people/near' })),
+    ...household.savedPlaces.map((one) => place(keyOf({ type: 'saved_place', id: one.id }), one.name, { ...one, label: one.name }, `people/${one.id}`)),
+    ...NEAR_US.map(([type, setting, label]) => place(type, labels[label], { address: services.travel[setting] }, 'people/near')),
   ];
 };
 const placeOf = (end, places) => places.find(({ key }) => key === keyOf(end));
@@ -39,7 +48,9 @@ export const nameOfEnd = (end, places, texts) => {
   if (end.type === OTHER) return end.label || end.address || texts.modules.ways.other;
   return placeOf(end, places)?.name ?? texts.modules.ways.gone;
 };
-export const nameOfWay = (way, places, texts) => way.label.trim() || nameOfEnd(endOf(way, 'to'), places, texts);
+// The name of a way that has none of its own: as the mirror calls it, so that nobody looks for another one on the wall.
+export const nameByGoal = (way, places, texts) => placeOf(endOf(way, 'to'), places)?.onMirror || nameOfEnd(endOf(way, 'to'), places, texts);
+export const nameOfWay = (way, places, texts) => way.label.trim() || nameByGoal(way, places, texts);
 
 // How the person who goes there usually travels, or else the family.
 const MODES = ['car', 'public_transport', 'bike', 'walk'];

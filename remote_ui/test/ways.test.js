@@ -16,8 +16,9 @@ const HOME = { type: 'home' };
 test('a way can begin and end at every place that the mirror knows', () => {
   const named = Object.fromEntries(places.map(({ key, name }) => [key, name]));
   assert.equal(named.home, 'Our home');
-  assert.equal(named['member_work member_1'], 'Jonas: Work');
-  assert.equal(named['member_school member_3'], 'Mia: School or nursery');
+  assert.equal(named['member_work member_1'], 'Jonas: Hafenbüro');
+  assert.equal(named['member_school member_3'], 'Mia: Lindenschule');
+  assert.equal(named['member_work member_3'], 'Mia: Work', 'nobody has named it');
   assert.equal(named['saved_place place_1'], 'Schwimmbad');
   assert.equal(named.home_airport, 'Airport');
   assert.equal(new Set(Object.keys(named)).size, places.length);
@@ -43,7 +44,9 @@ test('a way is chosen when both ends are, and another address needs one', () => 
 });
 
 test('without a name of its own a way has the one of its goal', () => {
-  assert.equal(nameOfWay(way(HOME, { type: 'member_work', id: 'member_1' }), places, en), 'Jonas: Work');
+  assert.equal(nameOfWay(way(HOME, { type: 'member_work', id: 'member_1' }), places, en), 'Hafenbüro');
+  assert.equal(nameOfWay(way(HOME, { type: 'member_work', id: 'member_3' }), placesIn(tree, de), de), 'Arbeit');
+  assert.equal(nameOfWay(way(HOME, { type: 'closest_bus_station' }), places, en), tree.services.travel.closestBusStation);
   assert.equal(nameOfWay({ ...way(HOME, HOME), label: ' Büro ' }, places, en), 'Büro');
   assert.equal(nameOfWay(way(HOME, { type: 'custom', address: 'Lindenweg 4' }), places, en), 'Lindenweg 4');
   assert.equal(nameOfWay(way(HOME, { type: 'saved_place', id: 'gone' }), places, en), en.modules.ways.gone);

@@ -29,17 +29,19 @@ const NEAR_US = {
   home_airport: 'homeAirport', closest_train_station: 'closestTrainStation', closest_bus_station: 'closestBusStation', closest_tube_station: 'closestTubeStation',
 };
 
+// What nobody has named is stored with the English word (config/household.js). The wall says it in the language of the mirror.
+const NAMELESS = { Home: 'Zuhause', Work: 'Arbeit', School: 'Schule' };
+const inLanguage = (label, locale) => (locale.startsWith('de') && NAMELESS[label]) || label;
+
 // -> { label, address, location }, the last one only for a place of the household
-const placeOf = ({ type, id, label, address }, { household, travel }) => {
-  const member = household.members.find((one) => one.id === id);
+const placeOf = ({ type, id, label, address }, { household, travel, locale }) => {
   if (NEAR_US[type]) return { address: travel[NEAR_US[type]] };
-  return {
-    home: household.home,
-    saved_place: household.savedPlaces.find((one) => one.id === id),
-    member_work: member?.places.work,
-    member_school: member?.places.school,
-    custom: { label, address },
-  }[type] ?? {};
+  if (type === 'custom') return { label, address };
+  const saved = household.savedPlaces.find((one) => one.id === id);
+  if (type === 'saved_place') return saved ? { ...saved, label: saved.name } : {};
+  const places = household.members.find((one) => one.id === id)?.places;
+  const place = { home: household.home, member_work: places?.work, member_school: places?.school }[type];
+  return place ? { ...place, label: inLanguage(place.label, locale) } : {};
 };
 
 const endsOf = (item) => ({

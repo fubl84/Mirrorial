@@ -17,13 +17,13 @@ const place = (id, address, location = null) => ({ id, label: id, address, locat
 const HOUSEHOLD = {
   home: place('Zuhause', 'Gartenweg 1, Bremen', spot(53.08, 8.8, 'Gartenweg 1, Bremen')),
   members: [{ id: 'mia', places: { work: { label: '', address: '', location: null }, school: place('Schule', 'Lindenallee 3, Bremen', spot(53.1, 8.85, 'Lindenallee 3, Bremen')) } }],
-  savedPlaces: [place('pool', 'Uferstraße 12, 28195 Bremen')],
+  savedPlaces: [{ id: 'pool', name: 'Schwimmbad', address: 'Uferstraße 12, 28195 Bremen', location: null }],
 };
 const route = (seconds, slower = 0) => ({ routes: [{ duration: `${seconds + slower}s`, staticDuration: `${seconds}s`, distanceMeters: 9000 }] });
 const orsRoute = (seconds) => ({ features: [{ properties: { summary: { duration: seconds, distance: 4000 } } }] });
 
 // A mirror with these keys. `answer(host, body, url, params)` is what the services say: an object, a status or nothing.
-const createMirror = ({ google = '', ors = '', routing = {}, privacyMode = 'cloud-redacted', answer = () => null }) => {
+const createMirror = ({ google = '', ors = '', routing = {}, privacyMode = 'cloud-redacted', displayLocale = 'de', household = HOUSEHOLD, answer = () => null }) => {
   const mirror = { time: Date.parse('2026-03-18T06:00:00Z'), google, ors, answer, asked: [] };
   axios.defaults.adapter = async (config) => {
     const { hostname: host, pathname } = new URL(config.url);
@@ -36,10 +36,10 @@ const createMirror = ({ google = '', ors = '', routing = {}, privacyMode = 'clou
   };
   const times = createTravelTimes({
     now: () => mirror.time,
-    readHousehold: async () => HOUSEHOLD,
+    readHousehold: async () => household,
     readSecrets: async () => ({ routing: { apiKey: mirror.ors, googleRoutesApiKey: mirror.google } }),
     readConfig: async () => ({
-      system: { displayLocale: 'de' },
+      system: { displayLocale },
       services: {
         llm: { privacyMode },
         travel: { homeAirport: 'Flughafen Bremen', closestTrainStation: '', closestBusStation: '', closestTubeStation: '' },
@@ -128,6 +128,18 @@ test('a way without a time says what is missing', async () => {
   assert.deepEqual(await codeOf(toSchool('public_transport')), ['unsupported_provider', 'no_transit', null]);
   assert.deepEqual(await codeOf(toSchool('car')), ['estimated', '', 6], 'without a service the time is an estimate, and that is no problem');
   assert.deepEqual(await mirror.see({ ...toSchool('car'), enabled: false }), [], 'nobody asks for a way that is not shown');
+});
+
+test('a way without a name has the one of its goal, in the language of the mirror', async () => {
+  const nameOn = async (displayLocale, label) => {
+    const [mia] = HOUSEHOLD.members;
+    const household = { ...HOUSEHOLD, members: [{ ...mia, places: { ...mia.places, school: { ...mia.places.school, label } } }] };
+    const [way] = await createMirror({ displayLocale, household }).see({ ...toSchool('car'), label: '' });
+    return way.label;
+  };
+  assert.equal(await nameOn('de', 'Lindenschule'), 'Lindenschule');
+  assert.equal(await nameOn('de', 'School'), 'Schule', 'this is how a place is stored that nobody has named');
+  assert.equal(await nameOn('en', 'School'), 'School');
 });
 
 test('a street that was chosen on the page is found again, and an address that nobody knows is looked up once a day', async () => {
