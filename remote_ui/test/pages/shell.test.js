@@ -362,9 +362,9 @@ test('a new device asks for the access token once and keeps it', async () => {
     assert.match(await focused(page), /aria-invalid/);
     await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-eins');
     await page.getByRole('button', { name: en.shell.login.enter }).click();
-    await seen(page.getByRole('heading', { name: en.home.title }));
+    await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
     await page.reload();
-    await seen(page.getByRole('heading', { name: en.home.title }));
+    await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
   }
 });
 
@@ -373,7 +373,7 @@ test('the code of another device brings the access token, and it does not stay i
   const page = await open({ token: '' });
   await page.goto('about:blank');
   await page.goto(`${mirror.url}#access=geheim-eins`);
-  await seen(page.getByRole('heading', { name: en.home.title }));
+  await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
   assert.equal(page.url(), `${mirror.url}#/home`);
   assert.ok(!mirror.requests.some(({ path }) => path.includes('geheim')));
 });
@@ -383,7 +383,7 @@ test('the code works in a tab that is open already, with every letter a token ca
   const page = await open({ token: '' });
   await seen(page.getByRole('heading', { name: en.shell.login.title }));
   await page.evaluate((token) => { window.location.hash = `access=${encodeURIComponent(token)}`; }, mirror.token);
-  await seen(page.getByRole('heading', { name: en.home.title }));
+  await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
   assert.equal(page.url(), `${mirror.url}#/home`);
 });
 
@@ -484,7 +484,7 @@ test('without an answer at the start the page says so and can try again', async 
   await seen(page.getByRole('heading', { name: en.shell.start.failed }));
   await page.unroute('**/api/**');
   await page.getByRole('button', { name: en.shell.tryAgain }).click();
-  await seen(page.getByRole('heading', { name: en.home.title }));
+  await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
 });
 
 // ---- Last changes, Undo ----
