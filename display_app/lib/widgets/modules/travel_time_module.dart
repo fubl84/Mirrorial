@@ -306,14 +306,18 @@ class _TravelTimeCompactCard extends StatelessWidget {
             : null;
 
         final durationText = route.durationMinutes != null ? '${route.durationMinutes}m' : '--';
+        final delay = route.trafficDelayMinutes ?? 0;
         final footerText = transitLines ??
-            (route.trafficDelayMinutes != null && route.trafficDelayMinutes! > 0
-                ? '+${route.trafficDelayMinutes} min ${translateDisplayLabel('travel_traffic_delay', locale)}'
-                : (route.status == 'unsupported_provider'
-                    ? translateDisplayLabel('travel_provider_needed', locale)
-                    : (route.status == 'missing_location'
-                        ? translateDisplayLabel('travel_check_route', locale)
-                        : translateDisplayLabel('travel_on_time', locale))));
+            (delay > 0
+                ? '+$delay min ${translateDisplayLabel('travel_traffic_delay', locale)}'
+                : translateDisplayLabel(
+                    switch (route.status) {
+                      'unsupported_provider' => 'travel_provider_needed',
+                      'missing_location' => 'travel_check_route',
+                      'estimated' => 'travel_estimated', // from the distance: nobody has looked at the traffic
+                      _ => 'travel_on_time',
+                    },
+                    locale));
 
         return Container(
           clipBehavior: Clip.antiAlias,

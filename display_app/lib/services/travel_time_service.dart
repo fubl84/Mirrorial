@@ -30,6 +30,7 @@ class TravelTimeItem {
   final String destinationLabel;
   final String mode;
   final String status;
+  final String code; // what is wrong, as in backend/src/travel/items.js
   final String summary;
   final int? durationMinutes;
   final int? distanceKm;
@@ -46,6 +47,7 @@ class TravelTimeItem {
     required this.destinationLabel,
     required this.mode,
     required this.status,
+    required this.code,
     required this.summary,
     required this.durationMinutes,
     required this.distanceKm,
@@ -64,6 +66,7 @@ class TravelTimeItem {
       destinationLabel: json['destinationLabel']?.toString() ?? '',
       mode: json['mode']?.toString() ?? 'car',
       status: json['status']?.toString() ?? 'estimated',
+      code: json['code']?.toString() ?? '',
       summary: json['summary']?.toString() ?? '',
       durationMinutes: json['durationMinutes'] is num ? (json['durationMinutes'] as num).toInt() : null,
       distanceKm: json['distanceKm'] is num ? (json['distanceKm'] as num).toInt() : null,
@@ -77,6 +80,10 @@ class TravelTimeItem {
           .toList(),
     );
   }
+
+  /// Nobody has worked it out yet, and that can change at any time: somebody is entering the address or the key just now, or the
+  /// Wi-Fi is not there yet.
+  bool get isWaiting => durationMinutes == null || code == 'network';
 }
 
 class TravelTimeSnapshot {
@@ -129,8 +136,7 @@ class TravelTimeService {
     final memory = _memories.of(question);
     return pollWithLastGood<TravelTimeSnapshot>(
       fetch: () => fetchItems(question),
-      // A way without a time often waits for an address or a key that somebody is entering just now.
-      interval: () => memory.value?.items.any((way) => way.durationMinutes == null) == true
+      interval: () => memory.value?.items.any((way) => way.isWaiting) == true
           ? const Duration(minutes: 1)
           : Duration(minutes: _resolveTravelRefreshMinutes(ref.read(configStreamProvider).value)),
       placeholder: () => TravelTimeSnapshot(updatedAt: null, items: const []),

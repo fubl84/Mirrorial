@@ -16,6 +16,7 @@ class CountingBackend extends FakeBackend {
   final counts = <String, int>{};
   final bodies = <String>[];
   int? minutes = 12;
+  String code = '';
 
   @override
   http.Client get client => MockClient((request) async {
@@ -33,7 +34,7 @@ class CountingBackend extends FakeBackend {
             'updatedAt': '2026-03-18T06:02:00.000Z',
             'items': [
               for (final way in jsonDecode(request.body)['items'] as List)
-                {'id': way['id'], 'label': 'Schulstraße 4', 'mode': 'car', 'status': minutes == null ? 'missing_location' : 'live', 'durationMinutes': minutes},
+                {'id': way['id'], 'label': 'Schulstraße 4', 'mode': 'car', 'status': minutes == null ? 'missing_location' : (code.isEmpty ? 'live' : 'estimated'), 'code': code, 'durationMinutes': minutes},
             ],
           }),
           200,
@@ -136,6 +137,23 @@ void main() {
     await pass(tester, const Duration(minutes: 2));
     final before = backend.ways;
     expect(before, lessThanOrEqualTo(8));
+    await pass(tester, const Duration(minutes: 20));
+    expect(backend.ways, before);
+  });
+
+  testMirror('without a network the time is an estimate and says so, until the network is back', (tester) async {
+    final backend = CountingBackend()..code = 'network';
+    await pumpMirror(tester, backend, config: turning([way('Schule')]), size: size, clock: clockFrom(tester, morning));
+    expect(find.text('Geschätzt'), findsOneWidget);
+    expect(find.text('Pünktlich'), findsNothing);
+    backend.code = '';
+    await pass(tester, const Duration(minutes: 2));
+    while (find.byType(TravelTimeModule).evaluate().isEmpty) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Pünktlich'), findsOneWidget);
+    final before = backend.ways;
     await pass(tester, const Duration(minutes: 20));
     expect(backend.ways, before);
   });
