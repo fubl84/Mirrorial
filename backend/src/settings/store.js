@@ -354,7 +354,9 @@ const createSettings = ({
   // Once, before anybody asks for the settings. Later a damaged file can be one that somebody is just writing.
   const start = () => inTurn(async () => {
     await repair();
-    await history.forgetUnfinished((await read()).values);
+    const { values } = await read();
+    const times = [paths.config, paths.household, paths.calendarSources].map((file) => fs.stat(file).then(({ mtimeMs }) => mtimeMs, () => 0));
+    await history.forgetUnfinished(values, Math.max(...await Promise.all(times)));
   });
 
   return {

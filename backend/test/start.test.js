@@ -140,3 +140,16 @@ test('a save that the power cut off before it reached the settings leaves no sta
   assert.deepEqual(await idsOf(), [3, 2, 1]);
   await stop();
 });
+
+test('after going back to the settings from before the update, what was saved since then is still in the list', async (t) => {
+  const { dir, settings, at } = await makeMirror(t);
+  const { config, household, sources } = contract('before');
+  Object.entries({ config, household, sources }).forEach(([name, content]) => fs.writeFileSync(at(name), JSON.stringify(content)));
+  fs.rmSync(at('secrets'));
+  const { code, log, ask, stop } = await run(t, dir);
+  assert.equal(code, null, log());
+  assert.notDeepEqual((await ask('/api/settings')).sections.mirror, settings.sections.mirror);
+  const { newest, states } = await ask('/api/history');
+  assert.deepEqual([newest, states.map(({ id }) => id)], [2, [2, 1]]);
+  await stop();
+});

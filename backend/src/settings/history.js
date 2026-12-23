@@ -103,12 +103,13 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
   };
 
   // The power failed after a state was written and before the settings were. The mirror never had it, and the page sends its
-  // save again.
-  //   values  the settings as they are
-  const forgetUnfinished = async (values) => {
+  // save again. When the files were written after it, somebody put earlier settings back, and it stays.
+  //   values, writtenAt  the settings as they are, and when one of their files was last written
+  const forgetUnfinished = async (values, writtenAt) => {
     const [last, before] = await ids();
+    if (before === undefined || (await fs.promises.stat(fileOf(last))).mtimeMs < writtenAt) return;
     const says = async (id) => isDeepStrictEqual((await read(id))?.values, values);
-    if (before !== undefined && !await says(last) && await says(before)) await remove(last);
+    if (!await says(last) && await says(before)) await remove(last);
   };
 
   // Keys were replaced or removed while this state was the present one.
