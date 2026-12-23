@@ -22,6 +22,13 @@ Map<String, dynamic> configWith(Object? cards, {Object? url = 'http://ha.local:8
 
 HASettings settingsFor(List<String> entityIds, {String token = 'good-token'}) => readHASettings(configWith(entityIds, token: token))!;
 
+/// The binding for widget tests lets no test reach a server.
+void allowSockets() {
+  final before = HttpOverrides.current;
+  HttpOverrides.global = null;
+  addTearDown(() => HttpOverrides.global = before);
+}
+
 void main() {
   group('the settings of a tile', () {
     HAConfiguredEntity tileOf(Object? card) => parseConfiguredHAEntities({'entityCards': [card]}).single;
@@ -221,6 +228,7 @@ void main() {
   });
 
   test('a real socket: a server that goes away and comes back', () async {
+    allowSockets();
     final clients = <WebSocket>[];
     Future<HttpServer> serve(int port) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
@@ -268,5 +276,18 @@ void main() {
     await until((home) => home.entities['light.hall']?.state == 'on 2' && home.stale == null);
     container.dispose();
     await again.close(force: true);
+  });
+
+  test('a real socket: a try that nobody answers does not stay open', () async {
+    allowSockets();
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final ends = <Future<void>>[];
+    server.listen((socket) => ends.add(socket.drain<void>()));
+    final channel = openHASocket(Uri.parse('ws://127.0.0.1:${server.port}/api/websocket'), patience: const Duration(milliseconds: 200));
+    channel.ready.ignore();
+    await expectLater(channel.stream, emitsInOrder([emitsError(anything), emitsDone]));
+    await Future.wait(ends).timeout(const Duration(seconds: 5));
+    expect(ends.length, 1);
+    await server.close();
   });
 }

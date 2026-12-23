@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpClient, WebSocket;
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../layout/layout_helpers.dart';
@@ -248,8 +250,17 @@ class HANotifier extends StateNotifier<HAStates> {
   }
 }
 
+/// Opens a connection, and gives up when nobody has answered after [patience]. [WebSocketChannel.connect] never does: every
+/// try would leave an open socket behind while Home Assistant hangs, until the display has no more of them.
+WebSocketChannel openHASocket(Uri uri, {Duration patience = HANotifier.heartbeat}) {
+  final client = HttpClient();
+  return IOWebSocketChannel(
+    WebSocket.connect('$uri', customClient: client).timeout(patience).whenComplete(() => client.close(force: true)),
+  );
+}
+
 /// How the display opens a connection to Home Assistant. Tests set it.
-final haSocketProvider = Provider<WebSocketChannel Function(Uri)>((ref) => WebSocketChannel.connect);
+final haSocketProvider = Provider<WebSocketChannel Function(Uri)>((ref) => openHASocket);
 
 final haProvider = StateNotifierProvider<HANotifier, HAStates>((ref) {
   final notifier = HANotifier(open: ref.watch(haSocketProvider));
