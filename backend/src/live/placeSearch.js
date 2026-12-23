@@ -33,8 +33,10 @@ const readAddress = (locale) => (hit) => {
   };
 };
 
-const searchPlaces = async (text, { http, locale }) => {
+//   onlyTowns  finds nothing for an address, and asks nobody
+const searchPlaces = async (text, { http, locale, onlyTowns = false }) => {
   const get = (url, params) => http.getJson(url, { params: { ...params, language: locale }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (onlyTowns && isAddress(text)) return [];
   const hits = isAddress(text)
     ? (await get(ADDRESSES, { text, type: 'ADDRESS' })).map(readAddress(locale))
     : ((await get(TOWNS, { name: text, count: MOST, format: 'json' })).results ?? []).map(readTown);

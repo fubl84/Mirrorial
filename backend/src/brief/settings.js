@@ -30,7 +30,8 @@ const readSettings = ({ config, household, calendarIds }) => {
     // services.context.signals of the settings page
     isOff: (signal) => signals[signal] === false,
     routineIsSingle: context.suppressRoutineRecurringEvents === false,
-    maxLines: Math.min(MAX_LINES, Math.max(1, Math.round(Number(config.moduleSettings.daily_brief?.maxItems)) || MAX_LINES)),
+    // Up to version 1 the number of lines was a setting of the part on the mirror.
+    maxLines: Math.min(MAX_LINES, Math.max(1, Math.round(Number(context.maxLines ?? config.moduleSettings?.daily_brief?.maxItems)) || MAX_LINES)),
     lookaheadDays: Math.max(1, Number(context.birthdayLookaheadDays) || DEFAULT_LOOKAHEAD_DAYS),
     privacyMode: llm.privacyMode,
     timeZone: resolveTimeZone(config.system.timezone),

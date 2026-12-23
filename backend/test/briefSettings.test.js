@@ -104,3 +104,8 @@ test('a birthday at the turn of the year and one on 29 February', () => {
   assert.deepEqual(next('2026-02-28', '1996-02-29'), [1, 30]);
   assert.deepEqual(next('2028-02-28', '1996-02-29'), [1, 32]);
 });
+
+test('the number of lines is a setting of the brief, and until version 1 it was one of its part on the mirror', () => {
+  const linesOf = (maxLines, maxItems) => settingsOf({ context: { ...(maxLines && { maxLines }) }, moduleSettings: { daily_brief: { ...(maxItems && { maxItems }) } } }).maxLines;
+  assert.deepEqual([linesOf(1), linesOf(undefined, 2), linesOf(1, 3), linesOf(9), linesOf()], [1, 2, 1, 3, 3]);
+});

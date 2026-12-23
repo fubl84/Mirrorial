@@ -335,6 +335,19 @@ test('no place is asked for in the mode that keeps everything in the house', asy
   assert.deepEqual(world.http.requests.filter(({ url }) => /geocod|stoptimes|plan/.test(url)), []);
 });
 
+test('a town for the weather is found in that mode too, and an address in its field goes to nobody', async () => {
+  const { sync, service, world } = setup({
+    config: { services: { llm: { privacyMode: 'local-only' } } },
+    answer: (url) => (url.includes('geocoding-api.open-meteo') ? { results: [{ name: 'Kiel', country: 'Deutschland', latitude: 54.32, longitude: 10.13, timezone: 'Europe/Berlin' }] } : NO_NETWORK),
+  });
+  await sync([]);
+  const asked = () => world.http.requests.filter(({ url }) => /geocod/.test(url)).map(({ params }) => params.name ?? params.text);
+  const find = (text) => service().findPlaces(text, { isForWeather: true });
+  assert.deepEqual((await find('Kiel')).map(({ label }) => label), ['Kiel, Deutschland']);
+  assert.deepEqual(await find('Rathausmarkt 1, Hamburg'), []);
+  assert.deepEqual(asked(), ['Kiel']);
+});
+
 // ---- when something fails ----
 
 test('a household that cannot be read does not turn a private calendar into a public one', async () => {

@@ -283,9 +283,11 @@ const createBriefService = ({
     return parseAnswer(text, { members: household.members, savedPlaces: household.savedPlaces, owners });
   };
 
-  const findPlaces = async (text) => {
+  // A town for the weather is searched in every privacy mode: the weather service gets it anyway. An address stays in the house.
+  const findPlaces = async (text, { isForWeather = false } = {}) => {
     const { settings } = await ready();
-    return settings.privacyMode === 'local-only' ? [] : searchPlaces(text, { http, locale: settings.locale });
+    if (settings.privacyMode === 'local-only' && !isForWeather) return [];
+    return searchPlaces(text, { http, locale: settings.locale, onlyTowns: isForWeather });
   };
 
   const sources = async () => {

@@ -287,6 +287,8 @@ test('places: a town, or an address to the door, and the picked one is kept as i
   const [town] = (await mirror.get('/api/brief/places?q=Kiel')).places;
   assert.deepEqual([town.label, town.picked], ['Kiel, Schleswig-Holstein, Deutschland', undefined]);
   assert.deepEqual((await mirror.get('/api/brief/places?q=K')).places, []);
+  assert.equal((await mirror.get('/api/brief/places?q=Kiel&for=weather')).places.length, 1);
+  assert.deepEqual((await mirror.get(`/api/brief/places?q=${encodeURIComponent('Osterstraße 20, Hamburg')}&for=weather`)).places, [], 'the weather needs no door');
   mirror.network.answer = mirror.answerAsPlanned;
 
   const household = await mirror.get('/api/household');

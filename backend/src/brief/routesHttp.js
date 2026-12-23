@@ -57,7 +57,7 @@ const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => 
 
   app.get('/api/brief/places', limitExpensive, answer('Failed to search for the place', async (req) => {
     const text = textOf(req.query.q);
-    return { places: text.length < MIN_SEARCH ? [] : await service.findPlaces(text) };
+    return { places: text.length < MIN_SEARCH ? [] : await service.findPlaces(text, { isForWeather: req.query.for === 'weather' }) };
   }));
 };
 
