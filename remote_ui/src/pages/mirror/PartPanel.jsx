@@ -127,7 +127,7 @@ const Cells = ({ id, now, actions, only = Object.keys(CELLS) }) => {
 
 const ToolButton = ({ icon, name, now }) => {
   const isOpen = now.open.tool === name;
-  return <Button icon={icon} aria-expanded={isOpen} onClick={() => setTool(name)} className={`min-w-0 !gap-1.5 !px-1 min-[1000px]:max-[1279px]:[&>svg]:hidden ${isOpen ? 'border-pink bg-pink/10' : ''}`}>{now.texts.tools[name]}</Button>;
+  return <Button icon={icon} aria-expanded={isOpen} onClick={() => setTool(isOpen ? null : name)} className={`min-w-0 !gap-1.5 !px-1 min-[1000px]:max-[1279px]:[&>svg]:hidden ${isOpen ? 'border-pink bg-pink/10' : ''}`}>{now.texts.tools[name]}</Button>;
 };
 const Hint = ({ children }) => <p className="text-small text-soft">{children}</p>;
 

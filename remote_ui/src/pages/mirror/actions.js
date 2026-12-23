@@ -47,7 +47,8 @@ export const open = (what) => {
   designer.set({ open: { what }, note: '' });
   focusSoon(HEADING);
 };
-export const setTool = (tool) => designer.set(({ open: now }) => ({ open: { ...now, tool: now.tool === tool ? null : tool }, note: '' }));
+//   tool  null closes it
+export const setTool = (tool) => designer.set(({ open: now }) => ({ open: { ...now, tool }, note: '' }));
 
 // The address names the chosen part, so that a reload finds it again. Back does not go through every part that was looked at.
 // A part with a page of its own has its address there.
@@ -55,9 +56,9 @@ const nameInAddress = (tree, id) => {
   const address = MODULES[tree.modules[id].type]?.Details ? 'mirror' : `mirror/${id}`;
   if (route.get().address !== address) window.location.replace(hrefOf(address));
 };
-export const choose = (tree, id, tool = null) => {
+export const choose = (tree, id) => {
   const now = designer.get().open;
-  if (now.what !== 'part' || now.id !== id || now.tool !== tool) designer.set({ open: { what: 'part', id, tool }, note: '' });
+  if (now.what !== 'part' || now.id !== id) designer.set({ open: { what: 'part', id, tool: null }, note: '' });
   nameInAddress(tree, id);
 };
 
@@ -157,7 +158,8 @@ export const actionsFor = (now) => {
     moveTo: (id, at) => finish(id, moveTo(places, id, at, grid)),
     swapWith: (id, other) => {
       finish(id, { kind: 'swap', places: swap(places, id, other), other });
-      choose(tree, id);
+      setTool(null);
+      keepFocus();
     },
     // Pulls the right or the lower edge, as with the mouse.
     stretch: (id, by) => {
@@ -202,7 +204,11 @@ export const actionsFor = (now) => {
       announce(texts.add.thrownAway(nameOf(id)));
       focusSoon(HEADING);
     },
-    begin: () => act((draft) => withFirstParts(draft, moduleTypes, side)),
+    begin: () => {
+      act((draft) => withFirstParts(draft, moduleTypes, side));
+      announce(texts.empty.done);
+      focusSoon('[data-parts] h2');
+    },
     tidy: () => {
       put(tidy(places, grid));
       announce(texts.overlap.done);

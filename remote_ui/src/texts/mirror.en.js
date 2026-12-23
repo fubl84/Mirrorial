@@ -61,7 +61,7 @@ export default {
   onPicture: 'The parts on the picture',
   keys: 'The arrow keys move it, with Alt in larger steps. Shift and the arrow keys change its size. Delete takes it off.',
   part: (name, { x, y, w, h }) => `${name}, column ${x + 1}, row ${y + 1}, ${w} wide, ${h} high`,
-  empty: { title: 'Nothing hangs on the mirror yet', text: 'Begin with the clock, the weather, the daily brief and the calendar, or choose the parts yourself.', begin: 'Begin with these four' },
+  empty: { title: 'Nothing hangs on the mirror yet', text: 'Begin with the clock, the weather, the daily brief and the calendar, or choose the parts yourself.', begin: 'Begin with these four', done: 'The clock, the weather, the daily brief and the calendar hang on the mirror now' },
   overlap: { title: 'Two parts lie on top of each other', text: (names) => `${names} are at the same place.`, tidy: 'Tidy up', done: 'Tidied up. Every part is still there.' },
 
   takeOff: (name) => `Take ${name} off the mirror`,

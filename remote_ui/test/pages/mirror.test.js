@@ -289,6 +289,17 @@ test('a corner that is pulled changes the size as far as there is room, and Esca
   assert.deepEqual((await shown(page)).clock_1, AT_START.clock_1);
 });
 
+test('a part that is tiny since an earlier version can be moved between its handles on a phone', async () => {
+  await mirror.edit((tree) => setAt(tree, '/layouts/portrait/places/clock_1', { id: 'clock_1', x: 0, y: 0, w: 3, h: 2, align: 'start' }));
+  const page = await open({ size: 'phone' });
+  await inList(page, 'clock_1').click();
+  await page.locator('[data-handle="se"]').waitFor();
+  const [x, y] = await middleOf(part(page, 'clock_1'));
+  const { height } = await part(page, 'clock_1').boundingBox();
+  await dragWithMouse(page, [x, y], [x, y + 2 * height]);
+  assert.deepEqual((await shown(page)).clock_1, [0, 4, 3, 2]);
+});
+
 test('the numbers and Size stop where nobody could read it, and say why something is not possible', async () => {
   const page = await open();
   await inList(page, 'weather_1').click();
@@ -311,6 +322,12 @@ test('the numbers and Size stop where nobody could read it, and say why somethin
   await inPanel(page, words.sizes.large).click();
   const after = await shown(page);
   assert.ok(after.weather_1[3] > 12 && after.calendar_1[3] < 17, JSON.stringify(after));
+  // Who also uses the keys or the finger finds the buttons where they were.
+  await part(page, 'weather_1').click();
+  await page.keyboard.press('Shift+ArrowUp');
+  await inPanel(page, words.sizes.medium).waitFor();
+  await inList(page, 'clock_1').click();
+  assert.equal(await inPanel(page, words.sizes.medium).count(), 0, 'another part begins with everything closed');
 });
 
 // ---- What hangs there ----
@@ -389,6 +406,8 @@ test('an empty mirror offers a beginning', async () => {
   await page.getByText(words.empty.title).waitFor();
   await button(page, words.empty.begin).click();
   assert.deepEqual((await page.locator('[data-row]').allInnerTexts()).sort(), ['Calendar', 'Clock', 'Daily brief', 'Weather']);
+  await says(page, words.empty.done);
+  assert.match(await focused(page), /^<h2/, 'the button is gone, the keyboard goes on at the list');
   await save(page);
 });
 

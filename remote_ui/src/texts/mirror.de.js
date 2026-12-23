@@ -49,7 +49,7 @@ export default {
 
   redo: 'Noch einmal tun',
   undone: (what) => `Rückgängig gemacht. ${what}`,
-  redone: (what) => `Noch einmal getan. ${what}`,
+  redone: (what) => `Wiederholt. ${what}`,
   addPart: 'Teil hinzufügen',
   addShort: 'Neu',
   look: 'Aussehen',
@@ -61,7 +61,7 @@ export default {
   onPicture: 'Die Teile auf dem Bild',
   keys: 'Die Pfeiltasten verschieben es, mit Alt in größeren Schritten. Umschalt und die Pfeiltasten ändern die Größe. Entf nimmt es ab.',
   part: (name, { x, y, w, h }) => `${name}, Spalte ${x + 1}, Zeile ${y + 1}, ${w} breit, ${h} hoch`,
-  empty: { title: 'Auf dem Spiegel ist noch nichts', text: 'Fang mit Uhr, Wetter, Tagesüberblick und Kalender an, oder such dir die Teile selbst aus.', begin: 'Mit diesen vier anfangen' },
+  empty: { title: 'Auf dem Spiegel ist noch nichts', text: 'Fang mit Uhr, Wetter, Tagesüberblick und Kalender an, oder such dir die Teile selbst aus.', begin: 'Mit diesen vier anfangen', done: 'Uhr, Wetter, Tagesüberblick und Kalender sind jetzt auf dem Spiegel' },
   overlap: { title: 'Zwei Teile liegen übereinander', text: (names) => `${names} sind an derselben Stelle.`, tidy: 'Aufräumen', done: 'Aufgeräumt. Alle Teile sind noch da.' },
 
   takeOff: (name) => `${name} vom Spiegel nehmen`,

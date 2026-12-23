@@ -13,7 +13,7 @@ import { usePull } from './usePull.js';
 // follows the pointer. While an edge is pulled the picture changes with it.
 
 const SIDES_OF = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], w: [0, 0.5], e: [1, 0.5], sw: [0, 1], s: [0.5, 1], se: [1, 1] };
-const INSIDE = 10; // px of a handle that lie on the part, so that the part itself can be taken too
+const INSIDE = 10; // px of a handle that lie on the part at most, so that the part itself can be taken too
 
 const inPercent = ({ x, y, w, h }, { width, height }) => ({ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%`, width: `${(w / width) * 100}%`, height: `${(h / height) * 100}%` });
 const holds = ({ x, y, w, h }, at) => at.x >= x && at.x <= x + w && at.y >= y && at.y <= y + h;
@@ -44,7 +44,7 @@ const Handles = ({ rect, scale, onPress }) => {
   const [width, height] = [rect.w * scale, rect.h * scale];
   // As large as a finger where they do not cover each other.
   const size = Math.max(24, Math.min(isWide ? 44 : 32, Math.min(width, height) / 2));
-  const out = Math.max(0, size / 2 - INSIDE);
+  const out = size / 2 - Math.min(INSIDE, Math.min(width, height) / 4);
   const fits = (across, down) => (across !== 0.5 || width > 3 * 24) && (down !== 0.5 || height > 3 * 24);
   return Object.entries(SIDES_OF).filter(([, [across, down]]) => fits(across, down)).map(([name, [across, down]]) => (
     <span
@@ -58,7 +58,7 @@ const Handles = ({ rect, scale, onPress }) => {
       }}
     >
       {/* The square stands on the corner itself. */}
-      <span className="h-[13px] w-[13px] rounded-[3px] border-2 border-pink bg-white" style={{ transform: `translate(${-(across - 0.5) * 2 * out}px, ${-(down - 0.5) * 2 * out}px)` }} />
+      <span className="pointer-events-none h-[13px] w-[13px] rounded-[3px] border-2 border-pink bg-white" style={{ transform: `translate(${-(across - 0.5) * 2 * out}px, ${-(down - 0.5) * 2 * out}px)` }} />
     </span>
   ));
 };
