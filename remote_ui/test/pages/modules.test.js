@@ -6,7 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 import { addGoogle, addHouse } from '../modules/house.js';
 
 // The settings of every part in a real browser, with the real backend behind them. Home Assistant and Google are invented
@@ -61,16 +61,8 @@ const openAll = async (page) => {
   const closed = page.locator('h3 > button[aria-expanded=false]');
   while (await closed.count()) await closed.first().click();
 };
-// The live picture beside the tiles is a second app and has tests of its own (picture.test.js). Here a box stands for it.
-const withoutPicture = {
-  newContext: async (options) => {
-    const context = await browser.newContext(options);
-    await context.route('**/preview/**', (route) => route.fulfill({ status: 404 }));
-    return context;
-  },
-};
 const open = async (address, options) => {
-  const page = await openPage(withoutPicture, mirror, { address, ...options });
+  const page = await openPage(withoutPicture(browser), mirror, { address, ...options });
   await seen(page.locator('h1'));
   return page;
 };

@@ -6,7 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The Mirror page in a real browser: moving parts with the mouse, a finger, the keyboard and the buttons, undo and redo, the
 // ready-made layouts and the celebrations. How the places are worked out is in test/layout.test.js. Without `withPicture` the
@@ -39,13 +39,7 @@ beforeEach(async (t) => {
   });
 });
 const open = async ({ withPicture = false, ...options } = {}) => {
-  const page = await openPage({
-    newContext: async (more) => {
-      const context = await browser.newContext(more);
-      if (!withPicture) await context.route('**/preview/**', (route) => route.fulfill({ status: 404 }));
-      return context;
-    },
-  }, mirror, { address: 'mirror', ...options });
+  const page = await openPage(withPicture ? browser : withoutPicture(browser), mirror, { address: 'mirror', ...options });
   await page.locator('[data-parts]').or(page.locator('h1')).first().waitFor();
   return page;
 };

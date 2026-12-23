@@ -4,7 +4,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkRules } from '../helpers/rules.js';
-import { buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // A new kind of part is one entry in the table of the mirror (backend/src/settings/moduleTypes.js) and one in the table of the page
 // (src/modules/index.js, here in test/newPart/site.jsx). No page has to know it by name. The part here does not exist.
@@ -45,7 +45,7 @@ const save = async (page) => {
 const greetings = async () => Object.entries((await mirror.tree()).modules).filter(([, { type }]) => type === 'greeting');
 
 test('one entry in each table is enough for a new kind of part', async () => {
-  const page = await openPage(browser, mirror, { address: 'mirror' });
+  const page = await openPage(withoutPicture(browser), mirror, { address: 'mirror' });
   const panel = page.locator('[data-panel]');
   await button(page, en.mirror.addPart).click();
   const offers = panel.getByRole('listitem').filter({ hasText: en.modules.about.clock }).locator('..').getByRole('button');

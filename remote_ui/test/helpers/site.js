@@ -29,6 +29,16 @@ export const SIZES = { computer: { width: 1440, height: 900 }, phone: { width: 3
 // alone does not help, it does not see where a redirect leads.
 const ONLY_HERE = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1,localhost' };
 
+// The live picture is a second app, which takes its time and has tests of its own (test/pages/picture.test.js). In a page of this
+// browser boxes stand in its place, as on a mirror that has none.
+export const withoutPicture = (browser) => ({
+  newContext: async (options) => {
+    const context = await browser.newContext(options);
+    await context.route('**/preview/**', (route) => route.fulfill({ status: 404 }));
+    return context;
+  },
+});
+
 // Opens the page of a mirror like a new device.
 //   problems  what the browser complained about
 export const openPage = async (browser, mirror, { size = 'computer', language = 'en', address = '', token = mirror.token, ...more } = {}) => {
