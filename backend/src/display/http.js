@@ -3,7 +3,6 @@
 const { answerWithError } = require('../security');
 const { isShown } = require('../calendar/window');
 const { readRuntimeJsonIfExists } = require('../runtime/files');
-const { getAllModules } = require('../settings/version1');
 
 const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, writeJsonAtomic }) => {
   const readDisplayStatus = async () => readRuntimeJsonIfExists(paths.displayStatus, {
@@ -21,15 +20,14 @@ const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, writ
     try {
       const cache = await loadCalendarCache();
       const config = await readConfig();
-      const calendarOverrides = config.moduleSettings?.calendar?.calendarColors
-        || getAllModules(config).find((module) => module.type === 'calendar')?.config?.calendarColors
-        || {};
+      const colors = config.moduleSettings.calendar.calendarColors;
       res.json({
         syncedAt: cache.syncedAt,
         // Events the owner declined (known from the source's own addresses) are not shown on the mirror either.
         events: cache.events.filter((event) => !event.declined && isShown(event, cache.syncedAt)).map((event) => ({
           ...event,
-          calendarColor: calendarOverrides[event.calendarId] || event.calendarColor || '',
+          // An account can bring several calendars. Its colour counts for each that has none of its own.
+          calendarColor: colors[event.calendarId] || colors[event.sourceId] || event.calendarColor || '',
         })),
       });
     } catch (error) {

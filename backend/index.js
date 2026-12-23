@@ -29,6 +29,9 @@ const { createFiles, readRuntimeJsonIfExists } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
 const { createSigns, startedAt } = require('./src/runtime/signs');
+const { registerSettingsRoutes } = require('./src/settings/http');
+const { carryOver, toVersion2 } = require('./src/settings/migrate');
+const { createSettings } = require('./src/settings/store');
 const { registerStateRoutes } = require('./src/state/http');
 const { registerSystemRoutes } = require('./src/system/http');
 const { startPowerManager } = require('./src/system/power');
@@ -84,8 +87,11 @@ app.get('/api/security/status', (req, res) => {
 
 const files = createFiles(paths);
 const geocodeCache = createGeocodeCache({ paths, ...files });
-const store = createConfigStore({ paths, ...files, ...geocodeCache });
-const calendarSources = createCalendarSources({ paths, ...files, ...store });
+// A module of its own kind, because the page uses the same file.
+const loadForDisplay = async () => (await import('./src/settings/forDisplay.mjs')).forDisplay;
+const settings = createSettings({ paths, ...files, ...geocodeCache, loadForDisplay, carryOver: () => carryOver({ paths }) });
+const store = createConfigStore({ settings, ...geocodeCache, loadForDisplay, toVersion2 });
+const calendarSources = createCalendarSources({ settings });
 const googleAccount = createGoogleAccount({ paths, ...files, ...store });
 const googleCalendars = createGoogleCalendars({ ...store, ...googleAccount });
 const calendarSync = createCalendarSync({
@@ -98,8 +104,9 @@ const briefService = createBriefService({
   loadConfig: store.readConfig,
   loadHousehold: store.readHousehold,
   loadSecrets: store.readSecrets,
-  changeConfig: store.saveConfig,
+  changeConfig: store.changeRules,
   changeHousehold: store.changeHousehold,
+  readNewest: settings.readNewest,
 });
 
 // Every part of the API is offered the same things and takes what it needs. So a part that needs one more does not change this file.
@@ -109,6 +116,7 @@ const things = {
   signs: createSigns(),
   startedAt,
   briefService,
+  settings,
   ...files,
   ...geocodeCache,
   ...store,
@@ -119,6 +127,7 @@ const things = {
   ...travelTimes,
 };
 [
+  registerSettingsRoutes,
   registerConfigRoutes,
   registerSystemRoutes,
   registerGoogleRoutes,
@@ -156,11 +165,12 @@ app.use((error, req, res, next) => {
   return res.status(status).json({ error: messages[status] || (status === 500 ? 'Internal error.' : 'The request was refused.'), code: codes[status] || 'refused' });
 });
 
-if (require.main === module) {
-  app.listen(PORT, async () => {
-    await files.ensureRuntimePaths();
-    await removeOldCacheFiles(paths.cache);
-    await store.ensureConfig();
+const start = async () => {
+  await files.ensureRuntimePaths();
+  await removeOldCacheFiles(paths.cache);
+  // The first read carries the settings of an older version over. Before that nobody may ask for them.
+  await settings.read();
+  app.listen(PORT, () => {
     // Create (and log, on first run) the remote access token at startup so the owner can find it.
     getAccessToken();
     console.log(`Remote access token file: ${path.join(paths.dataRoot, 'access-token')}`);
@@ -170,6 +180,13 @@ if (require.main === module) {
     console.log(`Mirrorial backend running on port ${PORT}`);
     console.log(`Managing config at ${paths.config}`);
     console.log(`Persisting runtime data in ${paths.dataRoot}`);
+  });
+};
+
+if (require.main === module) {
+  start().catch((error) => {
+    console.error(`The backend stops, because the settings cannot be read: ${error.message}`);
+    process.exit(1);
   });
 }
 

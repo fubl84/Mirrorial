@@ -52,10 +52,11 @@ const readAtOf = ({ sources = [] }) => {
 //   paths            { seen, live, places, readings }: the files of the brief
 //   load...          read calendar cache, config.json, household.json and secrets.json, each -> Promise
 //   changeConfig, changeHousehold   (change: old -> new) -> Promise, writes the file
+//   readNewest       () -> Promise of the number of the present state of the settings, for the undo of the page
 //   http             of the live sources, generateJson: of the language model
 //   log              (text) -> void
 const createBriefService = ({
-  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, http = createHttp(), generateJson = llm.generateJson, log = console.log,
+  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, readNewest = async () => null, http = createHttp(), generateJson = llm.generateJson, log = console.log,
 }) => {
   let state = null; // what the last build read
   let builtAt = 0;
@@ -263,7 +264,7 @@ const createBriefService = ({
       return { ...rest, services: { ...services, context: { ...services.context, eventHintRules: upsertRule(services.context.eventHintRules, rule) } } };
     });
     await build('rule');
-    return { rules: await rules(), eventHintRules: savedRules(), ...showChange(before, state, rule) };
+    return { rules: await rules(), eventHintRules: savedRules(), newest: await readNewest(), ...showChange(before, state, rule) };
   };
 
   const deleteRule = async (id) => {
@@ -273,7 +274,7 @@ const createBriefService = ({
     const household = rule.origin === 'profile' ? await changeHousehold((old) => removeKeyword(old, id)) : null;
     if (!household) await changeConfig((config) => removeRule(config, id));
     await build('rule');
-    return { rules: await rules(), eventHintRules: savedRules(), ...(household && { household }) };
+    return { rules: await rules(), eventHintRules: savedRules(), newest: await readNewest(), ...(household && { household }) };
   };
 
   const parse = async (text, eventId) => {

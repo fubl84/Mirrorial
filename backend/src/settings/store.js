@@ -1,0 +1,307 @@
+// The settings on the disk: config.json, household.json, calendar-sources.json and secrets.json, and the earlier states of
+// them. Everything that changes a setting or a secret goes through commit(), one change after the other.
+//
+//   Stored = {
+//     values    { [section]: value }, see settings/sections.js
+//     secrets   { [name]: { value, address, user } }, see settings/secrets.js
+//     tree      the files as they are, also with what no section knows
+//   }
+//
+// config.json also holds what the display reads (settings/forDisplay.mjs). That part is only written, never read back.
+
+const fs = require('fs-extra');
+const { isDeepStrictEqual } = require('node:util');
+const { normalizeContextRules } = require('../brief/rules');
+const { normalizeHousehold } = require('../config/household');
+const { normalizeCalendarSource } = require('../config/secrets');
+const { writeFileAtomic } = require('../runtime/atomicWrite');
+const { readJsonIfExists } = require('../runtime/files');
+const { isObject } = require('../runtime/jsonStore');
+const { createQueue } = require('../runtime/queue');
+const { PublicError } = require('../security/errors');
+const { describeChanges } = require('./changes');
+const { createHistory } = require('./history');
+const { newProblems } = require('./schema');
+const { calendarOf, readSecretsFile } = require('./secrets');
+const {
+  NAMES, SECTIONS, cutAll, pasteAll, revisionOf,
+} = require('./sections');
+const { withSpots } = require('./spots');
+const { normalizeEventHintRules } = require('./version1');
+
+const VERSION = 2;
+const MODE = 0o600;
+
+const readText = (file) => fs.readFile(file, 'utf8').catch((error) => {
+  if (error.code === 'ENOENT') return null;
+  throw error;
+});
+
+const holds = (text, content) => {
+  try {
+    return isDeepStrictEqual(JSON.parse(text), JSON.parse(JSON.stringify(content)));
+  } catch (error) {
+    return false;
+  }
+};
+
+// One file after the other. When one fails, the ones before it are put back. A file that would say the same is not
+// touched, or the wall would load its layout again for nothing.
+const writeTogether = async (files) => {
+  const written = [];
+  try {
+    for (const [file, content] of files) {
+      const before = await readText(file);
+      if (before === null || !holds(before, content)) {
+        await writeFileAtomic(file, `${JSON.stringify(content, null, 2)}\n`, { mode: MODE });
+        written.push([file, before]);
+      }
+    }
+  } catch (error) {
+    for (const [file, before] of written.reverse()) {
+      await (before === null ? fs.remove(file) : writeFileAtomic(file, before, { mode: MODE }))
+        .catch((failure) => console.error(`[settings] ${file} could not be put back: ${failure.message}`));
+    }
+    throw error;
+  }
+};
+
+// The household, the calendars and the rules have readers of their own, which repair more than the table of the sections.
+const completed = (tree) => {
+  const services = isObject(tree.services) ? tree.services : {};
+  const context = isObject(services.context) ? services.context : {};
+  return {
+    ...tree,
+    services: {
+      ...services, context: { ...context, eventHintRules: normalizeEventHintRules(context.eventHintRules), rules: normalizeContextRules(context.rules) },
+    },
+    household: normalizeHousehold(tree.household),
+    sources: (Array.isArray(tree.sources) ? tree.sources : []).filter(isObject).map(normalizeCalendarSource),
+  };
+};
+// A state from before a setting existed gets the usual value for it.
+const valuesOf = (sections) => {
+  const whole = Object.fromEntries(NAMES.map((name) => [name, SECTIONS[name].read(sections[name])]));
+  return cutAll(completed(pasteAll({}, whole)));
+};
+
+const idsOf = ({ calendars }) => calendars.sources.map(({ id }) => id);
+
+// A calendar that is gone leaves no number behind, neither its own nor the ones of an account with several calendars.
+const withoutCalendars = (values, gone) => {
+  const isGone = (number) => gone.some((id) => number === id || number.startsWith(`${id}:`));
+  const keep = (numbers) => numbers.filter((number) => !isGone(number));
+  const keepKeys = (table) => Object.fromEntries(Object.entries(table).filter(([number]) => !isGone(number)));
+  const { people, brief, calendars } = values;
+  const { context } = brief.services;
+  return {
+    ...values,
+    people: {
+      ...people,
+      household: {
+        ...people.household,
+        members: people.household.members.map((member) => ({ ...member, calendarIds: keep(member.calendarIds) })),
+        calendarRoles: keepKeys(people.household.calendarRoles),
+      },
+    },
+    brief: {
+      services: {
+        ...brief.services,
+        context: { ...context, briefIncludedCalendarIds: keep(context.briefIncludedCalendarIds), briefExcludedCalendarIds: keep(context.briefExcludedCalendarIds) },
+      },
+    },
+    calendars: { ...calendars, services: { ...calendars.services, calendars: { colors: keepKeys(calendars.services.calendars.colors) } } },
+  };
+};
+
+// The brief has routes of its own for its rules.
+const SAVED_BY_PAGE = NAMES.filter((name) => name !== 'rules');
+
+const shapeProblems = (sent) => {
+  if (!isObject(sent)) return [{ path: '', code: 'wrong_type' }];
+  return Object.entries(sent).flatMap(([name, part]) => {
+    if (!SAVED_BY_PAGE.includes(name)) return [{ path: `/${name}`, code: 'unknown' }];
+    return isObject(part) && typeof part.revision === 'string' && isObject(part.value) ? [] : [{ path: `/${name}`, code: 'wrong_type' }];
+  });
+};
+
+//   carryOver        () -> Promise, turns the files of an older version into those of this one
+//   loadForDisplay   () -> Promise of forDisplay(), see settings/forDisplay.mjs
+const createSettings = ({
+  paths, ensureRuntimePaths, readGeocodeCache, writeGeocodeCache, carryOver, loadForDisplay, now = () => Date.now(),
+}) => {
+  const inTurn = createQueue();
+  const history = createHistory({ dir: paths.history, now });
+
+  const ensureConfig = async () => {
+    if (!await fs.pathExists(paths.config)) await fs.copy(paths.configExample, paths.config);
+  };
+
+  // Also while the backend runs: somebody can put back an old file by hand.
+  let carrying = null;
+  const readConfigFile = async () => {
+    await ensureConfig();
+    const config = await fs.readJson(paths.config);
+    if (config?.version >= VERSION) return config;
+    carrying ??= carryOver().finally(() => { carrying = null; });
+    await carrying;
+    return fs.readJson(paths.config);
+  };
+
+  const read = async () => {
+    const config = await readConfigFile();
+    const [household, list, secrets] = await Promise.all([
+      readJsonIfExists(paths.household, {}), readJsonIfExists(paths.calendarSources, {}), readJsonIfExists(paths.secrets, {}),
+    ]);
+    const tree = completed({ ...config, household, sources: list?.sources });
+    return { tree, values: cutAll(tree), secrets: readSecretsFile(secrets) };
+  };
+
+  const write = async (stored, { values, secrets }) => {
+    const { household, sources, ...config } = pasteAll(stored.tree, values);
+    const { gridLayouts, gridLayout, shown } = (await loadForDisplay())(config, { homeAssistant: secrets.homeAssistant });
+    const isOther = (part) => !isDeepStrictEqual(values[part], stored.values[part]);
+    await ensureRuntimePaths();
+    await writeTogether([
+      ...(isOther('people') ? [[paths.household, household]] : []),
+      ...(isOther('calendars') ? [[paths.calendarSources, { sources }]] : []),
+      ...(isDeepStrictEqual(secrets, stored.secrets) ? [] : [[paths.secrets, { version: VERSION, secrets }]]),
+      [paths.config, { ...config, version: VERSION, gridLayouts, gridLayout, shown }], // last: the display looks at it
+    ]);
+  };
+
+  // The names of Google calendars are only in the cache of the last read.
+  const calendarNames = async ({ sources }) => {
+    const { calendars = [] } = await readJsonIfExists(paths.calendarCache, {}).catch(() => ({}));
+    return new Map([...calendars, ...sources].filter(isObject).map(({ id, summary, name }) => [id, name || summary || '']));
+  };
+
+  const listChanges = async (before, after) => {
+    const [old, next] = [before, after].map((values) => pasteAll({}, values));
+    const changes = describeChanges(old, next);
+    if (!changes.some(({ path }) => /^\/(household\/calendarRoles|services\/calendars)\//.test(path))) return changes;
+    const names = await calendarNames(next);
+    return describeChanges(old, next, (number) => names.get(number) ?? names.get(number.split(':')[0]) ?? '');
+  };
+
+  // The link and the password of a calendar that is gone stay as long as somebody can go back to it.
+  const forgetOldCalendars = async () => {
+    const stored = await read();
+    const spare = Object.keys(stored.secrets).filter((name) => calendarOf(name) && !idsOf(stored.values).includes(calendarOf(name)));
+    if (!spare.length) return;
+    const inHistory = new Set((await history.readAll(({ values }) => idsOf(values))).flat());
+    const gone = spare.filter((name) => !inHistory.has(calendarOf(name)));
+    if (gone.length) {
+      await write(stored, { ...stored, secrets: Object.fromEntries(Object.entries(stored.secrets).filter(([name]) => !gone.includes(name))) });
+    }
+  };
+
+  // The only way to change something.
+  //   change     (Stored) -> { values?, secrets? } with what is new, or { stop } to leave everything as it is
+  //   isAnswer   it is an answer or a rule of the brief. Several of them make one state
+  //   isQuiet    the mirror chose it by itself. It makes no state
+  //   -> { changed: [section], values, secrets, newest } or { stop }
+  const commit = (change, { isAnswer = false, isQuiet = false } = {}) => inTurn(async () => {
+    const stored = await read();
+    const { stop, values: newValues, secrets = stored.secrets } = await change(stored);
+    if (stop) return { stop };
+    const values = { ...stored.values, ...newValues };
+    const changed = NAMES.filter((name) => !isDeepStrictEqual(values[name], stored.values[name]));
+    const lost = Object.keys(stored.secrets).filter((name) => !isDeepStrictEqual(secrets[name], stored.secrets[name]));
+    const isState = changed.length > 0 && !isQuiet;
+
+    const { id: before } = await history.present();
+    const undo = isState
+      ? await history.add({ before: stored.values, after: values, changes: await listChanges(stored.values, values), isAnswer })
+      : null;
+    try {
+      await write(stored, { values, secrets });
+    } catch (error) {
+      await undo?.();
+      throw error;
+    }
+    if (lost.length) await history.noteSecrets(before, lost, stored.values);
+    if (isState) {
+      await history.forgetOldest();
+      await forgetOldCalendars();
+    }
+    return { changed, values, secrets, newest: (await history.present()).id };
+  });
+
+  const outline = (values, names) => Object.fromEntries(names.map((name) => [name, { revision: revisionOf(values[name]), value: values[name] }]));
+
+  // What a page sends: { [section]: { revision, value } }. All of it is stored or nothing.
+  //   -> { status, answer, changed }
+  const save = async (sent) => {
+    const problems = shapeProblems(sent);
+    if (problems.length) return { status: 422, answer: problems, changed: [] };
+    const names = Object.keys(sent);
+    const refusal = async ({ values }) => {
+      if (names.some((name) => sent[name].revision !== revisionOf(values[name]))) {
+        return { status: 409, answer: { sections: outline(values, names), newest: (await history.present()).id }, changed: [] };
+      }
+      const found = names.flatMap((name) => newProblems(SECTIONS[name], sent[name].value, values[name]));
+      return found.length ? { status: 422, answer: found, changed: [] } : null;
+    };
+
+    // The map is asked before it is this save's turn: that can take a while, and nobody else should wait for it.
+    const stored = await read();
+    const refused = await refusal(stored);
+    if (refused) return refused;
+    const values = Object.fromEntries(names.map((name) => [name, sent[name].value]));
+    if (values.people) {
+      const { household } = values.people;
+      values.people = { ...values.people, household: await withSpots(household, stored.values.people.household, { readGeocodeCache, writeGeocodeCache }) };
+    }
+
+    const result = await commit(async (present) => {
+      const stop = await refusal(present);
+      if (stop) return { stop };
+      const next = { ...present.values, ...values };
+      const gone = idsOf(present.values).filter((id) => !idsOf(next).includes(id));
+      return { values: gone.length ? withoutCalendars(next, gone) : next };
+    });
+    if (result.stop) return result.stop;
+    return { status: 200, answer: { sections: outline(result.values, names), newest: result.newest }, changed: result.changed };
+  };
+
+  // The number of the present state.
+  const readNewest = async () => (await history.present()).id;
+
+  //   -> { newest, states }
+  const listStates = async () => {
+    const states = await history.list();
+    return { newest: states[0].id, states };
+  };
+
+  // Another complete state takes the place of the present one. `newest` is the number of the state that the page took for the
+  // present one: what somebody else saved in the meantime must not go unseen.
+  const replaceAll = async (newest, content) => {
+    const result = await commit(async () => {
+      if ((await history.present()).id !== newest) return { stop: { status: 409, answer: await listStates(), changed: [] } };
+      return { values: valuesOf(await content()) };
+    });
+    if (result.stop) return result.stop;
+    const { values, changed, newest: id } = result;
+    return { status: 200, answer: { sections: outline(values, changed), newest: id }, changed };
+  };
+
+  // Back to an earlier state.
+  const restore = (id, newest) => replaceAll(newest, async () => {
+    const state = await history.read(id);
+    if (!state) throw new PublicError('This state is not there any more.', 404, 'no_such_state');
+    return state.values;
+  });
+
+  // "Show it now" of the festive days. It ends by itself, so it is no setting.
+  const showNow = (tryOut) => inTurn(async () => {
+    const stored = await read();
+    await write({ ...stored, tree: { ...stored.tree, festive: { ...stored.tree.festive, tryOut } } }, stored);
+  });
+
+  return {
+    commit, ensureConfig, listStates, outline, read, readNewest, restore, save, showNow,
+  };
+};
+
+module.exports = { VERSION, createSettings, idsOf };

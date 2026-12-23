@@ -79,4 +79,6 @@ const updateHousehold = (stored, rawHousehold) => {
   return normalizeHousehold({ ...stored, ...household, members });
 };
 
-module.exports = { TRAVEL_MODES, normalizeHousehold, updateHousehold };
+module.exports = {
+  INFO, ROLES, TRAVEL_MODES, normalizeHousehold, updateHousehold,
+};

@@ -15,17 +15,27 @@ const axios = require('axios');
 //   await server.close();
 //
 // No test reaches the internet. What the app asks another host is answered by server.network:
-//   server.network.answer = (url, params, body) => object   -> an Error or nothing is a host that cannot be reached
-//   server.network.requests                                 -> what was asked: [{ url, params, body }], body is a text
+//   server.network.answer = (url, params, body) => object   -> an Error or nothing is a host that cannot be reached,
+//                                                               refusal(401) is a host that answers with this status
+//   server.network.requests                                 -> what was asked: [{ url, params, body, headers }], body is a text
 const TOKEN = 'test-token-0123456789abcdef';
+
+class Refusal {
+  constructor(status) { this.status = status; }
+}
+const refusal = (status) => new Refusal(status);
 
 const replaceNetwork = () => {
   const network = { answer: () => null, requests: [] };
   const overHttp = axios.getAdapter('http');
   axios.defaults.adapter = async (config) => {
     if (new URL(config.url).hostname === '127.0.0.1') return overHttp(config);
-    network.requests.push({ url: config.url, params: config.params, body: config.data });
+    network.requests.push({ url: config.url, params: config.params, body: config.data, headers: { ...config.headers } });
     const data = await network.answer(config.url, config.params, config.data);
+    if (data instanceof Refusal) {
+      const response = { status: data.status, data: {}, headers: {}, config };
+      throw new axios.AxiosError(`Request failed with status code ${data.status}`, 'ERR_BAD_REQUEST', config, null, response);
+    }
     if (!data || data instanceof Error) throw new axios.AxiosError('no network', 'ENOTFOUND', config);
     return { data, status: 200, statusText: 'OK', headers: {}, config };
   };
@@ -106,4 +116,4 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
   };
 };
 
-module.exports = { startServer, TOKEN };
+module.exports = { startServer, refusal, TOKEN };

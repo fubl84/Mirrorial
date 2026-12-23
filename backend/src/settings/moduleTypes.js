@@ -1,0 +1,98 @@
+// The parts of the mirror: which settings each has, how large a new one is, and how small it can be to be read. Sizes are in
+// cells of the grid, 24 x 48 upright and 30 x 20 sideways. A new kind of part is one more entry here.
+
+const {
+  choice, flag, group, list, maybe, number, text,
+} = require('./schema');
+
+const GRID = { portrait: { columns: 24, rows: 48 }, landscape: { columns: 30, rows: 20 } };
+
+const ALIGN = ['stretch', 'start', 'center', 'end'];
+const align = choice('stretch', ALIGN);
+
+const TILE_NAME = 40; // characters
+const isTidy = (name) => name === name.replace(/\s+/g, ' ').trim();
+const tile = group({
+  entityId: text('', { isReadable: Boolean }),
+  icon: text('auto'),
+  displayType: choice('medium', ['small', 'medium', 'large']),
+  name: text('', { most: TILE_NAME, isReadable: isTidy }), // '' stands for the name from Home Assistant
+  color: text('', { isReadable: (color) => /^(#[0-9a-f]{6})?$/.test(color) }), // '' stands for the usual colours
+});
+
+const NEAR_US = ['home_airport', 'closest_train_station', 'closest_bus_station', 'closest_tube_station'];
+const anchor = (usual) => choice(usual, ['home', 'custom', 'saved_place', 'member_work', 'member_school', ...NEAR_US]);
+const way = group({
+  id: text('', { isReadable: Boolean }),
+  label: text(),
+  enabled: flag(true),
+  originType: anchor('home'),
+  originReferenceId: text(),
+  originLabel: text(),
+  originAddress: text(),
+  destinationType: anchor('custom'),
+  destinationReferenceId: text(),
+  destinationLabel: text(),
+  destinationAddress: text(),
+  mode: choice('car', ['car', 'bike', 'walk', 'public_transport']),
+});
+
+const MOST_PAGES = 3;
+
+const TYPES = {
+  clock: {
+    config: group({ showSeconds: flag(false) }),
+    size: { portrait: [12, 9], landscape: [10, 8] },
+    smallest: { portrait: [6, 4], landscape: [5, 3] },
+  },
+  weather: {
+    // Without coordinates the place is only a text, and is looked up.
+    config: group({
+      displayName: text(), location: text(), lat: maybe(number(null, { from: -90, to: 90, isWhole: false })), lon: maybe(number(null, { from: -180, to: 180, isWhole: false })),
+    }, {
+      also: ({ lat, lon }, path) => ((lat === null) === (lon === null) ? [] : [{ path: `${path}/${lat === null ? 'lat' : 'lon'}`, code: 'missing' }]),
+    }),
+    size: { portrait: [12, 12], landscape: [10, 10] },
+    smallest: { portrait: [6, 4], landscape: [5, 3] },
+  },
+  calendar: {
+    config: group({ viewMode: choice('list', ['list', 'day_cards']), maxItems: number(5, { from: 1, to: 10 }), daysToShow: number(4, { from: 1, to: 7 }) }),
+    size: { portrait: [12, 12], landscape: [10, 10] },
+    smallest: { portrait: [8, 8], landscape: [6, 6] },
+  },
+  daily_brief: {
+    config: group({}),
+    size: { portrait: [24, 12], landscape: [15, 8] },
+    smallest: { portrait: [10, 5], landscape: [8, 4] },
+  },
+  home_assistant: {
+    config: group({ entityCards: list(tile) }),
+    size: { portrait: [12, 10], landscape: [10, 8] },
+    smallest: { portrait: [5, 4], landscape: [4, 3] },
+  },
+  travel_time: {
+    config: group({ items: list(way) }),
+    size: { portrait: [12, 7], landscape: [10, 6] },
+    smallest: { portrait: [8, 5], landscape: [6, 3] },
+  },
+  module_rotator: {
+    config: group({
+      rotationSeconds: number(10, { from: 3, to: 120 }),
+      animation: choice('swipe', ['swipe', 'blend', 'lift', 'none']),
+      pages: list(group({ id: text('', { isReadable: Boolean }), align }), { most: MOST_PAGES }),
+    }),
+    size: { portrait: [12, 12], landscape: [10, 10] },
+    smallest: { portrait: [8, 6], landscape: [6, 5] },
+  },
+};
+
+const inCells = (sides) => Object.fromEntries(Object.entries(sides).map(([side, [w, h]]) => [side, { w, h }]));
+
+// For the page: { [type]: { config, size, smallest } }. `config` is what a new part starts with.
+const moduleTypes = Object.fromEntries(Object.entries(TYPES).map(([type, { config, size, smallest }]) => [
+  type, { config: config.read({}), size: inCells(size), smallest: inCells(smallest) },
+]));
+
+const configRules = Object.fromEntries(Object.entries(TYPES).map(([type, { config }]) => [type, config]));
+
+module.exports = { GRID, align, configRules, moduleTypes };

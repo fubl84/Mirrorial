@@ -101,7 +101,7 @@ test('no temp files are left next to config.json and the file is private', async
 
 test('a household, a secrets file and a config with broken parts still load, and saving repairs them', async () => {
   fs.writeFileSync(server.dataFile('household.json'), JSON.stringify({ home: null, members: [null, { name: 'Lena', tags: 'Physio' }], calendarRoles: 'none' }));
-  fs.writeFileSync(server.dataFile('secrets.json'), 'null');
+  fs.writeFileSync(server.dataFile('secrets.json'), JSON.stringify({ llm: null }));
   fs.writeFileSync(`${server.dir}/config.json`, JSON.stringify({ services: { context: null, llm: 'off' }, theme: null }));
 
   const household = (await server.request('GET', '/api/household', auth())).json;
@@ -111,6 +111,9 @@ test('a household, a secrets file and a config with broken parts still load, and
   assert.equal(saved.status, 200);
   assert.equal(saved.json.config.services.llm.apiKeyConfigured, false);
   assert.deepEqual(JSON.parse(server.readFile('config.json')).services.context.eventHintRules, []);
+
+  fs.writeFileSync(server.dataFile('secrets.json'), 'null');
+  assert.equal((await getConfig()).services.llm.apiKeyConfigured, false);
 });
 
 test('whose calendar is whose, the addresses of a member and the usual way to travel survive a save', async () => {

@@ -17,6 +17,7 @@ const readPaths = () => {
     secrets: inData('secrets.json'),
     household: inData('household.json'),
     calendarSources: inData('calendar-sources.json'),
+    history: inData('history'),
     googleAccount: inData('accounts', 'google-account.json'),
     cache: inData('cache'),
     calendarCache: inData('cache', 'calendar-events.json'),

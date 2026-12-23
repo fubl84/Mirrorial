@@ -1,0 +1,231 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { contract, startFamilyMirror } = require('./helpers/familyMirror');
+
+// Reading and saving the settings: PUT and GET /api/settings. Each test has a mirror of its own state, so the order counts.
+
+let mirror;
+test.beforeEach(async () => { mirror = await startFamilyMirror(); });
+test.afterEach(() => mirror.close());
+
+const settings = contract('settings');
+const FILES = ['config', 'household', 'calendar-sources', 'secrets'];
+const allFiles = () => Object.fromEntries(FILES.map((name) => [name, mirror.inFile(name)]));
+
+test('the page gets what the contract says', async () => {
+  const { status, json } = await mirror.ask('GET', '/api/settings');
+  assert.equal(status, 200);
+  assert.deepEqual(json, settings);
+});
+
+test('a save stores the setting, and answers and files are as in the contract', async () => {
+  const { request, status, answer } = contract('answers').find(({ name }) => name === 'a change is saved');
+  const saved = await mirror.ask(request.method, request.path, request.body);
+  assert.equal(saved.status, status);
+  assert.deepEqual(saved.json.sections, answer.sections);
+  const { config } = contract('after');
+  const { gridLayouts, shown, ...file } = mirror.inFile('config');
+  assert.equal(file.system.timeFormat, '12h');
+  assert.deepEqual(gridLayouts, config.gridLayouts);
+  assert.notEqual(shown, config.shown, 'the wall has to get it');
+});
+
+test('every section can be sent back as it came, and no file changes', async () => {
+  const before = allFiles();
+  const { sections } = await mirror.readSettings();
+  const saved = await mirror.ask('PUT', '/api/settings', sections);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.json, { sections, newest: 1 });
+  assert.deepEqual(allFiles(), before);
+  assert.deepEqual((await mirror.states()).states.length, 1);
+});
+
+test('only the file with the setting is written, so a birthday does not make the wall load its layout again', async () => {
+  const at = (name) => fs.statSync(name === 'config' ? path.join(mirror.dir, 'config.json') : mirror.dataFile(`${name}.json`)).ino;
+  const before = FILES.map(at);
+  await mirror.save('people', ({ household }) => { household.members[3].birthdate = '2021-05-05'; });
+  assert.deepEqual(FILES.map(at).map((inode, index) => inode === before[index]), [true, false, true, true]);
+  assert.equal(mirror.inFile('household').members[3].birthdate, '2021-05-05');
+});
+
+test('somebody else saved first: 409 with the present state, and nothing is stored', async () => {
+  const { sections: { system } } = await mirror.readSettings();
+  await mirror.save('system', (value) => { value.system.displayLocale = 'en'; });
+  const before = allFiles();
+  const late = await mirror.ask('PUT', '/api/settings', { system: { revision: system.revision, value: { system: { ...system.value.system, rotation: 0 } } } });
+  assert.equal(late.status, 409);
+  assert.equal(late.json.sections.system.value.system.displayLocale, 'en');
+  assert.equal(late.json.newest, 2);
+  assert.deepEqual(allFiles(), before);
+});
+
+test('two people save at the same moment: one is stored, the other one hears of it, other sections do not mind', async () => {
+  const { sections: { system, brief } } = await mirror.readSettings();
+  const turned = (rotation) => ({ system: { revision: system.revision, value: { system: { ...system.value.system, rotation } } } });
+  const context = { ...brief.value.services.context, maxLines: 1 };
+  const answers = await Promise.all([
+    mirror.ask('PUT', '/api/settings', turned(0)),
+    mirror.ask('PUT', '/api/settings', turned(180)),
+    mirror.ask('PUT', '/api/settings', { brief: { revision: brief.revision, value: { services: { ...brief.value.services, context } } } }),
+  ]);
+  const [first, second, other] = answers;
+  const [won, lost] = first.status === 200 ? [first, second] : [second, first]; // whichever came first
+  assert.deepEqual([won.status, lost.status, other.status], [200, 409, 200]);
+  const { rotation } = won.json.sections.system.value.system;
+  assert.equal(lost.json.sections.system.value.system.rotation, rotation);
+  const { system: stored, services } = mirror.inFile('config');
+  assert.deepEqual([stored.rotation, services.context.maxLines], [rotation, 1]);
+});
+
+test('the same save twice, because the first answer got lost: 409 with the same values, and one state', async () => {
+  const { sections: { system } } = await mirror.readSettings();
+  const body = { system: { revision: system.revision, value: { system: { ...system.value.system, rotation: 270 } } } };
+  assert.equal((await mirror.ask('PUT', '/api/settings', body)).status, 200);
+  const again = await mirror.ask('PUT', '/api/settings', body);
+  assert.equal(again.status, 409);
+  assert.deepEqual(again.json.sections.system.value, body.system.value);
+  assert.equal((await mirror.states()).states.length, 2);
+});
+
+test('when one of the files cannot be written, the ones before it are put back and no state appears', async () => {
+  const before = allFiles();
+  const { sections: { people, calendars } } = await mirror.readSettings();
+  people.value.household.members[0].name = 'Jonas B.';
+  calendars.value.sources[0].name = 'Büro';
+  calendars.value.services.calendars.colors.calendar_source_1 = '#111111';
+  // config.json comes last, and its folder takes no new file. The others are in a folder of their own.
+  const inode = fs.statSync(mirror.dataFile('household.json')).ino;
+  fs.chmodSync(mirror.dir, 0o500);
+  const failed = await mirror.ask('PUT', '/api/settings', { people, calendars });
+  fs.chmodSync(mirror.dir, 0o700);
+  assert.equal(failed.status, 500);
+  assert.equal(failed.json.code, 'failed');
+  assert.notEqual(fs.statSync(mirror.dataFile('household.json')).ino, inode, 'it was written and put back');
+  assert.deepEqual(allFiles(), before);
+  assert.deepEqual((await mirror.states()).states.map(({ id }) => id), [1]);
+  assert.equal((await mirror.ask('PUT', '/api/settings', { people, calendars })).status, 200, 'the page can simply send it again');
+});
+
+test('a value that cannot be is refused with its place, and everything that came with it stays out', async () => {
+  const before = allFiles();
+  const { sections: { system, people, mirror: wall, calendars } } = await mirror.readSettings();
+  system.value.system.power.autoShutdownTime = '25:00';
+  delete system.value.system.rotation;
+  people.value.household.members[1].birthdate = '1988-02-30';
+  people.value.household.members[2].id = 'member_1';
+  people.value.services.travel.homeAirport = 'x'.repeat(501);
+  wall.value.modules.ha_1.config.entityCards[2].displayType = 'huge';
+  wall.value.layouts.portrait.places[0].w = 30;
+  wall.value.modules.weather_1.config.lat = '53';
+  calendars.value.sources[1].url = 'https://school.example.org/new.ics';
+  const refused = await mirror.ask('PUT', '/api/settings', { system, people, mirror: wall, calendars });
+  assert.equal(refused.status, 422);
+  assert.deepEqual(refused.json.map(({ path: place, code }) => `${place} ${code}`).sort(), [
+    '/household/members/member_1 twice',
+    '/household/members/member_2/birthdate unreadable',
+    '/layouts/portrait/places/clock_1/w out_of_range',
+    '/modules/ha_1/config/entityCards/light.flur_eg/displayType not_a_choice',
+    '/modules/weather_1/config/lat wrong_type',
+    '/services/travel/homeAirport too_long',
+    '/sources/calendar_source_2/url unknown',
+    '/system/power/autoShutdownTime unreadable',
+    '/system/rotation missing',
+  ]);
+  assert.deepEqual(allFiles(), before);
+});
+
+test('a part that is not there cannot stand on the mirror, and a part that takes turns is no page', async () => {
+  const refused = await mirror.save('mirror', ({ modules, layouts }) => {
+    delete modules.clock_1;
+    modules.rotator_1.config.pages[0].id = 'rotator_1';
+    assert.equal(layouts.portrait.places[0].id, 'clock_1');
+  });
+  assert.equal(refused.status, 422);
+  assert.deepEqual(refused.json, [
+    { path: '/layouts/portrait/places/clock_1', code: 'no_such' },
+    { path: '/layouts/landscape/places/clock_1', code: 'no_such' },
+    { path: '/modules/rotator_1/config/pages/rotator_1', code: 'no_such' },
+  ]);
+});
+
+test('an odd value from an older version stops nobody who changes something else, and stays', async () => {
+  const file = path.join(mirror.dir, 'config.json');
+  const config = mirror.inFile('config');
+  config.theme.fontSizeBase = 99;
+  config.system.displayLocale = 'fr';
+  config.fromTomorrow = { keep: 'me' };
+  config.services.tomorrow = 7;
+  fs.writeFileSync(file, JSON.stringify(config));
+  assert.equal((await mirror.save('mirror', ({ theme }) => { theme.accentColor = '#123456'; })).status, 200);
+  assert.equal((await mirror.save('system', ({ system }) => { system.rotation = 0; })).status, 200);
+  const { theme, system, fromTomorrow, services } = mirror.inFile('config');
+  assert.deepEqual([theme.fontSizeBase, theme.accentColor, system.displayLocale, system.rotation, fromTomorrow, services.tomorrow], [99, '#123456', 'fr', 0, { keep: 'me' }, 7]);
+  const refused = await mirror.save('mirror', (value) => { value.theme.fontSizeBase = 98; });
+  assert.deepEqual(refused.json, [{ path: '/theme/fontSizeBase', code: 'out_of_range' }]);
+});
+
+test('what is no save is refused: rules, unknown sections, no value, no object', async () => {
+  const { sections } = await mirror.readSettings();
+  const codes = async (body) => {
+    const { status, json } = await mirror.ask('PUT', '/api/settings', body);
+    return [status, json];
+  };
+  assert.deepEqual(await codes({ rules: { revision: 'x', value: {} }, system: sections.system }), [422, [{ path: '/rules', code: 'unknown' }]]);
+  assert.deepEqual(await codes({ secrets: { revision: 'x', value: {} } }), [422, [{ path: '/secrets', code: 'unknown' }]]);
+  assert.deepEqual(await codes({ system: { value: sections.system.value } }), [422, [{ path: '/system', code: 'wrong_type' }]]);
+  assert.deepEqual(await codes([]), [422, [{ path: '', code: 'wrong_type' }]]);
+});
+
+test('two weather parts keep their two places', async () => {
+  await mirror.save('mirror', ({ modules }) => { modules.weather_1.config = { ...modules.weather_1.config, location: 'Oldenburg', lat: 53.14, lon: 8.21 }; });
+  const { sections } = await mirror.readSettings();
+  const { weather_1: first, rotator_weather_1: second } = sections.mirror.value.modules;
+  assert.deepEqual([first.config.location, second.config.location], ['Oldenburg', 'Lübeck, Deutschland']);
+  const [, weather] = mirror.inFile('config').gridLayouts.portrait.modules;
+  assert.equal(weather.config.location, 'Oldenburg');
+});
+
+test('a typed address gets its spot on the map, and the ones that are known are not asked for again', async () => {
+  mirror.network.answer = (url, params) => (url.includes('geocoding-api') && params.name === 'Deichweg 5, Bremen'
+    ? { results: [{ name: 'Bremen', latitude: 53.1, longitude: 8.9, country: 'Deutschland', timezone: 'Europe/Berlin' }] } : null);
+  const saved = await mirror.save('people', ({ household }) => {
+    household.savedPlaces.push({ id: 'place_2', name: 'Oma', address: 'Deichweg 5, Bremen', category: 'general', indoor: false, tags: [], location: null });
+  });
+  const [pool, granny] = saved.json.sections.people.value.household.savedPlaces;
+  assert.deepEqual([granny.location.latitude, granny.location.address], [53.1, 'Deichweg 5, Bremen']);
+  assert.deepEqual(pool, settings.sections.people.value.household.savedPlaces[0]);
+  const asked = mirror.network.requests.filter(({ url }) => url.includes('geocoding-api')).map(({ params }) => params.name);
+  assert.deepEqual(asked.filter((name) => name !== 'Kita Regenbogen, Gartenhof'), ['Deichweg 5, Bremen']);
+});
+
+test('a calendar that is removed leaves its number nowhere', async () => {
+  await mirror.save('people', ({ household }) => { household.members[0].calendarIds.push('calendar_source_5:ba083477'); });
+  const saved = await mirror.save('calendars', (value) => { value.sources = value.sources.filter(({ id }) => !['calendar_source_1', 'calendar_source_5'].includes(id)); });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(Object.keys(saved.json.sections), ['calendars']);
+  const text = JSON.stringify([mirror.inFile('household'), mirror.inFile('calendar-sources'), mirror.inFile('config')]);
+  assert.doesNotMatch(text, /calendar_source_[15]/);
+  assert.match(text, /calendar_source_2/);
+});
+
+test('the calendars of an account have the colour of the account, until one of them gets its own', async () => {
+  const colors = async () => {
+    const { events } = (await mirror.ask('GET', '/api/display/calendar/events')).json;
+    return Object.fromEntries(events.map(({ calendarId, calendarColor }) => [calendarId, calendarColor]));
+  };
+  const { calendar_source_1: work, 'calendar_source_5:ba083477': club } = await colors();
+  assert.deepEqual([work, club], ['#38BDF8', '#34D399']);
+  await mirror.save('calendars', ({ services }) => { services.calendars.colors['calendar_source_5:ba083477'] = '#ffffff'; });
+  assert.equal((await colors())['calendar_source_5:ba083477'], '#ffffff');
+});
+
+test('the answer does not wait for the calendars and the brief', async () => {
+  let free = null;
+  mirror.network.answer = () => new Promise((resolve) => { free = () => resolve(null); });
+  const saved = await mirror.save('calendars', ({ sources }) => { sources[0].name = 'Büro'; });
+  assert.equal(saved.status, 200);
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
+  free?.();
+});

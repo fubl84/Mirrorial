@@ -107,7 +107,7 @@ const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => 
     if (selectedCalendarIds.length === 0) {
       const primaryCalendar = calendars.find((calendar) => calendar.primary) || calendars[0];
       selectedCalendarIds = primaryCalendar ? [primaryCalendar.id] : [];
-      await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds));
+      await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds), { isQuiet: true });
     }
 
     const { timeMin, timeMax } = windowFor(config.services.context);
