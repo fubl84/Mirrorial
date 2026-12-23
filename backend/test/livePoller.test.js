@@ -94,6 +94,24 @@ test('a delay that a source tells every time never disappears, from six hours be
   }
 });
 
+test('a day with a train there, a late train back and a bus to the station does not use up the requests of the day', async () => {
+  const at = (time) => Date.parse(`2026-03-17T${time}:00+01:00`);
+  const iso = (ms) => new Date(ms).toISOString();
+  const place = (lat) => ({ lat, lon: 10 });
+  const trips = { 'ICE 905': ['08:36', '10:22'], 'ICE 802': ['17:38', '19:26'] };
+  const http = fakeHttp((url, { params }) => {
+    if (url.endsWith('/plan')) return { direct: [], itineraries: [{ startTime: iso(at('08:00')), endTime: params.time, legs: [{ mode: 'BUS', displayName: '4', realTime: true, from: { departure: iso(at('08:05')) } }] }] };
+    if (url.endsWith('/trip')) return { legs: [{ intermediateStops: [], to: { name: 'Hbf', scheduledArrival: iso(at(trips[params.tripId][1])), arrival: iso(at(trips[params.tripId][1]) + (48 * MIN)) } }] };
+    return { stopTimes: Object.entries(trips).map(([number, [leaves]]) => ({ displayName: number, tripId: number, realTime: true, place: { scheduledDeparture: iso(at(leaves)), departure: iso(at(leaves) + (10 * MIN)) } })) };
+  });
+  const { poller, clock, wait } = setup(createProviders({ http, secrets: () => ({}), services: () => ({}) }), { at: at('05:00') });
+  const lookups = Object.entries(trips).map(([number, [leaves, arrives]]) => train(number, at(leaves), { from: place(53), to: 'Hbf', arriveBy: at(arrives) }));
+  poller.setLookups([...lookups, { ...drive('station', at('08:36'), { mode: 'public_transport', from: place(53), to: place(54), arriveBy: at('08:26') }) }]);
+  await wait((at('20:13') - clock.now) / MIN);
+  assert.equal(poller.values()['train:ICE 802'].value.arriveDelayMinutes, 48);
+  assert.equal(poller.sources().find(({ id }) => id === 'transitous').state, 'works');
+});
+
 test('a source that is down is asked again after 5, 15 and then every 60 minutes, and says so', async () => {
   const askedAt = [];
   const source = fakeSource('a', (lookup, { now }) => { askedAt.push((now - NOON) / MIN); return failure('network'); });

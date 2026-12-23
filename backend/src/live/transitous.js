@@ -1,10 +1,10 @@
 const { isDeepStrictEqual } = require('node:util');
 const { ProviderError } = require('./errors');
 
-// Trains and ways from Transitous, a free service run by volunteers (https://transitous.org/api/): no key, and a
-// daily cap far below what they ask for. Its live data misses about half of the large delays of long-distance trains,
-// so an answer about a train is always `approximate`. The ids of stops change with every timetable, so a station is
-// asked for by its coordinates.
+// Trains and ways from Transitous, a free service run by volunteers (https://transitous.org/api/): no key, and
+// they want to be told about more than 720 ways a day. A day with a train there and one back takes about 120 requests. The
+// live data misses about half of the large delays of long-distance trains, so an answer about a train is always
+// `approximate`. The ids of stops change with every timetable, so a station is asked for by its coordinates.
 
 const API = 'https://api.transitous.org/api/v5';
 const MIN = 60 * 1000;
@@ -179,7 +179,7 @@ module.exports = {
   id: 'transitous',
   kinds: ['train', 'route'],
   secret: null,
-  dailyCap: 100,
+  dailyCap: 200,
   attribution: { text: 'Transitous', url: 'https://transitous.org/sources/' },
   covers: ({ kind, params }) => (kind === 'train' && Boolean(params.number && params.from))
     || (kind === 'route' && Boolean(params.from && params.to)),
