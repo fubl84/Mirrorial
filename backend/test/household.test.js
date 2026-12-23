@@ -63,7 +63,7 @@ const ANSWER = {
 test('every part of an answer is stored', () => {
   const answers = [
     ANSWER,
-    { ...ANSWER, id: 'r2', match: { scope: 'entry', id: 'e1', title: 'Reise', start: '2026-03-17' }, journey: { to: 'New York', zone: 'America/New_York' }, note: 'mit Karl' },
+    { ...ANSWER, id: 'r2', match: { scope: 'entry', id: 'e1', title: 'Reise', start: '2026-03-17' }, journey: { to: 'New York', zone: 'America/New_York' }, note: 'mit Karl', oldText: 'Warne bei Regen.\nTaxi, in bad weather' },
     { ...ANSWER, id: 'r3', people: undefined, match: { scope: 'words', words: ['Flöte'] }, placeId: 'p1', bring: 'Noten', remind: 'Denk dran: Taxi vorbestellen!', early: 10, mode: 'bike', outdoor: true, routine: false, pin: true },
     { ...ANSWER, id: 'r4', people: undefined, nobody: true, hide: true, skip: true, journey: false, place: 'Mittelweg 42, Hamburg', enabled: false },
   ].map((rule) => JSON.parse(JSON.stringify(rule)));

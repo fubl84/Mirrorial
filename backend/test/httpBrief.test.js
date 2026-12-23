@@ -149,6 +149,37 @@ test('an answer that changes nothing yet shows the first card that it will chang
   await mirror.remove('/api/brief/rules/evening');
 });
 
+test('an old rule with a letter to the AI shows only its reminder, and keeps the letter when it is saved, switched off or brought back', async () => {
+  await goTo('07:00');
+  const settings = await mirror.get('/api/config');
+  const letter = 'Weise am Abend vorher darauf hin, dass ein Taxi bestellt werden muss. Warne bei Regen und halte den Text kurz und freundlich.';
+  const reminder = 'Denk dran: Taxi vorbestellen!';
+  const line = `15:00 Kinderarzt Ben U8 / Los gegen 14:30 · ${reminder}`;
+  settings.services.context.eventHintRules = [{
+    id: 'clinic', keywords: ['Kinderarzt'], prepNotes: letter, additionalInfo: letter, alternativeTransportOptions: [{ id: 'a', label: 'Taxi', showPolicy: 'always', reminderText: reminder }],
+  }];
+  const stored = JSON.parse(mirror.readFile('config.json'));
+  stored.services.context.eventHintRules = settings.services.context.eventHintRules;
+  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
+  await mirror.post('/api/config', settings);
+
+  const texts = (rules) => rules.map(({ bring, remind, oldText }) => [bring, remind, oldText]);
+  const kept = [[undefined, reminder, letter]];
+  assert.equal((await mirror.cardText())[1], line);
+  assert.deepEqual(texts((await mirror.get('/api/brief/rules')).rules), kept);
+  await mirror.post('/api/config', await mirror.get('/api/config'));
+  const [{ hits, ...rule }] = (await mirror.get('/api/brief/rules')).rules;
+  assert.deepEqual(texts([rule]), kept);
+
+  assert.deepEqual(texts((await mirror.post('/api/brief/rules', { rule: { ...rule, enabled: false } })).rules), kept);
+  assert.deepEqual(texts((await mirror.post('/api/brief/rules', { rule })).rules), kept);
+  await mirror.post('/api/config', await mirror.get('/api/config'));
+  assert.equal((await mirror.cardText())[1], line);
+  await mirror.remove('/api/brief/rules/clinic');
+  assert.deepEqual(texts((await mirror.post('/api/brief/rules', { rule })).rules), kept);
+  await mirror.remove('/api/brief/rules/clinic');
+});
+
 test('a word of the old lists is a rule as well: changed or deleted, it leaves the list', async () => {
   const settings = await mirror.get('/api/config');
   const lists = () => JSON.parse(mirror.readFile('config.json')).services.context.rules;

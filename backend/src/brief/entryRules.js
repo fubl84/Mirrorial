@@ -5,7 +5,9 @@
 //   match: { scope: 'entry', id, title, start } | { scope: 'series', uid, title } | { scope: 'words', words }
 //   says:  people, nobody, tentative, hide, pin, skip, placeId, place, bring, remind, early, mode, outdoor, routine, journey, note
 //          remind: a sentence of the family that the card shows word for word
+//          oldText: what an earlier version sent to an AI. It is kept for the family and never on the card
 
+const { readOldTexts } = require('./oldTexts');
 const { fold, hasPhrase } = require('./text');
 const { namedIn, namesOf } = require('./who');
 
@@ -22,6 +24,7 @@ const seriesIdOf = (event) => event.recurringEventId || event.id;
 // "car" does not say that anybody chose it.
 const fromOldRule = (old, members) => {
   const person = members.find((member) => namesOf(member).some((name) => fold(name) === fold(old.personLabel)));
+  const { bring, remind, oldText } = readOldTexts(old);
   return {
     id: old.id,
     origin: 'manual',
@@ -29,11 +32,13 @@ const fromOldRule = (old, members) => {
     enabled: old.enabled !== false,
     match: { scope: 'words', words: old.keywords || [] },
     ...(person && { people: [person.id] }),
-    ...(old.prepNotes && { bring: old.prepNotes }),
+    ...(bring && { bring }),
+    ...(remind && { remind }),
     ...(old.locationAddress && { place: old.locationAddress }),
     ...(old.arriveEarlyMinutes > 0 && { early: old.arriveEarlyMinutes }),
     ...(old.transportMode !== 'car' && { mode: old.transportMode }),
     ...(old.weatherRule && old.weatherRule !== 'none' && { outdoor: true }),
+    ...(oldText && { oldText }),
   };
 };
 

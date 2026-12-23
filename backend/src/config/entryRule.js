@@ -51,6 +51,7 @@ const READ = {
   routine: (value) => (typeof value === 'boolean' ? value : null),
   journey: journeyOf,
   note: (value) => textOf(value) || null,
+  oldText: (value) => textOf(value) || null,
 };
 
 // -> EntryRule, or null when nobody can say which entries it is about.
