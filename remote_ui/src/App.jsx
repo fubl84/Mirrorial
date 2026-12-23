@@ -1991,7 +1991,7 @@ function App() {
                   festive={config.festive}
                   members={household.members}
                   onChange={updateConfig}
-                  onOpenMember={(id) => goTo('household', id && { focus: `member-${id}` })}
+                  onEnterBirthday={(id) => goTo('household', id && { focus: `birthday-${id}` })}
                 />
               </div>
             </div>

@@ -2,8 +2,10 @@ import { useId, useState } from 'react';
 import { FIELD_CLASS, HELP_CLASS, LABEL_CLASS } from './styles';
 
 // A label, its control and a line of help. children: (props of the control) => the control
-export const Field = ({ label, help, children }) => {
-  const id = useId();
+//   id  only for a control that a link of another page leads to
+export const Field = ({ label, help, id: given, children }) => {
+  const own = useId();
+  const id = given ?? own;
   return (
     <div>
       <label htmlFor={id} className={LABEL_CLASS}>{label}</label>

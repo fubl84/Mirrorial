@@ -61,7 +61,7 @@ export const HouseholdMember = ({ member, calendars, onChange, onRemove, onOpenC
             </select>
           )}
         </Field>
-        <Field label="Birthday" help="The mirror also sees from it who is a child.">
+        <Field id={`birthday-${member.id}`} label="Birthday" help="The mirror also sees from it who is a child.">
           {(control) => <input {...control} type="date" value={member.birthdate} onChange={set('birthdate')} />}
         </Field>
         <Tick

@@ -99,13 +99,13 @@ const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0,
 const away = (days) => (days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`);
 
 // Who is celebrated, and who is not and why.
-const Birthdays = ({ members, onOpenMember }) => {
+const Birthdays = ({ members, onEnterBirthday }) => {
   const { next, missing, hidden } = birthdaysOf(members, new Date());
   if (!next.length && !hidden.length) {
     return (
       <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
         <p>Nobody has a birthday entered yet, so the mirror has nothing to celebrate. Enter it under Household, in the field &quot;Birthday&quot; of each person.</p>
-        <button type="button" onClick={() => onOpenMember(missing[0]?.id)} className={BUTTON_CLASS}>Enter a birthday</button>
+        <button type="button" onClick={() => onEnterBirthday(missing[0]?.id)} className={BUTTON_CLASS}>Enter a birthday</button>
       </div>
     );
   }
@@ -129,7 +129,7 @@ const Birthdays = ({ members, onOpenMember }) => {
       {missing.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 text-sm text-slate-300">
           <span>No birthday is entered for {listOf(missing.map(nameOf))}.</span>
-          <button type="button" onClick={() => onOpenMember(missing[0].id)} className={`-mx-3 ${QUIET_BUTTON_CLASS}`}>Enter it</button>
+          <button type="button" onClick={() => onEnterBirthday(missing[0].id)} className={`-mx-3 ${QUIET_BUTTON_CLASS}`}>Enter it</button>
         </div>
       )}
     </div>
@@ -137,11 +137,11 @@ const Birthdays = ({ members, onOpenMember }) => {
 };
 
 // The festive days on the mirror. Saved with the other changes of the page.
-//   festive       config.festive
-//   members       of the household
-//   onChange      (updater of the config) -> void
-//   onOpenMember  (id of a member, or undefined for the whole household) -> void
-export const Celebrations = ({ festive, members, onChange, onOpenMember }) => {
+//   festive          config.festive
+//   members          of the household
+//   onChange         (updater of the config) -> void
+//   onEnterBirthday  (id of a member, or undefined when there is none yet) -> void
+export const Celebrations = ({ festive, members, onChange, onEnterBirthday }) => {
   const { christmas, birthday } = festive;
   const change = (which) => (part) => onChange((draft) => {
     Object.assign(draft.festive[which], part);
@@ -180,7 +180,7 @@ export const Celebrations = ({ festive, members, onChange, onOpenMember }) => {
         checked={birthday.enabled}
         onChange={(enabled) => change('birthday')({ enabled })}
       />
-      {birthday.enabled && <Birthdays members={members} onOpenMember={onOpenMember} />}
+      {birthday.enabled && <Birthdays members={members} onEnterBirthday={onEnterBirthday} />}
       <TryOut modes={[['birthday_before', 'Show the days before a birthday'], ['birthday', 'Show a birthday']]} />
     </Panel>
   );
