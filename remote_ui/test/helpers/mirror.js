@@ -14,8 +14,15 @@ import { contract } from './contract.js';
 const require = createRequire(import.meta.url);
 const { startFamilyMirror } = require('../../../backend/test/helpers/familyMirror.js');
 const { refusal } = require('../../../backend/test/helpers/server.js');
-const { extractBearerToken } = require('../../../backend/src/security/access.js');
+const { deviceKeyOf, extractBearerToken } = require('../../../backend/src/security/access.js');
 export { refusal };
+
+// What a device keeps for this access token.
+const keys = new Map();
+export const keyOf = (token) => {
+  if (!keys.has(token)) keys.set(token, deviceKeyOf(token)); // it is slow to make
+  return keys.get(token);
+};
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
 
@@ -126,7 +133,13 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     response.writeHead(200, { 'Content-Type': 'text/html', ...(mirror.isGoogleApart ? { 'Cross-Origin-Opener-Policy': 'same-origin' } : {}) });
     response.end(`<title>Google</title>${back ? `<script>location.replace(${JSON.stringify(back)})</script>` : ''}`);
   };
-  const isLoggedIn = (request) => !mirror.token || extractBearerToken(request) === mirror.token;
+  // The backend behind it has a token of its own all the time.
+  //   -> what the page has sent, in the words of the backend, or ''
+  const loginOf = (request) => {
+    const sent = extractBearerToken(request);
+    if (!mirror.token || sent === mirror.token) return family.token;
+    return sent === keyOf(mirror.token) ? keyOf(family.token) : '';
+  };
 
   const server = createServer(async (request, response) => {
     const { pathname, search, searchParams } = new URL(request.url, 'http://mirror');
@@ -141,9 +154,9 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     mirror.requests.push({ method, path, body: text ? JSON.parse(text) : undefined });
     if (mirror.trouble.dropsSaves && method === 'PUT') return request.socket.destroy();
 
-    const invented = await mirror.trouble.holds?.(method, path) ?? (isLoggedIn(request) && mirror.answers[`${method} ${path}`]?.());
+    const invented = await mirror.trouble.holds?.(method, path) ?? (loginOf(request) && mirror.answers[`${method} ${path}`]?.());
     const { origin } = request.headers;
-    const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: isLoggedIn(request) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
+    const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: loginOf(request) ? `Bearer ${loginOf(request)}` : request.headers.authorization ?? '' };
     const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) } : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined });
     // It has done what it was asked for, and the page never hears about it.
     if (mirror.trouble.losesAnswers && method !== 'GET') {
@@ -151,7 +164,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
       return request.socket.destroy();
     }
     response.writeHead(answer.status, { 'Content-Type': 'application/json' });
-    return response.end(answer.text);
+    return response.end(mirror.token ? answer.text.replaceAll(keyOf(family.token), keyOf(mirror.token)) : answer.text);
   });
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   const { port } = server.address();

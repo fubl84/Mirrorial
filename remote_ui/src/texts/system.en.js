@@ -125,8 +125,9 @@ export default {
   },
   phone: {
     title: 'Add a phone or tablet',
-    help: 'Scan a code, no typing.',
+    help: 'It scans a code and is in. The mirror asks for the access token first.',
     button: 'Show the code',
+    tokenHelp: 'The one from the login. To be safe, the mirror asks for it once more.',
     code: 'The code for the camera',
     steps: 'Connect the new device to the same Wi-Fi. Point its camera at the code, and tap the link that appears.',
     careful: 'Whoever scans the code can change everything on the mirror. Show it only to people who live here.',

@@ -90,7 +90,7 @@ beforeEach(async () => {
     const answer = answers[question];
     await (answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 503, json: { error: 'invented' } }));
   });
-  await context.addInitScript(() => localStorage.setItem('mirrorial.accessToken', 'invented-token'));
+  await context.addInitScript(() => localStorage.setItem('mirrorial.deviceKey', 'invented-token'));
   page = await context.newPage();
   await page.clock.install({ time: new Date(NOW) });
   await open();

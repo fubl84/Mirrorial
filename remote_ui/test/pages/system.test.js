@@ -7,7 +7,7 @@ import { qrOf } from '../../src/pages/system/qr.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { contract } from '../helpers/contract.js';
-import { startMirror } from '../helpers/mirror.js';
+import { keyOf, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
 import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
 
@@ -54,6 +54,8 @@ const bar = (page) => page.getByRole('region', { name: en.shell.bar.label });
 // What is read out stands in the page a second time.
 const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).first().waitFor({ state: 'visible' });
 const gone = (locator) => locator.waitFor({ state: 'hidden' });
+// After a question to the mirror the buttons fade in, and some get another colour.
+const areButtonsBack = (page) => page.waitForFunction(() => document.getAnimations().every(({ playState }) => playState !== 'running') && [...document.querySelectorAll('dialog button')].every((each) => getComputedStyle(each).opacity === '1'));
 const save = async (page) => {
   await button(bar(page), en.shell.save).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
@@ -377,7 +379,7 @@ describe('the backup file', () => {
     await upload(page, file);
     await seen(sheet(page).getByText(t.backup.open.taken));
     await seen(sheet(page).getByText(t.backup.open.takes('Fußball', 'Schule 3b')));
-    await page.waitForFunction(() => [...document.querySelectorAll('dialog button')].every((each) => getComputedStyle(each).opacity === '1')); // it fades in
+    await areButtonsBack(page);
     await checkRules(page, 'a file from another mirror');
     await button(sheet(page), en.shell.cancel).click();
     // With its own link in the file it is no question.
@@ -472,46 +474,117 @@ const openByName = async (address, options) => {
 };
 
 describe('a phone or tablet', () => {
-  test('scans a code and is in, and the token does not stay in the address', async () => {
+  const picture = (page) => sheet(page).getByRole('img', { name: t.phone.code });
+  const code = (page) => sheet(page).getByLabel(t.backup.token, { exact: true });
+  // What somebody can find who holds the device: what it keeps, what stands in the page and in its fields, and the address.
+  const everythingOn = (page) => page.evaluate(() => JSON.stringify([
+    { ...localStorage }, { ...sessionStorage }, document.documentElement.outerHTML, [...document.querySelectorAll('input')].map(({ value }) => value), window.location.href,
+  ]));
+  const openSheet = async (options) => {
     mirror.token = CODE;
-    const page = await openByName(`#access=${CODE}`);
-    await seen(page.getByRole('heading', { level: 1, name: en.home.title }));
+    const page = await openByName(`#access=${keyOf(CODE)}`, options);
+    const words = TEXTS[options?.locale === 'de-DE' ? 'de' : 'en'];
+    await seen(page.getByRole('heading', { level: 1, name: words.home.title }));
     await page.goto(`${HOST}/#/system`);
-    await button(page, t.phone.button).click();
-    const squares = await sheet(page).getByRole('img', { name: t.phone.code }).evaluate((code) => {
-      const size = Number(code.getAttribute('viewBox').split(' ')[2]);
-      const dark = new Set(code.querySelector('path').getAttribute('d').match(/M\d+ \d+/g));
+    await button(page, words.system.phone.button).click();
+    await seen(sheet(page));
+    return page;
+  };
+
+  test('scans a code and is in, but only after somebody has entered the access token', async () => {
+    const page = await openSheet();
+    assert.equal(await sheet(page).getByRole('img').count(), 0);
+    assert.equal(await sheet(page).getByText(t.phone.byHand).count(), 0);
+    assert.ok(!(await everythingOn(page)).includes(CODE), 'the device does not know it');
+    await page.keyboard.type(keyOf(CODE)); // the field has the focus. What the device keeps is not enough
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(t.backup.codes.code_wrong));
+    assert.equal(await sheet(page).getByRole('img').count(), 0);
+
+    await code(page).fill(CODE);
+    await page.keyboard.press('Enter');
+    const squares = await picture(page).evaluate((image) => {
+      const size = Number(image.getAttribute('viewBox').split(' ')[2]);
+      const dark = new Set(image.querySelector('path').getAttribute('d').match(/M\d+ \d+/g));
       return Array.from({ length: size - 8 }, (_, y) => Array.from({ length: size - 8 }, (__, x) => dark.has(`M${x + 4} ${y + 4}`)));
     });
-    const address = `${HOST}/#access=${CODE}`;
-    assert.deepEqual(squares, qrOf(address));
+    const address = `${HOST}/#access=${keyOf(CODE)}`;
+    assert.deepEqual(squares, qrOf(address), 'the picture has the key of a device and not the access token');
 
     const phone = await openByName(address.slice(HOST.length + 1), { viewport: SIZES.phone });
     await seen(phone.getByRole('heading', { level: 1, name: en.home.title }));
     assert.equal(phone.url(), `${HOST}/#/home`);
+    await phone.waitForFunction(() => localStorage.length === 1 && localStorage.getItem('mirrorial.deviceKey'));
+    assert.ok(!(await everythingOn(phone)).includes(CODE));
+    await phone.reload();
+    await seen(phone.getByRole('heading', { level: 1, name: en.home.title }));
+    await areButtonsBack(page);
     await checkRules(page, 'the code');
     // Held sideways a phone has little room, and half a code opens nothing.
     await page.setViewportSize({ width: 844, height: 390 });
-    const code = sheet(page).getByRole('img', { name: t.phone.code });
-    await code.scrollIntoViewIfNeeded();
-    assert.ok(await code.evaluate((image) => {
+    await picture(page).scrollIntoViewIfNeeded();
+    assert.ok(await picture(page).evaluate((image) => {
       const [{ top, bottom }, room] = [image, image.parentElement].map((element) => element.getBoundingClientRect());
       return top >= room.top - 1 && bottom <= room.bottom + 1 && bottom <= image.nextElementSibling.getBoundingClientRect().top;
     }));
   });
 
   test('can also type, and the address and the token can be copied', async () => {
-    mirror.token = CODE;
-    const page = await openByName(`#access=${CODE}`);
-    await seen(page.getByRole('heading', { level: 1, name: en.home.title }));
-    await page.goto(`${HOST}/#/system`);
-    await button(page, t.phone.button).click();
+    const page = await openSheet();
+    await code(page).fill(` ${CODE} `);
+    await button(sheet(page), t.phone.button).click();
     await sheet(page).getByText(t.phone.byHand).click();
     assert.equal(await sheet(page).getByLabel(t.phone.address, { exact: true }).inputValue(), HOST);
     assert.equal(await sheet(page).getByLabel(t.phone.token, { exact: true }).inputValue(), CODE);
     await button(sheet(page), t.phone.copyIt(t.phone.token)).click();
     await seen(button(sheet(page), t.phone.copied));
+    await areButtonsBack(page);
     await checkRules(page, 'typing instead');
+  });
+
+  test('leaves nothing behind: when the sheet is closed the code and the token are gone, and the next one asks again', async () => {
+    const page = await openSheet();
+    for (const close of [() => button(sheet(page), en.shell.close).last().click(), () => page.keyboard.press('Escape')]) {
+      await code(page).fill(CODE);
+      await page.keyboard.press('Enter');
+      await sheet(page).getByText(t.phone.byHand).click();
+      assert.ok((await everythingOn(page)).includes(CODE), 'now it is there');
+      await close();
+      await gone(sheet(page));
+      assert.ok(!(await everythingOn(page)).includes(CODE));
+      await button(page, t.phone.button).click();
+      assert.equal(await code(page).inputValue(), '');
+      assert.equal(await sheet(page).getByRole('img').count(), 0);
+    }
+  });
+
+  test('an empty field asks nobody, and the tries are the ones of the backup file', async () => {
+    const page = await openSheet();
+    const posts = () => mirror.requests.filter(({ method }) => method === 'POST');
+    await button(sheet(page), t.phone.button).click();
+    assert.equal(await page.evaluate(() => document.activeElement.type), 'password');
+    assert.deepEqual(posts(), []);
+    for (let tries = 1; tries <= 4; tries += 1) assert.equal((await mirror.ask('POST', '/api/backup/with-keys', { code: `wrong ${tries}` })).status, 403);
+    await code(page).fill('wrong 5');
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(t.backup.codes.code_wrong));
+    await code(page).fill(CODE);
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(t.backup.codes.too_many_tries));
+    assert.equal(await sheet(page).getByRole('img').count(), 0);
+    assert.deepEqual(posts().map(({ path, body }) => [path, body]), [['/security/device-key', { code: 'wrong 5' }], ['/security/device-key', { code: CODE }]]);
+  });
+
+  test('without an answer there is no code, and what was typed is still there', async () => {
+    const page = await openSheet();
+    mirror.answers['POST /security/device-key'] = () => [500, { error: 'no', code: 'failed' }];
+    await code(page).fill(CODE);
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(en.shell.problems.broken));
+    assert.equal(await sheet(page).getByRole('img').count(), 0);
+    delete mirror.answers['POST /security/device-key'];
+    await page.keyboard.press('Enter');
+    await seen(picture(page));
   });
 
   test('gets no code from the mirror itself, but the way to the token', async () => {
@@ -519,6 +592,25 @@ describe('a phone or tablet', () => {
     await button(page, t.phone.button).click();
     await seen(sheet(page).getByText('cat ~/.config/mirrorial/access-token'));
     assert.equal(await sheet(page).getByRole('img').count(), 0);
+    assert.equal(await sheet(page).getByRole('textbox').count(), 0);
+  });
+
+  test('before and after the token the sheet keeps the rules in every size', async () => {
+    for (const [viewport, locale] of [[SIZES.computer, 'en-GB'], [SIZES.phone, 'de-DE'], [{ width: 320, height: 640 }, 'de-DE'], [{ width: 820, height: 1180 }, 'en-GB'], [{ width: 844, height: 390 }, 'de-DE']]) {
+      const words = TEXTS[locale.slice(0, 2)].system;
+      const page = await openSheet({ viewport, locale });
+      const where = `${viewport.width} px, ${locale}`;
+      await checkRules(page, `the question for the token, ${where}`);
+      await checkWidth(page, `the question for the token, ${where}`);
+      await sheet(page).getByLabel(words.backup.token, { exact: true }).fill(CODE);
+      await page.keyboard.press('Enter');
+      await seen(sheet(page).getByRole('img', { name: words.phone.code }));
+      await sheet(page).getByText(words.phone.byHand).click();
+      await areButtonsBack(page);
+      await checkRules(page, `the code, ${where}`);
+      await checkWidth(page, `the code, ${where}`);
+      await page.context().close();
+    }
   });
 });
 

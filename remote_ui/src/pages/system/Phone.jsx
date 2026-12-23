@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Check, Copy, QrCode } from 'lucide-react';
-import { access, addressWithToken } from '../../app/access.js';
-import { useStore } from '../../settings/createStore.js';
+import { addressWithKey } from '../../app/access.js';
+import { api } from '../../app/api.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
@@ -9,6 +9,8 @@ import { Field } from '../../ui/Field.jsx';
 import { More } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
+import { reasonOf } from './backupFile.js';
+import { CodeField, FileProblem } from './CodeField.jsx';
 import { Line } from './Line.jsx';
 import { qrOf } from './qr.js';
 
@@ -52,33 +54,86 @@ const CopyField = ({ label, value }) => {
   );
 };
 
-const PhoneSheet = ({ onClose }) => {
-  const { system: { phone: texts }, shell } = useTexts();
-  const { token } = useStore(access);
-  const { hostname, origin } = window.location;
-  // Another device cannot reach this address.
-  const isAtMirror = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || !token;
+// Another device cannot reach this address.
+const isAtMirror = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+
+const NoCode = () => {
+  const { system: { phone: texts } } = useTexts();
   return (
-    <Sheet title={texts.title} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{shell.close}</Button>}>
-      {isAtMirror
-        ? (
-          <>
-            <p className="font-semibold">{texts.noCode}</p>
-            <p>{texts.noCodeText}</p>
-            <code className="block overflow-x-auto rounded-xl border border-line bg-input px-3.5 py-2.5 text-small" tabIndex={0}>{COMMAND}</code>
-          </>
-        )
-        : (
-          <>
-            <p>{texts.steps}</p>
-            <Code text={addressWithToken(token)} label={texts.code} />
-            <Notice tone="amber">{texts.careful}</Notice>
-            <More label={texts.byHand}>
-              <CopyField label={texts.address} value={origin} />
-              <CopyField label={texts.token} value={token} />
-            </More>
-          </>
-        )}
+    <>
+      <p className="font-semibold">{texts.noCode}</p>
+      <p>{texts.noCodeText}</p>
+      <code className="block overflow-x-auto rounded-xl border border-line bg-input px-3.5 py-2.5 text-small" tabIndex={0}>{COMMAND}</code>
+    </>
+  );
+};
+
+// The picture holds the key of a device. The access token is what somebody has typed here, and both are gone with the sheet.
+const NewDevice = ({ deviceKey, token }) => {
+  const { system: { phone: texts } } = useTexts();
+  return (
+    <>
+      <p>{texts.steps}</p>
+      <Code text={addressWithKey(deviceKey)} label={texts.code} />
+      <Notice tone="amber">{texts.careful}</Notice>
+      <More label={texts.byHand}>
+        <CopyField label={texts.address} value={window.location.origin} />
+        <CopyField label={texts.token} value={token} />
+      </More>
+    </>
+  );
+};
+
+const PhoneSheet = ({ onClose }) => {
+  const { system: { phone: texts, backup }, shell } = useTexts();
+  const [token, setToken] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [deviceKey, setDeviceKey] = useState('');
+  const formId = useId();
+
+  const show = async (event) => {
+    event.preventDefault();
+    if (isBusy) return;
+    if (!token) {
+      event.currentTarget.querySelector('input').focus();
+      return;
+    }
+    setIsBusy(true);
+    setError(null);
+    try {
+      setDeviceKey((await api.post('/security/device-key', { code: token })).deviceKey);
+      announce(texts.steps);
+    } catch (problem) {
+      setError(problem);
+      announce(reasonOf(problem, backup));
+    }
+    setIsBusy(false);
+  };
+
+  if (deviceKey || isAtMirror()) {
+    return (
+      <Sheet title={texts.title} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{shell.close}</Button>}>
+        {deviceKey ? <NewDevice deviceKey={deviceKey} token={token.trim()} /> : <NoCode />}
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet
+      title={texts.title}
+      isBusy={isBusy}
+      onClose={onClose}
+      footer={(
+        <>
+          <Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button>
+          <Button kind="main" icon={QrCode} type="submit" form={formId} isWaiting={isBusy}>{isBusy ? shell.login.checking : texts.button}</Button>
+        </>
+      )}
+    >
+      <form id={formId} onSubmit={show} className="grid grid-cols-1 gap-4">
+        <CodeField help={texts.tokenHelp} value={token} onChange={setToken} error={error} />
+        <FileProblem error={error} />
+      </form>
     </Sheet>
   );
 };

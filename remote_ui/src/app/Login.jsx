@@ -7,8 +7,7 @@ import { Sheet } from '../ui/Sheet.jsx';
 import { access, postponeLogin, signIn } from './access.js';
 import { tryToken } from './api.js';
 import logo from './logo.png';
-
-const COMMAND = 'cat ~/.config/mirrorial/access-token';
+import { WhereToken } from './WhereToken.jsx';
 
 const useLogin = () => {
   const { shell: { login } } = useTexts();
@@ -19,10 +18,10 @@ const useLogin = () => {
     event.preventDefault();
     if (isBusy) return;
     setIsBusy(true);
-    const result = token.trim() ? await tryToken(token.trim()) : 'refused';
+    const { deviceKey, problem } = token.trim() ? await tryToken(token.trim()) : { problem: 'refused' };
     setIsBusy(false);
-    if (result === 'ok') signIn(token.trim());
-    else setError(login[result]);
+    if (deviceKey) signIn(deviceKey);
+    else setError(login[problem]);
   };
   const field = (
     <>
@@ -37,13 +36,8 @@ const useLogin = () => {
           setError('');
         }}
       />
-      <div className="text-small text-soft">
-        <p>{login.where}</p>
-        <ul className="mt-1 list-disc space-y-1 pl-5">
-          <li>{login.fromOther}</li>
-          <li>{login.fromMirror} <code className="break-all rounded bg-raised px-1.5 py-0.5 text-ink">{COMMAND}</code></li>
-        </ul>
-      </div>
+      <WhereToken />
+      <p className="text-small text-soft">{login.fromOther}</p>
     </>
   );
   return { login, field, submit, isBusy };

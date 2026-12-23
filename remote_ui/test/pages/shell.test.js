@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { MENU } from '../../src/app/menu.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
-import { startMirror } from '../helpers/mirror.js';
+import { keyOf, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
 import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
 
@@ -350,6 +350,117 @@ test('S4: somebody closes the login, keeps the changes, and signs in later', asy
 });
 
 // ---- Login ----
+const KEY = 'mirrorial.deviceKey';
+const FROM_BEFORE = 'mirrorial.accessToken'; // where the version before this one keeps the access token itself
+const keptBy = (page) => page.evaluate(() => ({ ...window.localStorage }));
+// It changes the access token for a key by itself, a moment after the page is there.
+const keeps = async (page, wanted) => {
+  await page.waitForFunction((names) => Object.keys(window.localStorage).sort().join() === names, Object.keys(wanted).sort().join());
+  assert.deepEqual(await keptBy(page), wanted);
+};
+// A device that has been here before, with what it keeps.
+const openWith = (kept, options) => open({ token: '', storageState: { cookies: [], origins: [{ origin: new URL(mirror.url).origin, localStorage: Object.entries(kept).map(([name, value]) => ({ name, value })) }] }, ...options });
+const isIn = (page) => seen(page.getByRole('heading', { name: en.home.title, exact: true }));
+
+test('a device that is in from before stays in, and changes the access token for a key by itself', async () => {
+  mirror.token = 'geheim-eins';
+  const page = await openWith({ [FROM_BEFORE]: 'geheim-eins' });
+  await isIn(page);
+  await keeps(page, { [KEY]: keyOf('geheim-eins') });
+
+  // From now on nothing on the device knows the token any more.
+  const sent = new Set();
+  page.on('request', (request) => { if (request.url().includes('/api/')) sent.add(request.headers().authorization); });
+  await page.evaluate(() => window.settings.load());
+  await page.reload();
+  await isIn(page);
+  assert.deepEqual([...sent], [`Bearer ${keyOf('geheim-eins')}`]);
+  assert.ok(!(await page.evaluate(() => JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }, document.documentElement.outerHTML]))).includes('geheim'));
+});
+
+test('a device from before with two tabs open at once: both stay in and go on', async () => {
+  mirror.token = 'geheim-eins';
+  const first = await openWith({ [FROM_BEFORE]: 'geheim-eins' }, { address: 'people/member_4' });
+  await keeps(first, { [KEY]: keyOf('geheim-eins') });
+  await first.evaluate((place) => { window.localStorage.clear(); window.localStorage.setItem(place, 'geheim-eins'); }, FROM_BEFORE);
+  const second = await first.context().newPage();
+  await Promise.all([first.reload(), second.goto(`${mirror.url}#/people/member_4`)]);
+  for (const page of [first, second]) {
+    await seen(input(page, `${BEN}/name`));
+    await keeps(page, { [KEY]: keyOf('geheim-eins') });
+  }
+  for (const [page, name] of [[first, 'Benno'], [second, 'Benjamin']]) {
+    await input(page, `${BEN}/name`).fill(name);
+    await save(page);
+    await seen(bar(page).getByText(en.shell.bar.saved));
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await second.evaluate(() => window.settings.load());
+  }
+  assert.equal(await stored(`${BEN}/name`), 'Benjamin');
+});
+
+test('a device from before stays in when the answer with its key gets lost, and gets it with the next question', async () => {
+  mirror.token = 'geheim-eins';
+  const page = await openWith({});
+  await seen(page.getByRole('heading', { name: en.shell.login.title }));
+  let lost = 0;
+  const isLost = async (times) => {
+    for (let waits = 0; waits < 100 && lost < times; waits += 1) await page.waitForTimeout(50);
+    assert.ok(lost >= times, 'the page has asked for its key');
+  };
+  await page.route('**/api/security/status', async (route) => {
+    await route.fetch().catch(() => {}); // the mirror has answered
+    await route.abort().catch(() => {}); // a page that loads again has ended the question itself
+    lost += 1;
+  });
+  await page.evaluate((place) => window.localStorage.setItem(place, 'geheim-eins'), FROM_BEFORE);
+  await page.reload();
+  await isIn(page);
+  await isLost(1);
+  assert.deepEqual(await keptBy(page), { [FROM_BEFORE]: 'geheim-eins' });
+  await page.reload();
+  await isIn(page);
+  await isLost(2);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+
+  await page.unroute('**/api/security/status');
+  await page.evaluate(() => window.settings.load());
+  await keeps(page, { [KEY]: keyOf('geheim-eins') });
+});
+
+test('a device from before asks for the access token when the mirror has another one now, and forgets the old one', async () => {
+  mirror.token = 'geheim-zwei';
+  const page = await openWith({ [FROM_BEFORE]: 'geheim-eins' });
+  await seen(page.getByRole('heading', { name: en.shell.login.title }));
+  assert.deepEqual(await keptBy(page), {});
+  await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-zwei');
+  await page.keyboard.press('Enter');
+  await isIn(page);
+  assert.deepEqual(await keptBy(page), { [KEY]: keyOf('geheim-zwei') });
+});
+
+test('a device that was on the version before for a while has both, and is in with the one that is right', async () => {
+  mirror.token = 'geheim-zwei';
+  for (const kept of [{ [KEY]: keyOf('geheim-eins'), [FROM_BEFORE]: 'geheim-zwei' }, { [KEY]: keyOf('geheim-zwei'), [FROM_BEFORE]: 'geheim-eins' }]) {
+    const page = await openWith(kept);
+    await isIn(page);
+    await keeps(page, { [KEY]: keyOf('geheim-zwei') });
+  }
+  const page = await openWith({ [KEY]: keyOf('geheim-eins'), [FROM_BEFORE]: 'geheim-null' });
+  await seen(page.getByRole('heading', { name: en.shell.login.title }));
+  assert.deepEqual(await keptBy(page), {});
+});
+
+test('an old code for the camera does not log out a device that is in', async () => {
+  mirror.token = 'geheim-zwei';
+  const page = await openWith({ [KEY]: keyOf('geheim-zwei') });
+  await isIn(page);
+  await page.goto('about:blank');
+  await page.goto(`${mirror.url}#access=${keyOf('geheim-eins')}`);
+  await isIn(page);
+  await keeps(page, { [KEY]: keyOf('geheim-zwei') });
+});
+
 test('a new device asks for the access token once and keeps it', async () => {
   mirror.token = 'geheim-eins';
   for (const size of ['computer', 'phone']) {
@@ -376,6 +487,7 @@ test('the code of another device brings the access token, and it does not stay i
   await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
   assert.equal(page.url(), `${mirror.url}#/home`);
   assert.ok(!mirror.requests.some(({ path }) => path.includes('geheim')));
+  await keeps(page, { [KEY]: keyOf('geheim-eins') });
 });
 
 test('the code works in a tab that is open already, with every letter a token can have', async () => {
@@ -404,7 +516,7 @@ test('two tabs: the one with the old token takes the new one from the other tab,
   await input(first, `${BEN}/name`).fill('Benno');
   await save(first);
   await seen(bar(first).getByText(en.shell.bar.saved));
-  assert.equal(await second.evaluate(() => window.localStorage.getItem('mirrorial.accessToken')), 'geheim-zwei');
+  assert.deepEqual(await second.evaluate(() => ({ ...window.localStorage })), { 'mirrorial.deviceKey': keyOf('geheim-zwei') });
 });
 
 test('a login that somebody closed does not come back with every look at the page', async () => {

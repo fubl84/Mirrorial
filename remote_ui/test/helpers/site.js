@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { keyOf } from './mirror.js';
 
 export { openBrowser } from './browser.js';
 
@@ -27,12 +28,12 @@ export const SIZES = { computer: { width: 1440, height: 900 }, phone: { width: 3
 // alone does not help, it does not see where a redirect leads.
 const ONLY_HERE = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1,localhost' };
 
-// Opens the page of a mirror like a new device.
+// Opens the page of a mirror like a new device, or like one that is in: with the key for `token`.
 //   problems  what the browser complained about
 export const openPage = async (browser, mirror, { size = 'computer', language = 'en', address = '', token = mirror.token, ...more } = {}) => {
   const isPhone = size === 'phone';
   const context = await browser.newContext({ viewport: SIZES[size] ?? size, locale: language === 'de' ? 'de-DE' : 'en-GB', timezoneId: 'Europe/Berlin', hasTouch: isPhone, isMobile: isPhone, proxy: ONLY_HERE, ...more });
-  if (token) await context.addInitScript((value) => { localStorage.setItem('mirrorial.accessToken', value); }, token);
+  if (token) await context.addInitScript((key) => { localStorage.setItem('mirrorial.deviceKey', key); }, keyOf(token));
   context.setDefaultTimeout(8000);
   const page = await context.newPage();
   const problems = [];

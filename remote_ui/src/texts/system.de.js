@@ -123,8 +123,9 @@ export default {
   },
   phone: {
     title: 'Handy oder Tablet hinzufügen',
-    help: 'Code scannen, nichts tippen.',
+    help: 'Es scannt einen Code und ist drin. Vorher fragt der Spiegel nach dem Zugangscode.',
     button: 'Code zeigen',
+    tokenHelp: 'Der von der Anmeldung. Zur Sicherheit fragt der Spiegel noch einmal danach.',
     code: 'Der Code für die Kamera',
     steps: 'Verbinde das neue Gerät mit demselben WLAN. Halte seine Kamera auf den Code und tippe auf den Link, der dann kommt.',
     careful: 'Wer den Code scannt, kann alles am Spiegel ändern. Zeig ihn nur Menschen, die hier wohnen.',
