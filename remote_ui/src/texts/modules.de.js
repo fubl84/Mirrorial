@@ -124,6 +124,7 @@ export default {
     add: 'Neues Teil',
     seconds: 'Sekunden',
     most: (count) => `Mehr als ${count} passen nicht.`,
+    tooMany: (count, most) => `${count} sind zu viele, nur ${most} passen. Entfern eines, dann kannst du speichern.`,
     before: 'Schon eingerichtet',
     fresh: 'Neu',
     settings: 'Teil einstellen',

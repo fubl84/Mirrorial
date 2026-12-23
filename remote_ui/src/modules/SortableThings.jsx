@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { settings, useSettings } from '../settings/index.js';
 import { bringBack, getAt, pathTo, rowsOf, setAt } from '../settings/paths.js';
 import { useTexts } from '../texts/index.js';
-import { NotSaved } from '../ui/Field.jsx';
+import { NotSaved, Notes } from '../ui/Field.jsx';
 import { RemovedRow } from '../ui/List.jsx';
 import { SortableList } from '../ui/SortableList.jsx';
 import { announce } from '../ui/announce.js';
@@ -14,11 +14,13 @@ import { moveTo } from './lists.js';
 //   path     of the list
 //   nameOf   (value) -> its name
 //   takeOut, keep   (tree, id) -> tree, when more changes than the list
+//   error    a text, for what is wrong with the list as a whole
 //   children (value, order, remove) -> the row. `order` is for MoveButtons
-export const SortableThings = ({ path, label, nameOf, takeOut, keep, children }) => {
+export const SortableThings = ({ path, label, nameOf, takeOut, keep, error, children }) => {
   const { shell } = useTexts();
   const { saved, draft } = useSettings();
-  const { frame, label: order, isChanged } = useField({ path }); // the order is a setting too
+  const field = useField({ path, error }); // the order is a setting too
+  const { frame, control, label: order, isChanged } = field;
   const box = useRef(null);
   const wanted = useRef(null);
   const rows = rowsOf(getAt(saved, path), getAt(draft, path));
@@ -53,7 +55,10 @@ export const SortableThings = ({ path, label, nameOf, takeOut, keep, children })
 
   return (
     <div ref={box}>
-      <div {...frame} tabIndex={-1}>{isChanged && <p className="flex flex-wrap items-center gap-x-3 text-label font-semibold">{order}<NotSaved /></p>}</div>
+      <div {...frame} role="group" aria-label={label} aria-describedby={control['aria-describedby']} tabIndex={-1}>
+        {isChanged && <p className="flex flex-wrap items-center gap-x-3 text-label font-semibold">{order}<NotSaved id={`${field.id}-changed`} /></p>}
+        <Notes field={field} />
+      </div>
       {showRemoved(removedBehind(-1))}
       {present.length > 0 && (
         <SortableList

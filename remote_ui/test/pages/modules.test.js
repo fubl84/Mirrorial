@@ -417,6 +417,22 @@ test('at most three parts take turns, and none of them takes turns itself', asyn
   assert.deepEqual(await stored(`/modules/${added.id}`), { type: 'clock', config: { showSeconds: false } });
 });
 
+test('two devices can add one part each, and the page says that one of them has to go', async () => {
+  const [page, other] = [await open('mirror/rotator_1'), await open('mirror/rotator_1')];
+  for (const [each, name] of [[page, 'Clock'], [other, 'Calendar']]) {
+    await button(each, TURN.add).click();
+    await each.getByRole('dialog').getByRole('button', { name }).click();
+  }
+  await save(other);
+  await bar(page).getByRole('button', { name: en.shell.save }).click();
+  await seen(field(page, PAGES).getByText(TURN.tooMany(4, 3)));
+  await wayRow(page, 'Clock').click();
+  await button(page, en.shell.remove).click();
+  await gone(page.getByText(TURN.tooMany(4, 3)));
+  assert.equal((await stored(PAGES)).length, 3);
+  await gone(bar(page));
+});
+
 test('a part that was taken out keeps its settings and can come back later', async () => {
   const before = await stored('/modules/rotator_weather_1');
   const page = await open('mirror/rotator_1');

@@ -30,7 +30,7 @@ const Page = ({ id, name, summary, type, order, onRemove }) => {
   return (
     <List>
       <Row id={id} lead={<IconTile icon={MODULES[type].icon} />} title={name} sub={summary}>
-        <Fields>
+        <Fields isBesideGrip={order.count > 1}>
           <div><Button to={`mirror/${id}`}>{words.settings}</Button></div>
           <div className="flex flex-wrap justify-between gap-2">
             {order.count > 1 ? <MoveButtons {...order} /> : <span />}
@@ -84,17 +84,19 @@ export const TurnsPage = ({ id, path }) => {
   const { nameOf, partOf, summaryOf } = useParts();
   const [isAdding, setIsAdding] = useState(false);
   const pages = `${path}/pages`;
-  const isFull = getAt(draft, pages).length >= MOST_PAGES;
+  const count = getAt(draft, pages).length;
+  const isFull = count >= MOST_PAGES;
   return (
     <Beside id={id}>
-      <ListCard title={words.title} help={isFull ? words.most(MOST_PAGES) : undefined} action={!isFull && <Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
-        {getAt(draft, pages).length === 0 && <p className="text-soft">{words.none}</p>}
+      <ListCard title={words.title} help={count === MOST_PAGES ? words.most(MOST_PAGES) : undefined} action={!isFull && <Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
+        {count === 0 && <p className="text-soft">{words.none}</p>}
         {/* Each part has an address of its own, "#/mirror/rotator_weather_1". Its settings are there. */}
         <PlaceContext.Provider value="mirror">
           <SortableThings
             path={pages}
             label={words.title}
             nameOf={(page) => nameOf(page.id)}
+            error={count > MOST_PAGES ? words.tooMany(count, MOST_PAGES) : undefined} // two devices can add one each
             takeOut={(tree, page) => takeOut(tree, id, page, moduleTypes)}
             keep={(tree, page) => putBack(tree, saved, id, page)}
           >

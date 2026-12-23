@@ -128,6 +128,7 @@ export default {
     add: 'Add a part',
     seconds: 'seconds',
     most: (count) => `More than ${count} do not fit.`,
+    tooMany: (count, most) => `${count} are too many, only ${most} fit. Remove one, then you can save.`,
     before: 'Set up before',
     fresh: 'New',
     settings: 'Settings of this part',
