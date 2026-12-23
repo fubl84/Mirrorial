@@ -100,7 +100,7 @@ class ContextService {
       fetch: fetchSnapshot,
       interval: () => _interval,
       placeholder: () => null,
-      tracker: PollTracker(maxBackoff: _interval),
+      memory: PollMemory(PollTracker(maxBackoff: _interval)),
       now: ref.read(briefClockProvider),
     ).map((result) => result.value);
   }

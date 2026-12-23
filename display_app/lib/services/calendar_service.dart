@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'backend_client.dart';
 import 'config_service.dart';
+import 'context_service.dart';
 import 'polling.dart';
 
 class CalendarEvent {
@@ -53,6 +54,7 @@ DateTime _parseCalendarDate(dynamic rawValue, {required bool isAllDay}) {
 
 class CalendarService {
   final Ref ref;
+  final _memory = PollMemory<List<CalendarEvent>>();
 
   CalendarService(this.ref);
 
@@ -76,6 +78,8 @@ class CalendarService {
       fetch: fetchEvents,
       interval: () => const Duration(minutes: 5),
       placeholder: () => const <CalendarEvent>[],
+      memory: _memory,
+      now: ref.read(briefClockProvider),
     );
   }
 }

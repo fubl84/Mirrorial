@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'backend_client.dart';
 import 'config_service.dart';
+import 'context_service.dart';
 import 'polling.dart';
 
 class TransitLineDetail {
@@ -93,18 +95,28 @@ int _resolveTravelRefreshMinutes(Map<String, dynamic>? config) {
   return minutes.clamp(5, 180);
 }
 
+/// What a travel part asks the backend. The names of its ways stay out: they stand on the part, and a way does not take longer
+/// under another name.
+String travelQuestionOf(Map settings) => jsonEncode({
+      'items': [
+        for (final item in settings['items'] as List? ?? const [])
+          if (item is Map) {...item}..remove('label'),
+      ],
+    });
+
 class TravelTimeService {
   final Ref ref;
+  final _memories = PollMemories<TravelTimeSnapshot>();
 
   TravelTimeService(this.ref);
 
   /// Throws [BackendException] on any failure (a failed fetch is not "no routes").
-  Future<TravelTimeSnapshot> fetchItems(List<dynamic> configItems) async {
+  Future<TravelTimeSnapshot> fetchItems(String question) async {
     final config = ref.read(configStreamProvider).value;
     final payload = await ref.read(backendClientProvider).postJson(
           resolveBackendBaseUrl(config),
           '/api/display/travel-time',
-          {'items': configItems},
+          jsonDecode(question),
         );
     final items = (payload is Map ? payload['items'] : null) as List? ?? [];
     return TravelTimeSnapshot(
@@ -113,20 +125,24 @@ class TravelTimeService {
     );
   }
 
-  Stream<PollResult<TravelTimeSnapshot>> watchItems(List<dynamic> configItems) {
+  Stream<PollResult<TravelTimeSnapshot>> watchItems(String question) {
+    final memory = _memories.of(question);
     return pollWithLastGood<TravelTimeSnapshot>(
-      fetch: () => fetchItems(configItems),
-      interval: () => Duration(minutes: _resolveTravelRefreshMinutes(ref.read(configStreamProvider).value)),
+      fetch: () => fetchItems(question),
+      // A way without a time often waits for an address or a key that somebody is entering just now.
+      interval: () => memory.value?.items.any((way) => way.durationMinutes == null) == true
+          ? const Duration(minutes: 1)
+          : Duration(minutes: _resolveTravelRefreshMinutes(ref.read(configStreamProvider).value)),
       placeholder: () => TravelTimeSnapshot(updatedAt: null, items: const []),
+      memory: memory,
+      now: ref.read(briefClockProvider),
     );
   }
 }
 
 final travelTimeServiceProvider = Provider((ref) => TravelTimeService(ref));
 
-/// Keyed by the route list as JSON, so the same routes share ONE polling loop however often the module rebuilds
-/// (it used to start a new loop and a new request on every rebuild).
-final travelTimeProvider = StreamProvider.autoDispose.family<PollResult<TravelTimeSnapshot>, String>((ref, itemsJson) {
-  final items = jsonDecode(itemsJson) as List<dynamic>;
-  return ref.watch(travelTimeServiceProvider).watchItems(items);
-});
+/// One for each question, so the same routes share ONE polling loop however often the module rebuilds.
+final travelTimeProvider = StreamProvider.autoDispose.family<PollResult<TravelTimeSnapshot>, String>(
+  (ref, question) => ref.watch(travelTimeServiceProvider).watchItems(question),
+);
