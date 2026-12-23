@@ -50,6 +50,9 @@ class PartyDay {
   DayRoom? _room;
   double _start = 0, _measured = double.negativeInfinity, _looked = double.negativeInfinity;
 
+  /// When the day began on this mirror. The greeting is written then.
+  double _began = 0;
+
   /// When something can be hung up: the answers of the services arrive in the first seconds.
   double _opens = 0;
 
@@ -140,6 +143,7 @@ class PartyDay {
       }
       return;
     }
+    _began = seconds;
     _opens = seconds + 2;
     _seen.clear();
     _worn = [];
@@ -207,13 +211,14 @@ class PartyDay {
     final show = HourlyShow.at(now, ends: ends);
     final turn = _turnAt(now, christmasFrom);
     _now = turn.which;
-    _written = turn.shown * math.min(turn.written, show?.greetingWritten ?? 1);
+    final written = [turn.written, show?.greetingWritten ?? 1.0, (seconds - _began - 0.6) / 4.6].reduce(math.min).clamp(0.0, 1.0);
+    _written = turn.shown * written;
     if (_now < _wishes.length) {
       final (text: text, crest: crest) = _wishes[_now].wish;
       canvas
         ..save()
         ..translate(place.left, place.top);
-      _greeting.paint(canvas, place.size, seconds, text, crest: crest, font: font, shown: shown * turn.shown * (show?.greetingShown ?? 1), written: math.min(turn.written, show?.greetingWritten ?? 1));
+      _greeting.paint(canvas, place.size, seconds, text, crest: crest, font: font, shown: shown * turn.shown * (show?.greetingShown ?? 1), written: written);
       canvas.restore();
     }
     if (shown == 0) return;

@@ -6,8 +6,11 @@ class HourlyShow {
   /// No show takes longer.
   static const length = Duration(seconds: 17);
 
+  /// At midnight the mirror gets dressed first: the cake has to be there and burning before anybody can blow it out.
+  static const midnight = 0, _dresses = 10; // seconds
+
   /// At midnight, when the birthday begins, and as long as guests come.
-  static const hours = [0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+  static const hours = [midnight, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
 
   final double seconds;
 
@@ -21,7 +24,7 @@ class HourlyShow {
       start = ends.subtract(Duration(seconds: left > const Duration(seconds: 48) ? 96 : 44));
     } else {
       if (!hours.contains(now.hour)) return null;
-      start = DateTime(now.year, now.month, now.day, now.hour);
+      start = DateTime(now.year, now.month, now.day, now.hour, 0, now.hour == midnight ? _dresses : 0);
     }
     final since = now.difference(start);
     return since.isNegative || since > length ? null : HourlyShow(since.inMicroseconds / Duration.microsecondsPerSecond);

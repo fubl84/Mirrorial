@@ -45,6 +45,17 @@ class Drawn {
     }
     return left == null ? null : Rect.fromLTRB(left, top!, right!, bottom!);
   }
+
+  /// How bright it is in [area].
+  double lightIn(Rect area) {
+    var sum = 0;
+    for (var y = area.top.floor(); y < area.bottom; y++) {
+      for (var x = area.left.floor(); x < area.right; x++) {
+        sum += _pixels.getUint8(4 * (y * _width + x)) + _pixels.getUint8(4 * (y * _width + x) + 1);
+      }
+    }
+    return sum / (area.width * area.height);
+  }
 }
 
 Future<Drawn> drawn(WidgetTester tester) async {

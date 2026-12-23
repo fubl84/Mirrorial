@@ -18,6 +18,8 @@ import '../../support/display.dart';
 import '../../support/pictures.dart';
 
 const _portrait = Size(1080, 1920), _landscape = Size(1920, 1080);
+/// Everything hangs, and the greeting is written.
+const _untilWritten = Duration(seconds: 7);
 final _only = Platform.environment['ONLY'] ?? '';
 final _fonts = Platform.environment['FONTS'];
 
@@ -54,7 +56,7 @@ void main() {
   void picture(String name, DateTime time, {Size size = _portrait, List<Map<String, dynamic>> birthdays = _mia, String locale = 'de', List<String> brief = _brief, Map<String, dynamic> Function(Map<String, dynamic>)? change}) {
     testMirror(name, skip: !name.contains(_only), (tester) async {
       await _hang(tester, time, size, birthdays, locale: locale, brief: brief, change: change);
-      await passTime(tester, const Duration(seconds: 5));
+      await passTime(tester, _untilWritten);
       await savePicture(tester, name);
     });
   }
@@ -87,13 +89,13 @@ void main() {
   picture('day_on_christmas_eve_2', DateTime(2026, 12, 24, 20, 15), birthdays: _eve);
   picture('before_1_day_at_christmas_landscape', DateTime(2026, 12, 26, 21, 12), birthdays: _christmas, size: _landscape);
   for (final (name, seconds) in const [('hour_1_mouse', 2.6), ('hour_2_blows', 3.45), ('hour_3_rocket', 4.9), ('hour_4_firework', 5.45), ('hour_5_fireworks', 6.8), ('hour_6_fireworks', 8.2), ('hour_7_written', 12.4)]) {
-    picture(name, DateTime(2027, 3, 14, 14).add(Duration(milliseconds: (seconds * 1000).round() - 5000)));
+    picture(name, DateTime(2027, 3, 14, 14).add(Duration(milliseconds: (seconds * 1000).round()) - _untilWritten));
   }
 
   void film(String name, DateTime start, Duration length, {List<Map<String, dynamic>> birthdays = _mia, String? filter}) {
     testMirror('film_$name', skip: Platform.environment['FILM'] != '1' || !'film_$name'.contains(_only), (tester) async {
-      await _hang(tester, start.subtract(const Duration(seconds: 6)), _portrait, birthdays);
-      await passTime(tester, const Duration(seconds: 6));
+      await _hang(tester, start.subtract(_untilWritten), _portrait, birthdays);
+      await passTime(tester, _untilWritten);
       await saveFilm(tester, name, length, filter: filter ?? 'crop=1080:500:0:0');
     });
   }
@@ -101,6 +103,7 @@ void main() {
   film('mouse', DateTime(2027, 3, 11, 13, 59, 59), const Duration(seconds: 12));
   film('balloons', DateTime(2027, 3, 11, 8, 59, 59), const Duration(seconds: 10));
   film('robin', DateTime(2027, 3, 13, 13, 59, 59), const Duration(seconds: 11));
+  film('midnight', DateTime(2027, 3, 13, 23, 59, 58), const Duration(seconds: 31), filter: 'scale=720:-2');
   film('hour', DateTime(2027, 3, 14, 13, 59, 58), const Duration(seconds: 20), filter: 'crop=1080:700:0:700');
   film('hour_at_christmas', DateTime(2026, 12, 27, 13, 59, 58), const Duration(seconds: 20), birthdays: _christmas, filter: 'scale=720:-2');
   film('mouse_throws', DateTime(2027, 3, 13, 8, 59, 59), const Duration(seconds: 12));

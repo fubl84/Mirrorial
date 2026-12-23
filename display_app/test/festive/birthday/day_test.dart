@@ -36,11 +36,16 @@ void main() {
 
   group('the moment of the full hour', () {
     test('is at midnight and from 7 to 21 o\'clock, and takes some seconds', () {
-      final minutes = [for (var minute = 0; minute < 1440; minute++) if (HourlyShow.at(DateTime(2027, 3, 14, 0, minute, 5)) != null) minute];
+      final minutes = [for (var minute = 0; minute < 1440; minute++) if (HourlyShow.at(DateTime(2027, 3, 14, 0, minute, 12)) != null) minute];
       expect(minutes, [0, for (var hour = 7; hour <= 21; hour++) 60 * hour]);
       expect(HourlyShow.at(DateTime(2027, 3, 14, 9, 59, 59)), isNull);
       expect(HourlyShow.at(DateTime(2027, 3, 14, 10))?.seconds, 0);
       expect(HourlyShow.at(DateTime(2027, 3, 14, 10).add(HourlyShow.length + const Duration(milliseconds: 1))), isNull);
+    });
+
+    test('waits at midnight until the mirror is dressed', () {
+      expect([for (final second in [0, 9, 10, 12]) HourlyShow.at(DateTime(2027, 3, 14, 0, 0, second))?.seconds], [null, null, 0, 2]);
+      expect(HourlyShow.at(DateTime(2027, 3, 14, 0, 0, 10).add(HourlyShow.length))?.seconds, 17);
     });
 
     test('begins and ends with all candles burning and the greeting written, and is dark in between', () {

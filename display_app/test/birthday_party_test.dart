@@ -114,6 +114,29 @@ void main() {
     expect(after.where(before.contains), hasLength(before.length - 1), reason: 'the others stay where they are');
   });
 
+  testMirror('at midnight the greeting is written and the cake lights up before the candles are blown out', (tester) async {
+    final clock = clockFrom(tester, DateTime(2027, 3, 13, 23, 59, 55));
+    await pumpMirror(tester, partyBackend(), config: hallMirror(), size: portrait, clock: clock, weather: weatherOf('cloudy'));
+    while (clock().day == 13) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    final party = containerOf(tester).read(partyDayProvider);
+    expect([clock().day, party.text, party.greeting], [14, startsWith('Alles Gute'), isEmpty], reason: 'the pen has not begun');
+    await watch(tester, const Duration(seconds: 5));
+    expect(party.greeting, isNotEmpty);
+    expect(HourlyShow.at(clock()), isNull);
+    final cake = wornBy(tester).firstWhere((one) => one.kind == Kind.cake).decoration.covers.single;
+    final before = (await drawn(tester)).lightIn(cake);
+    await watch(tester, const Duration(milliseconds: 9700));
+    expect(HourlyShow.at(clock())?.flame(1), 0);
+    final dark = (await drawn(tester)).lightIn(cake);
+    await watch(tester, const Duration(seconds: 20));
+    final after = (await drawn(tester)).lightIn(cake);
+    expect(before, closeTo(after, 0.1 * after), reason: 'all of the cake was there, with burning candles');
+    expect(dark, lessThan(0.8 * after));
+  });
+
   testMirror('the drawings of the day are made once, also those of the hourly moment, and none stays behind', (tester) async {
     var made = 0;
     final kept = <ui.Image>{};
