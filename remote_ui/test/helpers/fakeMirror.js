@@ -47,7 +47,7 @@ export const startMirror = async ({ folder, token = '' }) => {
     questions: ['q1', 'q2', 'q3'].map((id) => ({ id })),
     state: contract('state'),
     requests: [],
-    // { losesAnswers: count, isDown: true, waits: milliseconds, refusesKeys: code }
+    // { losesAnswers: count, dropsSaves: true, isDown: true, refuses: [{ path, code }], refusesKeys: code, holds: (method, path) -> Promise of an answer }
     trouble: {},
   };
   // Every answer is from now, so that the picture does not stand still.
@@ -81,7 +81,7 @@ export const startMirror = async ({ folder, token = '' }) => {
       if (names.some((name) => body[name].revision !== mirror.settings.sections[name].revision)) return [409, { sections: pick(names), newest: newest() }];
       const next = withRevisions(Object.fromEntries(names.map((name) => [name, body[name].value])));
       const refused = refusedIn(treeOf({ ...mirror.settings.sections, ...next }));
-      if (refused.length) return [422, refused];
+      if (refused.length || mirror.trouble.refuses) return [422, mirror.trouble.refuses ?? refused];
       if (names.some((name) => next[name].revision !== mirror.settings.sections[name].revision)) store(next);
       return [200, { sections: pick(names), newest: newest() }];
     },
@@ -134,13 +134,13 @@ export const startMirror = async ({ folder, token = '' }) => {
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : undefined;
     const path = url.pathname.slice('/api'.length);
     mirror.requests.push({ method: request.method, path, body });
-    if (mirror.trouble.waits && request.method !== 'GET') await new Promise((resolve) => { setTimeout(resolve, mirror.trouble.waits); });
+    if (mirror.trouble.dropsSaves && request.method === 'PUT') return request.socket.destroy();
     if (mirror.token && request.headers.authorization !== `Bearer ${mirror.token}`) {
       return path === '/security/status'
         ? send(response, 200, { authenticated: false, authRequired: true })
         : send(response, 401, { error: 'Authentication required.', authRequired: true });
     }
-    const [status, data] = answerTo(request.method, path, url.searchParams, body);
+    const [status, data] = await mirror.trouble.holds?.(request.method, path) ?? answerTo(request.method, path, url.searchParams, body);
     // It has done what it was asked for, and the page never hears about it.
     if (mirror.trouble.losesAnswers && request.method !== 'GET') {
       mirror.trouble.losesAnswers -= 1;

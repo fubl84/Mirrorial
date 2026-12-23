@@ -89,6 +89,8 @@ export default {
     keep: 'Behalten',
     remove: 'Entfernen',
     later: 'Später entscheiden',
+    something: 'Etwas',
+    stands: 'Wo die Teile stehen',
     nothing: 'Nichts',
     on: 'An',
     off: 'Aus',

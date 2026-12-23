@@ -16,7 +16,10 @@ const stepInto = (tree, part) => (Array.isArray(tree) ? tree.find(isAt(part)) : 
 export const getAt = (tree, path) => partsOf(path).reduce(stepInto, tree);
 
 const put = (tree, [part, ...rest], value) => {
-  const next = rest.length ? put(stepInto(tree, part), rest, value) : value;
+  const inside = stepInto(tree, part);
+  // What is not there cannot lose anything, and in a list a thing without its id would be none.
+  if (inside === undefined && (value === undefined || (rest.length && Array.isArray(tree)))) return tree;
+  const next = rest.length ? put(inside, rest, value) : value;
   if (Array.isArray(tree)) {
     if (next === undefined) return tree.filter((item) => !isAt(part)(item));
     return tree.some(isAt(part)) ? tree.map((item) => (isAt(part)(item) ? next : item)) : [...tree, next];
@@ -27,15 +30,21 @@ const put = (tree, [part, ...rest], value) => {
 // -> a new tree. What is not there yet is added, and undefined takes away.
 export const setAt = (tree, path, value) => put(tree, partsOf(path), value);
 
-// Brings back what was removed, at the place that it had in `from`.
+// Two orders in one: the first one, and what is only in the second stands behind the same ones as there.
+export const weave = (first, second) => second.reduce((ids, id, index) => {
+  if (ids.includes(id)) return ids;
+  const before = second.slice(0, index);
+  const at = ids.findLastIndex((each) => before.includes(each)) + 1;
+  return [...ids.slice(0, at), id, ...ids.slice(at)];
+}, first);
+export const inOrder = (list, ids) => ids.flatMap((id) => list.filter((item) => idOf(item) === id));
+
+// Makes a setting as it is in `from`. What was removed comes back to the place that it has there.
 export const bringBack = (tree, from, path) => {
-  const parts = partsOf(path);
-  const listPath = pathTo(...parts.slice(0, -1));
-  const [list, old] = [getAt(tree, listPath), getAt(from, listPath)];
-  if (!Array.isArray(list)) return setAt(tree, path, getAt(from, path));
-  const before = old.slice(0, old.findIndex(isAt(parts.at(-1)))).map(idOf);
-  const at = list.findLastIndex((item) => before.includes(idOf(item))) + 1;
-  return setAt(tree, listPath, [...list.slice(0, at), getAt(from, path), ...list.slice(at)]);
+  const listPath = pathTo(...partsOf(path).slice(0, -1));
+  const [list, value] = [getAt(tree, listPath), getAt(from, path)];
+  if (!Array.isArray(list) || value === undefined || getAt(tree, path) !== undefined) return setAt(tree, path, value);
+  return setAt(tree, listPath, inOrder([...list, value], weave(list.map(idOf), getAt(from, listPath).map(idOf))));
 };
 
 // The rows of a list on the page: what is there now, and at its old place what is removed when somebody saves.

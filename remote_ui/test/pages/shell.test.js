@@ -157,6 +157,44 @@ test('S2: somebody removed what was changed here', async () => {
   assert.equal(stored('/household/members/member_3/birthdate'), '2016-09-15');
 });
 
+test('S2: a colour is asked about as a colour, and one set back to Standard is no removed calendar', async () => {
+  const COLOR = '/services/calendars/colors/calendar_source_3';
+  mirror.save((tree) => setAt(tree, COLOR, '#EF4444'));
+  const page = await open({ address: 'people/calendar_source_3' });
+  await field(page, COLOR).getByRole('radio', { name: en.shell.colors.standard, exact: true }).click();
+  mirror.save((tree) => setAt(tree, COLOR, '#22C55E'));
+  await save(page);
+  const sheet = page.getByRole('dialog', { name: en.shell.both.title });
+  await seen(sheet.getByText(en.shell.colors.standard, { exact: true }));
+  await seen(sheet.getByText(en.shell.colors.green, { exact: true }));
+  await sheet.getByRole('button', { name: en.shell.both.keepYours }).click();
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  assert.equal(stored(COLOR), undefined);
+});
+
+test('S2: whose a calendar is and where the parts stand are one question each, in words of a person', async () => {
+  const ROLE = '/household/calendarRoles/calendar_source_3';
+  const STANDS = '/layouts/portrait/places/weather_1';
+  const page = await open({ address: 'people/calendar_source_3' });
+  await field(page, ROLE).getByRole('button', { name: 'Mia', exact: true }).click();
+  mirror.save((tree) => setAt(setAt(tree, ROLE, { role: 'shared', info: null, work: false }), `${STANDS}/x`, 0));
+  await page.evaluate((path) => window.settings.set(path, 9), `${STANDS}/y`);
+  await save(page);
+  const sheet = page.getByRole('dialog', { name: en.shell.both.title });
+  await seen(sheet.getByText('Mia', { exact: true }));
+  await seen(sheet.getByText(en.people.choices.owner.shared, { exact: true }));
+  await seen(sheet.getByText(en.shell.both.stands));
+  assert.equal(await sheet.getByRole('button', { name: en.shell.both.takeOther }).count(), 2);
+  await checkRules(page, 'two questions');
+  assert.match(await focused(page), /^<h2/, 'a screen reader begins with the title, and Enter answers nothing');
+  await sheet.getByRole('button', { name: en.shell.both.takeOther }).first().click();
+  assert.match(await focused(page), /^<h2/, 'the button of the answer is gone');
+  await sheet.getByRole('button', { name: en.shell.both.takeOther }).click();
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  assert.equal(stored(`${ROLE}/role`), 'shared');
+  assert.equal(stored(`${STANDS}/x`), 0);
+});
+
 test('S2: a reload keeps the draft, and a page that comes back into view shows what another device saved', async () => {
   const page = await open({ address: 'people/member_4' });
   page.on('dialog', (dialog) => dialog.accept()); // the browser asks before it leaves
@@ -457,6 +495,14 @@ test('A3: nothing scrolls sideways at 320 px, and nothing is lost with text of 2
         await openAll(page);
         if (id === 'mirror') await input(page, '/theme/fontSizeBase').fill('20');
         await checkWidth(page, `${id}, ${size.width} px, ${scale} %, ${language}`);
+        if (id === 'people') {
+          await page.evaluate((path) => window.settings.set(path, 'Benno'), `${BEN}/name`);
+          mirror.save((tree) => setAt(tree, `${BEN}/name`, `Benjamin ${mirror.history.length}`));
+          await page.evaluate(() => { window.settings.save(); });
+          await seen(page.getByRole('dialog'));
+          await checkWidth(page, `the question about two values, ${size.width} px, ${scale} %, ${language}`);
+          await page.getByRole('button', { name: TEXTS[language].shell.both.takeOther }).click();
+        }
         if (id === 'mirror') assert.ok((await bar(page, language).boundingBox()).height < size.height / 3, 'the bar leaves room for the page');
       }
       await page.context().close();
@@ -470,6 +516,7 @@ test('A6: a sheet takes the focus, keeps it, asks before it throws text away, an
   await button.click();
   const sheet = page.getByRole('dialog', { name: 'A note' });
   await seen(sheet);
+  assert.match(await focused(page), /^<input/, 'somebody can type at once');
   await checkRules(page, 'a sheet');
   for (let count = 0; count < 12; count += 1) {
     await page.keyboard.press('Tab');
@@ -491,6 +538,7 @@ test('A6: a sheet takes the focus, keeps it, asks before it throws text away, an
 test('A7: the buttons give the same order as dragging the grip', async () => {
   const page = await open({ address: 'mirror' });
   const names = () => page.locator('[aria-label="Tiles"] > li h3').allTextContents();
+  await seen(row(page, 'Schlafzimmer'));
   const before = await names();
   await row(page, 'Schlafzimmer').click();
   await page.getByRole('button', { name: en.shell.order.down }).click();

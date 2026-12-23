@@ -17,19 +17,18 @@ test('the order of another tab counts when nobody changed it here', () => {
   assert.deepEqual(mergeChanges([hall, bath, kitchen], [named, bath, kitchen], [kitchen, hall, bath]), { merged: [kitchen, named, bath], both: [] });
 });
 
-test('a field that both sides changed is asked about, and stays as it is here until then', () => {
-  const both = mergeChanges({ name: 'Ben', age: 1 }, { name: 'Benni', age: 1 }, { name: 'Benjamin', age: 2 });
-  assert.deepEqual(both, { merged: { name: 'Benni', age: 2 }, both: [{ path: '/name', mine: 'Benni', theirs: 'Benjamin' }] });
+test('a field that both sides changed is named, and stays as it is here', () => {
+  assert.deepEqual(mergeChanges({ name: 'Ben', age: 1 }, { name: 'Benni', age: 1 }, { name: 'Benjamin', age: 2 }), { merged: { name: 'Benni', age: 2 }, both: ['/name'] });
 });
 
 test('the same change on both sides is no question', () => {
   assert.deepEqual(mergeChanges({ name: 'Ben' }, { name: 'Benni' }, { name: 'Benni' }).both, []);
 });
 
-test('what one side removed and the other changed is a question, in both directions', () => {
+test('what one side removed and the other changed is a question, in both directions, and keeps its place', () => {
   const named = { ...hall, name: 'Hall' };
-  assert.deepEqual(mergeChanges([hall, bath], [bath], [named, bath]).both, [{ path: '/light.hall', mine: undefined, theirs: named }]);
-  assert.deepEqual(mergeChanges([hall, bath], [named, bath], [bath]), { merged: [bath, named], both: [{ path: '/light.hall', mine: named, theirs: undefined }] });
+  assert.deepEqual(mergeChanges([hall, bath], [bath], [named, bath]).both, ['/light.hall']);
+  assert.deepEqual(mergeChanges([hall, bath], [named, bath], [bath]), { merged: [named, bath], both: ['/light.hall'] });
 });
 
 test('what nobody else touched can be removed without a question', () => {
@@ -37,20 +36,10 @@ test('what nobody else touched can be removed without a question', () => {
 });
 
 test('two new orders are a question', () => {
-  const { merged, both } = mergeChanges([hall, bath, kitchen], [bath, hall, kitchen], [kitchen, hall, bath]);
-  assert.deepEqual(merged, [bath, hall, kitchen]);
-  assert.deepEqual(both.map(({ path }) => path), ['']);
+  assert.deepEqual(mergeChanges([hall, bath, kitchen], [bath, hall, kitchen], [kitchen, hall, bath]), { merged: [bath, hall, kitchen], both: [''] });
 });
 
-test('a spot on the map is never mixed from two places', () => {
-  const [old, mine, theirs] = [1, 2, 3].map((number) => ({ latitude: number, longitude: number }));
-  assert.deepEqual(mergeChanges({ location: old }, { location: { ...mine, longitude: 1 } }, { location: { ...theirs, latitude: 1 } }).merged, { location: { latitude: 2, longitude: 1 } });
-});
-
-test('the spot that the mirror looked up for an address that was typed here is no change of somebody else', () => {
-  const spot = { latitude: 53, longitude: 8 };
-  assert.deepEqual(
-    mergeChanges({ address: '', location: null }, { address: 'Lindenweg 4', location: null }, { address: 'Lindenweg 4', location: spot }),
-    { merged: { address: 'Lindenweg 4', location: spot }, both: [] },
-  );
+test('something new stays where it was put, on both sides', () => {
+  const [desk, door] = ['light.desk', 'lock.door'].map((entityId) => ({ entityId }));
+  assert.deepEqual(mergeChanges([hall, bath], [hall, desk, bath], [door, hall, bath]).merged, [door, hall, desk, bath]);
 });

@@ -29,6 +29,8 @@ export default {
   },
   short: { owner: 'owner', otherNames: 'other names', words: 'words', named: 'in the brief', ageShown: 'age', emails: 'email addresses', school: 'school', usualWay: 'usual way', onMirror: 'on the mirror' },
   choices: {
+    owner: { shared: 'Everybody', info: 'Information', ignore: 'Not in the brief' },
+    information: { birthdays: 'Birthdays', holidays: 'Public holidays', school_holidays: 'School holidays', bins: 'Bins', other: 'Other information' },
     usualWay: { auto: 'Different ways', car: 'Car', public_transport: 'Bus and train', train: 'Bus and train', bike: 'Bike', walk: 'On foot' },
   },
   names: { home: 'Our home', near: 'Stops near us' },

@@ -14,6 +14,7 @@ import { Button, IconButton } from './Button.jsx';
 export const Sheet = ({ title, isBusy = false, isTouched = false, onClose, footer, children }) => {
   const { shell } = useTexts();
   const dialog = useRef(null);
+  const heading = useRef(null);
   const titleId = useId();
   const [isAsking, setIsAsking] = useState(false);
 
@@ -21,11 +22,16 @@ export const Sheet = ({ title, isBusy = false, isTouched = false, onClose, foote
     const element = dialog.current;
     const before = document.activeElement;
     element.showModal();
+    // Else the browser takes the button that closes it.
+    (element.querySelector('input, select, textarea') ?? heading.current).focus();
     return () => {
       element.close();
       if (before?.isConnected) before.focus();
     };
   }, []);
+
+  // What had the focus can go away, for example a question after its answer.
+  useEffect(() => { if (document.activeElement === document.body) heading.current.focus(); });
 
   const wantToClose = () => {
     if (isBusy) return;
@@ -53,10 +59,10 @@ export const Sheet = ({ title, isBusy = false, isTouched = false, onClose, foote
     >
       <div className="flex max-h-[92dvh] flex-col">
         <div className="flex items-start justify-between gap-4 px-[18px] pt-4 md:px-6 md:pt-5">
-          <h2 id={titleId} className="py-2 text-title font-bold leading-snug">{title}</h2>
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="py-2 text-title font-bold leading-snug">{title}</h2>
           <IconButton icon={X} label={shell.close} onClick={wantToClose} isWaiting={isBusy} />
         </div>
-        <div className="grid gap-4 overflow-y-auto overscroll-contain px-[18px] py-3 md:px-6">{children}</div>
+        <div className="grid grid-cols-1 gap-4 overflow-y-auto overscroll-contain px-[18px] py-3 md:px-6">{children}</div>
         <div className="flex flex-wrap items-center justify-end gap-3 px-[18px] pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 max-md:[&>button]:flex-1 md:px-6">
           {isAsking
             ? (

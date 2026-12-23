@@ -1,12 +1,14 @@
-import { listChanges, typeAt } from './changes.js';
+import { differences, listChanges, typeAt } from './changes.js';
 import { createStore } from './createStore.js';
 import { homeOf } from './homes.js';
-import { isSame, mergeChanges } from './merge.js';
-import { getAt, idOf, isListWithIds, isObject, setAt } from './paths.js';
+import { isSame } from './merge.js';
+import { isOpen, mergeSettings, takeTheirs } from './mergeSettings.js';
+import { setAt } from './paths.js';
 import { changedSections, sectionOf, treeOf } from './sections.js';
 
 const KEPT = 'mirrorial.draft';
 const MOST_TURNS = 5;
+const MOST_TRIES_ALONE = 3;
 const IDLE = { step: 'idle' };
 
 // All settings: as the mirror has them, and as they are on this page. Fields change the draft, one bar saves it.
@@ -14,11 +16,14 @@ const IDLE = { step: 'idle' };
 //   step      'loading' | 'failed' (with `problem`) | 'ready'
 //   saved     the tree of all settings as the mirror has it, `draft` as it is on this page
 //   changes   what differs, one entry for each setting (changes.js)
-//   both      [{ path, mine, theirs }], changed here and on another device, and nobody has decided yet
+//   both      [{ key, path, gone? }], changed here and on another device, and nobody has decided yet (mergeSettings.js). What it
+//             is here stands in `draft`, and what it is there in `saved`
 //   errors    [{ path, code }], what the mirror did not accept
 //   save      { step }: 'idle', 'saving', 'asking' (about `both`), 'refused' (see `errors`), 'unreached' (goes on by itself),
-//             'failed' (with `error`), 'saved' (with `changes` and `newest`), 'restored', 'discarded'
-//   back      going back to an earlier state: null or { step: 'going' | 'asking' | 'failed', id, newest, lost, error }
+//             'failed' (with `error`), 'saved', 'restored', 'discarded'. 'saved' has the number of the state that it made in
+//             `newest`, or null when nobody knows it: the answer got lost, or another device saved the same
+//   back      going back to an earlier state: null, or { step: 'going' }, { step: 'asking', id, newest, lost } or
+//             { step: 'failed', error }
 //   history   { newest, states } as GET /api/history gives it, or null
 //   savedTimes  counts the saves and the times of going back. The steps of the designer end there
 export const createSettings = ({ api, storage }) => {
@@ -27,7 +32,9 @@ export const createSettings = ({ api, storage }) => {
     save: IDLE, back: null, history: null, savedTimes: 0, secrets: {}, moduleTypes: {}, names: {},
   });
   // What was sent when no answer came. The mirror may have it, and then it is no change of somebody else.
-  let unanswered = null;
+  let unanswered = [];
+  // How often the save went on by itself. A mirror that never answers to it must not be asked forever.
+  let triesAlone = 0;
   // An answer to a question from before a save would bring back the old values.
   let turn = 0;
 
@@ -40,28 +47,36 @@ export const createSettings = ({ api, storage }) => {
   };
   const readKept = (version) => {
     try {
-      const kept = JSON.parse(storage.getItem(KEPT));
-      return kept?.version === version ? { sections: kept.sections, saved: treeOf(kept.sections), draft: kept.draft, both: kept.both } : {};
+      const { version: ofKept, sections, draft, both } = JSON.parse(storage.getItem(KEPT));
+      return ofKept === version && draft && both ? { sections, saved: treeOf(sections), draft, both } : {};
     } catch {
       return {};
     }
+  };
+
+  const keyAt = (tree) => ({ path }) => homeOf(path, typeAt(tree, path)).key;
+  // The reason goes when somebody changes the setting. The mirror can name one word of a list.
+  const errorsAfter = (errors, before, now) => {
+    if (!errors.length) return errors;
+    const touched = differences(before, now).map(keyAt(now));
+    return errors.filter((error) => !touched.includes(keyAt(now)(error)));
   };
 
   const put = (next) => store.set((state) => {
     const all = { ...state, ...(typeof next === 'function' ? next(state) : next) };
     if (all.draft !== state.draft || all.saved !== state.saved) {
       all.changes = listChanges(all.saved, all.draft);
-      all.both = all.both.filter(({ path, theirs }) => !isSame(getAt(all.draft, path), theirs));
-      all.errors = all.errors.filter(({ path }) => isSame(getAt(all.draft, path), getAt(state.draft, path)));
+      all.both = all.both.filter((each) => isOpen(each, all.draft, all.saved));
+      all.errors = errorsAfter(all.errors, state.draft, all.draft);
       keep(all);
     }
     return all;
   });
 
   const baseFor = ({ sections, saved }, news) => {
-    if (!unanswered) return saved;
-    const own = Object.keys(news).map((name) => [name, sectionOf(sections, name, unanswered)]).filter(([name, value]) => isSame(value, news[name].value));
-    return treeOf({ ...sections, ...Object.fromEntries(own.map(([name, value]) => [name, { value }])) });
+    if (!unanswered.length) return saved;
+    const own = Object.keys(news).filter((name) => unanswered.some((tree) => isSame(sectionOf(sections, name, tree), news[name].value)));
+    return treeOf({ ...sections, ...Object.fromEntries(own.map((name) => [name, news[name]])) });
   };
   // The mirror has something new. What was changed on this page stays.
   //   more   what else changes in the state
@@ -70,20 +85,21 @@ export const createSettings = ({ api, storage }) => {
     const sections = { ...state.sections, ...news };
     const saved = treeOf(sections);
     if (!state.saved) return { sections, saved, draft: saved, ...more };
-    const { merged, both } = mergeChanges(base ?? baseFor(state, news), state.draft, saved);
-    const open = state.both.filter(({ path }) => !both.some((other) => other.path === path)).map((each) => ({ ...each, theirs: getAt(saved, each.path) }));
+    const { merged, both } = mergeSettings(base ?? baseFor(state, news), state.draft, saved);
+    const open = state.both.filter(({ path }) => !both.some((each) => path === each.path || path.startsWith(`${each.path}/`)));
     return { sections, saved, draft: merged, both: [...open, ...both], ...more };
   });
 
-  const load = async () => {
+  //   isByItself  nobody pressed anything for it, so it does not open the login again after somebody closed it
+  const load = async ({ isByItself = false } = {}) => {
     const asked = turn;
     if (store.get().save.step === 'saving') return;
     try {
-      const { version, sections, secrets, moduleTypes } = await api.get('/settings');
+      const { version, sections, secrets, moduleTypes } = await api.get('/settings', { isByItself });
       if (asked !== turn) return;
       if (!store.get().saved) put(readKept(version));
       adopt(sections, { step: 'ready', problem: null, version, secrets, moduleTypes });
-      unanswered = null;
+      unanswered = [];
     } catch (problem) {
       if (store.get().step !== 'ready') put({ step: 'failed', problem });
     }
@@ -94,35 +110,37 @@ export const createSettings = ({ api, storage }) => {
     save: ['saved', 'restored', 'discarded', 'failed', 'refused'].includes(save.step) ? IDLE : save,
   }));
 
+  // Somebody has saved in the meantime. Everything is asked for: the answer to a save only has the sections that were sent, and
+  // the mirror takes a calendar that is gone out of the other ones too.
+  // -> what went wrong
+  const catchUp = async () => {
+    try {
+      const { sections } = await api.get('/settings');
+      adopt(sections);
+      unanswered = [];
+      return null;
+    } catch (error) {
+      return error;
+    }
+  };
   const send = async () => {
-    const { save: before, changes } = store.get();
-    const pressed = before.step === 'unreached' && !changes.length ? before.changes : changes;
     put({ save: { step: 'saving' }, errors: [] });
-    const done = (newest) => ({ save: { step: 'saved', newest, changes: pressed }, savedTimes: store.get().savedTimes + 1 });
-    let known;
+    const done = (newest) => ({ save: { step: 'saved', newest }, savedTimes: store.get().savedTimes + 1 });
     for (let count = 0; count < MOST_TURNS; count += 1) {
       const { sections, draft, both } = store.get();
       if (both.length) return put({ save: { step: 'asking' } });
       const body = changedSections(sections, draft);
       // Somebody has saved the same, or the first try had arrived.
-      if (!Object.keys(body).length) return put(done(known));
+      if (!Object.keys(body).length) return put(done(null));
       try {
         const answer = await api.put('/settings', body);
-        unanswered = null;
+        unanswered = [];
         return adopt(answer.sections, done(answer.newest), draft);
       } catch (error) {
-        if (error.status === 409) {
-          adopt(error.body.sections);
-          known = error.body.newest;
-          unanswered = null;
-        } else if (error.status === 422) {
-          return put({ save: { step: 'refused' }, errors: error.body });
-        } else if (error.isSilent) {
-          unanswered = draft;
-          return put({ save: { step: 'unreached', changes: pressed } });
-        } else {
-          return put({ save: { step: 'failed', error } });
-        }
+        if (error.status === 422) return put({ save: { step: 'refused' }, errors: error.body });
+        if (error.isSilent) unanswered.push(draft);
+        const problem = error.status === 409 ? await catchUp() : error;
+        if (problem) return put({ save: problem.isSilent ? { step: 'unreached' } : { step: 'failed', error: problem } });
       }
     }
     return put({ save: { step: 'failed', error: null } });
@@ -136,23 +154,17 @@ export const createSettings = ({ api, storage }) => {
 
   const discard = () => put(({ draft, saved, both }) => ({ draft: saved, both: [], errors: [], save: { step: 'discarded', draft, saved, both } }));
   const takeBackDiscard = () => put(({ saved, save: before }) => {
-    const { merged, both } = mergeChanges(before.saved, before.draft, saved);
+    const { merged, both } = mergeSettings(before.saved, before.draft, saved);
     return { draft: merged, both: [...before.both, ...both], save: IDLE };
   });
 
-  // Decides about one setting that was changed here and on another device. After the last one the save goes on.
-  //   key  of homeOf()
+  // Answers one question about what was changed here and on another device. After the last one the save goes on.
+  //   whose  'mine' or 'theirs'
   const decide = (key, whose) => {
-    put(({ both, draft }) => {
-      const isIt = ({ path }) => homeOf(path, typeAt(draft, path)).key === key;
-      const inTheirOrder = (list, theirs) => theirs.flatMap((item) => list.filter((own) => idOf(own) === idOf(item)));
-      const take = (tree, { path, theirs }) => {
-        const own = getAt(tree, path);
-        const isOrder = isListWithIds(own) && isListWithIds(theirs) && theirs.some(isObject);
-        return setAt(tree, path, isOrder ? inTheirOrder(own, theirs) : theirs);
-      };
-      return { draft: whose === 'theirs' ? both.filter(isIt).reduce(take, draft) : draft, both: both.filter((each) => !isIt(each)) };
-    });
+    put(({ both, draft, saved }) => ({
+      draft: whose === 'theirs' ? both.filter((each) => each.key === key).reduce((tree, { path }) => takeTheirs(tree, saved, path), draft) : draft,
+      both: both.filter((each) => each.key !== key),
+    }));
     const { save: { step }, both } = store.get();
     return step === 'asking' && !both.length ? save() : undefined;
   };
@@ -162,33 +174,35 @@ export const createSettings = ({ api, storage }) => {
     put({ history });
     return history;
   };
+  const isGoingBack = () => store.get().back?.step === 'going';
   //   newest  the present state as the person saw it. When there is a newer one the mirror says so and nothing happens yet
   const goBack = async (id, newest = store.get().history?.newest) => {
-    if (store.get().changes.length) return;
+    if (store.get().changes.length || isGoingBack()) return;
     turn += 1;
-    put({ back: { step: 'going', id } });
+    put({ back: { step: 'going' } });
     try {
       const answer = await api.post(`/history/${id}/restore`, { newest });
+      turn += 1;
       adopt(answer.sections, { back: null, save: { step: 'restored' }, savedTimes: store.get().savedTimes + 1 });
       await loadHistory().catch(() => {});
     } catch (error) {
       if (error.status === 409) {
         put({ history: error.body, back: { step: 'asking', id, newest: error.body.newest, lost: error.body.states.filter((state) => state.id > newest) } });
       } else {
-        put({ back: { step: 'failed', id, error } });
+        put({ back: { step: 'failed', error } });
       }
     }
-    turn += 1;
   };
   // Back to the state before the last save of this page.
   const undo = async () => {
     const { newest } = store.get().save;
+    if (!newest || isGoingBack()) return;
     put({ back: { step: 'going' } });
     try {
-      const history = await loadHistory();
-      const own = newest ?? history.newest;
-      const before = history.states.find(({ id }) => id < own);
-      await (before ? goBack(before.id, own) : put({ back: null }));
+      const { states } = await loadHistory();
+      const before = states.find(({ id }) => id < newest);
+      put({ back: null });
+      if (before) await goBack(before.id, newest);
     } catch (error) {
       put({ back: { step: 'failed', error } });
     }
@@ -199,11 +213,16 @@ export const createSettings = ({ api, storage }) => {
     load,
     change,
     set: (path, value) => change((draft) => setAt(draft, path, value)),
-    save,
+    save: () => {
+      triesAlone = 0;
+      return save();
+    },
     // The mirror answers again after it was silent.
     resume: async () => {
-      await load();
-      if (store.get().save.step === 'unreached') await save();
+      await load({ isByItself: true });
+      if (store.get().save.step !== 'unreached' || triesAlone >= MOST_TRIES_ALONE) return;
+      triesAlone += 1;
+      await save();
     },
     discard,
     takeBackDiscard,
@@ -215,7 +234,10 @@ export const createSettings = ({ api, storage }) => {
     undo,
     stay: () => put({ back: null }),
     // What another route answered: { sections?, secrets? }
-    take: ({ sections = {}, secrets = {} }) => adopt(sections, { secrets: { ...store.get().secrets, ...secrets } }),
+    take: ({ sections = {}, secrets = {} }) => {
+      turn += 1;
+      adopt(sections, { secrets: { ...store.get().secrets, ...secrets } });
+    },
     // Names of things that are not in the settings, for example of the Google calendars: { id: name }
     learnNames: (names) => put(({ names: known }) => ({ names: { ...known, ...names } })),
   };

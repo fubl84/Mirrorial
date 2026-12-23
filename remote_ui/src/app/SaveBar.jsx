@@ -24,7 +24,7 @@ const lookOf = ({ changes, save, errors, both }, isSilent, shell) => {
     if (save.step === 'failed') return { title: bar.failed, more: problemOf(save.error), again: true };
     return { title: bar.notSaved, more: both.length ? bar.changedThere : undefined };
   }
-  if (save.step === 'saved') return { icon: CircleCheck, title: bar.saved, more: bar.shownSoon, isDone: true, undo: { text: shell.undo, run: settings.undo } };
+  if (save.step === 'saved') return { icon: CircleCheck, title: bar.saved, more: bar.shownSoon, isDone: true, undo: save.newest && { text: shell.undo, run: settings.undo } };
   if (save.step === 'restored') return { icon: CircleCheck, title: bar.restored, more: bar.shownSoon, isDone: true };
   if (save.step === 'discarded') return { icon: CircleCheck, title: bar.discarded, isDone: true, undo: { text: bar.bringBack, run: settings.takeBackDiscard } };
   return null;
