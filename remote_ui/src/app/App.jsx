@@ -38,7 +38,7 @@ const useWatch = (isReady, hasChanges) => {
     if (!isReady) return undefined;
     const ends = [watchMirror(settings.resume), watchAttention()];
     // Another device may have changed something while this one was not looked at.
-    const look = () => { if (document.visibilityState === 'visible') settings.load(); };
+    const look = () => { if (document.visibilityState === 'visible') settings.load({ isByItself: true }); };
     document.addEventListener('visibilitychange', look);
     return () => {
       ends.forEach((end) => end());

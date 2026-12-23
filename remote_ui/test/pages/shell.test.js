@@ -324,6 +324,61 @@ test('the code of another device brings the access token, and it does not stay i
   assert.ok(!mirror.requests.some(({ path }) => path.includes('geheim')));
 });
 
+test('the code works in a tab that is open already, with every letter a token can have', async () => {
+  mirror.token = 'Bär & Fuchs = 100% + #1';
+  const page = await open({ token: '' });
+  await seen(page.getByRole('heading', { name: en.shell.login.title }));
+  await page.evaluate((token) => { window.location.hash = `access=${encodeURIComponent(token)}`; }, mirror.token);
+  await seen(page.getByRole('heading', { name: en.home.title }));
+  assert.equal(page.url(), `${mirror.url}#/home`);
+});
+
+test('two tabs: the one with the old token takes the new one from the other tab, and asks nobody', async () => {
+  const signIn = async (page) => {
+    await page.getByRole('textbox', { name: en.shell.login.token }).fill(mirror.token);
+    await page.keyboard.press('Enter');
+    await seen(page.locator('main header'));
+  };
+  mirror.token = 'geheim-eins';
+  const first = await open({ token: '', address: 'people/member_4' });
+  await signIn(first);
+  mirror.token = 'geheim-zwei';
+  const second = await first.context().newPage();
+  await second.goto(`${mirror.url}#/home`);
+  await signIn(second);
+
+  await input(first, `${BEN}/name`).fill('Benno');
+  await save(first);
+  await seen(bar(first).getByText(en.shell.bar.saved));
+  assert.equal(await second.evaluate(() => window.localStorage.getItem('mirrorial.accessToken')), 'geheim-zwei');
+});
+
+test('a login that somebody closed does not come back with every look at the page', async () => {
+  mirror.token = 'geheim-eins';
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  mirror.token = 'geheim-zwei';
+  await save(page);
+  await page.getByRole('button', { name: en.shell.login.later }).click();
+  for (const state of ['hidden', 'visible']) {
+    await page.evaluate((now) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => now });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  }
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  await seen(page.getByText(en.shell.login.isOut));
+});
+
+test('a link that is cut off opens the page', async () => {
+  for (const address of ['people/100%', '%E0%A4%A']) {
+    const page = await open({ address });
+    await seen(page.locator('h1'));
+    assert.deepEqual(page.problems, [], address);
+  }
+});
+
 // ---- The mirror itself ----
 test('a picture that stands still is said on every page but Home, with the button that helps', async () => {
   mirror.lastSeenAt = new Date(Date.now() - 6 * 60_000).toISOString();

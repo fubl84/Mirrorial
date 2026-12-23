@@ -6,6 +6,7 @@ import { watchAddress } from './app/route.js'
 import './index.css'
 
 takeTokenFromAddress()
+window.addEventListener('hashchange', takeTokenFromAddress) // in a tab that is open already
 watchAddress()
 
 ReactDOM.createRoot(document.getElementById('root')).render(

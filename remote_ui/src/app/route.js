@@ -8,8 +8,12 @@ import { MENU } from './menu.js';
 
 const FIRST = 'home';
 
+// A link can be cut off in the middle of a letter.
+const decoded = (part) => {
+  try { return decodeURIComponent(part); } catch { return part; }
+};
 const readHash = () => {
-  const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = window.location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decoded);
   const [page = FIRST, ...rest] = MENU.some(({ id }) => id === parts[0]) ? parts : [];
   return { page, parts: rest, address: [page, ...rest].join('/') };
 };

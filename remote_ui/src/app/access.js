@@ -3,7 +3,6 @@ import { createStore } from '../settings/createStore.js';
 // The access token of the mirror: where it comes from, and what happens when the mirror refuses it.
 
 const KEPT = 'mirrorial.accessToken';
-const IN_ADDRESS = /^#access=(.+)$/;
 
 const read = () => {
   try { return window.localStorage.getItem(KEPT) || ''; } catch { return ''; }
@@ -39,6 +38,12 @@ export const postponeLogin = () => {
 // -> whether there is another one now
 export const wantLogin = (used, isByItself) => {
   if (used !== access.get().token) return Promise.resolve(true);
+  // Another tab may have the new one already.
+  const kept = read();
+  if (kept && kept !== used) {
+    signIn(kept);
+    return Promise.resolve(true);
+  }
   if (isByItself && access.get().isOut) return Promise.resolve(false);
   write('');
   access.set({ token: '', isAsking: true });
@@ -49,8 +54,8 @@ export const wantLogin = (used, isByItself) => {
 // it and takes it out of the address line.
 export const addressWithToken = (token) => `${window.location.origin}/#access=${encodeURIComponent(token)}`;
 export const takeTokenFromAddress = () => {
-  const [, token] = window.location.hash.match(IN_ADDRESS) || [];
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('access');
   if (!token) return;
   window.history.replaceState(null, '', `${window.location.pathname}#/home`);
-  signIn(decodeURIComponent(token));
+  signIn(token);
 };
