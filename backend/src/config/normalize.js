@@ -252,6 +252,19 @@ const deepMerge = (base, override) => {
   return result;
 };
 
+const MAX_TILE_NAME = 40;
+
+const TILE_COLOR = /^#[0-9a-f]{6}$/;
+
+// What the family has chosen for one tile. '' stands for the name from Home Assistant, and for the standard colours.
+const normalizeTileChoices = ({ name, color }) => {
+  const ownColor = typeof color === 'string' ? color.trim().toLowerCase() : '';
+  return {
+    name: typeof name === 'string' ? [...name.replace(/\s+/g, ' ').trim()].slice(0, MAX_TILE_NAME).join('').trim() : '',
+    color: TILE_COLOR.test(ownColor) ? ownColor : '',
+  };
+};
+
 const normalizeHaEntityCard = (entry) => {
   if (typeof entry === 'string') {
     const entityId = entry.trim();
@@ -262,6 +275,7 @@ const normalizeHaEntityCard = (entry) => {
       entityId,
       icon: 'auto',
       displayType: 'medium',
+      ...normalizeTileChoices({}),
     };
   }
 
@@ -285,6 +299,7 @@ const normalizeHaEntityCard = (entry) => {
     entityId,
     icon,
     displayType: normalizedDisplayType,
+    ...normalizeTileChoices(entry),
   };
 };
 
@@ -293,7 +308,7 @@ const normalizeHomeAssistantModuleConfig = (config = {}) => {
   const configuredCards = Array.isArray(config.entityCards) ? config.entityCards : [];
   const normalizedCards = (configuredCards.length ? configuredCards : legacyEntities)
     .map((entry) => normalizeHaEntityCard(entry))
-    .filter(Boolean);
+    .filter((card, index, cards) => card && cards.findIndex((other) => other?.entityId === card.entityId) === index);
 
   return {
     ...config,
@@ -303,6 +318,20 @@ const normalizeHomeAssistantModuleConfig = (config = {}) => {
     entities: normalizedCards.map((card) => card.entityId),
     entityCards: normalizedCards,
   };
+};
+
+// What a settings page sends, with the choices for the tiles that it does not mention. A page that was opened before an update
+// does not know names and colours, and would take them away from all tiles with whatever it saves.
+const withStoredTileChoices = (config, stored) => {
+  const settings = config?.moduleSettings?.home_assistant;
+  if (!Array.isArray(settings?.entityCards)) {
+    return config;
+  }
+  const known = new Map(stored.moduleSettings.home_assistant.entityCards.map(({ entityId, name, color }) => [entityId, { name, color }]));
+  const entityCards = settings.entityCards.map((card) => (
+    card && typeof card === 'object' ? { ...known.get(card.entityId), ...card } : card
+  ));
+  return { ...config, moduleSettings: { ...config.moduleSettings, home_assistant: { ...settings, entityCards } } };
 };
 
 const normalizeSharedModuleConfig = (type, config = {}) => {
@@ -699,4 +728,5 @@ module.exports = {
   resolveLlmTimeoutMs,
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
+  withStoredTileChoices,
 };

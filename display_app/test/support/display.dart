@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,7 +27,13 @@ Future<void> prepareDisplay() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   buildDisplayTheme({});
   await GoogleFonts.pendingFonts();
+  await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
 }
+
+/// Another Flutter version or another system draws letters a little differently. So the pictures are only compared where
+/// they were drawn, with the version that builds the display (scripts/build_display.sh). To draw them again:
+/// flutter test --update-goldens
+final drawsTheSame = FlutterVersion.version == '3.38.4' && Abi.current() == Abi.linuxX64;
 
 /// One card of backend/test/briefCorpus/expected.json as the backend sends it. The file holds each line as
 /// "> 10:00 Mia: Schwimmen / Badesachen und Handtuch mitnehmen", with ">" for somebody has to act and "~" for the note.

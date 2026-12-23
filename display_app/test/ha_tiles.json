@@ -1,0 +1,640 @@
+{
+  "contents": [
+    {
+      "what": "a sensor without choices",
+      "tile": {
+        "entityId": "sensor.bedroom"
+      },
+      "state": {
+        "state": "20.5",
+        "attributes": {
+          "friendly_name": "Climate Bedroom Temperature",
+          "unit_of_measurement": "°C",
+          "device_class": "temperature"
+        }
+      },
+      "says": {
+        "name": "Climate Bedroom Temperature",
+        "value": "20.5°C",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "a name of its own",
+      "tile": {
+        "entityId": "sensor.bedroom",
+        "name": "Bedroom",
+        "icon": "home"
+      },
+      "state": {
+        "state": "20.5",
+        "attributes": {
+          "friendly_name": "Climate Bedroom Temperature",
+          "unit_of_measurement": "°C"
+        }
+      },
+      "says": {
+        "name": "Bedroom",
+        "value": "20.5°C",
+        "icon": "home",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "humidity",
+      "tile": {
+        "entityId": "sensor.bath",
+        "icon": "auto"
+      },
+      "state": {
+        "state": "61",
+        "attributes": {
+          "friendly_name": "Bath",
+          "unit_of_measurement": "%"
+        }
+      },
+      "says": {
+        "name": "Bath",
+        "value": "61%",
+        "icon": "droplets",
+        "tone": "value",
+        "standard": "humidity"
+      }
+    },
+    {
+      "what": "another value, and an icon that does not exist",
+      "tile": {
+        "entityId": "sensor.power",
+        "icon": "rocket"
+      },
+      "state": {
+        "state": "420",
+        "attributes": {
+          "friendly_name": "Power",
+          "unit_of_measurement": "W"
+        }
+      },
+      "says": {
+        "name": "Power",
+        "value": "420W",
+        "icon": "activity",
+        "tone": "value",
+        "standard": "value"
+      }
+    },
+    {
+      "what": "a light that is on",
+      "tile": {
+        "entityId": "light.hall",
+        "icon": "auto"
+      },
+      "state": {
+        "state": "on",
+        "attributes": {
+          "friendly_name": "Hall"
+        }
+      },
+      "says": {
+        "name": "Hall",
+        "value": "ON",
+        "icon": "lightbulb",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "a thing without a name in Home Assistant",
+      "tile": {
+        "entityId": "switch.coffee"
+      },
+      "state": {
+        "state": "off",
+        "attributes": {}
+      },
+      "says": {
+        "name": "switch.coffee",
+        "value": "OFF",
+        "icon": "power",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "an open door",
+      "tile": {
+        "entityId": "lock.door",
+        "name": "Front door"
+      },
+      "state": {
+        "state": "unlocked",
+        "attributes": {}
+      },
+      "says": {
+        "name": "Front door",
+        "value": "UNLOCKED",
+        "icon": "lock",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "a detector",
+      "tile": {
+        "entityId": "binary_sensor.window"
+      },
+      "state": {
+        "state": "off",
+        "attributes": {
+          "friendly_name": "Window",
+          "device_class": "window"
+        }
+      },
+      "says": {
+        "name": "Window",
+        "value": "OFF",
+        "icon": "toggle",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "a thing that is neither on nor off",
+      "tile": {
+        "entityId": "person.mia"
+      },
+      "state": {
+        "state": "not_home",
+        "attributes": {
+          "friendly_name": "Mia"
+        }
+      },
+      "says": {
+        "name": "Mia",
+        "value": "not_home",
+        "icon": "activity",
+        "tone": "value",
+        "standard": "value"
+      }
+    },
+    {
+      "what": "a thing that does not answer",
+      "tile": {
+        "entityId": "sensor.bedroom",
+        "name": "Bedroom"
+      },
+      "state": {
+        "state": "unavailable",
+        "attributes": {}
+      },
+      "says": null
+    },
+    {
+      "what": "a thing without a value so far",
+      "tile": {
+        "entityId": "sensor.bedroom"
+      },
+      "state": {
+        "state": "unknown",
+        "attributes": {}
+      },
+      "says": null
+    }
+  ],
+  "standard": {
+    "on": {
+      "ink": "#ffffff",
+      "accent": "#86efac",
+      "badge": "#86efac29",
+      "border": "#34d39933",
+      "top": "#0f2419cc",
+      "bottom": "#07130ecc"
+    },
+    "off": {
+      "ink": "#ffffff",
+      "accent": "#cbd5e1",
+      "badge": "#cbd5e129",
+      "border": "#e2e8f026",
+      "top": "#151b2acc",
+      "bottom": "#080c12cc"
+    },
+    "temperature": {
+      "ink": "#ffffff",
+      "accent": "#fbbf24",
+      "badge": "#fbbf2429",
+      "border": "#f59e0b33",
+      "top": "#271507cc",
+      "bottom": "#120903cc"
+    },
+    "humidity": {
+      "ink": "#ffffff",
+      "accent": "#7dd3fc",
+      "badge": "#7dd3fc29",
+      "border": "#38bdf833",
+      "top": "#081d2dcc",
+      "bottom": "#04111bcc"
+    },
+    "value": {
+      "ink": "#ffffff",
+      "accent": "#67e8f9",
+      "badge": "#67e8f929",
+      "border": "#22d3ee33",
+      "top": "#0b2027cc",
+      "bottom": "#061217cc"
+    }
+  },
+  "own": {
+    "#000000": {
+      "on": {
+        "ink": "#ffffff",
+        "accent": "#ffffff",
+        "badge": "#4d4d4d",
+        "border": "#3d3d3d",
+        "top": "#666666",
+        "bottom": "#4d4d4d"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#808080",
+        "badge": "#000000",
+        "border": "#000000",
+        "top": "#000000",
+        "bottom": "#000000"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#808080",
+        "badge": "#000000",
+        "border": "#000000",
+        "top": "#000000",
+        "bottom": "#000000"
+      }
+    },
+    "#ffffff": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#ffffff",
+        "border": "#ffffff",
+        "top": "#ffffff",
+        "bottom": "#ffffff"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#ffffff",
+        "badge": "#171717",
+        "border": "#787878",
+        "top": "#1f1f1f",
+        "bottom": "#171717"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#ffffff",
+        "badge": "#4d4d4d",
+        "border": "#a3a3a3",
+        "top": "#666666",
+        "bottom": "#4d4d4d"
+      }
+    },
+    "#0a0a2a": {
+      "on": {
+        "ink": "#ffffff",
+        "accent": "#ffffff",
+        "badge": "#484857",
+        "border": "#3d3d57",
+        "top": "#606075",
+        "bottom": "#484857"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#78788a",
+        "badge": "#010104",
+        "border": "#050514",
+        "top": "#010105",
+        "bottom": "#010104"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#78788a",
+        "badge": "#03030d",
+        "border": "#06061b",
+        "top": "#040411",
+        "bottom": "#03030d"
+      }
+    },
+    "#808080": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#a0a0a0",
+        "border": "#808080",
+        "top": "#808080",
+        "bottom": "#a0a0a0"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#808080",
+        "badge": "#0c0c0c",
+        "border": "#3c3c3c",
+        "top": "#0f0f0f",
+        "bottom": "#0c0c0c"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#a0a0a0",
+        "badge": "#262626",
+        "border": "#525252",
+        "top": "#333333",
+        "bottom": "#262626"
+      }
+    },
+    "#fffbeb": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#fffcf0",
+        "border": "#fffbeb",
+        "top": "#fffbeb",
+        "bottom": "#fffcf0"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#fffbeb",
+        "badge": "#171715",
+        "border": "#78766f",
+        "top": "#1f1e1c",
+        "bottom": "#171715"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#fffbeb",
+        "badge": "#4d4b47",
+        "border": "#a3a196",
+        "top": "#66645e",
+        "bottom": "#4d4b47"
+      }
+    },
+    "#7f1d1d": {
+      "on": {
+        "ink": "#ffffff",
+        "accent": "#ffffff",
+        "badge": "#723838",
+        "border": "#8e3838",
+        "top": "#994a4a",
+        "bottom": "#723838"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#ac6c6c",
+        "badge": "#0b0303",
+        "border": "#3c0e0e",
+        "top": "#0f0303",
+        "bottom": "#0b0303"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#b27777",
+        "badge": "#260909",
+        "border": "#511313",
+        "top": "#330c0c",
+        "bottom": "#260909"
+      }
+    },
+    "#123456": {
+      "on": {
+        "ink": "#ffffff",
+        "accent": "#ffffff",
+        "badge": "#3a4d60",
+        "border": "#36526f",
+        "top": "#4d6780",
+        "bottom": "#3a4d60"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#657b91",
+        "badge": "#020508",
+        "border": "#081929",
+        "top": "#02060a",
+        "bottom": "#020508"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#71859a",
+        "badge": "#05101a",
+        "border": "#0c2137",
+        "top": "#071522",
+        "bottom": "#05101a"
+      }
+    },
+    "#ef4444": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#f37373",
+        "border": "#ef4444",
+        "top": "#ef4444",
+        "bottom": "#f37373"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#ef4444",
+        "badge": "#160606",
+        "border": "#712020",
+        "top": "#1d0808",
+        "bottom": "#160606"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#f47c7c",
+        "badge": "#481414",
+        "border": "#992c2c",
+        "top": "#601b1b",
+        "bottom": "#481414"
+      }
+    },
+    "#f97316": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#fb9650",
+        "border": "#f97316",
+        "top": "#f97316",
+        "bottom": "#fb9650"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#f97316",
+        "badge": "#160a02",
+        "border": "#76360a",
+        "top": "#1e0e03",
+        "bottom": "#160a02"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#fa8f45",
+        "badge": "#4b2307",
+        "border": "#9f4a0e",
+        "top": "#642e09",
+        "bottom": "#4b2307"
+      }
+    },
+    "#facc15": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#fbd950",
+        "border": "#facc15",
+        "top": "#facc15",
+        "bottom": "#fbd950"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#facc15",
+        "badge": "#161202",
+        "border": "#76600a",
+        "top": "#1e1803",
+        "bottom": "#161202"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#facc15",
+        "badge": "#4b3d06",
+        "border": "#a0830d",
+        "top": "#645208",
+        "bottom": "#4b3d06"
+      }
+    },
+    "#22c55e": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#59d486",
+        "border": "#22c55e",
+        "top": "#22c55e",
+        "bottom": "#59d486"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#22c55e",
+        "badge": "#031208",
+        "border": "#105d2c",
+        "top": "#04180b",
+        "bottom": "#031208"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#43ce76",
+        "badge": "#0a3b1c",
+        "border": "#167e3c",
+        "top": "#0e4f26",
+        "bottom": "#0a3b1c"
+      }
+    },
+    "#14b8a6": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#4fcabc",
+        "border": "#14b8a6",
+        "top": "#14b8a6",
+        "bottom": "#4fcabc"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#14b8a6",
+        "badge": "#02110f",
+        "border": "#09574e",
+        "top": "#021614",
+        "bottom": "#02110f"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#37c3b3",
+        "badge": "#063732",
+        "border": "#0d766a",
+        "top": "#084a42",
+        "bottom": "#063732"
+      }
+    },
+    "#3b82f6": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#6ca1f8",
+        "border": "#3b82f6",
+        "top": "#3b82f6",
+        "bottom": "#6ca1f8"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#3b82f6",
+        "badge": "#050c16",
+        "border": "#1c3d74",
+        "top": "#07101e",
+        "bottom": "#050c16"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#6ca1f8",
+        "badge": "#12274a",
+        "border": "#26539d",
+        "top": "#183462",
+        "bottom": "#12274a"
+      }
+    },
+    "#a855f7": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#be80f9",
+        "border": "#a855f7",
+        "top": "#a855f7",
+        "bottom": "#be80f9"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#a855f7",
+        "badge": "#0f0816",
+        "border": "#4f2875",
+        "top": "#140a1e",
+        "bottom": "#0f0816"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#be80f9",
+        "badge": "#321a4a",
+        "border": "#6c369e",
+        "top": "#432263",
+        "bottom": "#321a4a"
+      }
+    },
+    "#ec4899": {
+      "on": {
+        "ink": "#000000",
+        "accent": "#000000",
+        "badge": "#f176b3",
+        "border": "#ec4899",
+        "top": "#ec4899",
+        "bottom": "#f176b3"
+      },
+      "off": {
+        "ink": "#ffffff",
+        "accent": "#ec4899",
+        "badge": "#15060e",
+        "border": "#6f2248",
+        "top": "#1c0912",
+        "bottom": "#15060e"
+      },
+      "value": {
+        "ink": "#ffffff",
+        "accent": "#f176b3",
+        "badge": "#47162e",
+        "border": "#972e62",
+        "top": "#5e1d3d",
+        "bottom": "#47162e"
+      }
+    }
+  }
+}

@@ -65,7 +65,7 @@ Future<void> _hang(WidgetTester tester, LookName look, Size size, DateTime time)
       size: size,
       clock: clockFrom(tester, time),
       weather: _weather,
-      overrides: [haProvider.overrideWith(_Home.new)],
+      overrides: [haProvider.overrideWith((ref) => _Home())],
     );
 
 /// Lets [time] pass at the pace of the festive layers.
@@ -166,8 +166,8 @@ const _modules = <(String, Map<String, dynamic>, (int, int, int, int), (int, int
 ];
 
 class _Home extends HANotifier {
-  _Home(super.ref) {
-    state = {
+  _Home() : super(open: (_) => throw StateError('A picture asks nobody.')) {
+    state = HAStates(link: HALink.live, entities: {
       for (final (id, name, value) in const [('schlafzimmer', 'Schlafzimmer', '18.4'), ('wohnzimmer', 'Wohnzimmer', '21.6'), ('kueche', 'Küche', '20.9')])
         'sensor.$id': HAEntity(
           entityId: 'sensor.$id',
@@ -175,7 +175,7 @@ class _Home extends HANotifier {
           friendlyName: name,
           attributes: const {'unit_of_measurement': '°C', 'device_class': 'temperature'},
         ),
-    };
+    });
   }
 }
 
