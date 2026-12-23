@@ -490,6 +490,14 @@ describe('a phone or tablet', () => {
     await seen(phone.getByRole('heading', { level: 1, name: en.home.title }));
     assert.equal(phone.url(), `${HOST}/#/home`);
     await checkRules(page, 'the code');
+    // Held sideways a phone has little room, and half a code opens nothing.
+    await page.setViewportSize({ width: 844, height: 390 });
+    const code = sheet(page).getByRole('img', { name: t.phone.code });
+    await code.scrollIntoViewIfNeeded();
+    assert.ok(await code.evaluate((image) => {
+      const [{ top, bottom }, room] = [image, image.parentElement].map((element) => element.getBoundingClientRect());
+      return top >= room.top - 1 && bottom <= room.bottom + 1 && bottom <= image.nextElementSibling.getBoundingClientRect().top;
+    }));
   });
 
   test('can also type, and the address and the token can be copied', async () => {
