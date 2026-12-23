@@ -21,6 +21,7 @@ let misses = 0; // of this question, one after the other
 let wasSilent = false; // any answer got lost
 let timer = null;
 let isChecking = false;
+let isAskedAgain = false; // while a question is on its way: its answer can be older than what somebody has just done
 let restart = null; // { until, startedAt }
 let whenBack = () => {};
 
@@ -47,7 +48,11 @@ const missed = () => {
 const isBackFromRestart = (state) => !restart || misses > 0 || state?.mirror?.startedAt !== restart.startedAt || Date.now() > restart.until;
 
 const check = async () => {
-  if (isChecking || document.visibilityState === 'hidden') return;
+  if (document.visibilityState === 'hidden') return;
+  if (isChecking) {
+    isAskedAgain = true;
+    return;
+  }
   isChecking = true;
   clearTimeout(timer);
   let date = null;
@@ -63,7 +68,8 @@ const check = async () => {
   } finally {
     forget();
     isChecking = false;
-    timer = setTimeout(check, (misses === 1 && !restart && SOON) || (misses || restart ? EVERY_WHEN_SILENT : EVERY));
+    timer = setTimeout(check, (isAskedAgain && !misses && 1) || (misses === 1 && !restart && SOON) || (misses || restart ? EVERY_WHEN_SILENT : EVERY));
+    isAskedAgain = false;
   }
 };
 

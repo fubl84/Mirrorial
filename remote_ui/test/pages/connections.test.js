@@ -77,6 +77,7 @@ const openAll = async (page) => {
   const folded = page.locator('details:not([open]) > summary');
   while (await folded.count()) await folded.first().click();
 };
+const isAt = (locator) => locator.evaluate((element) => element === document.activeElement);
 const putKey = (name, value) => mirror.ask('PUT', `/api/secrets/${encodeURIComponent(name)}`, { ...value, untested: true });
 
 // ---- What the ways cost, without a browser ----
@@ -256,7 +257,48 @@ test('a key is replaced only when the service takes the new one', async () => {
   assert.equal(mirror.inFile('secrets').secrets['routes.google'].value, 'geheim-neu');
   assert.equal(await field(page, `${TRAVEL}/googleRoutesEnabled`).getByRole('switch').isChecked(), true);
   assert.equal(await bar(page).count() ? await bar(page).isVisible() : false, false, 'nothing is left to save');
-  assert.ok(await button.evaluate((element) => element === document.activeElement), 'the keyboard is where it was');
+  assert.ok(await isAt(button), 'the keyboard is where it was');
+});
+
+test('a key is replaced while the page asks how the services are: the answer from before does not stay', async () => {
+  mirror.services['ha.example'] = () => refusal(401);
+  const page = await open('homeAssistant');
+  await says(page, 'homeAssistant', t.problems.auth);
+  let goOn;
+  const gate = new Promise((resolve) => { goOn = resolve; });
+  const isHeld = new Promise((resolve) => {
+    mirror.trouble.holds = async (method, path) => {
+      if (path !== '/state') return undefined;
+      mirror.trouble.holds = undefined;
+      const { json } = await mirror.ask('GET', '/api/state');
+      resolve();
+      await gate;
+      return [200, json];
+    };
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await isHeld;
+  mirror.services['ha.example'] = () => ({ message: 'API running.' });
+  await page.getByRole('button', { name: `${secret.replace}: ${TITLES.homeAssistant}` }).click();
+  await typeKey(page, 'geheim-neu');
+  await sheet(page).waitFor({ state: 'hidden' });
+  goOn();
+  await says(page, 'homeAssistant', t.states.works);
+});
+
+test('the answer to a new key gets lost: the page does not claim that it is not saved', async () => {
+  mirror.services['routes.googleapis.com'] = () => ({ routes: [{ duration: '600s' }] });
+  const page = await open('googleRoutes');
+  await page.getByRole('button', { name: `${secret.replace}: ${TITLES.googleRoutes}` }).click();
+  mirror.trouble.losesAnswers = 50; // Chrome sends it again by itself
+  await typeKey(page, 'geheim-neu');
+  await seen(sheet(page).getByText(en.shell.problems.silent));
+  assert.equal(await sheet(page).getByText(new RegExp(secret.didNotWork)).count(), 0);
+  assert.equal(mirror.inFile('secrets').secrets['routes.google'].value, 'geheim-neu');
+  mirror.trouble.losesAnswers = 0;
+  await sheet(page).getByRole('button', { name: secret.testAndSave }).click();
+  await sheet(page).waitFor({ state: 'hidden' });
+  await says(page, 'googleRoutes', t.states.works);
 });
 
 test('a key is removed after a question', async () => {
@@ -266,6 +308,7 @@ test('a key is removed after a question', async () => {
   await sheet(page).getByRole('button', { name: en.shell.remove, exact: true }).click();
   await says(page, 'googleRoutes', t.states.no_key);
   assert.equal(mirror.inFile('secrets').secrets['routes.google'], undefined);
+  assert.ok(await isAt(page.getByRole('button', { name: `${secret.enter}: ${TITLES.googleRoutes}` })), 'the keyboard goes on where the button was');
 });
 
 test('Home Assistant: the address and the key go together', async () => {

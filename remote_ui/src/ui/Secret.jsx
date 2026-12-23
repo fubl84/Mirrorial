@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Lock, LockKeyhole } from 'lucide-react';
 import { api } from '../app/api.js';
 import { problemOf } from '../app/problem.js';
@@ -76,7 +76,7 @@ const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onSaved, 
           help={where}
           value={value}
           onChange={typing(setValue)}
-          error={error ? [problemOf(error, secret.codes), secret.didNotWork, canSaveAnyway && error.code !== 'auth' && secret.maybeDown].filter(Boolean).join(' ') : undefined}
+          error={error ? [problemOf(error, secret.codes), !error.isSilent && secret.didNotWork, canSaveAnyway && error.code !== 'auth' && secret.maybeDown].filter(Boolean).join(' ') : undefined}
         />
       </form>
       {stored && <p className="text-soft">{secret.oldStays}</p>}
@@ -118,21 +118,30 @@ const RemoveSheet = ({ name, service, onClose }) => {
 //   name        on the mirror, for example "routes.google"
 //   service     whose key it is, in words
 //   title       of the sheet, for example "Replace the Google Routes key"
+//   enter       the button that opens it while nothing is stored, when "Enter key" is not all
 //   where       one sentence: where a person finds the key
 //   fields      ['address', 'user'], what belongs to it and stands in the sheet too
 //   isRefused   the service did not take it at the last try
 //   canBeEmpty  another address can do without a key, for example a server at home
 //   canRemove   false where a key without its thing makes no sense
 //   onSaved     it is stored
-export const Secret = ({ name, service, title, where, fields = [], isRefused = false, canBeEmpty = false, canRemove = true, onSaved }) => {
+export const Secret = ({ name, service, title, enter, where, fields = [], isRefused = false, canBeEmpty = false, canRemove = true, onSaved }) => {
   const { shell: { secret, remove } } = useTexts();
+  const enterText = enter ?? secret.enter;
   const stored = useSettings().secrets[name] || null;
   const [open, setOpen] = useState('');
   const close = () => setOpen('');
+  const box = useRef(null);
+  const wasOpen = useRef('');
+  // When a key came or went, the button that opened the sheet is gone. The keyboard goes on at the one in its place.
+  useEffect(() => {
+    if (wasOpen.current && !open && document.activeElement === document.body) box.current.querySelector('button').focus();
+    wasOpen.current = open;
+  }, [open]);
   const about = stored ? [stored.host, stored.user].filter(Boolean).join(', ') : '';
   const Icon = isRefused ? LockKeyhole : Lock;
   return (
-    <div data-setting={`/secrets/${name}`}>
+    <div ref={box} data-setting={`/secrets/${name}`}>
       {stored
         ? (
           <div className={`flex flex-wrap items-center gap-3 rounded-xl border py-2 pl-3.5 pr-2 ${isRefused ? 'border-amber/50 bg-amber/10' : 'border-green/50 bg-green/5'}`}>
@@ -147,7 +156,7 @@ export const Secret = ({ name, service, title, where, fields = [], isRefused = f
             </span>
           </div>
         )
-        : <><Button onClick={() => setOpen('replace')} aria-label={`${secret.enter}: ${service}`}>{secret.enter}</Button>{where && <p className="mt-1.5 text-small text-soft">{where}</p>}</>}
+        : <><Button onClick={() => setOpen('replace')} aria-label={`${enterText}: ${service}`}>{enterText}</Button>{where && <p className="mt-1.5 text-small text-soft">{where}</p>}</>}
       {open === 'replace' && <SecretSheet {...{ name, title, where, fields, stored, canBeEmpty, onSaved }} onClose={close} />}
       {open === 'remove' && <RemoveSheet name={name} service={service} onClose={close} />}
     </div>
