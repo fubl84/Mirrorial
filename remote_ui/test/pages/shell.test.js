@@ -6,7 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The frame of the page in a real browser: what is not saved, saving, login, a mirror that is off, and the rules for every
 // part of ui/. The pages with the fields are test/helpers/TestPages.jsx.
@@ -32,7 +32,7 @@ beforeEach(async (t) => {
     await mirror.close();
   });
 });
-const open = (options) => openPage(browser, mirror, options);
+const open = (options) => openPage(withoutPicture(browser), mirror, options);
 // Changes that no page of the tests has a field for.
 //   changes  { path: value }
 const setAll = async (page, changes) => {

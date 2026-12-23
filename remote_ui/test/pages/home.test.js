@@ -6,7 +6,7 @@ import { TEXTS } from '../../src/texts/index.js';
 import { contract } from '../helpers/contract.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The page Home, with the backend itself and the invented family of the contract. Every reason alone is in test/reasons.test.js.
 
@@ -46,7 +46,7 @@ beforeEach(async (context) => {
   });
 });
 
-const open = (options) => openPage(browser, mirror, { address: 'home', ...options });
+const open = ({ withPicture = false, ...options } = {}) => openPage(withPicture ? browser : withoutPicture(browser), mirror, { address: 'home', ...options });
 const button = (where, name) => where.getByRole('button', { name, exact: true });
 const sheet = (page) => page.getByRole('dialog');
 const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).first().waitFor({ state: 'visible' });
@@ -207,7 +207,7 @@ test('a new household begins with people, a calendar and the place', async () =>
 });
 
 test('the live picture leaves the focus where somebody is', async () => {
-  const page = await open();
+  const page = await open({ withPicture: true });
   const link = page.getByRole('navigation').getByRole('link', { name: en.home.title });
   await link.focus();
   const picture = page.frameLocator('iframe').locator('flutter-view');

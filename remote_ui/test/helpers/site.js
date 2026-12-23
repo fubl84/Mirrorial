@@ -29,7 +29,8 @@ export const SIZES = { computer: { width: 1440, height: 900 }, phone: { width: 3
 // alone does not help, it does not see where a redirect leads.
 const ONLY_HERE = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1,localhost' };
 
-// The live picture is a second app, which takes its time and has tests of its own (test/pages/picture.test.js). In a page of this
+// The live picture is a second app, which has tests of its own (test/pages/picture.test.js). Without a graphics card it keeps the
+// page busy, twice as much on Christmas Eve, and then a test would depend on the day. In a page of this
 // browser boxes stand in its place, as on a mirror that has none.
 export const withoutPicture = (browser) => ({
   newContext: async (options) => {

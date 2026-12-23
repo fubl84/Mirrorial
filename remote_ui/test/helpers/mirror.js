@@ -144,7 +144,12 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     const invented = await mirror.trouble.holds?.(method, path) ?? (isLoggedIn(request) && mirror.answers[`${method} ${path}`]?.());
     const { origin } = request.headers;
     const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: isLoggedIn(request) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
-    const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) } : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined });
+    const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) }
+      : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined }).catch((error) => {
+        if (request.socket.destroyed) return null; // the test is over, and the browser has left
+        throw error;
+      });
+    if (!answer) return undefined;
     // It has done what it was asked for, and the page never hears about it.
     if (mirror.trouble.losesAnswers && method !== 'GET') {
       mirror.trouble.losesAnswers -= 1;
