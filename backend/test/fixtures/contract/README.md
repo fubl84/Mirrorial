@@ -101,6 +101,11 @@ Loading has two steps, both `POST /api/backup`.
 
 A file with keys needs `code` in both steps. Stored keys that are not in the file stay. Loading is one state, so it can be undone, but the keys do not come back. A file that is refused changes nothing. An odd value in it is no reason to refuse it, and what it does not know yet gets the usual value.
 
+## The mirror as a whole
+
+- `POST /api/system/restart-display`, `reboot` and `shutdown` answer `{ success, message }` once the command has started. The answer to `reboot` can get lost, because the mirror is already on its way down. 400 `not_here`: this device cannot do that, for example the computer of a developer. 400 `no_such_command` for any other name. Five commands a minute, then 429.
+- `GET /api/system/capabilities` says with `canRestartDisplay` and `canReboot` (also for `shutdown`) which of them there are, and with `timeZone` which zone counts while `system.timezone` is `''`.
+
 ## Adding a calendar
 
 `POST /api/calendars` asks the calendar first and then stores everything that was said about it as one state.

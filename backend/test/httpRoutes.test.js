@@ -58,7 +58,7 @@ test('LLM routes: provider list is served, connection test never leaks a key and
 test('system commands: unknown commands are refused, and the burst limit applies', async () => {
   const unknown = await post('/api/system/format-disk', {});
   assert.equal(unknown.status, 400);
-  assert.equal(unknown.json.error, 'Invalid command');
+  assert.equal(unknown.json.code, 'no_such_command');
 
   let limited = null;
   for (let index = 0; index < 8 && !limited; index += 1) {
