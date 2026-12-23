@@ -53,11 +53,7 @@ extension ChristmasDays on ChristmasSettings {
     return (look: look, evening: isEve ? (lightsUp: DateTime(today.year, 12, 24, eveHour), ends: DateTime(today.year, 12, 25)) : null);
   }
 
-  /// A try-out that is further away than it can be was asked for before the clock of the board was set back.
-  bool isTryOutAt(DateTime now) {
-    final until = tryOut?.until;
-    return until != null && until.isAfter(now) && until.difference(now) <= tryOutTime;
-  }
+  bool isTryOutAt(DateTime now) => isTriedOutAt(now, tryOut?.until);
 
   /// When to look again. Null when it is off today and tomorrow.
   DateTime? nextLook(DateTime now) {
@@ -75,6 +71,10 @@ extension ChristmasDays on ChristmasSettings {
     return from.compareTo(to) <= 0 ? isAfterStart && isBeforeEnd : isAfterStart || isBeforeEnd;
   }
 }
+
+/// Whether a try-out [until] a time goes on. One that is further away than it can be was asked for before the clock of the board
+/// was set back.
+bool isTriedOutAt(DateTime now, DateTime? until) => until != null && until.isAfter(now) && until.difference(now) <= tryOutTime;
 
 Map _map(Object? value) => value is Map ? value : const {};
 

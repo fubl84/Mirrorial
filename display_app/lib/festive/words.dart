@@ -22,18 +22,46 @@ class WordPlaces {
     return _places;
   }
 
-  List<Rect> _find() {
+  List<Rect> _find() => [for (final (place, _) in _paragraphs()) place];
+
+  /// The room that the words of a [clock] need in every minute of the day: a 1 is narrow, a 0 is not.
+  List<Rect> allDayAt(Rect clock) {
+    final words = [for (final (place, text) in _paragraphs()) if (place.overlaps(clock)) (place, text)];
+    if (words.isEmpty) return const [];
+    final grows = words.map((word) => _growthOf(word.$2) * word.$1.width / math.max(1, word.$2.size.width)).reduce(math.max);
+    final all = words.map((word) => word.$1).reduce((a, b) => a.expandToInclude(b));
+    final toEachSide = (all.center.dx - clock.center.dx).abs() < 4 ? grows / 2 : grows;
+    return [for (final (place, _) in words) Rect.fromLTRB(place.left - toEachSide, place.top, place.right + toEachSide, place.bottom)];
+  }
+
+  static double _growthOf(RenderParagraph paragraph) {
+    final text = paragraph.text.toPlainText();
+    if (!text.contains(RegExp(r'\d:\d\d'))) return 0;
+    var widest = 0.0;
+    for (var digit = 0; digit < 10; digit++) {
+      final painter = TextPainter(
+        text: TextSpan(text: text.replaceAll(RegExp(r'\d'), '$digit'), style: paragraph.text.style),
+        textDirection: paragraph.textDirection,
+        textScaler: paragraph.textScaler,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return math.max(0, widest - paragraph.size.width);
+  }
+
+  List<(Rect, RenderParagraph)> _paragraphs() {
     final modules = grid.currentContext?.findRenderObject();
     if (modules == null) return const [];
-    final places = <Rect>[];
+    final found = <(Rect, RenderParagraph)>[];
     void look(RenderObject object) {
       if (object is RenderAnimatedOpacity && object.opacity.value == 0) return;
-      if (object is RenderParagraph) places.add(MatrixUtils.transformRect(object.getTransformTo(modules), Offset.zero & object.size));
+      if (object is RenderParagraph) found.add((MatrixUtils.transformRect(object.getTransformTo(modules), Offset.zero & object.size), object));
       object.visitChildren(look);
     }
 
     look(modules);
-    return places;
+    return found;
   }
 }
 

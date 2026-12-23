@@ -13,7 +13,7 @@ void main() {
 
   final now = DateTime(2026, 3, 17, 13);
 
-  test('a backend of the last release sends only the old brief: no card, no crash, and the birthday', () {
+  test('a backend of the last release sends only the old brief: no card, no crash and no birthday', () {
     final snapshot = ContextSnapshot.fromJson({
       'updatedAt': '2026-04-10T07:00:00.000Z',
       'brief': {
@@ -27,8 +27,7 @@ void main() {
       'birthdayContext': {'memberId': 'm1', 'memberName': 'Mia', 'isToday': true, 'turning': 9, 'allowAgeReveal': true},
     }, answeredAt: now);
     expect(snapshot.card.isEmpty, isTrue);
-    expect(snapshot.birthdayContext?.memberName, 'Mia');
-    expect(snapshot.birthdayContext?.turning, 9);
+    expect(snapshot.birthdays, isEmpty);
   });
 
   test('a confirmed answer keeps its content and gets the new time', () {

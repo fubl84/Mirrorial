@@ -2,61 +2,32 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../festive/birthday/birthdays.dart';
 import '../models/brief_card.dart';
 import 'backend_client.dart';
 import 'config_service.dart';
 import 'display_preferences.dart';
 import 'polling.dart';
 
-class BirthdayContext {
-  final String memberId;
-  final String memberName;
-  final bool isToday;
-  final bool isTomorrow;
-  final int? turning;
-  final bool allowAgeReveal;
-
-  BirthdayContext({
-    required this.memberId,
-    required this.memberName,
-    required this.isToday,
-    required this.isTomorrow,
-    required this.turning,
-    required this.allowAgeReveal,
-  });
-
-  factory BirthdayContext.fromJson(Map<String, dynamic> json) {
-    return BirthdayContext(
-      memberId: json['memberId']?.toString() ?? '',
-      memberName: json['memberName']?.toString() ?? '',
-      isToday: json['isToday'] == true,
-      isTomorrow: json['isTomorrow'] == true,
-      turning: json['turning'] is num ? (json['turning'] as num).toInt() : null,
-      allowAgeReveal: json['allowAgeReveal'] == true,
-    );
-  }
-}
-
 class ContextSnapshot {
   final BriefCard card;
-  final BirthdayContext? birthdayContext;
+  final List<Birthday> birthdays;
 
   /// When the backend last confirmed this, be it only with "nothing has changed".
   final DateTime answeredAt;
 
-  ContextSnapshot({required this.card, required this.birthdayContext, required this.answeredAt});
+  ContextSnapshot({required this.card, this.birthdays = const [], required this.answeredAt});
 
   factory ContextSnapshot.fromJson(Map<String, dynamic> json, {required DateTime answeredAt}) {
-    final birthday = json['birthdayContext'];
     return ContextSnapshot(
       card: BriefCard.fromJson(json['card']),
-      birthdayContext: birthday is Map ? BirthdayContext.fromJson(birthday.cast<String, dynamic>()) : null,
+      birthdays: birthdaysFrom(json['birthdays']),
       answeredAt: answeredAt,
     );
   }
 
   ContextSnapshot confirmedAt(DateTime time) =>
-      ContextSnapshot(card: card, birthdayContext: birthdayContext, answeredAt: time);
+      ContextSnapshot(card: card, birthdays: birthdays, answeredAt: time);
 }
 
 /// The clock of the mirror: for the time, the brief and the festive days. Tests set it.

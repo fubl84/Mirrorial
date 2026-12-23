@@ -8,6 +8,8 @@ import 'package:mirrorial_display/models/brief_card.dart';
 import 'package:mirrorial_display/services/config_service.dart';
 import 'package:mirrorial_display/services/context_service.dart';
 
+import 'support/alarms.dart';
+
 /// Run this with another TZ, too: the days are those of the clock on the mirror, wherever it hangs.
 void main() {
   Map<String, dynamic> christmas(Map<String, dynamic> settings) => {
@@ -155,7 +157,6 @@ void main() {
 
   group('looking again', () {
     late DateTime now;
-    late List<_Alarm> alarms;
     late StreamController<ContextSnapshot?> backend;
     late StreamController<Map<String, dynamic>> config;
     late ProviderContainer container;
@@ -163,7 +164,7 @@ void main() {
     /// Christmas on the mirror, with every timer that is set for it. The backend answers when the test says so.
     Future<void> hang(DateTime start, [Map<String, dynamic> settings = const {}]) async {
       now = start;
-      alarms = [];
+      alarms.clear();
       backend = StreamController();
       config = StreamController();
       container = ProviderContainer(overrides: [
@@ -177,20 +178,9 @@ void main() {
       await pumpEventQueue();
     }
 
-    void testDays(String description, Future<void> Function() body) => test(
-          description,
-          () => runZoned(body, zoneSpecification: ZoneSpecification(createTimer: (self, parent, zone, duration, callback) {
-            if (duration == Duration.zero) return parent.createTimer(zone, duration, callback);
-            final alarm = _Alarm(duration, callback);
-            alarms.add(alarm);
-            return alarm;
-          })),
-        );
-
-    List<Duration> waiting() => [for (final alarm in alarms) if (alarm.isActive) alarm.after];
     bool isChristmas() => container.read(christmasProvider) != null;
 
-    testDays('needs no timer on the days on which nothing can change', () async {
+    testAlarms('needs no timer on the days on which nothing can change', () async {
       for (final day in [DateTime(2026, 7, 14, 12), DateTime(2026, 12, 21, 23, 59), DateTime(2026, 12, 28), DateTime(2027, 1, 1)]) {
         await hang(day);
         expect(isChristmas(), isFalse);
@@ -200,7 +190,7 @@ void main() {
       expect([isChristmas(), waiting()], [false, isEmpty]);
     });
 
-    testDays('starts and ends at midnight, also when the backend does not answer', () async {
+    testAlarms('starts and ends at midnight, also when the backend does not answer', () async {
       await hang(DateTime(2026, 12, 22, 21));
       expect([isChristmas(), waiting()], [false, [const Duration(hours: 3)]]);
       now = DateTime(2026, 12, 23);
@@ -214,16 +204,16 @@ void main() {
       expect([isChristmas(), waiting()], [false, isEmpty]);
     });
 
-    testDays('sees with the next answer of the backend that the clock of the board was wrong', () async {
+    testAlarms('sees with the next answer of the backend that the clock of the board was wrong', () async {
       await hang(DateTime(2026, 7, 14));
       expect(isChristmas(), isFalse);
       now = DateTime(2026, 12, 24, 7);
-      backend.add(ContextSnapshot(card: BriefCard.empty, birthdayContext: null, answeredAt: now));
+      backend.add(ContextSnapshot(card: BriefCard.empty, answeredAt: now));
       await pumpEventQueue();
       expect(isChristmas(), isTrue);
     });
 
-    testDays('follows new settings at once', () async {
+    testAlarms('follows new settings at once', () async {
       await hang(DateTime(2026, 12, 6, 12));
       expect(isChristmas(), isFalse);
       config.add(christmas({'from': '12-06', 'to': '01-06'}));
@@ -234,7 +224,7 @@ void main() {
       expect([isChristmas(), waiting()], [false, isEmpty]);
     });
 
-    testDays('ends a try-out by itself, also after a restart in the middle', () async {
+    testAlarms('ends a try-out by itself, also after a restart in the middle', () async {
       final asked = DateTime(2026, 7, 14, 12);
       final settings = {
         'festive': {'tryOut': {'mode': 'christmas', 'until': asked.add(tryOutTime).toUtc().toIso8601String()}},
@@ -252,25 +242,4 @@ void main() {
       expect([isChristmas(), waiting()], [false, isEmpty]);
     });
   });
-}
-
-class _Alarm implements Timer {
-  final Duration after;
-  final void Function() _callback;
-
-  @override
-  bool isActive = true;
-
-  _Alarm(this.after, this._callback);
-
-  void ring() {
-    isActive = false;
-    _callback();
-  }
-
-  @override
-  void cancel() => isActive = false;
-
-  @override
-  int get tick => 0;
 }

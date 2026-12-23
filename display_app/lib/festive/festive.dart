@@ -1,7 +1,7 @@
 /// The festive days on the mirror. Outside of them there is no layer, no timer and no picture.
 ///
-/// Christmas has its days (season.dart), its evening (eve.dart), its room (room.dart) and a look (look.dart). A birthday can fall on the same day,
-/// so it gets its own provider next to [christmasProvider], and its own layers.
+/// Christmas has its days (season.dart), its evening (eve.dart) and a look (look.dart). A birthday can fall on the same day, so it
+/// has its own provider and its own layer (birthday/birthday.dart). Both share the clock and the room (room.dart).
 library;
 
 import 'dart:async';
@@ -15,6 +15,8 @@ import '../services/config_service.dart';
 import '../services/context_service.dart';
 import '../services/display_preferences.dart';
 import '../services/slow_clock.dart';
+import 'birthday/birthday.dart';
+import 'entrance.dart';
 import 'eve.dart';
 import 'look.dart';
 import 'looks/night_village/night_village.dart';
@@ -45,6 +47,13 @@ final christmasProvider = Provider.autoDispose<Christmas?>((ref) {
   return settings.at(now);
 });
 
+/// The room that the festive days need. Null when the modules stand as ever.
+final roomNeedsProvider = Provider.autoDispose<RoomNeeds?>((ref) {
+  final christmas = ref.watch(christmasProvider);
+  final needsShelf = ref.watch(partyProvider.select((party) => party != null)) && ref.watch(clockIsFullProvider);
+  return christmas == null && !needsShelf ? null : (scene: christmas != null, greeting: christmas?.evening != null, shelf: needsShelf);
+});
+
 /// The chosen look. Nothing of the other one is drawn or kept.
 final christmasLookProvider = Provider.autoDispose<ChristmasLook>((ref) {
   final look = switch (ref.watch(christmasProvider.select((christmas) => christmas?.look))) {
@@ -57,29 +66,8 @@ final christmasLookProvider = Provider.autoDispose<ChristmasLook>((ref) {
 
 final _entranceProvider = Provider.autoDispose((ref) {
   ref.watch(christmasLookProvider);
-  return _Entrance();
+  return Entrance();
 });
-
-/// The way of a look to the glass. Its pictures take the small board a moment, so they are drawn while nothing of the look is
-/// shown. Then all of it fades in together.
-class _Entrance {
-  static const _fade = 2.5; // seconds
-
-  /// The first picture of the mirror draws what is kept. Two can be under way at once, so with the next but one the graphics
-  /// chip is done with it.
-  static const _unseen = 3;
-
-  int _drawn = 0;
-  double? _last;
-  double? _start;
-
-  double shownAt(double seconds) {
-    if (seconds != _last) _drawn++;
-    _last = seconds;
-    if (_drawn <= _unseen) return 0;
-    return Curves.easeInOut.transform(((seconds - (_start ??= seconds)) / _fade).clamp(0.0, 1.0));
-  }
-}
 
 /// What is behind the modules: the landscape and the snow in front of it.
 class FestiveBackground extends ConsumerWidget {
@@ -92,11 +80,12 @@ class FestiveBackground extends ConsumerWidget {
     final look = ref.watch(christmasLookProvider);
     final eve = _eveOf(christmas, ref.watch(briefClockProvider));
     final words = ref.watch(wordPlacesProvider);
+    final birthday = ref.watch(partyProvider.select((party) => party != null)) ? ref.watch(partyTableProvider) : null;
     return Positioned.fill(
       child: _InTheRoom(
         layers: (room) => [
           Positioned.fromRect(
-            rect: room.scene,
+            rect: room.scene!,
             child: _Moving((canvas, size, seconds, shown) => look.paintScene(canvas, size, seconds, shown: shown, tree: eve?.call().tree ?? TreeGlow.lit)),
           ),
           Positioned.fill(
@@ -105,6 +94,7 @@ class FestiveBackground extends ConsumerWidget {
               final greeting = written == 0 ? null : room.greeting;
               look.paintSnow(canvas, size, seconds, shown: shown, words: [
                 ...words.at(seconds),
+                ...birthday?.line ?? const [],
                 if (greeting != null) Rect.fromLTWH(greeting.left, greeting.top, greeting.width * written, greeting.height),
               ]);
             }),
@@ -137,7 +127,7 @@ class FestiveForeground extends ConsumerWidget {
             }),
           ),
         Positioned.fromRect(
-          rect: room.lights,
+          rect: room.lights!,
           child: _Moving((canvas, size, seconds, shown) => look.paintLights(canvas, size, seconds, shown: shown)),
         ),
       ],
@@ -153,19 +143,17 @@ Eve Function()? _eveOf(Christmas christmas, DateTime Function() clock) => switch
     };
 
 class _InTheRoom extends ConsumerWidget {
-  final List<Widget> Function(ChristmasRoom room) layers;
+  final List<Widget> Function(FestiveRoom room) layers;
 
   const _InTheRoom({required this.layers});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(configStreamProvider).value;
-    final isEve = ref.watch(christmasProvider)?.evening != null;
-    if (config == null) return const SizedBox.shrink();
+    final needs = ref.watch(roomNeedsProvider);
+    if (config == null || needs == null) return const SizedBox.shrink();
     return LayoutBuilder(
-      builder: (context, constraints) => Stack(
-        children: layers(ChristmasRoom.of(gridFor(config, constraints.biggest), constraints.biggest, isEve: isEve)),
-      ),
+      builder: (context, constraints) => Stack(children: layers(FestiveRoom.of(gridFor(config, constraints.biggest), constraints.biggest, needs))),
     );
   }
 }
@@ -189,7 +177,7 @@ class _Moving extends ConsumerWidget {
 
 class _FestivePainter extends CustomPainter {
   final _FestivePaint picture;
-  final _Entrance entrance;
+  final Entrance entrance;
   final ValueListenable<double> clock;
 
   _FestivePainter(this.picture, this.entrance, this.clock) : super(repaint: clock);

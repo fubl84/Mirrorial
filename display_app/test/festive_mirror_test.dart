@@ -18,9 +18,7 @@ import 'package:mirrorial_display/services/slow_clock.dart';
 import 'package:mirrorial_display/widgets/modules/clock_module.dart';
 
 import 'support/display.dart';
-
-const portrait = Size(1080, 1920);
-const landscape = Size(1920, 1080);
+import 'support/layouts.dart';
 
 /// Shows which layer is in front of which, and counts what the mirror asks a look for.
 class PlainLook implements ChristmasLook {
@@ -64,6 +62,8 @@ class PlainLook implements ChristmasLook {
   void dispose() => disposed += 1;
 }
 
+FestiveRoom christmasRoom(Map<String, dynamic> grid, Size size, {bool isEve = false}) => FestiveRoom.of(grid, size, (scene: true, greeting: isEve, shelf: false));
+
 /// The colours of the glass at some points.
 Future<Map<Offset, Color>> colorsAt(WidgetTester tester, List<Offset> points) async {
   final image = pictureOfGlass(tester);
@@ -97,41 +97,17 @@ void main() {
         events: events,
       );
 
-  Map<String, dynamic> mirrorOf(int columns, int rows, List<(String, int, int, int, int)> modules, {num gap = 16}) => {
-        'system': {'displayLocale': 'de'},
-        'gridLayout': {
-          'columns': columns,
-          'rows': rows,
-          'gap': gap,
-          'modules': [
-            for (final (type, x, y, w, h) in modules) {'type': type, 'x': x, 'y': y, 'w': w, 'h': h},
-          ],
-        },
-      };
-
-  final layouts = <String, (Map<String, dynamic>, Size)>{
-    'the hall': (hallMirror(), portrait),
-    'the calendar in one corner': (mirrorOf(4, 8, [('clock', 0, 0, 2, 2), ('weather', 2, 0, 2, 2), ('daily_brief', 0, 2, 4, 3), ('calendar', 0, 5, 2, 3)]), portrait),
-    'the clock at the bottom': (mirrorOf(4, 8, [('weather', 0, 0, 4, 2), ('calendar', 0, 2, 4, 5), ('clock', 0, 7, 4, 1)]), portrait),
-    'no clock': (mirrorOf(4, 8, [('daily_brief', 0, 0, 4, 3), ('calendar', 0, 3, 4, 5)]), portrait),
-    'the clock beside a tall calendar': (mirrorOf(4, 8, [('calendar', 0, 0, 2, 8), ('weather', 2, 0, 2, 2), ('clock', 2, 3, 2, 2)]), portrait),
-    'only a calendar over everything': (mirrorOf(1, 1, [('calendar', 0, 0, 1, 1)]), portrait),
-    'no gaps': (mirrorOf(4, 8, [('clock', 0, 0, 4, 1), ('daily_brief', 0, 1, 4, 3), ('calendar', 0, 4, 4, 4)], gap: 0), portrait),
-    'landscape': (mirrorOf(6, 4, [('clock', 0, 0, 2, 1), ('weather', 2, 0, 4, 2), ('daily_brief', 0, 1, 2, 2), ('calendar', 0, 3, 6, 1)]), landscape),
-    'landscape, fine grid': (mirrorOf(48, 24, [('clock', 0, 0, 20, 5), ('weather', 20, 0, 28, 12), ('daily_brief', 0, 5, 20, 10), ('calendar', 0, 15, 48, 9)]), landscape),
-  };
-
   group('on Christmas Eve no light, no hill and no greeting covers a word:', () {
     for (final MapEntry(key: name, value: (config, size)) in layouts.entries) {
       testMirror(name, (tester) async {
         await pumpMirror(tester, backend(), config: config, size: size, clock: clockFrom(tester, eve), weather: weatherOf('cloudy'));
-        final room = ChristmasRoom.of(gridFor(config, size), size, isEve: true);
+        final room = christmasRoom(gridFor(config, size), size, isEve: true);
         final greeting = room.greeting!;
         expect(greeting.width, greaterThan(size.shortestSide * 0.4), reason: 'it can be read');
         expect((Offset.zero & size).intersect(greeting), greeting);
-        expect(greeting.overlaps(room.scene) || greeting.overlaps(room.lights), isFalse);
+        expect(greeting.overlaps(room.scene!) || greeting.overlaps(room.lights!), isFalse);
         expect(room.scene, Rect.fromLTRB(0, size.height * 7 / 8, size.width, size.height));
-        expect(room.lights.width, size.width);
+        expect(room.lights!.width, size.width);
 
         final words = find.descendant(of: find.byType(Mirror), matching: find.byType(RichText));
         expect(words, findsWidgets);
@@ -139,8 +115,8 @@ void main() {
           final box = word.renderObject! as RenderBox;
           final place = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
           final text = (word.widget as RichText).text.toPlainText();
-          expect(place.overlaps(room.scene), isFalse, reason: '"$text" at $place is in the scene ${room.scene}');
-          expect(place.overlaps(room.lights), isFalse, reason: '"$text" at $place is in the lights ${room.lights}');
+          expect(place.overlaps(room.scene!), isFalse, reason: '"$text" at $place is in the scene ${room.scene}');
+          expect(place.overlaps(room.lights!), isFalse, reason: '"$text" at $place is in the lights ${room.lights}');
           expect(place.overlaps(greeting), isFalse, reason: '"$text" at $place is in the greeting $greeting');
         }
       });
@@ -171,7 +147,7 @@ void main() {
           config['services'] = {'travel': {'refreshMinutes': 5}};
           await pumpMirror(tester, busy, config: config, size: portrait, clock: clockFrom(tester, DateTime(2026, 12, day, 12)), weather: weatherOf('cloudy'), overrides: [PlainLook().plugIn]);
           await tester.pump(const Duration(seconds: 1));
-          final frame = ChristmasRoom.of(gridFor(config, portrait), portrait, isEve: day == 24).modules.last;
+          final frame = christmasRoom(gridFor(config, portrait), portrait, isEve: day == 24).modules.last;
           final words = find.descendant(of: find.byWidgetPredicate((widget) => widget is Positioned && widget.top == frame.top), matching: find.byType(RichText));
           expect(words, findsWidgets);
           for (var i = 0; i < words.evaluate().length; i++) {
@@ -184,7 +160,7 @@ void main() {
   });
 
   group('the room', () {
-    ChristmasRoom roomOf(String layout) => ChristmasRoom.of(gridFor(layouts[layout]!.$1, layouts[layout]!.$2), layouts[layout]!.$2);
+    FestiveRoom roomOf(String layout) => christmasRoom(gridFor(layouts[layout]!.$1, layouts[layout]!.$2), layouts[layout]!.$2);
     List<Rect> everyday(String layout) => gridPlaces(gridFor(layouts[layout]!.$1, layouts[layout]!.$2), layouts[layout]!.$2);
 
     test('in the hall only the calendar gets shorter, and it keeps enough for its days', () {
@@ -192,9 +168,9 @@ void main() {
       final before = everyday('the hall');
       expect(room.modules.sublist(0, 4), before.sublist(0, 4));
       expect(room.modules.last.top, before.last.top);
-      expect(room.modules.last.bottom, room.scene.top - 16);
+      expect(room.modules.last.bottom, room.scene!.top - 16);
       expect(room.modules.last.height, greaterThan(240 + modulePadding * 2), reason: 'below that the calendar shows a list and no days');
-      expect(room.lights.top, 0);
+      expect(room.lights!.top, 0);
       expect(room.insets.sublist(1), everyElement(0), reason: 'only the clock is below the lights');
     });
 
@@ -202,13 +178,13 @@ void main() {
       final room = roomOf('the clock at the bottom');
       final before = everyday('the clock at the bottom');
       expect(room.modules.last.height, greaterThan(before.last.height * 0.8));
-      expect(room.modules.last.bottom, lessThanOrEqualTo(room.scene.top - 15.9));
-      expect(room.lights.top, closeTo(room.modules.last.top - 16, 0.1), reason: 'the lights are at the clock, wherever it is');
+      expect(room.modules.last.bottom, lessThanOrEqualTo(room.scene!.top - 15.9));
+      expect(room.lights!.top, closeTo(room.modules.last.top - 16, 0.1), reason: 'the lights are at the clock, wherever it is');
     });
 
     test('the greeting is in the free room of the hall and changes nothing else', () {
       final (config, size) = layouts['the hall']!;
-      final everyDay = ChristmasRoom.of(gridFor(config, size), size), eve = ChristmasRoom.of(gridFor(config, size), size, isEve: true);
+      final everyDay = christmasRoom(gridFor(config, size), size), eve = christmasRoom(gridFor(config, size), size, isEve: true);
       final (brief, calendar) = (eve.modules[3], eve.modules[4]);
       expect(everyDay.greeting, isNull);
       expect(eve.modules, everyDay.modules);
@@ -218,15 +194,15 @@ void main() {
 
     test('without a free room the modules make some above the landscape', () {
       final (config, size) = layouts['only a calendar over everything']!;
-      final room = ChristmasRoom.of(gridFor(config, size), size, isEve: true);
-      expect(room.greeting!.bottom, closeTo(room.scene.top, 0.01));
+      final room = christmasRoom(gridFor(config, size), size, isEve: true);
+      expect(room.greeting!.bottom, closeTo(room.scene!.top, 0.01));
       expect(room.modules.single.bottom, lessThan(room.greeting!.top));
       expect(room.modules.single.height, greaterThan(size.height * 0.7));
     });
 
     test('the lights hang at the top when there is no clock and when they would cut through a module', () {
-      expect(roomOf('no clock').lights.top, 0);
-      expect(roomOf('the clock beside a tall calendar').lights.top, 0);
+      expect(roomOf('no clock').lights!.top, 0);
+      expect(roomOf('the clock beside a tall calendar').lights!.top, 0);
     });
   });
 
@@ -341,7 +317,7 @@ void main() {
       await watch(tester, const Duration(seconds: 20));
       expect(look.tree!.isLit, isTrue);
       expect(look.greeting, ('Frohe Weihnachten', 1));
-      final greeting = ChristmasRoom.of(gridFor(hallMirror(), portrait), portrait, isEve: true).greeting;
+      final greeting = christmasRoom(gridFor(hallMirror(), portrait), portrait, isEve: true).greeting;
       expect(look.words, contains(greeting), reason: 'the snow keeps away from it');
     });
 

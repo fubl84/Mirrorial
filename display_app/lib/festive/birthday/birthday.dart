@@ -1,0 +1,166 @@
+/// Birthdays on the mirror: in the three days before one, guests bring presents to the clock. On all other days there is no
+/// layer, no timer and no picture.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../layout/layout_helpers.dart';
+import '../../services/config_service.dart';
+import '../../services/context_service.dart';
+import '../../services/display_preferences.dart';
+import '../../services/slow_clock.dart';
+import '../entrance.dart';
+import '../festive.dart';
+import '../room.dart';
+import '../words.dart';
+import 'birthdays.dart';
+import 'countdown.dart';
+import 'line.dart';
+import 'party_table.dart';
+
+/// Pictures a second while nobody is there. A glint on a bow needs no more, and the weather moves at the same pace.
+const quietPace = 5.0;
+
+/// What of birthdays is on the mirror. Null when none is near.
+final partyProvider = Provider.autoDispose<Party?>((ref) {
+  final settings = ref.watch(configStreamProvider.select((config) => config.hasValue ? birthdaySettings(config.value) : null));
+  if (settings == null || !settings.isEnabled && settings.tryOut == null) return null;
+  // With each answer, once a minute, it also looks at the clock again (see christmasProvider).
+  final birthdays = ref.watch(contextSnapshotProvider).value?.birthdays ?? const [];
+  final now = ref.watch(briefClockProvider)();
+  final next = settings.nextLook(now, birthdays);
+  if (next != null) {
+    final timer = Timer(next.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return settings.at(now, birthdays);
+});
+
+/// The guest who is there now. Null most of the time.
+final visitProvider = Provider.autoDispose<Visit?>((ref) {
+  final countdown = ref.watch(partyProvider.select((party) => party?.countdown));
+  if (countdown == null) return null;
+  ref.watch(contextSnapshotProvider);
+  final now = ref.watch(briefClockProvider)();
+  final visit = countdown.visitAt(now);
+  if (visit == null) return null;
+  final isThere = !now.isBefore(visit.from);
+  final timer = Timer((isThere ? visit.from.add(Countdown.visitTime) : visit.from).difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return isThere ? visit : null;
+});
+
+/// Whether the clock has no room for presents, or there is no clock. It is measured, and stays so until the layout changes:
+/// a clock that got lower because of it may show its words in another way.
+final clockIsFullProvider = StateProvider.autoDispose<bool>((ref) {
+  ref.watch(moduleConfigProvider);
+  ref.watch(christmasProvider.select((christmas) => christmas == null));
+  return false;
+});
+
+final partyTableProvider = Provider.autoDispose<PartyTable>((ref) {
+  final table = PartyTable();
+  ref.onDispose(table.dispose);
+  return table;
+});
+
+final _entranceProvider = Provider.autoDispose((ref) {
+  ref.watch(partyTableProvider);
+  return Entrance();
+});
+
+/// The presents, in front of the modules.
+class BirthdayLayer extends ConsumerWidget {
+  const BirthdayLayer({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final party = ref.watch(partyProvider);
+    final config = ref.watch(configStreamProvider).value;
+    if (party == null || config == null) return const SizedBox.shrink();
+    final needs = ref.watch(roomNeedsProvider);
+    final theme = Theme.of(context).textTheme;
+    final locale = resolveDisplayLocale(config);
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) => RepaintBoundary(
+            child: CustomPaint(
+              size: Size.infinite,
+              willChange: true,
+              painter: _TablePainter(
+                table: ref.watch(partyTableProvider),
+                entrance: ref.watch(_entranceProvider),
+                clock: ref.watch(slowClockProvider).pace(ref.watch(visitProvider) == null ? quietPace : festivePace),
+                time: ref.watch(briefClockProvider),
+                room: _roomIn(config, constraints.biggest, needs),
+                words: ref.watch(wordPlacesProvider),
+                line: party.today.isEmpty ? lineOf(party.coming, party.days, locale) : lineOf(party.today, 0, locale),
+                styles: (
+                  whose: theme.bodyLarge!.copyWith(fontSize: 24, fontWeight: FontWeight.w500, height: 1.15),
+                  when: theme.titleLarge!.copyWith(fontSize: 24, height: 1.15),
+                ),
+                countdown: party.countdown,
+                visit: ref.watch(visitProvider),
+                onFull: () => ref.read(clockIsFullProvider.notifier).state = true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static TableRoom _roomIn(Map<String, dynamic> config, Size size, RoomNeeds? needs) {
+    final grid = gridFor(config, size);
+    final room = needs == null ? null : FestiveRoom.of(grid, size, needs);
+    final places = room?.modules ?? gridPlaces(grid, size);
+    final clock = (grid['modules'] as List).indexWhere((module) => module['type'] == 'clock');
+    return (mirror: size, clock: clock < 0 ? null : places[clock], top: (room?.lights?.bottom ?? 0) + 2, shelf: room?.shelf);
+  }
+}
+
+class _TablePainter extends CustomPainter {
+  final PartyTable table;
+  final Entrance entrance;
+  final ValueListenable<double> clock;
+  final DateTime Function() time;
+  final TableRoom room;
+  final WordPlaces words;
+  final Line line;
+  final LineStyles styles;
+  final Countdown countdown;
+  final Visit? visit;
+  final VoidCallback onFull;
+
+  _TablePainter({
+    required this.table,
+    required this.entrance,
+    required this.clock,
+    required this.time,
+    required this.room,
+    required this.words,
+    required this.line,
+    required this.styles,
+    required this.countdown,
+    required this.visit,
+    required this.onFull,
+  }) : super(repaint: clock);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final seconds = clock.value;
+    table.paint(canvas, room, seconds,
+        now: time(), words: words, line: line, styles: styles, countdown: countdown, visit: visit, shown: entrance.shownAt(seconds));
+    // The modules make room in the next picture. Nothing is to be seen until then.
+    if (room.shelf == null && table.hasRoom == false) WidgetsBinding.instance.addPostFrameCallback((_) => onFull());
+  }
+
+  @override
+  bool shouldRepaint(_TablePainter old) =>
+      old.table != table || old.entrance != entrance || old.clock != clock || old.room != room || old.line != line || old.styles != styles || old.countdown != countdown || old.visit != visit;
+}

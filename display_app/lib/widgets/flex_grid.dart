@@ -23,7 +23,7 @@ class FlexGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final configAsync = ref.watch(configStreamProvider);
     final isBriefEmpty = ref.watch(visibleBriefProvider.select((card) => card.isEmpty));
-    final today = ref.watch(christmasProvider);
+    final needs = ref.watch(roomNeedsProvider);
 
     return configAsync.when(
       data: (config) {
@@ -35,7 +35,7 @@ class FlexGrid extends ConsumerWidget {
             final rows = grid['rows'] as int;
             final modules = (grid['modules'] as List).whereType<Map<String, dynamic>>().toList();
             final everyday = gridPlaces(grid, size);
-            final christmas = today == null ? null : ChristmasRoom.of(grid, size, isEve: today.evening != null);
+            final festive = needs == null ? null : FestiveRoom.of(grid, size, needs);
             final legacyReference = _legacyReference[size.width > size.height ? 'landscape' : 'portrait']!;
 
             return Stack(
@@ -44,7 +44,7 @@ class FlexGrid extends ConsumerWidget {
                 final (index, configured) = entry;
                 final shown = isBriefEmpty ? withoutBrief(configured) : configured;
                 final module = shown ?? configured;
-                final place = christmas?.modules[index] ?? everyday[index];
+                final place = festive?.modules[index] ?? everyday[index];
                 final w = math.max(1, (module['w'] as num?)?.toInt() ?? 1);
                 final h = math.max(1, (module['h'] as num?)?.toInt() ?? 1) * (place.height / everyday[index].height);
                 final logicalWidthUnits = math.max(1, ((w / columns) * legacyReference.columns).round());
@@ -64,7 +64,7 @@ class FlexGrid extends ConsumerWidget {
                     duration: briefFade,
                     child: _ModuleShell(
                       align: align,
-                      inset: christmas?.insets[index] ?? 0,
+                      inset: festive?.insets[index] ?? 0,
                       child: module['type']?.toString() == 'module_rotator'
                           ? RotatingModuleContainer(
                               config: (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},

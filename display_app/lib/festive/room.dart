@@ -4,14 +4,19 @@ import 'dart:ui';
 import '../layout/layout_helpers.dart';
 import 'greeting.dart';
 
-/// Where everything is while it is Christmas on the mirror: the scene along the bottom, the lights along the upper edge of
-/// the clock, and the modules moved so that neither ever covers a word.
-class ChristmasRoom {
-  final Rect scene;
-  final Rect lights;
+/// What the festive days need of the mirror. A shelf for the presents only when the clock has no room for them.
+typedef RoomNeeds = ({bool scene, bool greeting, bool shelf});
 
-  /// Where the greeting of Christmas Eve is written: in the largest free room, or right above the scene. Null on other days.
+/// Where everything is on the festive days, and the modules moved so that nothing ever covers a word.
+class FestiveRoom {
+  /// The landscape along the bottom and the lights along the upper edge of the clock. Null when it is not Christmas.
+  final Rect? scene, lights;
+
+  /// Where the greeting is written: in the largest free room, or at the bottom.
   final Rect? greeting;
+
+  /// Where the presents stand when the clock has no room for them: at the lower end of a free room, or at the bottom.
+  final Rect? shelf;
 
   /// The places of the modules, in their order in the grid.
   final List<Rect> modules;
@@ -19,30 +24,40 @@ class ChristmasRoom {
   /// How much lower than on other days the content of each module starts, to stay below the lights.
   final List<double> insets;
 
-  const ChristmasRoom._(this.scene, this.lights, this.greeting, this.modules, this.insets);
+  const FestiveRoom._(this.scene, this.lights, this.greeting, this.shelf, this.modules, this.insets);
 
-  factory ChristmasRoom.of(Map<String, dynamic> grid, Size size, {bool isEve = false}) {
-    final gap = gridGap(grid);
-    final scene = Rect.fromLTRB(0, size.height * 7 / 8, size.width, size.height);
-    final height = 56 * size.shortestSide / 1080;
-    var modules = _above(scene.top, grid, size, gap);
-    Rect lightsAbove(List<Rect> modules) => Rect.fromLTWH(0, _lightsTop(grid, modules, gap), size.width, height);
+  factory FestiveRoom.of(Map<String, dynamic> grid, Size size, RoomNeeds needs) {
+    final gap = gridGap(grid), side = size.shortestSide;
+    final scene = needs.scene ? Rect.fromLTRB(0, size.height * 7 / 8, size.width, size.height) : null;
+    // Down to here is room for the modules. Each part that finds no free room takes some from them.
+    var low = scene?.top ?? size.height;
+    var modules = scene == null ? gridPlaces(grid, size) : _above(low, grid, size, gap);
+    Rect? lightsAbove(List<Rect> modules) => scene == null ? null : Rect.fromLTWH(0, _lightsTop(grid, modules, gap), size.width, 56 * side / 1080);
+    List<Rect> taken() => [...modules, if (lightsAbove(modules) case final lights?) lights];
+    Rect fromTheModules(double width, double height) {
+      low -= height;
+      modules = _above(low, grid, size, gap);
+      return Rect.fromLTWH((size.width - width) / 2, low, width, height);
+    }
 
-    Rect? greeting;
-    if (isEve) {
-      greeting = _freeFor(Greeting.form, [...modules, lightsAbove(modules)], Rect.fromLTRB(0, 0, size.width, scene.top), size.shortestSide);
-      if (greeting == null) {
-        // No room is free, so the modules leave some above the scene for this day.
-        final width = 0.62 * size.shortestSide;
-        greeting = Rect.fromLTWH((size.width - width) / 2, scene.top - width / Greeting.form, width, width / Greeting.form);
-        modules = _above(greeting.top, grid, size, gap);
-      }
+    Rect? greeting, shelf;
+    if (needs.shelf) {
+      const form = 5.0;
+      final free = _freeFor(form, taken(), Rect.fromLTRB(0, 0, size.width, low), side);
+      final width = math.min(free?.width ?? double.infinity, 0.66 * side), height = width / form;
+      shelf = free == null ? fromTheModules(width, height) : Rect.fromLTWH(free.room.center.dx - width / 2, free.room.bottom - height, width, height);
+      if (shelf.bottom > low - 1) low = shelf.top;
+    }
+    if (needs.greeting) {
+      final free = _freeFor(Greeting.form, [...taken(), if (shelf != null) shelf], Rect.fromLTRB(0, 0, size.width, low), side);
+      final width = free?.width ?? 0.62 * side, height = width / Greeting.form;
+      greeting = free == null ? fromTheModules(width, height) : Rect.fromCenter(center: free.room.center, width: width, height: height);
     }
 
     final lights = lightsAbove(modules);
-    return ChristmasRoom._(scene, lights, greeting, modules, [
+    return FestiveRoom._(scene, lights, greeting, shelf, modules, [
       for (final place in modules)
-        place.top < lights.bottom && place.bottom > lights.top ? math.max(0.0, lights.bottom + 4 - place.top - modulePadding) : 0.0,
+        lights != null && place.top < lights.bottom && place.bottom > lights.top ? math.max(0.0, lights.bottom + 4 - place.top - modulePadding) : 0.0,
     ]);
   }
 
@@ -55,9 +70,9 @@ class ChristmasRoom {
     return [for (final place in gridPlaces(grid, Size(size.width, sceneTop))) _endingAt(limit, place)];
   }
 
-  /// The largest place for something of this [form] (its width for a height of 1) that covers nothing of [taken]. Null when it
-  /// would be too small to read from the other side of a room.
-  static Rect? _freeFor(double form, List<Rect> taken, Rect all, double side) {
+  /// The free room with the largest place for something of this [form] (its width for a height of 1), and how wide it can be there.
+  /// Null when it would be too small to read from the other side of a room.
+  static ({Rect room, double width})? _freeFor(double form, List<Rect> taken, Rect all, double side) {
     const margin = 24.0;
     final most = 0.8 * side;
     var width = 0.42 * side;
@@ -71,13 +86,13 @@ class ChristmasRoom {
           final fits = math.min(most, math.min(free.width - 2 * margin, (free.height - 2 * margin) * form));
           if (fits > width) {
             width = fits;
-            best = Rect.fromCenter(center: free.center, width: fits, height: fits / form);
+            best = free;
           }
           top = math.max(top, place.bottom);
         }
       }
     }
-    return best;
+    return best == null ? null : (room: best, width: width);
   }
 
   static Rect _endingAt(double limit, Rect place) =>
