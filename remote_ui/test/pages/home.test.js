@@ -169,6 +169,16 @@ test('a new household begins with people, a calendar and the place', async () =>
   await checkRules(page, 'a new household');
 });
 
+test('the live picture leaves the focus where somebody is', async () => {
+  const page = await open();
+  const link = page.getByRole('navigation').getByRole('link', { name: en.home.title });
+  await link.focus();
+  const picture = page.frameLocator('iframe').locator('flutter-view');
+  await picture.waitFor({ state: 'attached', timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  assert.ok(await link.evaluate((element) => element === document.activeElement));
+});
+
 test('the list says what each part shows, and leads to it', async () => {
   const page = await open();
   const list = page.getByRole('list', { name: en.home.parts.title });
