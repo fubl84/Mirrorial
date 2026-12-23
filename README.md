@@ -423,7 +423,7 @@ The backend API is protected by an access token.
 - **Lost token.** No logged-in device shows it. Read the file on the Pi, or delete it and restart the backend to generate a new one.
 - **Stored keys.** An API key (LLM, routing) is only sent to the endpoint it was entered for. If you change the provider or base URL, enter the key again. The Home Assistant token is never sent to the browser. The UI shows only whether one is stored.
 - **Outbound URLs.** LLM, Home Assistant and calendar URLs must be `http(s)`, may not contain credentials, and may not point to link-local/cloud-metadata addresses.
-- **Wrong tokens.** After 10 wrong tokens from one address within 5 minutes that address is blocked for a while, even with the right token.
+- **Wrong tokens.** After 10 wrong tokens from one address within 5 minutes that address is blocked for a while, even with the right token. A device that is logged in goes on.
 - **Errors.** A request that cannot be read (broken JSON, too large) is answered with a short JSON message, never with a stack trace.
 - **A display on another device.** It needs the token: build it with `--dart-define=DISPLAY_ACCESS_TOKEN=...` or start it with `MIRRORIAL_ACCESS_TOKEN` set. The token is deliberately not read from `config.json`, which the remote UI can read.
 
