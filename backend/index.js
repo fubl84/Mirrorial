@@ -28,6 +28,7 @@ const { registerPreviewRoutes } = require('./src/preview');
 const { createFiles, readRuntimeJsonIfExists } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
+const { createSigns, startedAt } = require('./src/runtime/signs');
 const { registerStateRoutes } = require('./src/state/http');
 const { registerSystemRoutes } = require('./src/system/http');
 const { startPowerManager } = require('./src/system/power');
@@ -105,6 +106,8 @@ const briefService = createBriefService({
 const things = {
   paths,
   limitExpensive,
+  signs: createSigns(),
+  startedAt,
   briefService,
   ...files,
   ...geocodeCache,
