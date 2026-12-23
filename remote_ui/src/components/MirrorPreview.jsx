@@ -570,7 +570,7 @@ const MODULE_LABELS = {
 };
 
 const DAILY_BRIEF_SAMPLE = [
-  { time: "10:00", main: "Mia: Swimming", detail: "Take along: towel" },
+  { time: "10:00", main: "Mia: Swimming", detail: "Bring towel" },
   { time: "15:00", main: "Ben: Doctor" },
   { time: "19:00", main: "Jonas: Parents' evening" },
 ];

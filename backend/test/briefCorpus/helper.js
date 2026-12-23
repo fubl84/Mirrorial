@@ -1,5 +1,5 @@
 // Runs the brief on invented calendars and turns the card into short texts:
-//   "> 10:00 Mia: Schwimmen / Mitnehmen: Badesachen, Handtuch"   > = accent colour, / = second row, · = next clause
+//   "> 10:00 Mia: Schwimmen / Badesachen und Handtuch mitnehmen"   > = accent colour, / = second row, · = next clause
 //   "~ Jonas ist in Wien, zurück Freitag 14:20"                  ~ = the dim note
 
 const { addDaysToKey } = require('../../src/time/zone');

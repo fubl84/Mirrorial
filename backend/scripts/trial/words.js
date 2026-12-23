@@ -38,7 +38,7 @@ const JOIN_SCHEMA = object({ lines: { type: 'array', items: object({ key: text, 
 const SLOTS = [
   [/^(?:Los |Jetzt los)/, 'leave', 'when to leave'],
   [/^Treffen um /, 'meet', 'when people meet'],
-  [/^Mitnehmen: /, 'bring', 'what to take along'],
+  [/ mitnehmen$/, 'bring', 'what to take along'],
   [/^(?:Regen|Schnee)/, 'rain', 'when it rains or snows'],
   [/^Neu: \d/, 'moved', 'the new time of the entry'],
   [/statt/, 'delay', 'how late the train is'],

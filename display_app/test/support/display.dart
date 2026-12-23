@@ -26,7 +26,7 @@ Future<void> prepareDisplay() async {
 }
 
 /// One card of backend/test/briefCorpus/expected.json as the backend sends it. The file holds each line as
-/// "> 10:00 Mia: Schwimmen / Mitnehmen: Badesachen, Handtuch", with ">" for somebody has to act and "~" for the note.
+/// "> 10:00 Mia: Schwimmen / Badesachen und Handtuch mitnehmen", with ">" for somebody has to act and "~" for the note.
 Map<String, dynamic> cardOf(List<String> texts, {required DateTime until}) {
   final pattern = RegExp(r'^(> )?(?:(Morgen|Tomorrow|Jetzt|Now|Heute|Tonight) )?(?:(\d\d:\d\d|Abend) )?(.*?)(?: / (.*))?$');
   final notes = texts.where((text) => text.startsWith('~ '));

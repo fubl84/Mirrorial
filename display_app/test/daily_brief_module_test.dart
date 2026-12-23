@@ -53,7 +53,7 @@ void main() {
   testMirror('all texts start at the same left edge, times end at the same right edge', (tester) async {
     final backend = FakeBackend(card: cardOf(expectedCard('2026-03-19', '19:00', 'de'), until: after(60)));
     await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
-    final texts = ['Restmüll rausstellen', 'Jonas: ICE 1073 nach Berlin', 'Los gegen 06:10', 'Ben: Kita-Fest', 'Mitnehmen: Kuchen', 'Tante Rosi hat heute Geburtstag'];
+    final texts = ['Restmüll rausstellen', 'Jonas: ICE 1073 nach Berlin', 'Los gegen 06:10', 'Ben: Kita-Fest', 'Kuchen mitnehmen', 'Tante Rosi hat heute Geburtstag'];
     expect(texts.map((text) => tester.getTopLeft(find.text(text)).dx).toSet(), hasLength(1));
     expect(['Abend', '06:45', '15:00'].map((text) => tester.getTopRight(find.text(text)).dx).toSet(), hasLength(1));
   });
@@ -69,7 +69,7 @@ void main() {
     }
 
     testMirror('a detail that needs more than two rows loses its last clauses', (tester) async {
-      final backend = FakeBackend(card: cardOf(['10:00 Kinderarzt / Los um 09:12, in 12 Min. · Bus 4 um 09:20 ab Klosterallee · Mitnehmen: Impfpass, Versichertenkarte · Regen ab 14 Uhr'], until: after(60)));
+      final backend = FakeBackend(card: cardOf(['10:00 Kinderarzt / Los um 09:12, in 12 Min. · Bus 4 um 09:20 ab Klosterallee · Impfpass und Versichertenkarte mitnehmen · Regen ab 14 Uhr'], until: after(60)));
       await pumpMirror(tester, backend, config: briefOnly(), size: const Size(560, 300), clock: clockFrom(tester, start));
       expect(textsOn(tester).last, 'Los um 09:12, in 12 Min.\nBus 4 um 09:20 ab Klosterallee');
     });

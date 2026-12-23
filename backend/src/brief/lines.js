@@ -40,7 +40,7 @@ const isKnownAdult = (person) => !person.child;
 const plain = (text) => ({ text, until: null });
 const fromLive = (text, value) => ({ text, until: value.status === 'live' ? value.validUntil : null, from: value.key });
 
-const namesOf = (people, { say }) => people.map((person) => person.name).join(say.and);
+const namesOf = (people, { say }) => say.list(people.map((person) => person.name));
 
 const headline = (entry, ctx) => {
   const { label, about, nameInLabel } = entry;

@@ -80,7 +80,7 @@ test('what it finds is on the card of the display, and the admin sees how it is 
   await useModel({ privacyMode: 'full' });
   mirror.goTo(TUESDAY, '15:45');
   await mirror.sync();
-  await eventually(async () => assert.match((await mirror.cardText()).join('\n'), /17:00 MIAs Judo-Prüfung \/ Treffen um 16:45 · Mitnehmen: Judoanzug, Trinkflasche/));
+  await eventually(async () => assert.match((await mirror.cardText()).join('\n'), /17:00 MIAs Judo-Prüfung \/ Treffen um 16:45 · Judoanzug und Trinkflasche mitnehmen/));
 
   const rowOf = async () => (await mirror.get('/api/brief/sources')).sources.find(({ id }) => id === 'model');
   const row = await rowOf();

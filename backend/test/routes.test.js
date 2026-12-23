@@ -64,7 +64,7 @@ test('a delay does not move the time to leave', () => {
 test('a meeting time comes before the start, and people leave for it', () => {
   const trip = timed(DAY, '08:15', '13:00', 'Ausflug', 'mia', { location: HALL });
   const readings = new Map([[trip.id, { meet: '07:45', bring: ['Regenjacke'] }]]);
-  assert.deepEqual(cardAt([trip], '06:00', { readings, routes: { [HALL]: { minutes: 10 } } }), ['> 08:15 Mia: Ausflug / Treffen um 07:45 · Los gegen 07:30 · Mitnehmen: Regenjacke']);
+  assert.deepEqual(cardAt([trip], '06:00', { readings, routes: { [HALL]: { minutes: 10 } } }), ['> 08:15 Mia: Ausflug / Treffen um 07:45 · Los gegen 07:30 · Regenjacke mitnehmen']);
   assert.deepEqual(cardAt([trip], '06:00', { readings: new Map([[trip.id, { meet: '04:00' }]]) }), ['08:15 Mia: Ausflug'], 'four hours before is no meeting time');
 });
 
@@ -104,7 +104,7 @@ test('a clause that finds no room is left out: the first three stay', () => {
   const party = timed(DAY, '15:00', '17:00', 'Fest', 'mia', { location: HALL, description: 'Mitbringen: Salat' });
   const readings = new Map([[party.id, { meet: '14:45' }]]);
   const text = cardAt([party], '08:00', { readings, routes: { [HALL]: { minutes: 20 } }, weather: hours(DAY, { rain: [12, 18] }) });
-  assert.deepEqual(text, ['15:00 Mia: Fest / Treffen um 14:45 · Los gegen 14:20 · Mitnehmen: Salat']);
+  assert.deepEqual(text, ['15:00 Mia: Fest / Treffen um 14:45 · Los gegen 14:20 · Salat mitnehmen']);
 });
 
 // ---- what is asked from outside ----

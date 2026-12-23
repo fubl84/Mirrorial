@@ -248,15 +248,15 @@ test('a title that is nothing but a code is no empty line', () => {
 
 test('things to take are only what the notes ask for', () => {
   const said = (description) => textAt([timed(THURSDAY, '18:00', '19:00', 'Fest', 'mia', { description })], THURSDAY, '09:00')[0];
-  assert.equal(said('Mitbringen: Kuchen, 2 Flaschen Saft'), '18:00 Mia: Fest / Mitnehmen: Kuchen, 2 Flaschen Saft');
+  assert.equal(said('Mitbringen: Kuchen, 2 Flaschen Saft'), '18:00 Mia: Fest / Kuchen und 2 Flaschen Saft mitnehmen');
   ['Nie mitbringen: Hund', 'Never bring: nuts', 'Mitbringen: bitte keine Nüsse', 'Bring: please no nuts', 'Mitbringen: ???'].forEach((notes) => assert.equal(said(notes), '18:00 Mia: Fest', notes));
-  assert.equal(said('Mitbringen: Ausweis, Buchungscode QX7RT2'), '18:00 Mia: Fest / Mitnehmen: Ausweis');
+  assert.equal(said('Mitbringen: Ausweis, Buchungscode QX7RT2'), '18:00 Mia: Fest / Ausweis mitnehmen');
 });
 
 test('a repeating all-day entry is routine, unless there is something to take', () => {
   const said = (more) => textAt([allDay(THURSDAY, 1, 'Sporttag', 'mia', { isRecurring: true, everyDays: 7, ...more })], THURSDAY, '09:00');
   assert.deepEqual(said({}), []);
-  assert.deepEqual(said({ description: 'Mitbringen: Turnschuhe' }), ['Heute Mia: Sporttag / Mitnehmen: Turnschuhe']);
+  assert.deepEqual(said({ description: 'Mitbringen: Turnschuhe' }), ['Heute Mia: Sporttag / Turnschuhe mitnehmen']);
 });
 
 test('a broken text never reaches the mirror', () => {
@@ -273,7 +273,7 @@ test('words of the family are never taken for a broken text', () => {
   ['Treffen {Projekt}', 'Cola null Zucker', 'NaN undefined'].forEach((title) => (
     assert.deepEqual(said(title), [`> 10:00 Lena: Zahnarzt / Überschneidet sich mit ${title}, 10:30 bis 11:30`])));
   const notes = (description) => textAt([timed(THURSDAY, '15:00', '15:30', 'Fest', 'mia', { description })], THURSDAY, '09:00');
-  assert.deepEqual(notes('Mitbringen: Cola null Zucker, Brot'), ['15:00 Mia: Fest / Mitnehmen: Cola null Zucker, Brot']);
+  assert.deepEqual(notes('Mitbringen: Cola null Zucker, Brot'), ['15:00 Mia: Fest / Cola null Zucker und Brot mitnehmen']);
   assert.deepEqual(notes('Mitbringen: {{item}}'), ['15:00 Mia: Fest'], 'a form that nobody has filled in');
 });
 
@@ -281,7 +281,7 @@ test('the old display gets the card as sentences, one line of the card in each o
   const events = [timed(THURSDAY, '15:00', '15:30', 'Zahnarzt', 'lena', { location: 'Praxis', description: 'Mitbringen: Karte' }), allDay(THURSDAY, 1, 'Tante Rosi', 'birthdays')];
   const { card } = cardAt(events, THURSDAY, '09:00', { routes: { Praxis: { minutes: 20 } } });
   assert.deepEqual(toLegacyBrief(card), {
-    headline: '', householdView: '15:00 Lena: Zahnarzt. Los gegen 14:35. Mitnehmen: Karte.', bullets: ['Tante Rosi hat heute Geburtstag.'], items: [], source: 'deterministic',
+    headline: '', householdView: '15:00 Lena: Zahnarzt. Los gegen 14:35. Karte mitnehmen.', bullets: ['Tante Rosi hat heute Geburtstag.'], items: [], source: 'deterministic',
   });
   const said = (card) => { const { householdView, bullets } = toLegacyBrief(card); return [householdView, bullets]; };
   assert.deepEqual(said({ lines: [], note: 'Morgen: Karfreitag' }), ['Morgen: Karfreitag.', []]);

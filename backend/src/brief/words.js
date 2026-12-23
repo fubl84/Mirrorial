@@ -2,10 +2,15 @@
 
 const { dayKeyDiff } = require('../time/zone');
 
+const listWith = (and) => (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')}${and}${items.at(-1)}` : items.join());
+const LIST = { de: listWith(' und '), en: listWith(' and ') };
+// "noten" begins a sentence. "iPad" stays as it is.
+const asBeginning = (text) => text.replace(/^\p{Ll}(?!\p{Lu})/u, (letter) => letter.toUpperCase());
+
 // Times are 'HH:MM', hours are numbers.
 const WORDS = {
   de: {
-    and: ' und ',
+    list: LIST.de,
     today: 'heute',
     tomorrow: 'morgen',
     yesterday: 'gestern',
@@ -23,7 +28,7 @@ const WORDS = {
     isIn: (name, place) => `${name} ist in ${place}`,
     tooTight: (what, gap, way) => `Nur ${gap} Min. nach ${what}, der Weg dauert ${way}`,
     moved: (time, before) => `Neu: ${time} statt ${before}`,
-    bring: (items) => `Mitnehmen: ${items.join(', ')}`,
+    bring: (items) => `${asBeginning(LIST.de(items))} mitnehmen`,
     until: (when) => `Bis ${when}`,
     rain: 'Regen',
     snow: 'Schnee',
@@ -56,7 +61,7 @@ const WORDS = {
     calendarNeverRead: 'Ein Kalender konnte noch nie gelesen werden',
   },
   en: {
-    and: ' and ',
+    list: LIST.en,
     today: 'today',
     tomorrow: 'tomorrow',
     yesterday: 'yesterday',
@@ -74,7 +79,7 @@ const WORDS = {
     isIn: (name, place) => `${name} is in ${place}`,
     tooTight: (what, gap, way) => `Only ${gap} min after ${what}, the way takes ${way}`,
     moved: (time, before) => `New time: ${time} instead of ${before}`,
-    bring: (items) => `Take along: ${items.join(', ')}`,
+    bring: (items) => `Bring ${LIST.en(items)}`,
     until: (when) => `Until ${when}`,
     rain: 'Rain',
     snow: 'Snow',

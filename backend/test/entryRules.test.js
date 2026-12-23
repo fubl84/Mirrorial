@@ -29,7 +29,7 @@ test('an old event rule: the person', () => {
 });
 
 test('an old event rule: things to take', () => {
-  assert.equal(lineOf(choir, [oldRule({ prepNotes: 'Notenmappe' })]), '18:00 Chor / Mitnehmen: Notenmappe');
+  assert.equal(lineOf(choir, [oldRule({ prepNotes: 'Notenmappe' })]), '18:00 Chor / Notenmappe mitnehmen');
 });
 
 test('an old event rule: the address and the minutes to be early', () => {
@@ -76,10 +76,10 @@ test('rules for different things add up, the narrower one wins for the same thin
   const everywhere = answer(words('Chor'), { people: ['m1'], bring: 'Notenmappe' });
   const series = answer({ scope: 'series', uid: choir.id, title: 'Chor' }, { people: ['m2'] });
   const entry = answer({ scope: 'entry', id: choir.id, title: 'Chor', start: choir.start }, { people: ['m3'] });
-  assert.equal(lineOf(choir, [series, everywhere]), '18:00 Lena: Chor / Mitnehmen: Notenmappe');
-  assert.equal(lineOf(choir, [entry, series, everywhere]), '18:00 Mia: Chor / Mitnehmen: Notenmappe');
+  assert.equal(lineOf(choir, [series, everywhere]), '18:00 Lena: Chor / Notenmappe mitnehmen');
+  assert.equal(lineOf(choir, [entry, series, everywhere]), '18:00 Mia: Chor / Notenmappe mitnehmen');
   const newer = { ...everywhere, createdAt: '2026-03-02T10:00:00Z', people: ['m4'] };
-  assert.equal(lineOf(choir, [newer, everywhere]), '18:00 Ben: Chor / Mitnehmen: Notenmappe');
+  assert.equal(lineOf(choir, [newer, everywhere]), '18:00 Ben: Chor / Notenmappe mitnehmen');
 });
 
 test('"nobody" and a person exclude each other, the later answer counts', () => {
@@ -111,7 +111,7 @@ test('what a rule can say about an entry', () => {
   assert.equal(says({ hide: true }), undefined);
   assert.equal(says({ placeId: 'p1' }), '18:00 Sommerfest / Los gegen 17:45');
   assert.equal(says({ early: 30 }), '18:00 Sommerfest / Los gegen 16:50');
-  assert.equal(says({ bring: 'Salat' }), '18:00 Sommerfest / Los gegen 17:15 · Mitnehmen: Salat');
+  assert.equal(says({ bring: 'Salat' }), '18:00 Sommerfest / Los gegen 17:15 · Salat mitnehmen');
   const daily = { ...party, isRecurring: true, everyDays: 1 };
   assert.deepEqual(linesOf([daily]), []);
   assert.deepEqual(linesOf([daily], { answers: [answer(words('Sommerfest'), { routine: false })] }), ['18:00 Sommerfest']);
@@ -203,5 +203,5 @@ test('a deleted rule is gone from the config, wherever it was stored', () => {
 });
 
 test('an all-day entry follows the rules too', () => {
-  assert.deepEqual(linesOf([allDay(DAY, 1, 'Sommerfest', 'family')], { answers: [answer(words('Sommerfest'), { bring: 'Salat' })] }), ['Heute Sommerfest / Mitnehmen: Salat']);
+  assert.deepEqual(linesOf([allDay(DAY, 1, 'Sommerfest', 'family')], { answers: [answer(words('Sommerfest'), { bring: 'Salat' })] }), ['Heute Sommerfest / Salat mitnehmen']);
 });

@@ -261,7 +261,7 @@ test('the usual end of last week is not said, another one is', () => {
 });
 
 test('things to take to work stand in the line of the working day', () => {
-  assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', 'Kurs B', { description: 'Mitbringen: Laptop' })], '07:00'), ['09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B · Mitnehmen: Laptop']);
+  assert.deepEqual(workday([...lessons, ofJonas('16:00', '17:00', 'Kurs B', { description: 'Mitbringen: Laptop' })], '07:00'), ['09:15 Jonas: Arbeit bis 17:00 / Heute mit Kurs B · Laptop mitnehmen']);
 });
 
 // ---- series of a calendar that does not say how often they repeat ----

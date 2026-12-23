@@ -16,7 +16,7 @@ void main() {
     'U8', 'mit', 'Tante Rosi', '(Oma)', 'Abstimmung', 'Quartalsplanung', 'Reise nach Jerusalem', '🎂', 'Hamburg', 'bei', 'Physio',
   ];
   const clauses = [
-    'Los um 14:33, in 12 Min.', 'Bus 4 um 14:39', 'Regen ab 14 Uhr', 'Etwa 08:48 statt 08:36', 'Mitnehmen: Badesachen, Handtuch', //
+    'Los um 14:33, in 12 Min.', 'Bus 4 um 14:39', 'Regen ab 14 Uhr', 'Etwa 08:48 statt 08:36', 'Badesachen und Handtuch mitnehmen', //
     'Überschneidet sich mit Telefonat Steuerberater, 10:30 bis 11:00', 'Bis 12:00', 'Leave with the car around 08:00', 'Glätte bis 9 Uhr',
   ];
   const times = [('', '08:36'), ('Morgen', '06:45'), ('Tomorrow', '19:00'), ('Heute', 'Abend'), ('Tonight', ''), ('Jetzt', ''), ('Heute', '')];

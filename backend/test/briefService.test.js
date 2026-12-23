@@ -250,7 +250,7 @@ const readsHike = ({ entries }) => ({
   items: entries.map(({ id }) => ({ id, bring: ['Regenkleidung', 'Lunchpaket'], meet: 'Treffpunkt 7:45 Uhr', outdoor: false, outdoor_quote: '', who: [], namesake: false })),
 });
 const UNREAD = ['> 08:15 Lena: Wandertag'];
-const READ = ['> 08:15 Lena: Wandertag / Treffen um 07:45 · Mitnehmen: Regenkleidung, Lunchpaket'];
+const READ = ['> 08:15 Lena: Wandertag / Treffen um 07:45 · Regenkleidung und Lunchpaket mitnehmen'];
 
 test('what a model reads in the notes joins the card later, and is asked once, also over a restart and with another start', async () => {
   let answer;

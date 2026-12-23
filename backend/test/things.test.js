@@ -18,46 +18,52 @@ const detailOf = (...args) => cardOf(...args).card.lines[0].detail;
 
 test('the things of a rule and those of the notes add up, the rule first and nothing twice', () => {
   const said = (bring, notes) => detailOf([swimming(notes)], { answers: takes(bring) });
-  assert.deepEqual(said('Taucherbrille', 'Mitbringen: Badesachen, Handtuch'), ['Mitnehmen: Taucherbrille, Badesachen, Handtuch']);
-  assert.deepEqual(said('ein Handtuch, Badesachen', 'Mitbringen: badesachen, Handtuch, Duschgel'), ['Mitnehmen: ein Handtuch, Badesachen, Duschgel']);
-  assert.deepEqual(said('Taucherbrille', ''), ['Mitnehmen: Taucherbrille']);
-  assert.deepEqual(detailOf([swimming('Mitbringen: Badesachen')]), ['Mitnehmen: Badesachen']);
+  assert.deepEqual(said('Taucherbrille', 'Mitbringen: Badesachen, Handtuch'), ['Taucherbrille, Badesachen und Handtuch mitnehmen']);
+  assert.deepEqual(said('ein Handtuch, Badesachen', 'Mitbringen: badesachen, Handtuch, Duschgel'), ['Ein Handtuch, Badesachen und Duschgel mitnehmen']);
+  assert.deepEqual(said('Taucherbrille', ''), ['Taucherbrille mitnehmen']);
+  assert.deepEqual(detailOf([swimming('Mitbringen: Badesachen')]), ['Badesachen mitnehmen']);
 });
 
 test('of the notes three things count, of a rule everything', () => {
   const said = (bring) => detailOf([swimming('Mitbringen: Badesachen, Handtuch, Duschgel, Föhn')], { answers: takes(bring) });
-  assert.deepEqual(said('Kamm, Bürste, Brille, Creme'), ['Mitnehmen: Kamm, Bürste, Brille, Creme, Badesachen, Handtuch, Duschgel']);
+  assert.deepEqual(said('Kamm, Bürste, Brille, Creme'), ['Kamm, Bürste, Brille, Creme, Badesachen, Handtuch und Duschgel mitnehmen']);
 });
 
 test('what the reader model found adds up with a rule as well', () => {
   const event = swimming('Bitte an die Badesachen denken');
   const readings = new Map([[event.id, { bring: ['Badesachen'], meet: null, outdoor: false, who: [], namesake: false }]]);
-  assert.deepEqual(detailOf([event], { answers: takes('Taucherbrille'), readings }), ['Mitnehmen: Taucherbrille, Badesachen']);
+  assert.deepEqual(detailOf([event], { answers: takes('Taucherbrille'), readings }), ['Taucherbrille und Badesachen mitnehmen']);
 });
 
 test('the same appointment in two calendars has the things of both', () => {
   const [family, lena] = [swimming(''), { ...swimming('Mitbringen: Handtuch'), calendarId: 'lena' }];
-  [[family, lena], [lena, family]].forEach((events) => assert.deepEqual(detailOf(events, { answers: takes('Badesachen') }), ['Mitnehmen: Badesachen, Handtuch']));
+  [[family, lena], [lena, family]].forEach((events) => assert.deepEqual(detailOf(events, { answers: takes('Badesachen') }), ['Badesachen und Handtuch mitnehmen']));
 });
 
 test('a list is taken apart as people write it', () => {
-  const said = (bring) => detailOf([swimming('')], { answers: takes(bring) })[0].replace('Mitnehmen: ', '').split(', ').join('|');
-  assert.equal(said('Badesachen und Handtuch'), 'Badesachen|Handtuch');
-  assert.equal(said('- Helm\n- Handschuhe\n'), 'Helm|Handschuhe');
-  assert.equal(said('1,5 l Wasser; Obst'), '1,5 l Wasser|Obst');
-  assert.equal(said('Geld für Eis und Karussell, Jacke'), 'Geld für Eis und Karussell|Jacke');
+  const said = (bring) => detailOf([swimming('Mitbringen: Obst')], { answers: takes(bring) });
+  assert.deepEqual(said('Badesachen und Handtuch'), ['Badesachen, Handtuch und Obst mitnehmen']);
+  assert.deepEqual(said('- Helm\n- Handschuhe\n'), ['Helm, Handschuhe und Obst mitnehmen']);
+  assert.deepEqual(said('1,5 l Wasser; Brot'), ['1,5 l Wasser, Brot und Obst mitnehmen']);
+  assert.deepEqual(said('Snacks (Brot, Käse), Geld für Eis und Karussell, Jacke'), ['Snacks (Brot, Käse), Geld für Eis und Karussell, Jacke und Obst mitnehmen']);
+});
+
+test('the sentence begins with a capital letter, unless that is wrong', () => {
+  const said = (bring, locale) => detailOf([swimming('')], { answers: takes(bring), locale })[0];
+  assert.deepEqual(['noten', 'gelbes Heft', 'iPad', '2 Karten'].map((bring) => said(bring)), ['Noten mitnehmen', 'Gelbes Heft mitnehmen', 'iPad mitnehmen', '2 Karten mitnehmen']);
+  assert.deepEqual(['a cake', 'Swimsuit, towel, goggles'].map((bring) => said(bring, 'en')), ['Bring a cake', 'Bring Swimsuit, towel and goggles']);
 });
 
 test('what the field asks for already is not said twice', () => {
   const said = (bring) => detailOf([swimming('')], { answers: takes(bring) });
   ['Bitte Badesachen mitnehmen!', 'Mitnehmen: Badesachen', 'Badesachen nicht vergessen', 'Denk an Badesachen.', 'Badesachen bitte einpacken', 'bring Badesachen', "Don't forget Badesachen"].forEach((bring) => (
-    assert.deepEqual(said(bring), ['Mitnehmen: Badesachen'], bring)));
+    assert.deepEqual(said(bring), ['Badesachen mitnehmen'], bring)));
 });
 
 test('a working day names the things of all its entries once', () => {
   const lesson = (from, to, title, description = '') => timed(DAY, from, to, title, 'jonas_work', { isRecurring: true, everyDays: 7, description });
   const day = [lesson('09:00', '10:00', 'Kurs A', 'Mitbringen: Laptop'), lesson('10:00', '11:00', 'Kurs B', 'Mitbringen: Laptop'), lesson('11:00', '12:00', 'Kurs C')];
-  assert.deepEqual(detailOf(day, { answers: [answer(words('Kurs C'), { bring: 'Beamer, Kabel, Adapter, Zeiger' })] }), ['Mitnehmen: Beamer, Kabel, Adapter, Zeiger, Laptop']);
+  assert.deepEqual(detailOf(day, { answers: [answer(words('Kurs C'), { bring: 'Beamer, Kabel, Adapter, Zeiger' })] }), ['Beamer, Kabel, Adapter, Zeiger und Laptop mitnehmen']);
 });
 
 test('"Why is this here?" tells which things the family typed and which stand in the entry', () => {
