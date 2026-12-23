@@ -5,7 +5,6 @@ import {
 import { forgetWanted, route } from '../../app/route.js';
 import { MODULES } from '../../modules/index.js';
 import { useStore } from '../../settings/createStore.js';
-import { useSetting } from '../../settings/index.js';
 import { pathTo } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { Button, IconButton } from '../../ui/Button.jsx';
@@ -16,17 +15,16 @@ import { fieldClass } from '../../ui/styles.js';
 import { SidePanel } from './SidePanel.jsx';
 import { setTool } from './actions.js';
 import { iconOf } from './partIcon.js';
-import { ownerOf, placesPath } from './parts.js';
+import { ownerOf, placesAt, placesPath } from './parts.js';
 import { WIDE, useMedia } from './useMedia.js';
 
 // The settings of the chosen part, and where it stands.
 
 // One number of the place. What is typed counts when somebody leaves the field or presses Enter, else a part would jump around at
 // every digit.
-const Cell = ({ label, path, value, min, max, onStep, onSet }) => {
+const Cell = ({ label, path, value, isChanged, min, max, onStep, onSet }) => {
   const id = useId();
   const { shell } = useTexts();
-  const { isChanged } = useSetting(path);
   const [typed, setTyped] = useState(null);
   const [isWrong, setIsWrong] = useState(false);
   const take = () => {
@@ -79,6 +77,15 @@ const Cell = ({ label, path, value, min, max, onStep, onSet }) => {
 };
 
 const CELLS = { x: 'moved', y: 'moved', w: 'size', h: 'size' };
+const PLACE = ['x', 'y'];
+const SIZE = ['w', 'h'];
+
+// Whether a part stands somewhere else, or has another size, than the mirror has it on this side. A part can hang on both.
+const isChangedAt = ({ saved, side, places }, id, names) => {
+  const before = placesAt(saved, side).find((each) => each.id === id);
+  const now = places.find((each) => each.id === id);
+  return Boolean(before) && names.some((name) => before[name] !== now[name]);
+};
 
 //   only  the names of the numbers
 const Cells = ({ id, now, actions, only = Object.keys(CELLS) }) => {
@@ -107,6 +114,7 @@ const Cells = ({ id, now, actions, only = Object.keys(CELLS) }) => {
           label={texts.cells[name]}
           path={`${placesPath(side)}${pathTo(id, name)}`}
           value={isSize(name) ? place[name] : place[name] + 1}
+          isChanged={isChangedAt(now, id, isSize(name) ? SIZE : PLACE)}
           min={limits[name][0]}
           max={limits[name][1]}
           onStep={(by) => (isSize(name) ? actions.stretch(id, { [name]: by }) : actions.move(id, { x: 0, y: 0, [name]: by }))}
@@ -138,8 +146,6 @@ const MoveTool = ({ id, now, actions, isWide }) => {
     </>
   );
 };
-const PLACE = ['x', 'y'];
-const SIZE = ['w', 'h'];
 
 const SwapTool = ({ id, now, actions }) => {
   const { texts, places, nameOf, typeOf } = now;
@@ -170,23 +176,22 @@ const SizeTool = ({ id, now, actions, isWide }) => {
 const TOOLS = { move: MoveTool, swap: SwapTool, size: SizeTool };
 
 const PlaceAndSize = ({ id, now, actions }) => {
-  const { texts, open, side } = now;
+  const { texts, open } = now;
   const isWide = useMedia(WIDE);
   const { wanted } = useStore(route);
-  const moved = useSetting(`${placesPath(side)}${pathTo(id, 'x')}`);
-  const size = useSetting(`${placesPath(side)}${pathTo(id, 'w')}`);
+  const isChanged = isChangedAt(now, id, [...PLACE, ...SIZE]);
   // On a phone the numbers stand behind the buttons.
   useEffect(() => {
     if (isWide || !wanted || open.tool) return;
-    if (wanted.key === moved.key) setTool('move');
-    if (wanted.key === size.key) setTool('size');
-  }, [isWide, wanted, open.tool, moved.key, size.key]);
+    if (wanted.key === `mirror/${id} ${CELLS.x}`) setTool('move');
+    if (wanted.key === `mirror/${id} ${CELLS.w}`) setTool('size');
+  }, [isWide, wanted, open.tool, id]);
   const Tool = TOOLS[open.tool];
   return (
     <div role="group" aria-labelledby="mirror-place" className="grid gap-2.5">
-      <div className={`flex flex-wrap items-center justify-between gap-x-3 ${isWide || moved.isChanged || size.isChanged ? '' : 'sr-only'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-x-3 ${isWide || isChanged ? '' : 'sr-only'}`}>
         <h3 id="mirror-place" className="text-label font-semibold">{texts.placeAndSize}</h3>
-        {(moved.isChanged || size.isChanged) && <NotSaved />}
+        {isChanged && <NotSaved />}
       </div>
       {isWide && <Cells {...{ id, now, actions }} />}
       <div className="flex flex-wrap gap-2 [&>*]:flex-auto">

@@ -426,6 +426,31 @@ test('a link from the list of changes leads to the field, also behind a button o
   }
 });
 
+test('a part that hangs on both sides says "Not saved" on the side that was changed, and the link leads there', async () => {
+  const page = await open();
+  const openChange = async (name) => {
+    await page.locator('header').getByRole('button', { name: new RegExp(en.shell.last.title) }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+  };
+  const side = (name) => button(page, words.sides[name]);
+  await side('landscape').click();
+  await part(page, 'clock_1').focus();
+  await page.keyboard.press('Shift+ArrowUp');
+  await panel(page).getByText(en.shell.notSaved, { exact: true }).waitFor();
+  await side('portrait').click();
+  await inList(page, 'clock_1').click();
+  assert.equal(await panel(page).getByText(en.shell.notSaved, { exact: true }).count(), 0);
+  await openChange('Clock: size');
+  await page.waitForFunction(() => document.activeElement.closest('[data-setting="/layouts/landscape/places/clock_1/w"]'));
+
+  await page.keyboard.press('Escape');
+  await button(page, words.takeOff('Clock')).click();
+  await side('portrait').click();
+  await openChange(en.shell.changes.removed('Clock'));
+  await page.waitForFunction(() => document.activeElement.closest('[data-removed="clock_1"]'));
+  assert.equal(await side('landscape').getAttribute('aria-pressed'), 'true');
+});
+
 test('the address of a part opens it, a reload keeps it, and Back leaves the page', async () => {
   const page = await open({ address: 'home' });
   await page.evaluate(() => { window.location.hash = '#/mirror/rotator_weather_1'; });

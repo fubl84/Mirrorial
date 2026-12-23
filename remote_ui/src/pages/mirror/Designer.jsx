@@ -15,9 +15,12 @@ import { Toolbar } from './Toolbar.jsx';
 import { HEADING, actionsFor, designer, focusSoon, open, useDesigner } from './actions.js';
 import { overlaps } from './layout.js';
 import { AddPanel, GapPanel, LookPanel, ReadyMadePanel } from './panels.jsx';
-import { sideOf } from './parts.js';
+import { partFor, sideOf } from './parts.js';
 
 const PANELS = { part: PartPanel, look: LookPanel, add: AddPanel, readyMade: ReadyMadePanel, gap: GapPanel };
+
+// A part can hang on both sides. A link from the list of changes leads to the one that was changed.
+const sideOfChange = (wanted) => settings.get().changes.find(({ key }) => key === wanted?.key)?.path.match(/^\/layouts\/([^/]+)/)?.[1] ?? null;
 
 // A link leads to a part or to one of its fields: "#/mirror/weather_1".
 const useAim = ({ tree, saved, side, open: { what, id: chosen } }) => {
@@ -34,7 +37,8 @@ const useAim = ({ tree, saved, side, open: { what, id: chosen } }) => {
       return;
     }
     if (what === 'part' && id === chosen && !wanted) return;
-    const at = sideOf(tree, id, side);
+    const changedAt = sideOfChange(wanted);
+    const at = changedAt ? partFor(tree, changedAt, id) && changedAt : sideOf(tree, id, side);
     if (at) {
       designer.set((now) => ({ side: at === side ? now.side : at, note: '', open: now.open.id === id ? now.open : { what: 'part', id, tool: null } }));
       // The place of a part is here, its other settings can have a page of their own at the same address.
@@ -48,7 +52,7 @@ const useAim = ({ tree, saved, side, open: { what, id: chosen } }) => {
         if (route.get().wanted) forgetWanted();
       });
     } else if (saved.modules[id]) {
-      designer.set({ side: sideOf(saved, id, side) ?? side });
+      designer.set({ side: changedAt ?? sideOf(saved, id, side) ?? side });
       if (tree.modules[id] && !sideOf(saved, id, side)) open('add');
       else focusSoon(`[data-removed="${id}"] button`, '[data-parts] h2');
       forgetWanted();
@@ -58,9 +62,7 @@ const useAim = ({ tree, saved, side, open: { what, id: chosen } }) => {
 // The look and the space have no part. Their fields take the focus when they are in view.
 const aimAtPage = (wanted) => {
   if (!wanted) return;
-  const { changes } = settings.get();
-  const side = changes.find(({ key }) => key === wanted.key)?.path.split('/')[2];
-  if (wanted.key === 'mirror gap') designer.set({ open: { what: 'gap' }, side });
+  if (wanted.key === 'mirror gap') designer.set({ open: { what: 'gap' }, side: sideOfChange(wanted) });
   else if (wanted.key === 'mirror order') forgetWanted();
   else if (wanted.key.startsWith('mirror ')) designer.set({ open: { what: 'look' } });
 };
