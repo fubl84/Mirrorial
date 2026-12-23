@@ -21,7 +21,7 @@ const COMMANDS = {
 };
 
 const EVERY_MS = 5000;
-const PICTURE_TAKES_AT_MOST = 2 * 60_000;
+const PICTURE_TAKES_AT_MOST = 3 * 60_000; // one that hangs is only ended after a minute and a half
 const lastSeen = () => mirror.get().answer?.mirror?.lastSeenAt;
 const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 

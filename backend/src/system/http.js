@@ -8,10 +8,12 @@ const { getSystemTimeZone } = require('../time/zone');
 const { detectSystemCapabilities } = require('./device');
 
 //   needs  what the device has to be able to do for it
+// A picture that hangs is only ended after a minute and a half. So the answer does not wait for it: the page would take that
+// for a mirror that is silent.
 const COMMANDS = {
   reboot: { needs: 'canReboot', run: 'sudo reboot' },
   shutdown: { needs: 'canReboot', run: 'sudo shutdown -h now' },
-  'restart-display': { needs: 'canRestartDisplay', run: 'sudo systemctl restart mirror-display' },
+  'restart-display': { needs: 'canRestartDisplay', run: 'sudo systemctl restart --no-block mirror-display' },
 };
 const COMMANDS_A_MINUTE = 5;
 

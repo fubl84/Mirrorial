@@ -28,7 +28,7 @@ const startDevice = async (t, { can = {}, fails = false } = {}) => {
 test('a mirror can restart its picture, restart, and switch itself off', async (t) => {
   const { ask, commands } = await startDevice(t, { can: { canReboot: true, canRestartDisplay: true } });
   for (const command of ['restart-display', 'reboot', 'shutdown']) assert.equal((await ask('POST', command)).status, 200, command);
-  assert.deepEqual(commands, ['sudo systemctl restart mirror-display', 'sudo reboot', 'sudo shutdown -h now']);
+  assert.deepEqual(commands, ['sudo systemctl restart --no-block mirror-display', 'sudo reboot', 'sudo shutdown -h now']);
 });
 
 test('a computer that is no mirror is not restarted, and the page hears why', async (t) => {
