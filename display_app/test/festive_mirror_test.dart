@@ -409,6 +409,44 @@ void main() {
     expect(tester.state(find.byType(ClockModule)), same(clock), reason: 'the modules go on, they do not start again');
   });
 
+  testMirror('no picture of a look stays behind, whatever is changed on Christmas Eve', (tester) async {
+    final kept = <ui.Image>{};
+    ui.Image.onCreate = kept.add;
+    ui.Image.onDispose = kept.remove;
+    addTearDown(() => ui.Image.onCreate = ui.Image.onDispose = null);
+    var now = clockFrom(tester, DateTime(2026, 12, 24, 17, 59, 50));
+    final settings = StreamController<Map<String, dynamic>>()..add(hallMirror());
+    Future<int> keptWith(Map<String, dynamic> festive) async {
+      settings.add(hallMirror(festive: festive));
+      await watch(tester, const Duration(seconds: 5));
+      return kept.length;
+    }
+
+    await pumpMirror(tester, backend(), config: hallMirror(), size: portrait, clock: () => now(), weather: weatherOf('cloudy'), overrides: [configStreamProvider.overrideWith((ref) => settings.stream)]);
+    await watch(tester, const Duration(seconds: 30));
+    final evening = kept.length;
+    expect(evening, greaterThan(0));
+
+    final day = {'christmas': {'look': 'village'}};
+    final tryOut = {'tryOut': {'mode': 'christmas_eve', 'look': 'paper', 'until': now().add(tryOutTime).toUtc().toIso8601String()}};
+    expect(await keptWith({...day, ...tryOut}), lessThanOrEqualTo(evening + 1), reason: 'the dark tree, and nothing of the other look');
+    await watch(tester, tryOutTime);
+    expect(kept.length, evening, reason: 'the evening goes on');
+    for (final look in ['paper', 'village', 'paper', 'village']) {
+      settings.add(hallMirror(festive: {'christmas': {'look': look}}));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    expect(await keptWith(day), evening);
+    expect(await keptWith({'christmas': {'enabled': false}}), 0);
+    expect(await keptWith(day), evening);
+    expect(await keptWith({'christmas': {'from': '12-25', 'to': '12-27'}}), 0);
+    expect(await keptWith(day), evening);
+
+    now = clockFrom(tester, DateTime(2026, 12, 28, 0, 0, 1));
+    await watch(tester, const Duration(minutes: 1));
+    expect(kept, isEmpty);
+  });
+
   testMirror('a mirror that hangs on its side has everything in its place', (tester) async {
     final config = {
       ...hallMirror(),
