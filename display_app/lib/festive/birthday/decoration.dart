@@ -309,32 +309,30 @@ class Streamers extends Decoration {
   static const _colours = [Paper.ruby, Paper.honey, Paper.petrol, Paper.plum, Paper.coral, Paper.sky];
 
   static Streamers? at(Rect module, FreePlaces free, double unit, int look) {
-    for (final scale in [1.25 * unit, 1.05 * unit, 0.88 * unit, 0.74 * unit]) {
+    for (final scale in [1.1 * unit, 0.95 * unit, 0.82 * unit, 0.7 * unit]) {
+      final half = streamerHalf * scale;
       final hanging = <({Offset at, int which, double length, Rect room})>[];
-      const half = 15.0;
+      final lying = <({Offset at, int which, Rect room})>[];
       for (final isLeft in const [true, false]) {
-        final edge = isLeft ? module.left : module.right;
+        final edge = isLeft ? module.left : module.right, inwards = isLeft ? 1 : -1, which = (isLeft ? 0 : 3) + look;
         for (final length in [math.min(230.0, module.height * 0.82 / scale), 150.0, 96.0]) {
           if (length * scale > module.height * 0.86) continue;
-          Rect band(double length) => Rect.fromLTRB(edge - (isLeft ? 14 : 60) * unit, module.top - 5 * scale, edge + (isLeft ? 60 : 14) * unit, module.top + (length + 14) * scale);
-          final pieces = free.along(band(length));
+          // They hang in front of the frame, beside what is in the module.
+          final pieces = free.along(Rect.fromLTRB(edge - (isLeft ? 14 : 26) * unit, module.top - 5 * scale, edge + (isLeft ? 26 : 14) * unit, module.top + (length + 11) * scale));
           final piece = pieces.isEmpty ? null : (isLeft ? pieces.first : pieces.last);
-          if (piece == null || (isLeft ? piece.from > edge + 6 : piece.to < edge - 6)) continue;
-          final wide = piece.to - piece.from, outer = isLeft ? piece.from + half * scale : piece.to - half * scale, inwards = isLeft ? 1 : -1;
-          if (wide < 2 * half * scale) continue;
-          final second = math.min(wide - 2 * half * scale, 24 * scale), first = second > 11 * scale ? outer : outer + inwards * math.min(second, 5 * scale);
-          for (final (i, (x, share)) in [(first, 1.0), if (second > 11 * scale) (outer + inwards * second, 0.62)].indexed) {
-            hanging.add((at: Offset(x, module.top - 1), which: (hanging.length + i + look) % _colours.length, length: length * share, room: Rect.fromLTRB(x - half * scale, module.top - 5 * scale, x + half * scale, module.top + (length * share + 14) * scale)));
+          if (piece == null || piece.to - piece.from < 2 * half || (isLeft ? piece.from > edge + 6 : piece.to < edge - 6)) continue;
+          final outer = isLeft ? piece.from + half : piece.to - half, second = math.min(piece.to - piece.from - 2 * half, 18 * scale);
+          for (final (i, (x, share)) in [(outer, 1.0), if (second > 12 * scale) (outer + inwards * second, 0.62)].indexed) {
+            hanging.add((at: Offset(x, module.top - 1), which: (which + i) % _colours.length, length: length * share, room: Rect.fromLTRB(x - half, module.top - 5 * scale, x + half, module.top + (length * share + 11) * scale)));
           }
+          // The outer one comes from the edge, where the rest of it lies in loops.
+          final loops = Offset(isLeft ? outer - 2 * scale : outer - (_loops + 1) * scale, module.top + 1);
+          final room = Rect.fromLTWH(loops.dx - 5 * scale, module.top - 30 * scale, (_loops + 14) * scale, 33 * scale);
+          if (free.isFree(room)) lying.add((at: loops, which: which % _colours.length, room: room));
           break;
         }
       }
       if (hanging.isEmpty) continue;
-      final lying = <({Offset at, int which, Rect room})>[];
-      for (final (i, x) in [module.left + 26 * scale, module.right - 26 * scale - _loops * scale].indexed) {
-        final room = Rect.fromLTWH(x - 5 * scale, module.top - 30 * scale, (_loops + 14) * scale, 33 * scale);
-        if (free.isFree(room)) lying.add((at: Offset(x, module.top + 1), which: (4 + i + look) % _colours.length, room: room));
-      }
       return Streamers._(scale, hanging, lying, _strewn(module, free.without([for (final loop in lying) loop.room]), scale, look), look);
     }
     return null;
@@ -346,9 +344,9 @@ class Streamers extends Decoration {
   static List<_Strewn> _strewn(Rect module, FreePlaces free, double scale, int look) {
     final dice = math.Random(11 + look);
     final bits = <_Strewn>[];
-    for (var x = module.left + 22; x < module.right - 22; x += (3.5 + 9 * dice.nextDouble()) * scale) {
+    for (var x = module.left + 22; x < module.right - 22; x += (3 + 7 * dice.nextDouble()) * scale) {
       final part = (x - module.left) / module.width;
-      final heap = 0.30 + 0.7 * (bell(part - 0.13, 0.07) + bell(part - 0.86, 0.08) + 0.8 * bell(part - 0.52, 0.05));
+      final heap = 0.12 + 0.88 * (bell(part - 0.15, 0.06) + bell(part - 0.84, 0.07) + 0.7 * bell(part - 0.55, 0.05));
       if (dice.nextDouble() > heap) continue;
       final up = dice.nextDouble() * dice.nextDouble() * 6 * math.min(1, heap);
       final at = Offset(x, module.top - (1.2 + up) * scale);
@@ -716,12 +714,15 @@ List<Worn> dress(List<Wearer> modules, FreePlaces free, double unit, {List<Worn>
     left = left.without(decoration.covers);
   }
 
-  bool tryOn(Wearer module, Kind kind) {
+  bool tryOn(Wearer module, Kind kind, {double least = 0}) {
     final decoration = kind.at(module, left, unit, look: worn.where((one) => one.kind == kind).length, age: age);
-    if (decoration == null) return false;
+    if (decoration == null || decoration.scale < least) return false;
     put(module, kind, decoration);
     return true;
   }
+
+  // Small balloons in the corner of a full module look lost. It only wears them when nothing else has room.
+  double leastOf(Kind kind) => kind == Kind.balloons ? unit : 0;
 
   // The cake is the heart of the party. Where its own module leaves it no good room, it goes to the one with the best, and in the
   // end to one that wears something already.
@@ -739,7 +740,7 @@ List<Worn> dress(List<Wearer> modules, FreePlaces free, double unit, {List<Worn>
     modules.where((module) => isBare(module) && module.type == kind.favourite).any((module) => tryOn(module, kind));
   }
   for (final kind in Kind.values.where(isMissing).toList()) {
-    modules.where(isBare).any((module) => tryOn(module, kind));
+    modules.where(isBare).any((module) => tryOn(module, kind, least: leastOf(kind)));
   }
   for (final module in modules.where(isBare).toList()) {
     Kind.values.where((kind) => kind != Kind.cake).any((kind) => tryOn(module, kind));
@@ -750,7 +751,7 @@ List<Worn> dress(List<Wearer> modules, FreePlaces free, double unit, {List<Worn>
   for (final kind in const [Kind.balloons, Kind.glitter]) {
     if (!isMissing(kind) || worn.length > modules.length + 1) continue;
     final beside = [if (kind == Kind.glitter) for (final one in worn) if (one.kind == Kind.balloons) one.module];
-    [...beside, ...largest].any((module) => tryOn(module, kind));
+    [...beside, ...largest].any((module) => tryOn(module, kind, least: leastOf(kind)));
   }
   return worn;
 }

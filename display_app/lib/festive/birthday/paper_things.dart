@@ -55,26 +55,26 @@ Sprite bow(Color satin, {double size = 15}) => Sprite(Rect.fromLTRB(-size * 1.25
 
 /// A strip of paper that is wound like a spring and hangs down from 0, 0.
 ///
-/// The half of each turn that is near the eye lies in the light, the other one shows its dark inside.
-Sprite streamer(Color paper, double length, {double wide = 10, int seed = 0}) => Sprite(Rect.fromLTRB(-wide - 2.4, -1, wide + 2.4, length + 11), (canvas) {
-      const band = 7.6, pitch = 15.0;
+/// The half of each turn that is near the eye lies in the light, the other one shows its inside in the shade. It is bright enough
+/// to be seen on black, or only single pieces of paper would be left.
+Sprite streamer(Color paper, double length, {int seed = 0}) => Sprite(const Rect.fromLTRB(-streamerHalf, -1, streamerHalf, 0).expandToInclude(Rect.fromLTRB(0, 0, 0, length + 9)), (canvas) {
+      const wide = streamerHalf - 1.6, band = 5.8, pitch = 12.4;
       final turns = length / pitch;
-      final dice = math.Random(seed);
-      final phase = dice.nextDouble() * 0.6;
+      final phase = math.Random(seed).nextDouble() * 4;
       Offset at(double turn) {
         final part = turn / turns;
-        // It is wound tightly at the top and opens towards its end.
-        final reach = wide * (0.62 + 0.38 * math.min(1, part * 1.6)) * (1 - 0.35 * math.max(0, part - 0.86) / 0.14);
-        return Offset(-math.cos((turn + 0.0) * 2 * math.pi) * reach + 1.6 * math.sin(part * 5 + phase * 6), turn * pitch + 2.6 * math.sin(turn * 2 * math.pi));
+        // It is wound tightly at the top, opens on its way down, and rolls up at its end.
+        final reach = wide * (0.60 + 0.40 * math.min(1, part * 1.8)) * (1 - 0.45 * math.max(0, part - 0.84) / 0.16);
+        return Offset(-math.cos(turn * 2 * math.pi) * reach + 1.2 * math.sin(part * 5 + phase), turn * pitch + 2 * math.sin(turn * 2 * math.pi));
       }
 
       void half(double from, bool isNear) {
         const steps = 14;
         final upper = [for (var i = 0; i <= steps; i++) at(math.min(turns, from + 0.5 * i / steps))];
-        final shape = Path()..addPolygon([...upper, for (final point in upper.reversed) point + const Offset(0, band)], true);
         final x = [for (final point in upper) point.dx], left = x.reduce(math.min), right = x.reduce(math.max);
         if (right - left < 0.5) return;
-        final levels = isNear ? const [0.42, 0.95, 1.34, 0.98, 0.45] : const [0.10, 0.20, 0.26, 0.20, 0.10];
+        final shape = Path()..addPolygon([...upper, for (final point in upper.reversed) point + const Offset(0, band)], true);
+        final levels = isNear ? const [0.50, 1.02, 1.42, 1.04, 0.52] : const [0.40, 0.46, 0.50, 0.44, 0.36];
         canvas.drawPath(shape, Paint()..shader = Gradient.linear(Offset(left, 0), Offset(right, 0), [for (final level in levels) PaperLight.shade(paper, level)], const [0, 0.28, 0.56, 0.78, 1]));
         if (isNear) {
           canvas.drawPath(Path()..addPolygon([for (final point in upper) point + const Offset(0, 0.4)], false), Paint()
@@ -92,6 +92,9 @@ Sprite streamer(Color paper, double length, {double wide = 10, int seed = 0}) =>
       }
     });
 
+/// How far a streamer reaches to each side of its middle.
+const streamerHalf = 10.0;
+
 /// A strip of paper that lies in loops on an edge, from 0, 0 to the right.
 Sprite loops(Color paper, int count) => Sprite(Rect.fromLTRB(-2, -24, 17.0 * count + 11, 3), (canvas) {
       const band = 6.0, steps = 14;
@@ -100,7 +103,7 @@ Sprite loops(Color paper, int count) => Sprite(Rect.fromLTRB(-2, -24, 17.0 * cou
         for (var i = 0; i < count; i++) {
           final line = [for (var step = 0; step <= steps; step++) at(i + (isNear ? 0.5 : 0.0) + 0.5 * step / steps)];
           final half = Path()..addPolygon([...line, for (final point in line.reversed) point - const Offset(0, band)], true);
-          final levels = isNear ? const [0.42, 0.95, 1.28, 0.9, 0.45] : const [0.36, 0.5, 0.58, 0.46, 0.34];
+          final levels = isNear ? const [0.42, 0.95, 1.28, 0.9, 0.45] : const [0.40, 0.56, 0.66, 0.54, 0.38];
           canvas.drawPath(half, Paint()..shader = Gradient.linear(line.first, line.last, [for (final level in levels) PaperLight.shade(paper, level)], const [0, 0.28, 0.5, 0.74, 1]));
         }
       }
@@ -113,7 +116,7 @@ Sprite confetti(Bit bit) => Sprite(const Rect.fromLTRB(-7, -5, 7, 5), (canvas) =
 
 /// How far a piece reaches from its middle when it is turned.
 Size reachOf(Bit bit, double turn) {
-  final (wide, high) = switch (bit) { Bit.square => (4.4, 2.8), Bit.round => (3.6, 2.3), Bit.curl => (6.8, 3.6) };
+  final (wide, high) = switch (bit) { Bit.square => (4.4, 2.8), Bit.round => (3.6, 2.3), Bit.curl => (4.8, 3.2) };
   final along = math.cos(turn).abs(), across = math.sin(turn).abs();
   return Size(wide * along + high * across, wide * across + high * along);
 }
@@ -126,13 +129,16 @@ void paintConfetti(Canvas canvas, Bit bit, Color paper) {
     case Bit.round:
       canvas.drawOval(const Rect.fromLTRB(-3.4, -2.1, 3.4, 2.1), Paint()..shader = Gradient.linear(const Offset(-3, 1), const Offset(3, -1), [lit(0.5), lit(1), lit(0.75)], const [0, 0.6, 1]));
     case Bit.curl:
-      for (final (width, level) in const [(2.6, 0.48), (1.3, 1.0)]) {
-        canvas.drawPath(strokeThrough(const [Offset(-5.4, 1.8), Offset(-2.6, -2.2), Offset(0, 1.4), Offset(2.6, -2.2), Offset(5.4, 1.4)]), Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round
-          ..color = lit(level));
-      }
+      // A strip that has rolled up: behind, one sees its inside in the shade, and in front its outside in the light.
+      Path band(double low, double high) => Path()
+        ..moveTo(-4.4, -1.1)
+        ..quadraticBezierTo(0, low, 4.4, -1.1)
+        ..lineTo(4.4, 0.9)
+        ..quadraticBezierTo(0, high, -4.4, 0.9)
+        ..close();
+      canvas
+        ..drawPath(band(-4.6, -2.0), Paint()..color = lit(0.42))
+        ..drawPath(band(2.2, 4.8), Paint()..shader = Gradient.linear(const Offset(-4.4, 0), const Offset(4.4, 0), [lit(0.55), lit(1.12), lit(0.6)], const [0, 0.6, 1]));
   }
 }
 
