@@ -157,7 +157,7 @@ const createBriefService = ({
 
   const ready = async () => {
     if (!state) await build('first request');
-    if (!state) throw new PublicError('The calendar or the settings could not be read. See the backend log.', 503);
+    if (!state) throw new PublicError('The calendar or the settings could not be read. See the backend log.', 503, 'brief_unread');
     return state;
   };
 
@@ -256,10 +256,10 @@ const createBriefService = ({
     const before = await ready();
     const id = typeof raw?.id === 'string' && raw.id ? raw.id : randomUUID();
     const known = before.settings.rules.find((rule) => rule.id === id);
-    if (known?.origin === 'profile') throw new PublicError('This keyword belongs to a profile. Change it there.');
-    if (isTooLongToRemind(raw?.remind)) throw new PublicError(`The sentence for the mirror is too long. ${MAX_REMIND} characters are possible.`);
+    if (known?.origin === 'profile') throw new PublicError('This keyword belongs to a profile. Change it there.', 400, 'word_of_person');
+    if (isTooLongToRemind(raw?.remind)) throw new PublicError(`The sentence for the mirror is too long. ${MAX_REMIND} characters are possible.`, 400, 'sentence_too_long');
     const rule = normalizeEntryRule({ createdAt: new Date(now()).toISOString(), ...raw, id });
-    if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.');
+    if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.', 400, 'no_match');
     await changeConfig((config) => {
       // A word that still stands in the old lists becomes a rule of its own.
       const isStored = config.services.context.eventHintRules.some((own) => own.id === id);
@@ -273,7 +273,7 @@ const createBriefService = ({
   const deleteRule = async (id) => {
     const { settings } = await ready();
     const rule = settings.rules.find((each) => each.id === id);
-    if (!rule) throw new PublicError('There is no such rule.', 404);
+    if (!rule) throw new PublicError('There is no such rule.', 404, 'no_such_rule');
     const household = rule.origin === 'profile' ? await changeHousehold((old) => removeKeyword(old, id)) : null;
     if (!household) await changeConfig((config) => removeRule(config, id));
     await build('rule');
