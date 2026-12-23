@@ -68,6 +68,7 @@ module.exports = {
   id: 'aviationStack',
   kinds: ['flight'],
   secret: {
+    isStored: (secrets) => Boolean(secrets.transport?.apiKey),
     read: (secrets, { transport }) => (transport?.enabled && transport.provider === 'aviationstack' && secrets.transport?.apiKey) || null,
   },
   dailyCap: 30,

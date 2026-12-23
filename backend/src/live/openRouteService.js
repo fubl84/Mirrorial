@@ -23,6 +23,7 @@ module.exports = {
   id: 'openRouteService',
   kinds: ['route'],
   secret: {
+    isStored: (secrets) => Boolean(secrets.routing?.apiKey),
     read: (secrets, { routing }) => (routing?.enabled && routing.provider === 'openrouteservice' && secrets.routing?.apiKey
       ? { apiKey: secrets.routing.apiKey, baseUrl: (routing.baseUrl || DEFAULT_BASE_URL).replace(/\/$/, '') }
       : null),

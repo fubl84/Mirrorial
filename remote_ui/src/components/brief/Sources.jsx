@@ -13,6 +13,7 @@ const PROBLEMS = {
   not_found: 'It found nothing.',
   network: 'It did not answer.',
   format: 'It answered in a way that the mirror does not understand.',
+  switched_off: 'It is switched off.',
 };
 const ADVICE = {
   auth: 'Check the key under Integrations, Travel.',
@@ -20,6 +21,7 @@ const ADVICE = {
   not_found: 'Nothing to do.',
   network: 'Check the internet connection of the mirror.',
   format: 'An update of Mirrorial can help.',
+  switched_off: 'Switch it on under Integrations, Travel.',
 };
 
 // The AI is a source like the others, only that it is set up on this page and counts entries.
@@ -33,10 +35,12 @@ const adviceFor = (id) => (id === 'model' ? AI_ADVICE : ADVICE);
 // Transitous also says where an address is, and those searches are not counted.
 const unitOf = (id) => ({ model: 'entries', transitous: 'requests for trains and ways' }[id] ?? 'requests');
 
-const isBad = ({ key, state }) => key !== 'missing' && ['daily_limit', 'key_refused'].includes(state);
+const isInUse = ({ key }) => !['missing', 'switched_off'].includes(key);
+const isBad = (source) => isInUse(source) && ['daily_limit', 'key_refused'].includes(source.state);
 
 const stateText = ({ id, key, state, lastAnswerAt, nextPollAt, error, dailyCap }) => {
   if (key === 'missing') return 'Not in use. It needs a key.';
+  if (key === 'switched_off') return 'Not in use. Its key is stored, but it is switched off in the travel settings.';
   switch (state) {
     case 'works': return `Works. Last answer: ${timeText(lastAnswerAt)}.`;
     case 'not_asked': return 'Ready. No entry needed it yet.';
@@ -49,6 +53,7 @@ const stateText = ({ id, key, state, lastAnswerAt, nextPollAt, error, dailyCap }
 const Source = ({ source, onTested, onOpenKeys }) => {
   const [test, setTest] = useState(null); // { isRunning } | { text, isGood }
   const { name, what } = SOURCES[source.id];
+  const openText = source.key === 'missing' ? 'Add a key' : 'Switch it on';
 
   const run = async () => {
     setTest({ isRunning: true });
@@ -69,13 +74,13 @@ const Source = ({ source, onTested, onOpenKeys }) => {
           {source.attribution.url
             ? <a href={source.attribution.url} target="_blank" rel="noreferrer" className="rounded underline decoration-slate-600 underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-[#ff8bbf]">{source.attribution.text}</a>
             : source.attribution.text}
-          {source.key !== 'missing' && ` · ${source.callsToday} of ${source.dailyCap} ${unitOf(source.id)} today`}
+          {isInUse(source) && ` · ${source.callsToday} of ${source.dailyCap} ${unitOf(source.id)} today`}
         </div>
         <div className={`mt-0.5 ${isBad(source) ? 'text-amber-300' : 'text-slate-300'}`}>{stateText(source)}</div>
         <div role="status" className={`mt-1 empty:hidden ${test?.isGood ? 'text-emerald-300' : 'text-amber-300'}`}>{test?.text && `Test: ${test.text}`}</div>
       </div>
-      {source.key === 'missing'
-        ? <button type="button" onClick={() => onOpenKeys(source.id)} className={`shrink-0 ${BUTTON_CLASS}`} aria-label={`Add a key: ${name}`}>Add a key</button>
+      {!isInUse(source)
+        ? <button type="button" onClick={() => onOpenKeys(source.id)} className={`shrink-0 ${BUTTON_CLASS}`} aria-label={`${openText}: ${name}`}>{openText}</button>
         : <button type="button" onClick={run} disabled={test?.isRunning} className={`shrink-0 ${BUTTON_CLASS}`} aria-label={`Test now: ${name}`}>{test?.isRunning ? 'Testing…' : 'Test now'}</button>}
     </li>
   );
@@ -85,7 +90,7 @@ const Source = ({ source, onTested, onOpenKeys }) => {
 //   onOpenKeys  (id of the source) -> void
 export const Sources = ({ sources: { data, problem, loading, reload }, onOpenKeys }) => {
   const bad = data?.filter(isBad) || [];
-  const used = data?.filter(({ key }) => key !== 'missing').length;
+  const used = data?.filter(isInUse).length;
   const summary = (problem && 'Not known at the moment')
     || (!data && 'Looking…')
     || (bad.length ? `Needs a look: ${bad.map(({ id }) => SOURCES[id].name).join(', ')}` : `${used} in use`);

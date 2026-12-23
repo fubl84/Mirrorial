@@ -206,5 +206,8 @@ test('a source with a key is used only when it is switched on', () => {
   assert.deepEqual(keyed(secrets, {
     transport: { enabled: true, provider: 'aviationstack' }, routing: { enabled: true, provider: 'openrouteservice', googleRoutesEnabled: true },
   }), ['googleRoutes', 'openRouteService', 'aviationStack']);
+  const stored = (all) => createProviders({ http: fakeHttp({}), secrets: () => all, services: () => ({}) }).filter((provider) => provider.isStored()).map(({ id }) => id);
+  assert.deepEqual(stored(secrets), ['googleRoutes', 'openRouteService', 'aviationStack'], 'a key stays known while its source is switched off');
+  assert.deepEqual(stored({}), []);
   assert.deepEqual(keyed({}, { transport: { enabled: true, provider: 'aviationstack' }, routing: { googleRoutesEnabled: true } }), []);
 });

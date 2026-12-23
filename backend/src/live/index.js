@@ -6,7 +6,8 @@ const { ProviderError, fromHttpError, textOf } = require('./errors');
 //
 //   Provider = {
 //     id, kinds, dailyCap, attribution: { text, url }
-//     secret        null = works without a key, else { read(secrets, services) -> key or null }
+//     secret        null = works without a key, else { read(secrets, services) -> key or null, isStored(secrets) }
+//                   read gives no key while the source is switched off in the settings
 //     covers(lookup) -> boolean
 //     example(now)  -> a lookup for a public place, for "Test now"
 //     keepsPlan     false = a way must be forgotten when it is out of date
@@ -64,6 +65,7 @@ const sampleForLog = (text, key) => Object.values(typeof key === 'string' ? { ke
 // the answer in it, without the key.
 const connect = (provider, { http, secrets, services }) => {
   const key = () => provider.secret?.read(secrets(), services()) ?? null;
+  const isStored = () => provider.secret?.isStored(secrets()) ?? false;
   const fetch = async (lookup, { now, signal, onRequest }) => {
     let lastAnswer = '';
     const counted = (method) => async (...args) => {
@@ -82,7 +84,7 @@ const connect = (provider, { http, secrets, services }) => {
       throw known;
     }
   };
-  return { ...provider, key, fetch };
+  return { ...provider, key, isStored, fetch };
 };
 
 // All providers in the order in which they are asked: with a key first. `secrets` and `services` (of the config) are

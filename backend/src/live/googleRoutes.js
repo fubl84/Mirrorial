@@ -65,6 +65,7 @@ module.exports = {
   id: 'googleRoutes',
   kinds: ['route'],
   secret: {
+    isStored: (secrets) => Boolean(secrets.routing?.googleRoutesApiKey),
     read: (secrets, { routing }) => (routing?.googleRoutesEnabled && secrets.routing?.googleRoutesApiKey) || null,
   },
   // Google's terms do not allow to keep a result, so it does not stay as the plan once it is out of date.

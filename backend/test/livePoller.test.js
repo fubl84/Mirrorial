@@ -27,7 +27,9 @@ const fakeSource = (id, answer, options = {}) => {
     answer,
     asked: [],
     typedKey: null,
-    key: () => source.typedKey,
+    isOff: false,
+    key: () => (source.isOff ? null : source.typedKey),
+    isStored: () => source.typedKey !== null,
     covers: ({ kind }) => source.kinds.includes(kind),
     example: (now) => train('example', now + HOUR),
     fetch: async (lookup, { onRequest, signal, now }) => {
@@ -391,6 +393,18 @@ test('the list of sources for the admin', async () => {
     id: 'keyless', kinds: keyless.kinds, attribution: keyless.attribution, key: 'none', state: 'works',
     lastAnswerAt: NOON, nextPollAt: NOON + (10 * MIN), error: null, callsToday: 1, dailyCap: 100,
   });
+});
+
+test('a source whose key is stored but which is switched off says so, is not asked, and its key is not refused', async () => {
+  const source = fakeSource('a', late(0), { secret: {}, typedKey: 'k', isOff: true });
+  const { poller } = setup([source]);
+  poller.setLookups([train('ICE 905', NOON + HOUR)]);
+  await poller.tick();
+  assert.equal(poller.sources()[0].key, 'switched_off');
+  assert.deepEqual(await poller.test('a'), { works: false, error: 'switched_off', answer: null });
+  assert.deepEqual(source.asked, []);
+  source.isOff = false;
+  assert.equal(poller.sources()[0].key, 'set');
 });
 
 test('"Test now" says what happened, ends a refusal, and counts', async () => {

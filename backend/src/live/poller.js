@@ -49,6 +49,11 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
   const callsToday = (id, at) => (sourceOf(id).day === getLocalDateKey(at, timeZone()) ? sourceOf(id).calls : 0);
   const countCall = (id, at) => Object.assign(sourceOf(id), { calls: callsToday(id, at) + 1, day: getLocalDateKey(at, timeZone()) });
   const hasKey = (provider) => !provider.secret || provider.key() !== null;
+  const keyState = (provider) => {
+    if (!provider.secret) return 'none';
+    if (hasKey(provider)) return 'set';
+    return provider.isStored() ? 'switched_off' : 'missing';
+  };
   const isRefused = (provider) => Boolean(sourceOf(provider.id).refusedKey) && sourceOf(provider.id).refusedKey === markOf(provider.key());
 
   // What an answer is still worth. A way that is out of date stays as the plan until the event: without it there would
@@ -237,7 +242,7 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
         id: provider.id,
         kinds: provider.kinds,
         attribution: provider.attribution,
-        key: provider.secret ? (hasKey(provider) ? 'set' : 'missing') : 'none',
+        key: keyState(provider),
         state: stateOf(provider, at),
         lastAnswerAt: answeredAt,
         nextPollAt: polls.length ? Math.max(at, waitUntil, Math.min(...polls)) : null,
@@ -255,7 +260,7 @@ const createPoller = ({ providers, store, now, timeZone, log }) => {
       return null;
     }
     if (!hasKey(provider)) {
-      return { works: false, error: 'auth', answer: null };
+      return { works: false, error: provider.isStored() ? 'switched_off' : 'auth', answer: null };
     }
     const at = now();
     const { answer = null, error = null } = await request(provider, provider.example(at), at);
