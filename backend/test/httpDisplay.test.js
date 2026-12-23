@@ -1,7 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
 const fs = require('fs');
 
+const express = require('express');
+const { registerDisplayRoutes } = require('../src/display/http');
+const { createSigns } = require('../src/runtime/signs');
 const { startServer } = require('./helpers/server');
 
 // What the Flutter display reads besides the brief, through the real routes. The calendar cache is written the way the
@@ -31,6 +35,24 @@ test('display calendar events: declined events are left out and calendar colours
   assert.equal(res.status, 200);
   assert.deepEqual(res.json.events.map((event) => event.id), ['a']);
   assert.equal(res.json.events[0].calendarColor, '#111111');
+});
+
+test('the question for the card with the settings on the wall is a sign of life, and gets the card either way', async (t) => {
+  const signs = createSigns();
+  const app = express();
+  registerDisplayRoutes(app, { signs });
+  app.get('/api/display/context', (req, res) => res.json({ card: 'the card' }));
+  const listening = app.listen(0, '127.0.0.1');
+  t.after(() => listening.close());
+  await once(listening, 'listening');
+  const ask = async (query) => (await fetch(`http://127.0.0.1:${listening.address().port}/api/display/context${query}`)).json();
+
+  for (const query of ['?locale=de', '?shown=', '?shown=<script>', '?shown=9c048b99&shown=11111111']) {
+    assert.deepEqual([await ask(query), signs.last().lastSeenAt], [{ card: 'the card' }, null], query);
+  }
+  assert.deepEqual(await ask('?locale=de&shown=9c048b99'), { card: 'the card' });
+  assert.equal(signs.last().shown, '9c048b99');
+  assert.ok(Date.now() - Date.parse(signs.last().lastSeenAt) < 5000);
 });
 
 test('display travel-time: bad input is answered, not crashed on', async () => {

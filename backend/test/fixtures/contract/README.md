@@ -116,6 +116,7 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 - `mirror.width` and `height` are as the display reports them, before the turn. `mirror.lastSeenAt` and `shown` are from its last question for the card with `shown` in it, and `null` before the first one. `startedAt` is the start of the backend. Times are ISO texts in UTC.
 - The question for the card arrives in `display/http.js`, and `state/http.js` answers with it. Both get the memory for it from 1A as `things.signs`: `note({ shown })`, `last() -> { lastSeenAt, shown }`. It is kept in memory only. `registerDisplayRoutes` runs before the brief, so it can note the question and pass it on with `next()`.
 - `things.weather` says how the weather service is doing: `state() -> Promise<{ state, code, lastAnswerAt }>` for the row, and `test()` asks for a public place now and gives the same. `weather/http.js` adds it, and it is registered before `state/http.js`.
+- The wall sends the `shown` of the settings that it has drawn. After a change it asks at once, so the page need not wait for the next minute.
 
 ## Weather
 
