@@ -204,7 +204,6 @@ const buildIcsEventFromProps = ({
   calendarId,
   calendarSummary,
   calendarColor,
-  defaultUrl,
   props,
   index,
   occurrenceStart = null,
@@ -241,7 +240,7 @@ const buildIcsEventFromProps = ({
     start: formatIcsOccurrenceDate(startDate, icsOutputTemplate(startMeta, isAllDay), isAllDay),
     end: formatIcsOccurrenceDate(endDate, icsOutputTemplate(endMeta || startMeta, isAllDay), isAllDay),
     isAllDay,
-    htmlLink: decodeIcsText(props.URL?.[0]?.value || defaultUrl || ''),
+    htmlLink: decodeIcsText(props.URL?.[0]?.value || ''),
     calendarId,
     calendarSummary,
     calendarColor,
@@ -259,7 +258,7 @@ const getIcsExdateKeys = (props, isAllDay) => new Set((props.EXDATE || [])
   .map(({ value, tzid }) => getIcsRecurrenceKey(value, isAllDay, tzid))
   .filter(Boolean));
 
-const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor = '', text, defaultUrl = '', timeMin = null, timeMax = null, ownerEmails = [] }) => {
+const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor = '', text, timeMin = null, timeMax = null, ownerEmails = [] }) => {
   const unfolded = unfoldIcsLines(text);
   const blocks = unfolded.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) || [];
   const parsedBlocks = blocks.map((block, index) => ({ props: parseIcsBlockProps(block), index }));
@@ -292,7 +291,7 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
     const status = decodeIcsText(props.STATUS?.[0]?.value || 'confirmed').toLowerCase();
     if (props['RECURRENCE-ID']?.[0]?.value) {
       const overrideEvent = buildIcsEventFromProps({
-        sourceId, calendarId, calendarSummary, calendarColor, defaultUrl, props, index, everyDays: everyDaysByUid.get(uid), ownerEmails,
+        sourceId, calendarId, calendarSummary, calendarColor, props, index, everyDays: everyDaysByUid.get(uid), ownerEmails,
       });
       if (overrideEvent && overrideEvent.status !== 'cancelled' && eventOverlapsWindow(overrideEvent, timeMin, timeMax)) {
         events.push(overrideEvent);
@@ -320,7 +319,6 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
           calendarId,
           calendarSummary,
           calendarColor,
-          defaultUrl,
           props,
           index,
           occurrenceStart,
@@ -335,7 +333,7 @@ const parseIcsEvents = ({ sourceId, calendarId, calendarSummary, calendarColor =
       return;
     }
 
-    const event = buildIcsEventFromProps({ sourceId, calendarId, calendarSummary, calendarColor, defaultUrl, props, index, ownerEmails });
+    const event = buildIcsEventFromProps({ sourceId, calendarId, calendarSummary, calendarColor, props, index, ownerEmails });
     if (event && status !== 'cancelled' && eventOverlapsWindow(event, timeMin, timeMax)) {
       events.push(event);
     }
