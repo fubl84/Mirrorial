@@ -1,9 +1,9 @@
 // The live picture in a real browser: the page asks, the display app draws. The files of the picture come from the backend,
 // the answers of the mirror are invented here. It needs scripts/build_preview.sh first, and says so when nobody ran it.
 //
-//   MIRRORIAL_TEST_BROWSER   chromium (the default) or webkit, the engine of every browser on iPhone and iPad. When it is given,
-//                            a missing picture fails the tests, otherwise they are left out
-//   MIRRORIAL_TEST_CHROMIUM  a Chromium that is installed already, for example /usr/bin/chromium
+//   MIRRORIAL_BROWSER=/path/to/it   another Chrome or Chromium than the one of the computer
+//   MIRRORIAL_BROWSER=webkit        the engine of every browser on iPhone and iPad (npx playwright-core install webkit)
+//   MIRRORIAL_NEEDS_PICTURE=1       a picture that nobody built fails the tests, instead of leaving them out
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,9 +15,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PICTURE = path.join(ROOT, 'remote_ui/dist/preview');
 const hasPicture = existsSync(PICTURE) && readdirSync(PICTURE).length > 0;
-const options = { skip: !hasPicture && !process.env.MIRRORIAL_TEST_BROWSER && 'build the picture first: scripts/build_preview.sh', timeout: 90000 };
+const options = { skip: !hasPicture && !process.env.MIRRORIAL_NEEDS_PICTURE && 'build the picture first: scripts/build_preview.sh', timeout: 90000 };
 
-const engine = process.env.MIRRORIAL_TEST_BROWSER || 'chromium';
+const CHROMES = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+const openBrowser = async () => {
+  const { chromium, webkit } = await import('playwright-core');
+  const wanted = process.env.MIRRORIAL_BROWSER;
+  return wanted === 'webkit' ? webkit.launch() : chromium.launch({ executablePath: wanted ?? CHROMES.find(existsSync) });
+};
 const contract = JSON.parse(readFileSync(path.join(ROOT, 'backend/test/fixtures/contract/settings.json')));
 const settings = { ...contract.sections.mirror.value, ...contract.sections.system.value };
 const PANEL = { width: 1920, height: 1080 }; // stands on its side, as the display reports it
@@ -53,7 +58,6 @@ let asked; // those to the API: 'GET /api/...'
 before(async () => {
   if (options.skip) return;
   assert.ok(hasPicture, 'build the picture first: scripts/build_preview.sh');
-  const playwright = await import('playwright-core');
   const { createServer } = await import('vite');
   backend = await createRequire(import.meta.url)('../../backend/test/helpers/server.js').startServer();
   vite = await createServer({
@@ -62,7 +66,7 @@ before(async () => {
     server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [ROOT] }, proxy: { '/preview': `http://127.0.0.1:${backend.port}` } },
   });
   await vite.listen();
-  browser = await playwright[engine].launch({ executablePath: (engine === 'chromium' && process.env.MIRRORIAL_TEST_CHROMIUM) || undefined });
+  browser = await openBrowser();
 });
 
 after(async () => {
