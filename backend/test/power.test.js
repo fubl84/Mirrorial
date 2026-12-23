@@ -34,3 +34,18 @@ test('the time is the one on the wall, also when the device stands in another zo
     assert.deepEqual(await commandsOf(t, { isPi: true, power, timezone, from: before(120) }), [], timezone);
   }
 });
+
+test('a timer that comes late steps over no evening', async (t) => {
+  const commands = [];
+  let look;
+  t.mock.method(globalThis, 'setInterval', (action, every) => { look = { action, every }; });
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 24, 22, 20) });
+  const power = { autoShutdownEnabled: true, autoShutdownTime: '23:00' };
+  startPowerManager({ readConfig: async () => ({ system: { power, timezone: '' } }) }, { detect: async () => ({ isPi: true }), run: (command) => commands.push(command) });
+  // On a busy device every look comes a second and a half late. Once a minute would be 22:59:58 and then 23:01:00.
+  for (let time = 0; time < 3600_000; time += look.every + 1500) {
+    t.mock.timers.tick(look.every + 1500);
+    await look.action();
+  }
+  assert.equal(commands.length, 1);
+});
