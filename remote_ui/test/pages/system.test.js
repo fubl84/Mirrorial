@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { qrOf } from '../../src/pages/system/qr.js';
@@ -220,6 +220,19 @@ describe('earlier states', () => {
     await seen(sheet(page).getByText('Jonas Peter: name'));
     await button(sheet(page), en.shell.cancel).click();
     assert.equal(await stored('/household/members/member_1/name'), 'Jonas Peter');
+  });
+
+  test('what another device has saved while the mirror was away stands in the list', async () => {
+    const page = await open();
+    await seen(list(page).nth(1));
+    const look = () => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    mirror.trouble.isDown = true;
+    await look();
+    await page.getByText(/^The mirror does not answer since/).waitFor({ timeout: 45_000 });
+    await mirror.edit((tree) => setAt(tree, '/household/members/member_1/name', 'Jonas Peter'));
+    mirror.trouble.isDown = false;
+    await look();
+    await seen(list(page).nth(0).getByText('Jonas Peter: name'));
   });
 });
 
@@ -540,6 +553,17 @@ describe('old copies', () => {
     await gone(page.getByRole('heading', { name: t.copies.title }));
     await page.waitForFunction((title) => document.activeElement.textContent === title, t.title);
   });
+});
+
+test('an old copy that another device has just deleted is simply gone', async () => {
+  const file = `${mirror.dataFile('secrets.json')}.damaged-2026-03-17T18-20-00`;
+  writeFileSync(file, 'broken');
+  const page = await open({ address: 'system/copies' });
+  await page.getByRole('button', { name: new RegExp(`^${t.copies.delete}:`) }).click();
+  rmSync(file);
+  await button(sheet(page), t.copies.delete).click();
+  await gone(page.getByRole('heading', { name: t.copies.title }));
+  assert.equal(await sheet(page).count(), 0);
 });
 
 test('files that a power cut has damaged together each say what was in them', async () => {

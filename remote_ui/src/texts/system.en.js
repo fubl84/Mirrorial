@@ -162,7 +162,6 @@ export default {
       damaged: 'The mirror could not read this file and has put it aside. Somebody who knows computers may still be able to save something from it. The mirror does not need it.',
     },
     isDeleted: 'The copy is deleted.',
-    codes: { no_such_copy: 'This copy is not there any more.' },
     // After a key was removed.
     stillIn: (count) => `It is still in ${count === 1 ? 'an old copy' : `${count} old copies`} of your settings on the mirror. You can delete ${count === 1 ? 'it' : 'them'}.`,
     maybeIn: 'The mirror could not see whether it is still in an old copy of your settings.',

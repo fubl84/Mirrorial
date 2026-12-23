@@ -29,9 +29,12 @@ const DeleteSheet = ({ copy, onDeleted, onClose }) => {
     try {
       await api.delete(`${PATH}/${encodeURIComponent(name)}`);
     } catch (error) {
-      setIsBusy(false);
-      setProblem(problemOf(error, texts.codes));
-      return;
+      // Another device was faster. It is gone, and that was wanted.
+      if (error.code !== 'no_such_copy') {
+        setIsBusy(false);
+        setProblem(problemOf(error));
+        return;
+      }
     }
     onClose();
     onDeleted();

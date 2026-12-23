@@ -16,12 +16,12 @@ const IN_COLUMNS = '[&>div]:basis-36 lg:[&>div]:grid lg:[&>div]:grid-cols-[8.5re
 
 export const EarlierStates = () => {
   const { system: { earlier: texts }, shell, format } = useTexts();
-  const { history, changes, savedTimes, back } = useSettings();
+  const { history, changes, saved, back } = useSettings();
   const names = useNames();
   const { run, problem } = useRun();
   const [isAll, setIsAll] = useState(false);
   const isPressed = useRef(false);
-  useEffect(() => { run('load', settings.loadHistory); }, [run, savedTimes]);
+  useEffect(() => { run('load', settings.loadHistory); }, [run, saved]);
   useEffect(() => {
     if (isPressed.current) keepFocus(CARD);
     isPressed.current = false;

@@ -160,7 +160,6 @@ export default {
       damaged: 'Der Spiegel konnte diese Datei nicht lesen und hat sie zur Seite gelegt. Vielleicht kann jemand, der sich mit Computern auskennt, noch etwas daraus retten. Der Spiegel braucht sie nicht.',
     },
     isDeleted: 'Die Kopie ist gelöscht.',
-    codes: { no_such_copy: 'Diese Kopie gibt es nicht mehr.' },
     stillIn: (count) => `Er steht auf dem Spiegel noch in ${count === 1 ? 'einer alten Kopie' : `${count} alten Kopien`} deiner Einstellungen. Du kannst sie löschen.`,
     maybeIn: 'Der Spiegel konnte nicht nachsehen, ob er noch in einer alten Kopie deiner Einstellungen steht.',
     endIt: 'Der Schlüssel selbst gilt weiter. Könnte ihn jemand anders haben, lösch ihn auch beim Dienst.',
