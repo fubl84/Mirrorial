@@ -4,11 +4,22 @@ const fs = require('fs-extra');
 const path = require('path');
 const { writeJsonFileAtomic } = require('./atomicWrite');
 
+// What JSON.parse says about a damaged file shows a piece of it, and that can be a key or the title of an entry. So it is not
+// said here, and does not get into the log.
+const parseFile = (text, targetPath) => {
+  try {
+    return JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new Error(`${path.basename(targetPath)} is damaged and cannot be read.`);
+  }
+};
+const readJson = async (targetPath) => parseFile(await fs.readFile(targetPath, 'utf8'), targetPath);
+
 const readJsonIfExists = async (targetPath, fallbackValue) => {
   if (!await fs.pathExists(targetPath)) {
     return structuredClone(fallbackValue);
   }
-  return fs.readJson(targetPath);
+  return readJson(targetPath);
 };
 
 const readRuntimeJsonIfExists = async (targetPath, fallbackValue) => {
@@ -17,11 +28,11 @@ const readRuntimeJsonIfExists = async (targetPath, fallbackValue) => {
   }
 
   try {
-    return await fs.readJson(targetPath);
+    return await readJson(targetPath);
   } catch (error) {
     const backupPath = `${targetPath}.corrupt-${Date.now()}`;
     await fs.move(targetPath, backupPath, { overwrite: true }).catch(() => {});
-    console.error(`Runtime JSON cache was corrupt and has been reset: ${targetPath} (${error.message})`);
+    console.error(`Runtime JSON cache was corrupt and has been reset: ${targetPath}`);
     return structuredClone(fallbackValue);
   }
 };
@@ -48,4 +59,6 @@ const createFiles = (paths) => {
   return { ensureRuntimePaths, writeJsonAtomic };
 };
 
-module.exports = { createFiles, readJsonIfExists, readRuntimeJsonIfExists };
+module.exports = {
+  createFiles, parseFile, readJson, readJsonIfExists, readRuntimeJsonIfExists,
+};

@@ -147,6 +147,17 @@ test('there is no key by another name', async () => {
   }
 });
 
+test('a damaged file of the keys does not show a piece of a key in an answer or in the log', async (t) => {
+  const lines = [];
+  for (const name of ['log', 'warn', 'error', 'info']) t.mock.method(console, name, (...parts) => lines.push(parts.join(' ')));
+  const file = mirror.dataFile('secrets.json');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('"value": "', '"value": '));
+  const { status, text } = await mirror.ask('GET', '/api/settings');
+  assert.equal(status, 500);
+  assert.doesNotMatch(`${text}\n${lines.join('\n')}`, /geheim/);
+  assert.match(lines.join('\n'), /secrets\.json is damaged/);
+});
+
 // Every key and link of the invented family has "geheim" in it.
 test('no key and no link is in any answer, any log line or any file but the two that need them', async (t) => {
   const lines = [];

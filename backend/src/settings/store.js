@@ -15,7 +15,7 @@ const { normalizeContextRules } = require('../brief/rules');
 const { normalizeHousehold } = require('../config/household');
 const { normalizeCalendarSource } = require('../config/secrets');
 const { writeFileAtomic } = require('../runtime/atomicWrite');
-const { readJsonIfExists } = require('../runtime/files');
+const { readJson, readJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { createQueue } = require('../runtime/queue');
 const { PublicError } = require('../security/errors');
@@ -147,7 +147,7 @@ const createSettings = ({
     if (config?.version >= VERSION) return config;
     preparing ??= prepare().finally(() => { preparing = null; });
     await preparing;
-    return fs.readJson(paths.config);
+    return readJson(paths.config);
   };
 
   const read = async () => {
