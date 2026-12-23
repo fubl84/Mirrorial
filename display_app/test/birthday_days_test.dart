@@ -201,6 +201,24 @@ void main() {
       expect([container.read(partyProvider), waiting()], [null, isEmpty]);
     });
 
+    testAlarms('follows a clock that is set right after the start, in both directions', () async {
+      Future<void> setClock(DateTime to) async {
+        now = to;
+        backend.add(ContextSnapshot(card: BriefCard.empty, birthdays: [mia], answeredAt: now));
+        await pumpEventQueue();
+      }
+
+      await hang(DateTime(2027, 2, 20, 4), [mia]); // when the mirror was switched off
+      expect([container.read(partyProvider), waiting()], [null, isEmpty]);
+      await setClock(DateTime(2027, 3, 12, 9, 30, 2));
+      expect([container.read(partyProvider)?.days, container.read(visitProvider)?.from], [2, DateTime(2027, 3, 12, 9, 30)]);
+      await setClock(DateTime(2027, 3, 14, 8));
+      expect([container.read(partyProvider)?.today, container.read(visitProvider)], [[(name: 'Mia', turning: null)], null]);
+      expect(waiting(), [const Duration(hours: 16)]);
+      await setClock(DateTime(2027, 2, 20, 4));
+      expect([container.read(partyProvider), container.read(visitProvider), waiting()], [null, null, isEmpty]);
+    });
+
     testAlarms('wakes for a guest and goes to sleep again', () async {
       await hang(DateTime(2027, 3, 12, 9, 10), [mia]);
       expect(container.read(visitProvider), isNull);
