@@ -70,6 +70,14 @@ test('signing in: the account is stored, its calendars are read, and the page he
   assert.equal((await mirror.ask('GET', '/api/auth/google/status')).json.email, 'jonas@example.com');
 });
 
+test('without an address for the way back the mirror takes its own, and reads the calendars too', async (t) => {
+  await start(t);
+  await mirror.save('connections', (value) => { value.services.google.redirectUri = ''; });
+  assert.equal((await signIn({ code: 'one-time' })).status, 200);
+  assert.equal(google.requests.find(({ path: at }) => at === '/token').params.redirect_uri, `http://127.0.0.1:${mirror.port}/api/auth/google/callback`);
+  assert.equal((await stateOf()).state, 'works');
+});
+
 test('a sign-in that fails says why, in the language of the page, and stores nothing', async (t) => {
   await start(t);
   const cancelled = await signIn({ error: 'access_denied' }, 'de');

@@ -160,7 +160,8 @@ const createGoogleAccount = ({ paths, ensureRuntimePaths, readConfig, readSecret
   const withGoogleClient = async () => {
     const [{ settings }, account] = await Promise.all([getGoogleSettings(), getStoredGoogleAccount()]);
 
-    if (!account || !settings.clientId || !settings.clientSecret || !settings.redirectUri) {
+    // The address for the way back only counts while somebody signs in.
+    if (!account || !settings.clientId || !settings.clientSecret) {
       return null;
     }
 
