@@ -74,6 +74,25 @@ void main() {
     expect(readHASettings({}), null);
   });
 
+  test('all parts share the login, and the mirror asks for the tiles of each of them', () {
+    Map<String, dynamic> part(Map<String, dynamic> settings) => {'type': 'home_assistant', 'config': settings};
+    const login = {'url': 'http://ha.local:8123', 'token': 'good-token'};
+    final settings = readHASettings({
+      'gridLayouts': {
+        'portrait': {
+          'modules': [
+            part({'entities': ['light.hall']}), // as a second part was stored before the login was one for all
+            part({...login, 'entities': ['sensor.bedroom', 'light.hall']}),
+            {'type': 'module_rotator', 'config': {'modules': [part({...login, 'entities': ['lock.door']})]}},
+          ],
+        },
+        'landscape': {'modules': [part({...login, 'entities': ['switch.coffee']}), part({...login, 'enabled': false, 'entities': ['light.attic']})]},
+      },
+    });
+    expect(settings?.token, 'good-token');
+    expect(settings?.entityIds, {'light.hall', 'sensor.bedroom', 'lock.door', 'switch.coffee'});
+  });
+
   group('the connection', () {
     /// Like the clock of the test, which goes on with every pump.
     late DateTime Function() now;

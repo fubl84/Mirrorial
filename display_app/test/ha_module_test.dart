@@ -122,7 +122,7 @@ void main() {
     testTiles('hides the end of the list when there is not enough room', (tester, home, show) async {
       await show(mirrorWith(tilesOf('mmmmmm')), const Size(340, 400));
       expect(read(tester), firstOf(4));
-      expect(find.text('+2 more configured'), findsOneWidget);
+      expect(find.text('+2 more'), findsOneWidget);
     });
   });
 

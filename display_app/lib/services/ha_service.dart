@@ -99,20 +99,26 @@ List<HAConfiguredEntity> parseConfiguredHAEntities(Map? config) {
 /// Where Home Assistant is, and which of its things the mirror shows.
 typedef HASettings = ({Uri socket, String token, Set<String> entityIds});
 
-/// Null when Home Assistant is switched off or not set up.
+/// Null when Home Assistant is switched off or not set up. All its parts on the mirror share one connection.
 HASettings? readHASettings(Map<String, dynamic> config) {
-  final modules = getAllModules(config).where((module) => module['type'] == 'home_assistant');
-  final settings = modules.isEmpty ? null : modules.first['config'] as Map?;
-  final token = _readText(settings?['token']);
-  final url = Uri.tryParse(_readText(settings?['url'])?.replaceFirst(RegExp(r'/+$'), '') ?? '');
-  if (settings?['enabled'] == false || token == null || url == null || !url.isScheme('http') && !url.isScheme('https') || url.host.isEmpty) {
-    return null;
+  final parts = getAllModules(config)
+      .where((module) => module['type'] == 'home_assistant')
+      .map((module) => module['config'])
+      .whereType<Map>()
+      .where((settings) => settings['enabled'] != false)
+      .toList();
+  for (final settings in parts) {
+    final token = _readText(settings['token']);
+    final url = Uri.tryParse(_readText(settings['url'])?.replaceFirst(RegExp(r'/+$'), '') ?? '');
+    if (token != null && url != null && (url.isScheme('http') || url.isScheme('https')) && url.host.isNotEmpty) {
+      return (
+        socket: url.replace(scheme: url.isScheme('https') ? 'wss' : 'ws', path: '${url.path}/api/websocket'),
+        token: token,
+        entityIds: {for (final part in parts) for (final entity in parseConfiguredHAEntities(part)) entity.entityId},
+      );
+    }
   }
-  return (
-    socket: url.replace(scheme: url.isScheme('https') ? 'wss' : 'ws', path: '${url.path}/api/websocket'),
-    token: token,
-    entityIds: {for (final entity in parseConfiguredHAEntities(settings)) entity.entityId},
-  );
+  return null;
 }
 
 enum HALink {

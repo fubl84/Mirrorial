@@ -26,18 +26,11 @@ class HomeAssistantModule extends ConsumerWidget {
     final locale = resolveDisplayLocale(rootConfig);
 
     if (!isEnabled) {
-      return const Center(
-        child: Text(
-          'Enable Home Assistant in Integrations',
-          style: TextStyle(color: Colors.grey),
-        ),
-      );
+      return Center(child: Text(translateDisplayLabel('ha_off', locale), style: const TextStyle(color: Colors.grey)));
     }
 
     if (configuredEntities.isEmpty) {
-      return const Center(
-          child: Text('Add entities in Remote UI',
-              style: TextStyle(color: Colors.grey)));
+      return Center(child: Text(translateDisplayLabel('ha_no_tiles', locale), style: const TextStyle(color: Colors.grey)));
     }
 
     final tiles = LayoutBuilder(
@@ -95,7 +88,7 @@ class HomeAssistantModule extends ConsumerWidget {
                 heightUnits > 1) ...[
               const SizedBox(height: 10),
               Text(
-                '+$hiddenCount more configured',
+                '+$hiddenCount ${translateDisplayLabel('more', locale)}',
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall
