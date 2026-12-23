@@ -134,18 +134,23 @@ const change = (edit) => {
   return { settings: copy };
 };
 
-test('the picture shows the mirror upright, and each part where the page expects it', options, async () => {
-  await show();
-  const expected = await lastRects();
-  await pictureIsThere();
-  const mirror = await page.getByRole('img').boundingBox();
-  assert.deepEqual([mirror.width, mirror.height], [360, 640], 'a panel of 1920 x 1080 that is turned by 90 degrees');
-  const drawn = await lastRects();
-  assert.deepEqual(drawn.map(({ id }) => id), ['clock_1', 'weather_1', 'ha_1', 'travel_1', 'brief_1', 'calendar_1']);
-  drawn.forEach((rect, index) => ['x', 'y', 'w', 'h'].forEach((side) => {
-    assert.ok(Math.abs(rect[side] - expected[index][side]) < 1, `${rect.id} ${side}: ${rect[side]} and not ${expected[index][side]}`);
-  }));
-});
+for (const [how, rotation, seen, ids] of [
+  ['upright', 90, [360, 640], ['clock_1', 'weather_1', 'ha_1', 'travel_1', 'brief_1', 'calendar_1']],
+  ['on its side', 0, [360, 202.5], ['clock_1', 'weather_1', 'brief_1', 'calendar_1', 'rotator_1']],
+]) {
+  test(`the picture shows the mirror ${how}, and each part where the page expects it`, options, async () => {
+    await show(change((copy) => { copy.system.rotation = rotation; }));
+    const expected = await lastRects();
+    await pictureIsThere();
+    const mirror = await page.getByRole('img').boundingBox();
+    assert.deepEqual([mirror.width, mirror.height], seen);
+    const drawn = await lastRects();
+    assert.deepEqual(drawn.map(({ id }) => id), ids);
+    drawn.forEach((rect, index) => ['x', 'y', 'w', 'h'].forEach((side) => {
+      assert.ok(Math.abs(rect[side] - expected[index][side]) < 1, `${rect.id} ${side}: ${rect[side]} and not ${expected[index][side]}`);
+    }));
+  });
+}
 
 test('a changed setting is seen at once, and what did not change stays', options, async () => {
   await show();
