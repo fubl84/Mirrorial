@@ -18,11 +18,7 @@ class NightVillage implements ChristmasLook {
   final _scene = WinterScene();
   final _snow = Snowfall();
   final _lights = LightString();
-  final _greeting = Greeting(const (
-    gold: [Color(0xFFFFF6DC), Color(0xFFFFD07A), Color(0xFFE79A45)],
-    edge: Color(0xFF7A4212),
-    glow: Color(0xFFFFA53C),
-  ));
+  final _greeting = Greeting(candleGold);
 
   @override
   void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1, TreeGlow tree = TreeGlow.lit}) =>
