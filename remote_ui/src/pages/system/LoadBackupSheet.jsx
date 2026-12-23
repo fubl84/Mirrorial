@@ -117,8 +117,8 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
       onClose={onClose}
       footer={(
         <>
-          <Button kind={isOver ? 'main' : 'quiet'} isWaiting={Boolean(busy)} onClick={onClose}>{isOver ? shell.close : shell.cancel}</Button>
           {isDone && <Button to="home">{words.toHome}</Button>}
+          <Button kind={isOver ? 'main' : 'quiet'} isWaiting={Boolean(busy)} onClick={onClose}>{isOver ? shell.close : shell.cancel}</Button>
           {wantsCode && <Button kind="main" type="submit" form={formId} isWaiting={Boolean(busy) || !code}>{words.goOn}</Button>}
           {found && !isDone && !isNothing && <Button kind="main" isWaiting={Boolean(busy)} onClick={load}>{busy || words.load}</Button>}
         </>
