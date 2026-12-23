@@ -252,6 +252,8 @@ const householdOf = (stored, numberOf) => {
   };
 };
 
+const rolesIn = ({ calendarRoles }) => Object.keys(calendarRoles).length;
+
 // The colour in the calendar part comes first, as on the wall today. Then the one of the calendar itself.
 const colorsOf = (tables, sources, numberOf) => {
   const colorOf = (value) => (/^#?[0-9a-f]{6}$/i.test(textOf(value)) ? `#${textOf(value).replace('#', '')}` : '');
@@ -302,23 +304,24 @@ const FESTIVE = { christmas: { enabled: true, from: '12-23', to: '12-27', look: 
 const zoneOf = (value) => (value !== 'UTC' && safeTimeZone(value) === value ? value : '');
 
 const systemOf = ({ rotation, timezone, displayLocale, timeFormat, backendUrl, power }, usual) => ({
-  rotation: (((Math.round(Number(rotation) / 90) || 0) % 4) + 4) % 4 * 90,
+  rotation: ((Math.round(Number(rotation) / 90) % 4 + 4) % 4) * 90 || 0,
   timezone: zoneOf(textOf(timezone)),
-  displayLocale: textOf(displayLocale).toLowerCase() === 'de' ? 'de' : 'en',
+  displayLocale: /^de/i.test(textOf(displayLocale)) ? 'de' : 'en', // "de-AT" is German too
   timeFormat: oneOf(['24h', '12h'], textOf(timeFormat)),
   backendUrl: textOf(backendUrl) || usual.backendUrl,
   power: sameKind(usual.power, objectOf(power)),
 });
 
-const contextOf = (context, { maxLines }, numberOf) => {
+//   isListOver   the old lists of the brief do not count any more
+const contextOf = (context, { maxLines, isListOver }, numberOf) => {
   const newNumbers = (olds) => renumberAll(textsIn(olds), renumber(textsIn(olds), numberOf));
-  const isOn = (signal) => context.signals[signal] !== false;
+  const isOn = (signal) => objectOf(context.signals)[signal] !== false;
   return {
     tripLookaheadDays: within(1, 366, context.tripLookaheadDays, 14),
     birthdayLookaheadDays: within(1, 366, context.birthdayLookaheadDays, 10),
     eventHintRules: context.eventHintRules.map((rule) => ruleOf(rule, numberOf)),
     rules: context.rules,
-    briefCalendarMode: oneOf(['all', 'exclude_selected', 'include_selected'], context.briefCalendarMode),
+    briefCalendarMode: isListOver ? 'all' : oneOf(['all', 'exclude_selected', 'include_selected'], context.briefCalendarMode),
     briefIncludedCalendarIds: newNumbers(context.briefIncludedCalendarIds),
     briefExcludedCalendarIds: newNumbers(context.briefExcludedCalendarIds),
     suppressRoutineRecurringEvents: context.suppressRoutineRecurringEvents !== false,
@@ -373,6 +376,11 @@ const secretsOf = (stored, { llm, travel, transport, routing, google }, parts, s
     .filter(([, { value, address }]) => value || address));
 };
 
+// Only config.json was put back by hand, and the keys are those of version 2. An address without its key does not take the place of both.
+const withStored = (stored, secrets) => ({
+  ...stored, ...Object.fromEntries(Object.entries(secrets).filter(([name, { value }]) => value || !stored[name])),
+});
+
 // ---- all of it ----
 
 // `config` comes without the part for the display (settings/forDisplay.mjs): whoever writes the file adds it.
@@ -393,6 +401,11 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
   const settingsOf = (type) => allParts.filter((part) => part.type === type).map(({ config }) => config);
   const sources = eachOnce(objectsIn(list?.sources).map(normalizeCalendarSource).map((source) => ({ ...source, oldId: source.id })), 'calendar_source');
   const numberOf = readNumbers(sources);
+  const newHousehold = householdOf(household, numberOf);
+  // Once a calendar has a role, the brief does not look at its old lists (brief/settings.js). They must not come back because all
+  // calendars with a role are gone.
+  const isListOver = rolesIn(normalizeHousehold(household)) > 0 && !rolesIn(newHousehold);
+  const context = contextOf(services.context, { maxLines: moduleSettings.daily_brief.maxItems, isListOver }, numberOf);
   const festive = sameKind(FESTIVE, objectOf(old.festive));
 
   return {
@@ -401,12 +414,12 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
       system: systemOf(old.system, usual.system),
       theme: sameKind(usual.theme, old.theme),
       // The note and the picture for a birthday had one switch.
-      festive: { ...festive, birthday: { enabled: festive.birthday.enabled && services.context.signals.birthdays !== false } },
+      festive: { ...festive, birthday: { enabled: festive.birthday.enabled && context.signals.birthdays } },
       services: {
         google: {
           clientId: textOf(services.google.clientId), redirectUri: textOf(services.google.redirectUri), selectedCalendarIds: textsIn(services.google.selectedCalendarIds),
         },
-        context: contextOf(services.context, { maxLines: moduleSettings.daily_brief.maxItems }, numberOf),
+        context,
         llm: {
           enabled: Boolean(services.llm.enabled),
           provider: aiProviderOf(services.llm),
@@ -420,9 +433,9 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
       },
       ...readMirror(parts, gridLayouts, moduleSettings, usual.moduleSettings),
     },
-    household: householdOf(household, numberOf),
+    household: newHousehold,
     sources: { sources: sources.map(({ id, type, name, enabled, ownerEmails }) => ({ id, type, name, enabled, ownerEmails })) },
-    secrets: { version: VERSION, secrets: { ...objectOf(secrets?.secrets), ...secretsOf(objectOf(secrets), services, allParts, sources) } },
+    secrets: { version: VERSION, secrets: withStored(objectOf(secrets?.secrets), secretsOf(objectOf(secrets), services, allParts, sources)) },
     calendarCache: isObject(calendarCache) ? calendarCacheOf(calendarCache, sources, numberOf) : calendarCache,
   };
 };
