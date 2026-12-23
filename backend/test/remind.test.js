@@ -55,6 +55,7 @@ test('it stands on every other kind of line as well', () => {
   assert.deepEqual(textAt('07:00', [physio(), talk])[0], `> 15:00 Lena: Physio / Überschneidet sich mit Elterngespräch, 15:30 bis 16:30 · ${TAXI}`);
   const busy = [timed(DAY, '15:00', '18:00', 'Teamtag', 'lena'), timed(DAY, '15:00', '17:00', 'Kundentermin', 'jonas'), timed(DAY, '16:00', '16:15', 'Ben abholen', 'family', WEEKLY)];
   assert.equal(textAt('07:00', busy).find((text) => /Ben/.test(text)), `> 16:00 Ben abholen / Wer übernimmt? Jonas: Kundentermin bis 17:00 · Lena: Teamtag bis 18:00 · ${TAXI}`);
+  assert.equal(textAt('07:00', busy, { remind: 'x'.repeat(50) }).find((text) => /Ben/.test(text)), '> 16:00 Ben abholen / Wer übernimmt? Jonas: Kundentermin bis 17:00 · Lena: Teamtag bis 18:00', 'who is busy goes first when there is no room for both');
 });
 
 test('it is said as well when the clash stands in the line of the other entry', () => {

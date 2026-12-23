@@ -25,7 +25,9 @@ const PLATFORM_FROM = 60 * MIN;
 const ON_TIME = { until: 2 * HOUR, seenWithin: 30 * MIN };
 const MUCH_LATER_THAN_LAST_WEEK = 30 * MIN;
 const BUSY_DAY = 3; // single entries of one person on one day
-const ONE_ROW = 45; // characters that fit in one row of a card as wide as the mirror
+// Characters that fit on a card as wide as the mirror: of a title in one row, of a detail in its two rows.
+const ONE_ROW = 45;
+const TWO_ROWS = 105;
 // A weekday of the next week would be read as this week's.
 const NEXT_WITHIN = 6; // days
 const NAMES_AN_END = /\b(?:bis|until|till?)\b|\d\.?\s*[-–]\s*\d/i;
@@ -426,10 +428,13 @@ const nobodyFree = (entry, ctx) => {
   }
   const engaged = adults.map((member) => engagedWith(member, entry, ctx));
   if (!engaged.length || !engaged.every(Boolean) || !engaged.some(({ isUnusual }) => isUnusual)) return null;
+  // The display shows the question alone when it has no room for everybody. The sentence must not push them out.
+  const question = [isPickup ? say.whoTakesOver : say.whoGoesAlong, ...engaged.map(({ text }) => text)];
+  const hasRoom = [...question, entry.remind].join(' · ').length <= TWO_ROWS;
   return {
     line: lineFor(entry, 'nobody_free', ctx, {
       rank: 0,
-      detail: [plain(isPickup ? say.whoTakesOver : say.whoGoesAlong), ...engaged.map(({ text }) => plain(text)), remindClause(entry)],
+      detail: [...question.map(plain), hasRoom && remindClause(entry)],
       named: engaged.flatMap(({ named }) => named),
     }),
   };
