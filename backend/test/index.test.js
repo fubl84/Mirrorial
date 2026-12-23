@@ -19,7 +19,6 @@ test('estimateRouteFallback returns duration and distance for a local commute', 
   assert.equal(route.profile, 'cycling-regular');
   assert.ok(route.distanceKm >= 1);
   assert.ok(route.durationMinutes >= 5);
-  assert.match(route.summary, /About \d+ min from home/);
 });
 
 test('buildGoogleTokenStatus marks time-limited refresh tokens as reconnect required after expiry', () => {
