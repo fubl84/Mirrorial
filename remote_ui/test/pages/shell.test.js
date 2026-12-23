@@ -776,7 +776,7 @@ test('after removing a key the page says in which old copies it still is, and le
   writeFileSync(mirror.dataFile('secrets.json.damaged-2026-03-17T18-20-00'), JSON.stringify(mirror.inFile('secrets')));
   const page = await open({ address: 'connections/googleRoutes' });
   const sheet = page.getByRole('dialog');
-  await page.getByRole('button', { name: en.shell.remove, exact: true }).click();
+  await page.getByRole('button', { name: /^Remove(: Google Routes)?$/ }).click();
   await sheet.getByRole('button', { name: en.shell.remove, exact: true }).click();
   await seen(sheet.getByText(en.system.copies.stillIn(1)));
   await seen(sheet.getByText(en.system.copies.endIt));

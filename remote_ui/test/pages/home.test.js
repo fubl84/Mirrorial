@@ -56,6 +56,10 @@ const reason = (page, title) => page.getByRole('listitem').filter({ has: page.ge
 const addressOf = (page) => page.evaluate(() => window.location.hash.slice(2));
 const setSource = (id, change) => { Object.assign(calendars.sources.find((source) => source.id === id), change); };
 const setConnection = (id, change) => { Object.assign(state.connections.find((one) => one.id === id), { state: 'problem', ...change }); };
+const QUESTIONS = ['Elternabend', 'Zahnarzt'].map((title, index) => ({
+  id: `question_${index}`, kind: 'who', eventId: `event_${index}`, title, label: title, start: Date.now() + DAY, calendar: 'Familie', repeats: false,
+  match: { source: 'calendar_source_1', uid: `event_${index}` }, about: [], people: ['member_1', 'member_2'], suggested: [], changes: ['member_1', 'member_2'],
+}));
 const DAMAGED = 'secrets.json.damaged-2026-03-17T18-20-00';
 
 test('when everything works, Home says so, and only after the mirror has answered', async () => {
@@ -109,7 +113,7 @@ describe('every reason leads to where it is put right', () => {
     ['a calendar cannot be read', () => setSource('calendar_source_2', { status: 'error', code: 'auth', lastSuccessAt: ago(3 * DAY) }), look.unread.title('Schule 3b'), look.unread.button, 'people/calendar_source_2'],
     ['a calendar has lost its link', () => mirror.ask('DELETE', '/api/secrets/calendar.calendar_source_2'), look.noLink.title(1), look.noLink.button, 'people/calendar_source_2'],
     ['a calendar has no owner', () => mirror.edit((tree) => setAt(tree, '/household/calendarRoles/calendar_source_3', undefined)), look.whose.title(1), look.whose.button, 'people/calendar_source_3'],
-    ['there are questions', () => { mirror.answers['GET /brief/questions'] = () => [200, { questions: [{}, {}] }]; }, look.questions.title(2), look.questions.button, 'brief'],
+    ['there are questions', () => { mirror.answers['GET /brief/questions'] = () => [200, { questions: QUESTIONS }]; }, look.questions.title(2), look.questions.button, 'brief'],
     ['the file with the keys was damaged', () => writeFileSync(mirror.dataFile(DAMAGED), 'broken'), look.damaged.keys.title, look.damaged.keys.button, 'system/backup'],
     ['the settings were damaged', () => writeFileSync(mirror.dataFile(DAMAGED.replace('secrets', 'household')), 'broken'), look.damaged.settings.title, look.damaged.settings.button, 'system/copies'],
   ];
@@ -214,7 +218,7 @@ describe('the rules', () => {
     setConnection('brightSky', { code: 'network' });
     writeFileSync(mirror.dataFile(DAMAGED), 'broken');
     state.mirror.lastSeenAt = ago(6 * MINUTE);
-    mirror.answers['GET /brief/questions'] = () => [200, { questions: [{}, {}] }];
+    mirror.answers['GET /brief/questions'] = () => [200, { questions: QUESTIONS }];
   };
   for (const [size, language] of [['computer', 'en'], ['computer', 'de'], ['phone', 'en'], ['phone', 'de'], [{ width: 820, height: 1180 }, 'de']]) {
     test(`${size.width ?? size}, ${language}`, async () => {
