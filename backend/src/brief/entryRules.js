@@ -3,13 +3,14 @@
 //
 //   { id, origin: 'manual' | 'answer' | 'profile' | 'list', createdAt, enabled, match, ...what it says }
 //   match: { scope: 'entry', id, title, start } | { scope: 'series', uid, title } | { scope: 'words', words }
-//   says:  people, nobody, tentative, hide, pin, skip, placeId, place, bring, early, mode, outdoor, routine, journey, note
+//   says:  people, nobody, tentative, hide, pin, skip, placeId, place, bring, remind, early, mode, outdoor, routine, journey, note
+//          remind: a sentence of the family that the card shows word for word
 
 const { fold, hasPhrase } = require('./text');
 const { namedIn, namesOf } = require('./who');
 
 const STRENGTH = { words: 1, series: 2, entry: 3 };
-const SAYS = ['tentative', 'hide', 'pin', 'skip', 'bring', 'early', 'mode', 'outdoor', 'routine', 'journey'];
+const SAYS = ['tentative', 'hide', 'pin', 'skip', 'bring', 'remind', 'early', 'mode', 'outdoor', 'routine', 'journey'];
 const SAYS_AT_ALL = [...SAYS, 'people', 'nobody', 'placeId', 'place'];
 const LISTS = { alwaysShow: { pin: true }, neverShow: { hide: true }, routineHints: { routine: true } };
 // The placeholder of the old keyword field. Many people typed it in.

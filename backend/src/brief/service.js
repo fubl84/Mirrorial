@@ -14,7 +14,7 @@ const { createJsonStore } = require('../runtime/jsonStore');
 const { PublicError } = require('../security/errors');
 const { addDaysToKey, getEventDayKey, getLocalDateKey } = require('../time/zone');
 const { eventsOfSource } = require('../calendar/merge');
-const { normalizeEntryRule } = require('../config/entryRule');
+const { MAX_REMIND, isTooLongToRemind, normalizeEntryRule } = require('../config/entryRule');
 const { createHttp, createProviders } = require('../live');
 const { createPlaces } = require('../live/places');
 const { searchPlaces } = require('../live/placeSearch');
@@ -253,6 +253,7 @@ const createBriefService = ({
     const id = typeof raw?.id === 'string' && raw.id ? raw.id : randomUUID();
     const known = before.settings.rules.find((rule) => rule.id === id);
     if (known?.origin === 'profile') throw new PublicError('This keyword belongs to a profile. Change it there.');
+    if (isTooLongToRemind(raw?.remind)) throw new PublicError(`The sentence for the mirror is too long. ${MAX_REMIND} characters are possible.`);
     const rule = normalizeEntryRule({ createdAt: new Date(now()).toISOString(), ...raw, id });
     if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.');
     await changeConfig((config) => {

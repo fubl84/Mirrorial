@@ -15,9 +15,9 @@ const MAX_CLAUSES_NOBODY_FREE = 4;
 const EVENING_FROM = '17:00';
 const BROKEN = /undefined|NaN|\bnull\b|[{}]/;
 
-// Marks of a mistake in this code. Titles and things to take are the words of the family, who may write what they like.
+// Marks of a mistake in this code. Titles, things to take and reminders are the words of the family, who may write what they like.
 const brokenTextIn = (entries) => {
-  const theirs = entries.flatMap(({ label, title, bring }) => [label, title, ...bring.map(({ name }) => name)]);
+  const theirs = entries.flatMap(({ label, title, bring, remind }) => [label, title, remind, ...bring.map(({ name }) => name)]);
   return ({ text }) => BROKEN.test(text) && BROKEN.test(theirs.reduce((rest, words) => rest.replaceAll(words, ''), text));
 };
 
@@ -56,6 +56,12 @@ const contextOf = ({ entries, household, live: answers = {}, journeys = {}, last
     away: awaySpans(entries, { members, homeCities, ...journeysNow }),
     workDays: workDays(entries, [today, tomorrow]),
   };
+};
+
+// The first clauses. A sentence of the family always stays.
+const firstOf = (clauses, most) => {
+  const counted = clauses.filter((clause) => !clause.isOwn).slice(0, most);
+  return clauses.filter((clause) => clause.isOwn || counted.includes(clause));
 };
 
 const toIso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
@@ -103,7 +109,7 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   const broken = [];
   const finished = shown.map((line) => {
     line.detail.filter(isBroken).forEach(({ text }) => broken.push(leftOut(line, `a broken text was left out: ${text}`)));
-    return { ...line, clauses: line.detail.filter((clause) => !isBroken(clause)).slice(0, line.reason === 'nobody_free' ? MAX_CLAUSES_NOBODY_FREE : MAX_CLAUSES) };
+    return { ...line, clauses: firstOf(line.detail.filter((clause) => !isBroken(clause)), line.reason === 'nobody_free' ? MAX_CLAUSES_NOBODY_FREE : MAX_CLAUSES) };
   });
   const noRoom = cut.map((line) => leftOut(line, `no room: ${line.reason}, rank ${line.rank}`));
   const off = lines.filter(isLineOff).map((line) => leftOut(line, 'switched off in the settings'));

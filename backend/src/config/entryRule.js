@@ -5,10 +5,14 @@ const { safeTimeZone } = require('../time/zone');
 const { TRAVEL_MODES } = require('./household');
 
 const MAX_EARLY = 480; // minutes
+// The sentence is shown word for word. This much finds room beside a time to leave, also on a narrow card.
+const MAX_REMIND = 60; // characters
 // 'list' is a word of the old lists that was changed, or deleted and brought back. A keyword stays in its profile.
 const STORED_ORIGINS = ['answer', 'list'];
 
 const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
+const sentenceOf = (value) => textOf(value).replace(/\s+/g, ' ');
+const isTooLongToRemind = (value) => sentenceOf(value).length > MAX_REMIND;
 const textsIn = (value) => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
 
 const matchOf = (match) => {
@@ -40,6 +44,7 @@ const READ = {
   placeId: (value) => textOf(value) || null,
   place: (value) => textOf(value) || null,
   bring: (value) => textOf(value) || null,
+  remind: (value) => (isTooLongToRemind(value) ? null : sentenceOf(value) || null),
   early: (value) => (Number.isFinite(value) && value >= 0 ? Math.min(MAX_EARLY, Math.round(value)) : null),
   mode: (value) => (TRAVEL_MODES.includes(value) ? value : null),
   outdoor: (value) => value === true || null,
@@ -62,4 +67,4 @@ const normalizeEntryRule = (rule, fallbackId) => {
   };
 };
 
-module.exports = { normalizeEntryRule };
+module.exports = { MAX_REMIND, isTooLongToRemind, normalizeEntryRule };

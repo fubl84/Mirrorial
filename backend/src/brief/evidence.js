@@ -1,5 +1,5 @@
 // Where the words of a line come from, for "Why is this here?" in the admin.
-//   { what: 'person' | 'start' | 'tentative' | 'place' | 'journey' | 'bring' | 'other', value, evidence, calendar? }
+//   { what: 'person' | 'start' | 'tentative' | 'place' | 'journey' | 'bring' | 'remind' | 'other', value, evidence, calendar? }
 //   { what: 'live', value: kind of lookup, evidence: 'provider', source, status, approximate, observedAt }
 
 const { formatLocalTime } = require('../time/zone');
@@ -13,6 +13,7 @@ const ofEntry = (entry, { calendarNameOf, timeZone }) => [
   ...known('place', entry.place.value, entry.place.evidence),
   ...known('journey', entry.journey?.number || entry.journey?.to, entry.journey?.evidence),
   ...['user', 'notes'].flatMap((evidence) => known('bring', entry.bring.filter((thing) => thing.evidence === evidence).map(({ name }) => name).join(', '), evidence)),
+  ...known('remind', entry.remind, 'user'),
 ];
 
 const ofLive = ({ key, source, status, approximate, observedAt }) => ({

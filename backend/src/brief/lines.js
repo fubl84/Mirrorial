@@ -40,7 +40,7 @@ const overlap = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 const isKnownAdult = (person) => !person.child;
 
 // A clause: `until` is set when it is only true for a while, because it holds a live value or a countdown. `from` is the
-// lookup whose answer it rests on.
+// lookup whose answer it rests on. `isOwn`: a sentence of the family.
 const plain = (text) => ({ text, until: null });
 const fromLive = (text, value) => ({ text, until: value.status === 'live' ? value.validUntil : null, from: value.key });
 
@@ -136,6 +136,10 @@ const withEnd = (entry, detail, ctx) => {
 
 const bringClause = (things, { say }) => things.length > 0 && plain(say.bring(things.map(({ name }) => name)));
 
+const remindClause = ({ remind }) => remind && { ...plain(remind), isOwn: true };
+// The family asks for something: things to take, or a sentence of its own.
+const isAsked = ({ bring, remind }) => bring.length > 0 || remind !== '';
+
 const ROAD = new Set(ON_THE_ROAD);
 const hourAfter = (ms, ctx) => (ctx.clock(ms).endsWith(':00') ? hourOf(ms, ctx) : hourOf(ms, ctx) + 1) || 24;
 
@@ -205,7 +209,7 @@ const EVENING_BEFORE = 'speaks from 17:00 the evening before';
 const hidden = (entry) => {
   if (entry.role === 'ignore') return { why: 'its calendar is left out' };
   if (entry.hide) return { why: 'hidden by your rule' };
-  return entry.nobody && !entry.cancelled && !entry.moved && !entry.pin ? { why: 'takes nobody\'s time' } : null;
+  return entry.nobody && !entry.cancelled && !entry.moved && !entry.pin && !entry.remind ? { why: 'takes nobody\'s time' } : null;
 };
 
 const untitled = (entry) => (entry.label ? null : { why: 'has no title' });
@@ -223,27 +227,28 @@ const bins = (entry, ctx) => {
   const { say, now, today, tomorrow, timeZone } = ctx;
   const main = say.putOut(entry.label.replace(/\s+(Abholung|Abfuhr|collection)$/i, ''));
   if (isTomorrow(entry, ctx)) {
-    return { line: lineFor(entry, 'bins', ctx, { rank: 2, when: say.tonight, main, actAt: wallTime(today, '22:00', timeZone), until: wallTime(tomorrow, '00:00', timeZone) }) };
+    return { line: lineFor(entry, 'bins', ctx, { rank: 2, when: say.tonight, main, detail: [remindClause(entry)], actAt: wallTime(today, '22:00', timeZone), until: wallTime(tomorrow, '00:00', timeZone) }) };
   }
   const collected = wallTime(entry.day, '08:00', timeZone);
   return isToday(entry, ctx) && now < collected
-    ? { line: lineFor(entry, 'bins', ctx, { rank: 1, when: say.now, main, actAt: now, until: collected }) }
+    ? { line: lineFor(entry, 'bins', ctx, { rank: 1, when: say.now, main, detail: [remindClause(entry)], actAt: now, until: collected }) }
     : { why: 'the collection is over' };
 };
 
 const allDay = (entry, ctx) => {
   if (!entry.allDay) return null;
   const { say, now, tomorrow, timeZone } = ctx;
-  if (entry.often && !entry.bring.length && !entry.pin) return { why: 'part of the weekly routine' };
+  if (entry.often && !isAsked(entry) && !entry.pin) return { why: 'part of the weekly routine' };
   const morning = wallTime(entry.day, '08:00', timeZone);
   const end = wallTime(entry.day, '20:00', timeZone);
   if (now >= end) return { why: 'the day is over' };
   const outside = { from: Math.max(now, morning), to: wallTime(entry.day, '17:00', timeZone), bothEnds: true };
   return {
     line: lineFor(entry, 'all_day', ctx, {
-      rank: (isToday(entry, ctx) && 3) || (entry.bring.length ? 2 : 4),
+      rank: (isToday(entry, ctx) && 3) || (isAsked(entry) ? 2 : 4),
       when: { day: capital(entry.day === tomorrow ? say.tomorrow : say.today), time: '' },
       ...withEnd(entry, [
+        remindClause(entry),
         bringClause(entry.bring, ctx),
         entry.about.some((person) => person.child) && rainClause(entry, outside, ctx),
       ], ctx),
@@ -297,7 +302,7 @@ const journey = (entry, ctx) => {
         rank: state.isCancelled ? 1 : rankOf(at, arrival, ctx, { tomorrow: 2 }),
         when: { day: isTomorrow(at, ctx) ? capital(say.tomorrow) : '', time: clock(entry.end) },
         main,
-        detail: state.clauses,
+        detail: [...state.clauses, !state.isCancelled && remindClause(entry)],
         actAt: arrival,
         until: arrival + ARRIVED,
       }),
@@ -307,12 +312,15 @@ const journey = (entry, ctx) => {
   if (now >= departure) return { why: 'has left' };
   const way = state.isCancelled || entry.start <= now ? null : readWay(entry, ctx);
   const actAt = way?.at ?? entry.start;
+  const [leave, connection] = way?.clauses || [];
   return {
     line: lineFor(entry, 'journey', ctx, {
       rank: state.isCancelled ? 1 : rankOf(entry, actAt, ctx, { tomorrow: 2 }),
       main,
       detail: [
-        ...(way?.clauses || []),
+        leave,
+        !state.isCancelled && remindClause(entry),
+        connection,
         ...state.clauses,
         bringClause(entry.bring, ctx),
         way && roadClause(way.at, entry.start, ctx),
@@ -368,7 +376,7 @@ const clash = (entry, ctx) => {
   const isAbout = entry.about.some(({ id }) => id === person.id);
   const main = isAbout && entry.nameInLabel ? entry.label : `${person.name}: ${isAbout ? entry.label : withoutCodes(entry.title)}`;
   return {
-    line: lineFor(entry, 'clash', ctx, { rank: 0, main, detail: [plain(say.clash(what, from, to))], named: [other.id] }),
+    line: lineFor(entry, 'clash', ctx, { rank: 0, main, detail: [plain(say.clash(what, from, to)), remindClause(entry)], named: [other.id] }),
   };
 };
 
@@ -381,7 +389,7 @@ const notEnoughTime = (entry, ctx) => {
   if (minutes <= gap) return null;
   return {
     line: lineFor(entry, 'not_enough_time', ctx, {
-      rank: 0, detail: [{ ...plain(ctx.say.tooTight(mention(previous, ctx).what, gap, minutes)), from: route.key }], named: [previous.id],
+      rank: 0, detail: [{ ...plain(ctx.say.tooTight(mention(previous, ctx).what, gap, minutes)), from: route.key }, remindClause(entry)], named: [previous.id],
     }),
   };
 };
@@ -420,7 +428,7 @@ const nobodyFree = (entry, ctx) => {
   return {
     line: lineFor(entry, 'nobody_free', ctx, {
       rank: 0,
-      detail: [plain(isPickup ? say.whoTakesOver : say.whoGoesAlong), ...engaged.map(({ text }) => plain(text))],
+      detail: [plain(isPickup ? say.whoTakesOver : say.whoGoesAlong), ...engaged.map(({ text }) => plain(text)), remindClause(entry)],
       named: engaged.flatMap(({ named }) => named),
     }),
   };
@@ -435,22 +443,31 @@ const movedClause = (entry, { say, clock, dayOf, today, locale }) => {
 // The things for a routine entry have to be packed before the person leaves for the first time that day.
 const routine = (entry, ctx) => {
   if (!entry.often || entry.pin || entry.moved) return null;
-  if (!entry.bring.length) return { why: 'part of the weekly routine' };
+  if (!isAsked(entry)) return { why: 'part of the weekly routine' };
   const first = Math.min(entry.start, ...ctx.timed
     .filter((other) => other.day === entry.day && entry.about.some((person) => isFor(other, person.id))).map((other) => other.start));
-  if (first <= ctx.now) return { why: 'the things for it had to be packed before' };
-  return { line: lineFor(entry, 'bring', ctx, { rank: first - ctx.now <= SOON ? 1 : 2, detail: [bringClause(entry.bring, ctx)], actAt: first, until: first }) };
+  const packs = entry.bring.length > 0 && first > ctx.now;
+  if (!packs && !entry.remind) return { why: 'the things for it had to be packed before' };
+  const actAt = packs ? first : entry.start;
+  return {
+    line: lineFor(entry, 'bring', ctx, {
+      rank: actAt - ctx.now <= SOON ? 1 : 2, detail: [remindClause(entry), packs && bringClause(entry.bring, ctx)], actAt, until: actAt,
+    }),
+  };
 };
 
 const single = (entry, ctx) => {
   const { say, clock, timed } = ctx;
   const way = entry.place.value && !entry.often ? readWay(entry, ctx) : null;
+  const [leave, connection] = way?.clauses || [];
   const goal = goalOf(entry);
   const outside = { from: way?.at ?? entry.start - 30 * MIN, to: entry.outdoor ? entry.end : entry.start };
   const detail = [
     entry.moved && movedClause(entry, ctx),
     goal !== entry.start && plain(say.meet(clock(goal))),
-    ...(way?.clauses || []),
+    leave,
+    remindClause(entry),
+    connection,
     bringClause(entry.bring, ctx),
     way && roadClause(way.at, entry.start, ctx),
     !entry.online && (entry.outdoor || entry.place.value) && rainClause(entry, outside, ctx),
@@ -460,13 +477,13 @@ const single = (entry, ctx) => {
     timed.filter((other) => !other.often && other.day === entry.day && isFor(other, person.id)).length >= BUSY_DAY));
   const concernsChild = entry.about.some((person) => person.child);
   const isDaytime = hourOf(entry.start, ctx) < 17;
-  const asksForSomething = way || entry.bring.length || entry.moved || goal !== entry.start;
+  const asksForSomething = way || isAsked(entry) || entry.moved || goal !== entry.start;
   if (isDaytime && !asksForSomething && !concernsChild && !entry.pin && (isBusyDay || entry.work)) {
     return { why: entry.work ? 'work appointment with nothing to do' : 'one of many appointments that day' };
   }
   const actAt = way?.at ?? goal;
   const reason = (entry.moved && 'moved') || (way ? 'leave' : 'single');
-  const rank = rankOf(entry, actAt, ctx, { tomorrow: entry.bring.length ? 2 : 4 });
+  const rank = rankOf(entry, actAt, ctx, { tomorrow: isAsked(entry) ? 2 : 4 });
   return {
     line: lineFor(entry, reason, ctx, {
       rank: entry.moved ? Math.min(rank, 2) : rank,
@@ -495,18 +512,21 @@ const workingDayLines = (ctx, ownLines) => {
     .filter((day) => (day.day === today ? day.start > now : day.day === tomorrow && evening) && !awayDuring(day.person, day, ctx))
     .map((day) => {
       const parts = entries.filter((entry) => day.ids.includes(entry.id));
-      const special = parts.filter((entry) => entry.label && !entry.often && !ownLines.some((line) => line.entryId === entry.id)).at(-1);
+      const withoutLine = parts.filter((entry) => !ownLines.some((line) => line.entryId === entry.id));
+      const special = withoutLine.filter((entry) => entry.label && !entry.often).at(-1);
       const things = joinThings(...parts.map((entry) => entry.bring));
+      const reminders = [...new Set(withoutLine.map((entry) => entry.remind))].filter(Boolean).map((remind) => remindClause({ remind }));
       const lastEnd = lastWeek[`${day.person.id}|${addDaysToKey(day.day, -7)}`];
       const usualEnd = wallTime(addDaysToKey(day.day, -7), clock(day.end), timeZone);
       const isUnusual = Boolean(lastEnd) && Math.abs(lastEnd - usualEnd) >= MUCH_LATER_THAN_LAST_WEEK;
       const isSoon = day.start - now <= SOON;
       return lineFor({ ...day, id: `${day.person.id}:${day.day}`, title: say.work, about: [day.person] }, 'working_day', ctx, {
-        rank: (things.length && (isSoon ? 1 : 2)) || (isUnusual ? 3 : 4),
+        rank: ((things.length || reminders.length) && (isSoon ? 1 : 2)) || (isUnusual ? 3 : 4),
         main: `${day.person.name}: ${say.workDay(clockOver(day, day.end, ctx))}`,
         ids: day.ids,
         detail: [
           special && plain((day.day === today ? say.todayWith : say.with)(special.label)),
+          ...reminders,
           bringClause(things, ctx),
           isUnusual && plain(say.lastWeekUntil(clock(lastEnd))),
         ],
@@ -596,8 +616,8 @@ const nextLine = (ctx) => {
     rank: 4,
     when: { day: capital(dayWord(speaksOn(next, ctx), today, locale)), time: next.allDay ? '' : clock(at) },
     ...(isTravel(next)
-      ? { main: journeyText(next, ctx), detail: [ctx.isCancelled(next) ? plain(say.journeyCancelled) : !isArrival && bring] }
-      : withEnd(next, [next.moved && movedClause(next, ctx), goal !== next.start && plain(say.meet(clock(goal))), bring], ctx)),
+      ? { main: journeyText(next, ctx), detail: [...(ctx.isCancelled(next) ? [plain(say.journeyCancelled)] : [remindClause(next), !isArrival && bring])] }
+      : withEnd(next, [next.moved && movedClause(next, ctx), goal !== next.start && plain(say.meet(clock(goal))), remindClause(next), bring], ctx)),
     actAt: at,
     until: at,
   });

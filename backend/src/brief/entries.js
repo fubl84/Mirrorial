@@ -264,6 +264,7 @@ const createEntryReader = ({ events, household, rules, readings = new Map(), mov
       online: ONLINE.test(`${event.location || ''}`) && !place.value,
       outdoor: rule?.outdoor === true || reading?.outdoor === true,
       bring: readBring(event, { rule, reading }),
+      remind: rule?.remind || '',
       meet: event.isAllDay ? null : readMeet(reading, start, day, timeZone),
       cancelled: isCancelled(event),
       tentative: tentativeBy(event, rule),

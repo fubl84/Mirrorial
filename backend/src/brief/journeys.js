@@ -209,6 +209,7 @@ const joinEntries = (entry, other) => {
     busy: join(entry.busy, other.busy),
     place: entry.place.value ? entry.place : other.place,
     bring: joinThings(entry.bring, other.bring),
+    remind: entry.remind || other.remind,
     meet: entry.meet ?? other.meet,
     moved: entry.moved || other.moved,
     early: entry.early ?? other.early,
