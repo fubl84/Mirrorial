@@ -18,7 +18,7 @@ import { useField } from '../../ui/useField.js';
 import { useRun } from '../../ui/useRun.js';
 import { dayOf, daysIn, hasDay, monthsIn, partsOfDay, rangeText } from './days.js';
 
-const LOOKS = { village, paper }; // cut out of what the mirror draws
+const PICTURES = { village, paper }; // cut out of what the mirror draws
 const TRY_OUT_MS = 2 * 60 * 1000; // as in backend/src/config/festive.js
 
 const Select = ({ label, value, isChanged, onChange, children }) => (
@@ -50,16 +50,15 @@ const DayField = ({ path }) => {
 
 const LookField = ({ path }) => {
   const field = useField({ path });
-  const { mirror: { celebrations: texts } } = useTexts();
   return (
     <FieldGroup field={field} role="radiogroup">
       <div className="grid gap-3 sm:grid-cols-2">
-        {Object.entries(LOOKS).map(([look, picture]) => (
+        {Object.entries(field.choices).map(([look, name]) => (
           <label key={look} className={`relative block cursor-pointer overflow-hidden rounded-control border bg-black has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-pink ${field.value === look ? 'border-pink shadow-[0_0_0_1px_theme(colors.pink)]' : 'border-control'}`}>
-            <img src={picture} alt="" width="640" height="240" className="block h-auto w-full" />
+            <img src={PICTURES[look]} alt="" width="640" height="240" className="block h-auto w-full" />
             <span className="flex min-h-[44px] items-center gap-3 bg-raised px-3.5 text-label font-semibold">
               <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${field.value === look ? 'border-pink' : 'border-control'}`}>{field.value === look && <span className="h-2.5 w-2.5 rounded-full bg-pink" />}</span>
-              {texts.looks[look]}
+              {name}
             </span>
             <input type="radio" name="christmas-look" value={look} checked={field.value === look} onChange={() => field.set(look)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-control outline-none" />
           </label>

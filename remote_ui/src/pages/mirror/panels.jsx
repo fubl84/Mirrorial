@@ -1,4 +1,5 @@
 import { LayoutTemplate, Minus, Palette, Plus, Rows3, Trash2 } from 'lucide-react';
+import { contrastBetween, isColor } from '../../modules/homeassistant/tileColors.js';
 import { MODULES } from '../../modules/index.js';
 import { useSetting } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
@@ -7,7 +8,7 @@ import { IconTile } from '../../ui/Lead.jsx';
 import { ChoiceField, ColorField, NumberField, SelectField } from '../../ui/fields.jsx';
 import { isSame } from '../../settings/merge.js';
 import { SidePanel } from './SidePanel.jsx';
-import { GAPS, gapText, steps } from './actions.js';
+import { steps } from './actions.js';
 import { iconOf } from './partIcon.js';
 import { setUpBefore } from './parts.js';
 import { READY_MADE } from './readyMade.js';
@@ -17,12 +18,14 @@ import { READY_MADE } from './readyMade.js';
 // As the display writes when nobody has chosen anything (display_app/lib/main.dart).
 const COLORS = { primaryColor: '#FFFFFF', secondaryColor: '#888888', accentColor: '#00BCD4' };
 const TEXT = { min: 8, max: 64 };
+const READABLE = 4.5; // contrast of a text with what is behind it (WCAG 2.2, 1.4.3)
+const isHardToRead = (color) => isColor(color) && contrastBetween(color, '#000000') < READABLE;
 
-const MirrorColor = ({ name }) => {
+const MirrorColor = ({ name, texts }) => {
   const path = `/theme/${name}`;
   const { value = '', set } = useSetting(path);
   const standard = COLORS[name];
-  return <ColorField path={path} standard="" value={value.toUpperCase() === standard ? '' : value} onChange={(color) => set(color || standard)} />;
+  return <ColorField path={path} help={isHardToRead(value) ? texts.hardToRead : undefined} standard="" value={value.toUpperCase() === standard ? '' : value} onChange={(color) => set(color || standard)} />;
 };
 
 export const LookPanel = ({ now }) => {
@@ -38,7 +41,7 @@ export const LookPanel = ({ now }) => {
         </div>
       </div>
       <SelectField path="/theme/fontFamily" />
-      {Object.keys(COLORS).map((name) => <MirrorColor key={name} name={name} />)}
+      {Object.keys(COLORS).map((name) => <MirrorColor key={name} {...{ name, texts }} />)}
     </SidePanel>
   );
 };
@@ -62,7 +65,7 @@ export const AddPanel = ({ now, actions }) => {
   const all = useTexts();
   const known = setUpBefore(tree, side);
   // Two parts of the same kind differ in what is set there: "Bremen".
-  const about = ({ id, type, isElsewhere }) => [MODULES[type]?.summary?.(tree.modules[id].config, all), isElsewhere ? texts.add.elsewhere : texts.add.nowhere].filter(Boolean).join('. ');
+  const about = ({ id, type, isElsewhere }) => [MODULES[type]?.summary?.(tree.modules[id].config, all), isElsewhere ? texts.add.elsewhere[side] : texts.add.nowhere].filter(Boolean).join('. ');
   return (
     <SidePanel now={now} icon={Plus} title={texts.addPart}>
       {known.length > 0 && (
@@ -128,14 +131,15 @@ export const GapPanel = ({ now }) => {
   const { side, gap, texts } = now;
   const path = `/layouts/${side}/gap`;
   const { set } = useSetting(path);
-  const sizes = [...new Set([...GAPS.keys(), gap])].sort((a, b) => a - b);
+  // In points of the mirror. Another one from before stays and is offered too.
+  const sizes = Object.entries({ [gap]: texts.gapNow(gap), ...texts.choices.gap });
   const choose = (next) => {
     steps.begin();
     set(next);
   };
   return (
     <SidePanel now={now} icon={Rows3} title={texts.settings.gap}>
-      <ChoiceField path={path} value={gap} onChange={choose} asButtons options={sizes.map((each) => [each, gapText(each, texts)])} />
+      <ChoiceField path={path} value={gap} onChange={choose} asButtons options={sizes} />
     </SidePanel>
   );
 };

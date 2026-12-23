@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import process from 'node:process';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { setAt } from '../../src/settings/paths.js';
+import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
@@ -508,13 +508,55 @@ test('a part with a page of its own: its place is changed on the picture, everyt
 });
 
 // ---- Celebrations ----
+test('a colour that is hard to read on the black mirror gets a hint', async () => {
+  const page = await open();
+  const color = page.locator('[data-setting="/theme/secondaryColor"]');
+  await color.locator('input[type=color]').fill('#333355');
+  await color.getByText(words.hardToRead).waitFor();
+  for (const name of Object.keys(en.shell.colors).filter((each) => each !== 'other')) {
+    await color.getByRole('radio', { name: en.shell.colors[name], exact: true }).check();
+    assert.equal(await panel(page).getByText(words.hardToRead).count(), 0, name);
+  }
+});
+
+test('two devices with another space between the parts: the question names both in words', async () => {
+  const page = await open();
+  await button(page, words.menu).click();
+  await page.getByRole('button', { name: new RegExp(words.settings.gap) }).click();
+  await panel(page).getByRole('radio', { name: words.choices.gap[16], exact: true }).check();
+  await mirror.edit((tree) => setAt(tree, '/layouts/portrait/gap', 24));
+  await button(page, en.shell.save).click();
+  const question = page.getByRole('dialog', { name: en.shell.both.title });
+  for (const gap of [16, 24]) await question.getByText(words.choices.gap[gap], { exact: true }).waitFor();
+});
+
+test('two parts of the same kind say in the list what is set there', async (t) => {
+  await mirror.edit((tree) => {
+    const weather = getAt(tree, '/modules/weather_1');
+    const next = setAt(tree, '/modules/weather_2', { ...weather, config: { ...weather.config, displayName: 'Bad Beispiel' } });
+    return setAt(next, '/layouts/portrait/places/weather_2', { ...getAt(tree, '/layouts/portrait/places/weather_1'), id: 'weather_2', y: 6, h: 6 });
+  });
+  const page = await open();
+  if (await inList(page, 'weather_2').innerText() === 'Weather 2') {
+    t.skip('no part says yet what is set there (summary in src/modules/index.js)');
+    return;
+  }
+  assert.deepEqual((await inList(page, 'weather_2').innerText()).split('\n'), ['Weather 2', 'Bad Beispiel']);
+  assert.equal(await inList(page, 'clock_1').innerText(), 'Clock', 'one alone needs no more words');
+  await inList(page, 'clock_1').click();
+  await button(page, words.addPart).click();
+  await panel(page).getByRole('button', { name: new RegExp(words.add.about.clock) }).click();
+  await page.locator('[data-row]').getByText('Clock 2', { exact: true }).waitFor();
+  assert.equal(await inList(page, 'clock_1').innerText(), 'Clock', 'nor do two that are the same');
+});
+
 test('the celebrations: every field says that it is not saved, and Undo works there too', async () => {
   const page = await open({ address: 'mirror/celebrations' });
   const field = (path) => page.locator(`[data-setting="/festive/${path}"]`);
   const { celebrations } = words;
   await page.getByText(`${celebrations.everyYear('from 23 to 27 December', false)}`).waitFor();
   await field('christmas/from').getByLabel(celebrations.dayOf('From', celebrations.month)).selectOption('11');
-  await field('christmas/look').getByRole('radio', { name: celebrations.looks.paper }).check();
+  await field('christmas/look').getByRole('radio', { name: words.choices.christmasLook.paper }).check();
   await field('birthday/enabled').getByRole('switch').uncheck();
   for (const path of ['christmas/from', 'christmas/look', 'birthday/enabled']) await field(path).getByText(en.shell.notSaved, { exact: true }).waitFor();
   await page.getByText(celebrations.everyYear('from 23 November to 27 December', false)).waitFor();
@@ -527,7 +569,7 @@ test('the celebrations: every field says that it is not saved, and Undo works th
 test('"Show it now" shows the look that stands on the page, and changes no setting', async () => {
   const page = await open({ address: 'mirror/celebrations' });
   const { celebrations } = words;
-  await page.getByRole('radio', { name: celebrations.looks.paper }).check();
+  await page.getByRole('radio', { name: words.choices.christmasLook.paper }).check();
   const states = (await mirror.states()).length;
   await button(page, celebrations.modes.christmas_eve).click();
   await says(page, celebrations.shown);

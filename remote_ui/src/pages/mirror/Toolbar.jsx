@@ -6,7 +6,7 @@ import { Button } from '../../ui/Button.jsx';
 import { IconTile } from '../../ui/Lead.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { celebrationsText } from './days.js';
-import { designer, gapText, open, useSteps } from './actions.js';
+import { designer, open, useSteps } from './actions.js';
 import { SIDES } from './parts.js';
 import { VERY_WIDE, WIDE, useMedia } from './useMedia.js';
 
@@ -46,7 +46,7 @@ const Entries = ({ now, onLeave }) => {
   return (
     <ul className="divide-y divide-line">
       <Entry icon={LayoutTemplate} title={texts.readyMade.title} sub={texts.readyMade.sub} onClick={show('readyMade')} />
-      <Entry icon={Rows3} title={texts.settings.gap} sub={gapText(gap, texts)} onClick={show('gap')} />
+      <Entry icon={Rows3} title={texts.settings.gap} sub={texts.choices.gap[gap] ?? texts.gapNow(gap)} onClick={show('gap')} />
       <Entry icon={TreePine} title={texts.celebrations.title} sub={celebrationsText(tree.festive, texts.celebrations, format.locale)} to="mirror/celebrations" onClick={onLeave} />
     </ul>
   );

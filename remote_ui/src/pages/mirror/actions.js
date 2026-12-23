@@ -22,10 +22,6 @@ import { createSteps } from './steps.js';
 
 const LOOK = { what: 'look' };
 
-// The space between the parts, in points of the mirror. Another one from before stays and is offered too.
-export const GAPS = new Map([[4, 'small'], [8, 'medium'], [16, 'large'], [24, 'huge']]);
-export const gapText = (gap, { gaps }) => gaps[GAPS.get(gap)] ?? gaps.own(gap);
-
 //   side  'portrait' or 'landscape', null = as the mirror hangs
 //   open  what stands beside the picture: { what: 'part', id, tool: null | 'move' | 'swap' | 'size' }, or { what } with 'look',
 //         'add', 'readyMade' or 'gap'

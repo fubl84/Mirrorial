@@ -38,6 +38,8 @@ export default {
   },
   short: { moved: 'verschoben', name: 'Name', christmasFrom: 'erster Tag', christmasTo: 'letzter Tag', from: 'Start', to: 'Ziel', view: 'Aussehen', entries: 'Zahl der Termine', travelBy: 'Verkehrsmittel', shown: 'gezeigt', seconds: 'Sekunden', align: 'Ausrichtung', turnSeconds: 'Sekunden', turnLook: 'Wechsel' },
   choices: {
+    gap: { 4: 'Klein', 8: 'Mittel', 16: 'Groß', 24: 'Sehr groß' },
+    christmasLook: { village: 'Winterdorf', paper: 'Papierlaternen' },
     font: { Roboto: 'Roboto', Inter: 'Inter', 'Open Sans': 'Open Sans', Montserrat: 'Montserrat' },
     align: { start: 'Links', center: 'Mitte', end: 'Rechts', stretch: 'Ganze Breite' },
     view: { list: 'Liste', day_cards: 'Eine Karte für jeden Tag' },
@@ -47,7 +49,7 @@ export default {
   },
   names: { celebrations: 'Feste' },
 
-  redo: 'Noch einmal tun',
+  redo: 'Wiederholen',
   undone: (what) => `Rückgängig gemacht. ${what}`,
   redone: (what) => `Wiederholt. ${what}`,
   addPart: 'Teil hinzufügen',
@@ -59,7 +61,7 @@ export default {
 
   onMirror: 'Auf dem Spiegel',
   onPicture: 'Die Teile auf dem Bild',
-  keys: 'Die Pfeiltasten verschieben es, mit Alt in größeren Schritten. Umschalt und die Pfeiltasten ändern die Größe. Entf nimmt es ab.',
+  keys: 'Die Pfeiltasten verschieben es, mit Alt in größeren Schritten. Umschalt und die Pfeiltasten ändern die Größe. Die Löschtaste nimmt es ab.',
   part: (name, { x, y, w, h }) => `${name}, Spalte ${x + 1}, Zeile ${y + 1}, ${w} breit, ${h} hoch`,
   empty: { title: 'Auf dem Spiegel ist noch nichts', text: 'Fang mit Uhr, Wetter, Tagesüberblick und Kalender an, oder such dir die Teile selbst aus.', begin: 'Mit diesen vier anfangen', done: 'Uhr, Wetter, Tagesüberblick und Kalender sind jetzt auf dem Spiegel' },
   overlap: { title: 'Zwei Teile liegen übereinander', text: (names) => `${names} sind an derselben Stelle.`, tidy: 'Aufräumen', done: 'Aufgeräumt. Alle Teile sind noch da.' },
@@ -78,7 +80,7 @@ export default {
   smaller: 'Kleiner',
   larger: 'Größer',
 
-  swapWith: (name) => `Tauschen mit ${name}`,
+  swapWith: (name) => `Mit ${name} tauschen`,
   othersDown: 'Die Teile darunter rutschen nach unten',
   noRoomHere: 'Hier ist kein Platz',
   at: (name, { x, y }) => `${name} in Spalte ${x + 1}, Zeile ${y + 1}`,
@@ -95,11 +97,11 @@ export default {
   add: {
     new: 'Neu',
     before: 'Schon eingerichtet',
-    elsewhere: 'Ist auf dem Spiegel, wenn er gedreht hängt',
+    elsewhere: { portrait: 'Bisher nur, wenn der Spiegel quer hängt', landscape: 'Bisher nur, wenn der Spiegel hochkant hängt' },
     nowhere: 'Seine Einstellungen sind noch da',
     added: (name) => `${name} ist jetzt auf dem Spiegel`,
-    throwAway: (name) => `Einstellungen von ${name} wegwerfen`,
-    thrownAway: (name) => `Die Einstellungen von ${name} sind weggeworfen`,
+    throwAway: (name) => `Einstellungen von ${name} löschen`,
+    thrownAway: (name) => `Die Einstellungen von ${name} sind gelöscht`,
     about: {
       clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes kommt', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', module_rotator: 'Mehrere Teile wechseln sich an einer Stelle ab',
     },
@@ -112,7 +114,8 @@ export default {
     names: { brief: 'Großer Tagesüberblick', calendar: 'Großer Kalender', even: 'Alle gleich' },
     done: (name) => `Angeordnet: ${name}`,
   },
-  gaps: { small: 'Klein', medium: 'Mittel', large: 'Groß', huge: 'Sehr groß', own: (gap) => `Wie jetzt (${gap})` },
+  gapNow: (gap) => `Wie jetzt (${gap})`,
+  hardToRead: 'Diese Farbe ist auf dem schwarzen Spiegel schwer zu lesen. Eine hellere ist besser.',
   textSmaller: 'Kleinerer Text',
   textLarger: 'Größerer Text',
 
@@ -121,7 +124,6 @@ export default {
     sub: 'An diesen Tagen schmückt sich der Spiegel von selbst. Nichts darauf wird verdeckt.',
     christmas: 'Weihnachten',
     christmasHelp: 'Eine Lichterkette an der Uhr, Schnee und unten eine Winterlandschaft.',
-    looks: { village: 'Winterdorf', paper: 'Papierlaternen' },
     day: 'Tag',
     month: 'Monat',
     dayOf: (label, part) => `${label}, ${part}`,

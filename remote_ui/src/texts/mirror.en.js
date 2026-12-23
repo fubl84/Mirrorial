@@ -38,6 +38,8 @@ export default {
   },
   short: { moved: 'moved', name: 'name', christmasFrom: 'first day', christmasTo: 'last day', christmasLook: 'look', from: 'start', to: 'goal', view: 'look', entries: 'entries' },
   choices: {
+    gap: { 4: 'Small', 8: 'Medium', 16: 'Large', 24: 'Very large' },
+    christmasLook: { village: 'Winter village', paper: 'Paper lanterns' },
     font: { Roboto: 'Roboto', Inter: 'Inter', 'Open Sans': 'Open Sans', Montserrat: 'Montserrat' },
     align: { start: 'Left', center: 'Middle', end: 'Right', stretch: 'Whole width' },
     view: { list: 'List', day_cards: 'One card for each day' },
@@ -95,7 +97,7 @@ export default {
   add: {
     new: 'New',
     before: 'Set up before',
-    elsewhere: 'Hangs on the mirror when it is turned',
+    elsewhere: { portrait: 'So far only when the mirror hangs sideways', landscape: 'So far only when the mirror hangs upright' },
     nowhere: 'Its settings are still there',
     added: (name) => `${name} hangs on the mirror now`,
     throwAway: (name) => `Throw away the settings of ${name}`,
@@ -112,7 +114,8 @@ export default {
     names: { brief: 'Large daily brief', calendar: 'Large calendar', even: 'All alike' },
     done: (name) => `Arranged: ${name}`,
   },
-  gaps: { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Very large', own: (gap) => `As it is now (${gap})` },
+  gapNow: (gap) => `As it is now (${gap})`,
+  hardToRead: 'This colour is hard to read on the black mirror. A lighter one is better.',
   textSmaller: 'Smaller text',
   textLarger: 'Larger text',
 
@@ -121,7 +124,6 @@ export default {
     sub: 'On these days the mirror dresses up by itself. Nothing on it is covered.',
     christmas: 'Christmas',
     christmasHelp: 'A string of lights at the clock, snow, and a winter landscape along the bottom.',
-    looks: { village: 'Winter village', paper: 'Paper lanterns' },
     day: 'Day',
     month: 'Month',
     dayOf: (label, part) => `${label}, ${part}`,
