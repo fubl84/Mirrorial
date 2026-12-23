@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { isDeepStrictEqual } = require('node:util');
 const { writeJsonFileAtomic } = require('../runtime/atomicWrite');
+const { joinChanges } = require('./changes');
 
 const MOST_STATES = 20;
 // Twenty answers in one evening would push out everything else.
@@ -86,8 +87,7 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     const isTogether = isAnswer && last.isAnswer && age >= 0 && age < ANSWERS_TOGETHER_MS;
     const next = { id: last.id + 1, at: new Date(now()).toISOString(), changes, secrets: [], isAnswer, values: after };
     if (isTogether) {
-      const paths = new Set(last.changes.map((change) => change.path));
-      Object.assign(next, { at: last.at, changes: [...last.changes, ...changes.filter((change) => !paths.has(change.path))], secrets: last.secrets });
+      Object.assign(next, { at: last.at, changes: joinChanges(last.changes, changes), secrets: last.secrets });
     } else if (!isDeepStrictEqual(last.values, before)) {
       // An edit by hand, or something that the mirror chose by itself, belongs to the state in which it happened.
       await write({ ...last, values: before });

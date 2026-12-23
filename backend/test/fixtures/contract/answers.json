@@ -141,16 +141,19 @@
           "changes": [
             {
               "path": "/modules/weather_1/config/location",
+              "kind": "changed",
               "name": "",
               "module": "weather"
             },
             {
               "path": "/modules/weather_1/config/lat",
+              "kind": "changed",
               "name": "",
               "module": "weather"
             },
             {
               "path": "/modules/weather_1/config/lon",
+              "kind": "changed",
               "name": "",
               "module": "weather"
             }
@@ -163,6 +166,7 @@
           "changes": [
             {
               "path": "/household/members/member_3/places/school/address",
+              "kind": "changed",
               "name": "Mia",
               "module": ""
             }
@@ -177,11 +181,13 @@
           "changes": [
             {
               "path": "/modules/ha_1/config/entityCards/light.flur_eg/name",
+              "kind": "changed",
               "name": "Flur",
               "module": "home_assistant"
             },
             {
               "path": "/modules/ha_1/config/entityCards/sensor.sonde_bad_temperatur/name",
+              "kind": "changed",
               "name": "Bad",
               "module": "home_assistant"
             }
@@ -509,16 +515,19 @@
           "changes": [
             {
               "path": "/modules/weather_1/config/location",
+              "kind": "changed",
               "name": "",
               "module": "weather"
             },
             {
               "path": "/modules/weather_1/config/lat",
+              "kind": "changed",
               "name": "",
               "module": "weather"
             },
             {
               "path": "/modules/weather_1/config/lon",
+              "kind": "changed",
               "name": "",
               "module": "weather"
             }
@@ -531,6 +540,7 @@
           "changes": [
             {
               "path": "/household/members/member_3/places/school/address",
+              "kind": "changed",
               "name": "Mia",
               "module": ""
             }
@@ -545,11 +555,13 @@
           "changes": [
             {
               "path": "/modules/ha_1/config/entityCards/light.flur_eg/name",
+              "kind": "changed",
               "name": "Flur",
               "module": "home_assistant"
             },
             {
               "path": "/modules/ha_1/config/entityCards/sensor.sonde_bad_temperatur/name",
+              "kind": "changed",
               "name": "Bad",
               "module": "home_assistant"
             }

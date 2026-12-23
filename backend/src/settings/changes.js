@@ -1,7 +1,8 @@
 // What is different between two states of the settings, for the list of the last changes.
 //
-//   -> [{ path, name, module }]   name: of the person, place, calendar or tile that it is about. module: the type of the
-//                                 part. Both are '' when there is none. The page makes the words
+//   -> [{ path, kind, name, module }]   kind: 'added', 'removed' or 'changed'. name: of the person, place, calendar or tile that
+//                                       it is about. module: the type of the part. Both are '' when there is none. The page
+//                                       makes the words
 
 const { isDeepStrictEqual } = require('node:util');
 const { isObject } = require('../runtime/jsonStore');
@@ -11,20 +12,22 @@ const at = (part, key) => (Array.isArray(part) ? part.find((item) => idOf(item) 
 const areThings = (list) => list.every((item) => idOf(item) !== undefined);
 const union = (one, other) => [...new Set([...one, ...other])];
 
-// Paths as lists of keys. A thing that is only on one side is one difference, and so is another order.
+// -> [{ keys, kind }], keys is the path as a list. A thing that is only on one side is one difference, and so is another order.
 const differences = (before, after, keys = []) => {
   if (isDeepStrictEqual(before, after)) return [];
   const isList = Array.isArray(before) && Array.isArray(after) && areThings(before) && areThings(after);
-  if (!isList && !(isObject(before) && isObject(after))) return [keys];
+  const own = { keys, kind: (before === undefined && 'added') || (after === undefined && 'removed') || 'changed' };
+  if (!isList && !(isObject(before) && isObject(after))) return [own];
   const [old, now] = [before, after].map((part) => (isList ? part.map(idOf) : Object.keys(part)));
   const both = (names, others) => names.filter((name) => others.includes(name));
   const inside = union(old, now)
     // The spot on the map follows the address, and is no setting that somebody sees.
     .filter((key) => !(key === 'location' && before.address !== after.address))
-    .flatMap((key) => (key === 'location' || !old.includes(key) || !now.includes(key)
-      ? (isDeepStrictEqual(at(before, key), at(after, key)) ? [] : [[...keys, key]])
-      : differences(at(before, key), at(after, key), [...keys, key])));
-  return isList && !isDeepStrictEqual(both(old, now), both(now, old)) ? [keys, ...inside] : inside;
+    .flatMap((key) => {
+      const found = differences(at(before, key), at(after, key), [...keys, key]);
+      return key === 'location' && found.length ? [{ keys: [...keys, key], kind: 'changed' }] : found;
+    });
+  return isList && !isDeepStrictEqual(both(old, now), both(now, old)) ? [own, ...inside] : inside;
 };
 
 const nameIn = (tree, keys, calendarName) => {
@@ -47,10 +50,26 @@ const moduleIn = ({ modules = {} }, [root, second, third, fourth]) => {
 };
 
 //   calendarName  (number of a calendar) -> its name or ''
-const describeChanges = (before, after, calendarName = () => '') => differences(before, after).map((keys) => ({
+const describeChanges = (before, after, calendarName = () => '') => differences(before, after).map(({ keys, kind }) => ({
   path: `/${keys.map(nameInPath).join('/')}`,
+  kind,
   name: nameIn(after, keys, calendarName) || nameIn(before, keys, calendarName),
   module: moduleIn(after, keys) || moduleIn(before, keys),
 }));
 
-module.exports = { describeChanges };
+// Two lists, one after the other, as one.
+const joinChanges = (first, then) => {
+  const later = new Map(then.map((change) => [change.path, change]));
+  const kindOf = (old, now) => {
+    if (old === 'added' && now === 'changed') return 'added';
+    return old === 'removed' && now === 'added' ? 'changed' : now;
+  };
+  const joined = first.map((change) => {
+    const next = later.get(change.path);
+    later.delete(change.path);
+    return next ? { ...next, kind: kindOf(change.kind, next.kind) } : change;
+  });
+  return [...joined, ...later.values()];
+};
+
+module.exports = { describeChanges, joinChanges };

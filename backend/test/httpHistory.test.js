@@ -39,6 +39,19 @@ test('every save is one state that says what is different, with the name of the 
   assert.ok(others.some((change) => change.path.startsWith('/household/calendarRoles/familie-lindenweg@group.calendar.google.com') && change.name === 'Familie'));
 });
 
+test('a state says whether something was added, removed or changed', async () => {
+  const kinds = async () => Object.fromEntries((await mirror.states()).states[0].changes.map(({ path: place, kind }) => [place, kind]));
+  await mirror.save('people', ({ household }) => {
+    household.savedPlaces.push({ ...household.savedPlaces[0], id: 'place_new', name: 'Schwimmbad', tags: ['Freibad'] });
+    household.members = household.members.filter(({ id }) => id !== 'member_4');
+    household.members[0].name = 'Lena K.';
+  });
+  const { members } = contract('after').household;
+  assert.deepEqual(await kinds(), { '/household/savedPlaces/place_new': 'added', '/household/members/member_4': 'removed', [`/household/members/${members[0].id}/name`]: 'changed' });
+  await mirror.save('people', ({ household }) => { household.members.reverse(); });
+  assert.deepEqual(await kinds(), { '/household/members': 'changed' });
+});
+
 test('undo brings back exactly what was there, as a new state, and can be undone', async () => {
   const before = await mirror.readSettings();
   await setColor('#123456');
@@ -90,12 +103,15 @@ test('twenty answers in one evening are one state, and a save in between starts 
   const { states, newest: present } = await mirror.states();
   assert.equal(newest, present, 'the page needs the number for its undo');
   assert.equal(states.length, 3);
-  assert.ok(states[0].changes.every(({ path: place }) => place.startsWith('/services/context/')));
+  assert.ok(states[0].changes.every(({ path: place, kind }) => place.startsWith('/services/context/') && kind === 'added'));
   assert.equal((await goBack(states[1].id, present)).status, 200);
   const kept = (await mirror.ask('GET', '/api/brief/rules')).json.rules.map(({ id }) => id);
   assert.deepEqual(kept.filter((id) => id.startsWith('answer-')), []);
   await answerQuestion(21);
   assert.equal((await mirror.states()).states.length, 5);
+  assert.equal((await mirror.ask('DELETE', '/api/brief/rules/answer-21')).status, 200);
+  const { states: [{ changes }] } = await mirror.states();
+  assert.deepEqual(changes.map(({ path: place, kind }) => [place.split('/').at(-1), kind]), [['answer-21', 'removed']], 'it is the same state still');
 });
 
 test('going back does not bring back a key, and says so', async () => {

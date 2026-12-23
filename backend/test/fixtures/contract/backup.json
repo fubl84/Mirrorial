@@ -64,6 +64,7 @@
       "changes": [
         {
           "path": "/theme/accentColor",
+          "kind": "changed",
           "name": "",
           "module": ""
         }
