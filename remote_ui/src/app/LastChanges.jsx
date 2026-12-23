@@ -11,11 +11,15 @@ import { useNames } from './useNames.js';
 
 const SHOWN = 3;
 
-const Unsaved = ({ changes, names, draft, onLeave }) => {
+//   onDiscard  on a phone the bar for saving has no room for it when a value was refused
+const Unsaved = ({ changes, names, draft, onLeave, onDiscard }) => {
   const texts = useTexts();
   return (
     <>
-      <h3 className="mt-1 text-small text-soft">{texts.shell.last.unsaved}</h3>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <h3 className="text-small text-soft">{texts.shell.last.unsaved}</h3>
+        <Button kind="quiet" onClick={onDiscard}>{texts.shell.bar.discard}</Button>
+      </div>
       <ul>
         {changes.map((change) => (
           <li key={`${change.key} ${change.kind}`}>
@@ -76,15 +80,15 @@ export const LastChanges = () => {
   const button = useRef(null);
   const panelId = useId();
 
+  const close = () => {
+    setIsOpen(false);
+    button.current.focus();
+  };
   useEffect(() => { if (isOpen) run('load', settings.loadHistory); }, [isOpen, run, savedTimes]);
   useEffect(() => {
     if (!isOpen) return undefined;
     const leave = (event) => { if (!box.current?.contains(event.target)) setIsOpen(false); };
-    const escape = (event) => {
-      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-      setIsOpen(false);
-      button.current.focus();
-    };
+    const escape = (event) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close(); };
     document.addEventListener('pointerdown', leave);
     document.addEventListener('focusin', leave);
     document.addEventListener('keydown', escape);
@@ -95,6 +99,10 @@ export const LastChanges = () => {
     };
   }, [isOpen]);
 
+  const discard = () => {
+    settings.discard();
+    close();
+  };
   return (
     <div ref={box} className="shrink-0 md:relative">
       <button
@@ -112,7 +120,7 @@ export const LastChanges = () => {
       {isOpen && (
         <section id={panelId} aria-label={shell.last.title} className="absolute inset-x-3.5 z-20 mt-1.5 max-h-[70dvh] overflow-y-auto rounded-card border border-control bg-sheet px-[18px] py-4 shadow-[0_24px_60px_#000] md:left-auto md:right-0 md:w-[430px]">
           <h2 className="font-bold">{shell.last.title}</h2>
-          {changes.length > 0 && <Unsaved changes={changes} names={names} draft={draft} onLeave={() => setIsOpen(false)} />}
+          {changes.length > 0 && <Unsaved changes={changes} names={names} draft={draft} onLeave={() => setIsOpen(false)} onDiscard={discard} />}
           {changes.length > 0 && <h3 className="mt-3 text-small text-soft">{shell.last.saved}</h3>}
           {history && <Saved history={history} names={names} canUndo={!changes.length} />}
           {changes.length > 0 && history?.states.length > 1 && <p className="text-small text-soft">{shell.last.saveFirst}</p>}

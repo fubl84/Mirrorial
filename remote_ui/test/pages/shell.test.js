@@ -473,6 +473,28 @@ test('Undo right after a save asks when somebody else has saved after it', async
   assert.equal(stored(`${BEN}/name`), 'Benno');
 });
 
+test('on a phone a refused value can be thrown away too: in the bar there is only room for Show and Save', async () => {
+  const page = await open({ address: 'mirror', size: 'phone' });
+  await input(page, '/theme/fontSizeBase').fill('big');
+  await save(page);
+  await seen(bar(page).getByRole('button', { name: en.shell.bar.show }));
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await page.getByRole('region', { name: en.shell.last.title }).getByRole('button', { name: en.shell.bar.discard }).click();
+  assert.match(await focused(page), new RegExp(`aria-label="${en.shell.last.title}"`));
+  await seen(bar(page).getByRole('button', { name: en.shell.bar.bringBack }));
+  assert.equal(await input(page, '/theme/fontSizeBase').inputValue(), '18');
+});
+
+test('Undo pressed twice asks nothing', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  await save(page);
+  await bar(page).getByRole('button', { name: en.shell.undo }).dblclick();
+  await seen(bar(page).getByText(en.shell.bar.restored));
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(stored(`${BEN}/name`), 'Ben');
+});
+
 test('Discard empties the page and can be taken back', async () => {
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
