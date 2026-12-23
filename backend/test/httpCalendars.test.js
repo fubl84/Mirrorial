@@ -75,6 +75,46 @@ test('one calendar is tested with what is stored for it, and one that works agai
   assert.equal((await mirror.ask('POST', '/api/calendars/calendar_source_2/test')).json.code, 'no_link');
 });
 
+test('the mirror finds out whether a link is one calendar or an account with several', async () => {
+  const server = await startCalendarServer();
+  try {
+    const { status, json, text } = await add({ address: server.davUrl, user: 'lena', value: 'geheim-1', people: ['member_2'], role: 'person' });
+    assert.equal(status, 200, text);
+    const { type, name } = json.sections.calendars.value.sources.at(-1);
+    assert.deepEqual([type, name], ['caldav', ''], 'the name of one of its calendars is none for the account');
+    const [number] = json.sections.people.value.household.members[1].calendarIds.slice(-1);
+    assert.match(number, new RegExp(`^${json.id}:[0-9a-f]{8}$`));
+    assert.equal(json.sections.people.value.household.calendarRoles[number].role, 'person');
+  } finally {
+    await server.close();
+  }
+});
+
+test('a calendar without a typed name is called as it calls itself', async () => {
+  withClub();
+  assert.equal((await add({ address: LINK })).json.sections.calendars.value.sources.at(-1).name, 'Turnen Halle 2');
+});
+
+test('nobody has asked an account that is added anyway, so whose its calendars are stays open', async () => {
+  const kindOf = async (body) => {
+    const { json } = await add({ untested: true, people: ['member_3'], role: 'person', ...body });
+    const { type } = json.sections.calendars.value.sources.at(-1);
+    return [type, json.sections.people.value.household.members[2].calendarIds.includes(json.id)];
+  };
+  assert.deepEqual(await kindOf({ address: LINK }), ['ics', true]);
+  assert.deepEqual(await kindOf({ address: LINK, user: 'mia', value: 'geheim-2' }), ['ics', true]);
+  assert.deepEqual(await kindOf({ address: 'https://cloud.example.net/dav/mia/', user: 'mia', value: 'geheim-2' }), ['caldav', false]);
+});
+
+test('the first calendar with an owner does not bring back what was left out of the brief before', async () => {
+  withClub();
+  await mirror.save('people', (value) => { value.household.calendarRoles = {}; });
+  await mirror.save('brief', (value) => { Object.assign(value.services.context, { briefCalendarMode: 'exclude_selected', briefExcludedCalendarIds: ['calendar_source_3'] }); });
+  const { json } = await add({ address: LINK, people: ['member_3'], role: 'person' });
+  const { calendarRoles } = json.sections.people.value.household;
+  assert.deepEqual(calendarRoles, { calendar_source_3: { role: 'ignore', info: null, work: false }, [json.id]: { role: 'person', info: null, work: false } });
+});
+
 test('a calendar with its name, colour and person is there after one request, and one undo takes it away', async () => {
   withClub();
   const before = await mirror.readSettings();
@@ -108,6 +148,7 @@ test('a link that is no calendar, or that asks for a password, is not stored and
   };
   assert.equal(await codeFor(() => '<html>Sign in</html>'), 'format');
   assert.equal(await codeFor(() => refusal(401)), 'auth');
+  assert.equal(await codeFor((url, params, body) => (body ? refusal(401) : '<html>Sign in</html>')), 'auth', 'an account that wants its login');
   assert.equal(await codeFor(() => refusal(404)), 'not_found');
   assert.equal(await codeFor(() => null), 'network');
   assert.equal(await codeFor(() => ICS, { address: '' }), 'address');

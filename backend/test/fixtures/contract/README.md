@@ -103,10 +103,17 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 ## Adding a calendar
 
 `POST /api/calendars` asks the calendar first and then stores everything that was said about it as one state.
-- `address` is the link, `user` and `value` are the login. `type` is `ics` or `caldav`. `name`, `color`, `ownerEmails`, `people` (ids of the persons whose calendar it is), `role`, `info` and `work` can be left out. `untested: true` stores it without asking.
-- `name` in the answer is what the calendar calls itself, `''` without a name.
+- `address` is the link, `user` and `value` are the login. `type` is `ics` or `caldav`. Without it the mirror finds out what is behind the link. `name`, `color`, `ownerEmails`, `people` (ids of the persons whose calendar it is), `role`, `info` and `work` can be left out. `untested: true` stores it without asking.
+- `name` in the answer is what the calendar calls itself, `''` without a name. It is stored as the name when the request has none.
 - A CalDAV account can have several calendars. `people` and `role` then count for each of them. With `untested` nobody knows yet which ones there are, so for an account `people` and `role` are not stored: `sections.people` in the answer shows it, and the page has to ask again when the calendars are there.
 - The paths of a refused value start at the calendar: `/color`, `/role`, `/people/member_9`.
+
+## Reading the calendars
+
+- `GET /api/calendars` answers with what the last read has brought and asks no server. `isReading` says that a read is on its way: after a save that is about calendars, or by the clock of the mirror. `lastSyncedAt` is the time of the last one, `null` before the first.
+- `POST /api/calendars/read` reads all of them now and gives the same answer.
+- `POST /api/calendars/:source/test` reads one calendar by link with what is stored for it: `{ entries, next }`, the number of entries of the next 14 days and the first of them as `{ title, start, isAllDay }` or `null`. 422 has a code from the list above, or `no_link`. 404 is `no_such_calendar`.
+- A source with `status: 'error'` has a `code`, for Google also `signed_out`. Its calendars stay in the list with their names.
 
 ## State
 
