@@ -125,7 +125,7 @@ export const LastChanges = () => {
           {history && <Saved history={history} names={names} canUndo={!changes.length} />}
           {changes.length > 0 && history?.states.length > 1 && <p className="text-small text-soft">{shell.last.saveFirst}</p>}
           {problem && !history && <p className="text-amber">{problem}</p>}
-          <a href={hrefOf('system')} onClick={() => setIsOpen(false)} className="mt-1 inline-flex min-h-[44px] items-center rounded-lg font-semibold text-pink">{shell.last.all}</a>
+          <a href={hrefOf('system/earlier')} onClick={() => setIsOpen(false)} className="mt-1 inline-flex min-h-[44px] items-center rounded-lg font-semibold text-pink">{shell.last.all}</a>
         </section>
       )}
     </div>

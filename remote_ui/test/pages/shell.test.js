@@ -515,6 +515,37 @@ test('Last changes leads to a field that is not saved, and takes the last save b
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Ben');
 });
 
+test('"All earlier states" leads to them', async () => {
+  const page = await open({ address: 'people' });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await page.getByRole('link', { name: en.shell.last.all }).click();
+  await page.waitForFunction((title) => document.activeElement.textContent.startsWith(title), en.system.earlier.title);
+});
+
+test('Undo whose answer got lost does not say that somebody else has saved', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  await save(page);
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  mirror.trouble.losesAnswers = 1;
+  const { length } = await mirror.states();
+  const last = page.getByRole('region', { name: en.shell.last.title });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await last.getByRole('button', { name: en.shell.undo }).click();
+  // Chrome asks again by itself, WebKit does not.
+  const failed = page.getByRole('dialog', { name: en.shell.back.failed });
+  await seen(bar(page).getByText(en.shell.bar.restored).or(failed));
+  if (await failed.count()) {
+    await failed.getByRole('button', { name: en.shell.close }).last().click();
+    assert.equal(await last.count(), 1, 'the list from before stands there still');
+    await last.getByRole('button', { name: en.shell.undo }).click();
+    await seen(bar(page).getByText(en.shell.bar.restored));
+  }
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal((await mirror.states()).length, length + 1);
+  assert.equal(await stored(`${BEN}/name`), 'Ben');
+});
+
 test('Last changes says who is new and who is gone', async () => {
   await mirror.edit((tree) => setAt(tree, '/household/members/member_3', undefined));
   await mirror.edit((tree) => ({ ...tree, household: { ...tree.household, savedPlaces: [...tree.household.savedPlaces, { ...tree.household.savedPlaces[0], id: 'place_new', name: 'Schwimmbad' }] } }));

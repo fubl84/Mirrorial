@@ -422,10 +422,10 @@ describe('the backup file', () => {
     mirror.trouble.losesAnswers = 1;
     await button(sheet(page), t.backup.open.load).click();
     // Chrome asks again by itself, WebKit does not.
-    const [nothing, silent] = [t.backup.open.nothing, en.shell.problems.silent].map((words) => sheet(page).getByText(words));
-    await seen(nothing.or(silent));
+    const [done, silent] = [t.backup.open.done, en.shell.problems.silent].map((words) => sheet(page).getByText(words));
+    await seen(done.or(silent));
     if (await silent.count()) await button(sheet(page), t.backup.open.load).click();
-    await seen(nothing);
+    await seen(done);
     assert.equal((await mirror.states()).length, 5);
     assert.equal(await stored(ACCENT), file.sections.mirror.theme.accentColor);
   });
