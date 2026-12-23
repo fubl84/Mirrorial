@@ -21,14 +21,18 @@ class Strips {
   final Int32List _colors;
   final Paint _paint = Paint()..filterQuality = FilterQuality.low;
 
-  factory Strips(ui.Image picture, Axis axis, {double pixelRatio = 1}) {
+  /// [ink] tells for a strip that stands upright from where to where something is drawn on it: nothing else is touched then.
+  factory Strips(ui.Image picture, Axis axis, {double pixelRatio = 1, ({double top, double bottom}) Function(double from, double to)? ink}) {
     final length = ((axis == Axis.vertical ? picture.height : picture.width) / _thick).ceil();
     final strips = Strips._(picture, axis, pixelRatio, Float32List(4 * length), Float32List(4 * length), Int32List(length));
     for (var i = 0; i < length; i++) {
       final (from, to) = (i * _thick, (i + 1) * _thick);
       final place = axis == Axis.vertical
           ? Rect.fromLTRB(0, from.toDouble(), picture.width.toDouble(), to.clamp(0, picture.height).toDouble())
-          : Rect.fromLTRB(from.toDouble(), 0, to.clamp(0, picture.width).toDouble(), picture.height.toDouble());
+          : switch (ink?.call(from / pixelRatio, to / pixelRatio)) {
+              null => Rect.fromLTRB(from.toDouble(), 0, to.clamp(0, picture.width).toDouble(), picture.height.toDouble()),
+              (:final top, :final bottom) => Rect.fromLTRB(from.toDouble(), (top * pixelRatio).floorToDouble().clamp(0, picture.height - 1), to.clamp(0, picture.width).toDouble(), (bottom * pixelRatio).ceilToDouble().clamp(1, picture.height.toDouble())),
+            };
       strips._rects.setAll(4 * i, [place.left, place.top, place.right, place.bottom]);
       strips._transforms.setAll(4 * i, [1 / pixelRatio, 0, place.left / pixelRatio, place.top / pixelRatio]);
     }

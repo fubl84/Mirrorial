@@ -31,7 +31,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -198,7 +197,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -569,7 +567,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -736,7 +733,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -932,7 +928,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -1175,7 +1170,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -1342,7 +1336,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -1509,7 +1502,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [
       {
@@ -1766,7 +1758,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -1951,7 +1942,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -2152,7 +2142,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -2362,7 +2351,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -2529,7 +2517,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -2696,7 +2683,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -2863,7 +2849,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -3030,7 +3015,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {
@@ -3197,7 +3181,6 @@
     "context": {
      "refreshMinutes": 180,
      "tripLookaheadDays": 14,
-     "birthdayLookaheadDays": 10,
      "usefulLocationWhitelist": [],
      "eventHintRules": [],
      "rules": {

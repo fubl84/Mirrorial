@@ -33,7 +33,6 @@
       "context": {
         "refreshMinutes": 180,
         "tripLookaheadDays": 21,
-        "birthdayLookaheadDays": 10,
         "usefulLocationWhitelist": [],
         "eventHintRules": [
           {

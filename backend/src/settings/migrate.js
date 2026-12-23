@@ -317,7 +317,6 @@ const contextOf = (context, { maxLines, isListOver }, numberOf) => {
   const isOn = (signal) => objectOf(context.signals)[signal] !== false;
   return {
     tripLookaheadDays: within(1, 366, context.tripLookaheadDays, 14),
-    birthdayLookaheadDays: within(1, 366, context.birthdayLookaheadDays, 10),
     eventHintRules: context.eventHintRules.map((rule) => ruleOf(rule, numberOf)),
     rules: context.rules,
     briefCalendarMode: isListOver ? 'all' : oneOf(['all', 'exclude_selected', 'include_selected'], context.briefCalendarMode),
@@ -412,8 +411,7 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
       version: VERSION,
       system: systemOf(old.system, usual.system),
       theme: sameKind(usual.theme, old.theme),
-      // The note and the picture for a birthday had one switch.
-      festive: { ...festive, birthday: { enabled: festive.birthday.enabled && context.signals.birthdays } },
+      festive,
       services: {
         google: {
           clientId: textOf(services.google.clientId), redirectUri: textOf(services.google.redirectUri), selectedCalendarIds: textsIn(services.google.selectedCalendarIds),

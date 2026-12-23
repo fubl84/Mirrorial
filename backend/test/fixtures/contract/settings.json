@@ -285,12 +285,11 @@
       }
     },
     "brief": {
-      "revision": "b427d84166d0804a",
+      "revision": "48197de02b715f5a",
       "value": {
         "services": {
           "context": {
             "tripLookaheadDays": 21,
-            "birthdayLookaheadDays": 10,
             "briefCalendarMode": "exclude_selected",
             "briefIncludedCalendarIds": [],
             "briefExcludedCalendarIds": [

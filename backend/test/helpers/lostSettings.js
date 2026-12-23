@@ -21,7 +21,7 @@ const GOES_AWAY = [
   /\.own\.daily_brief\.pageSeconds$/, // the brief has no pages any more
   /\.own\.home_assistant\.(enabled|entities(\..*)?)$/, // on the mirror or not. The tiles are in entityCards
   /\.own\.weather\.refreshMinutes$/, // the backend decides
-  /^config\.services\.context\.(refreshMinutes|refreshHours|usefulLocationWhitelist|signals\.(commute|visitors))/, // nobody reads them
+  /^config\.services\.context\.(refreshMinutes|refreshHours|usefulLocationWhitelist|birthdayLookaheadDays|signals\.(commute|visitors))/, // nobody reads them
   /^config\.services\.llm\.(pipeline|refreshHours|suppressRoutineRecurringEvents)$/, // nobody reads them
   /^config\.services\.travel\.(enabled|routingProfile)$/, // each service is on or off, and each way has its own means
   /^config\.services\.(routing|transport)\./, // copies of services.travel
@@ -86,8 +86,6 @@ const lostSettings = (before, after) => {
   const { gridLayout, gridLayouts, moduleSettings, ...rest } = before.config;
   leavesOf(rest).forEach(([keys, value]) => look(['config', ...keys].join('.'), value, () => {
     if (/(apiKey|clientSecret|baseUrl)$/i.test(keys.at(-1))) return isSecret(value);
-    // The note and the picture for a birthday had one switch.
-    if (keys.join('.') === 'festive.birthday.enabled') return at(config, keys) === (value && rest.services?.context?.signals?.birthdays !== false);
     if (keys.at(-1) === 'provider' && rest.services.llm.baseUrl) return ['custom', value].includes(at(config, keys)); // an address of its own is an own server
     return at(config, keys) === value || isRenumbered(value) || (keys.at(-1) === 'timezone' && value === 'UTC'); // "UTC" always meant the zone of the mirror
   }));

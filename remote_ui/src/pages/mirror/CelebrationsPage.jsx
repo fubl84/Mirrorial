@@ -3,12 +3,16 @@ import { Cake, ChevronDown, Eye, TreePine } from 'lucide-react';
 import { api } from '../../app/api.js';
 import paper from '../../assets/christmas-paper.webp';
 import village from '../../assets/christmas-village.webp';
+import { goTo, goToSetting } from '../../app/route.js';
 import { useIsChangedAt, useSetting, useSettings } from '../../settings/index.js';
+import { pathTo } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
 import { Card, Columns, FieldPair, Stack } from '../../ui/Card.jsx';
 import { FieldGroup } from '../../ui/Field.jsx';
+import { Avatar } from '../../ui/Lead.jsx';
+import { List, Row } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Page } from '../../ui/Page.jsx';
 import { ActionProblem } from '../../ui/Panel.jsx';
@@ -16,6 +20,7 @@ import { SwitchField } from '../../ui/fields.jsx';
 import { fieldClass } from '../../ui/styles.js';
 import { useField } from '../../ui/useField.js';
 import { useRun } from '../../ui/useRun.js';
+import { birthdaysOf } from './birthdays.js';
 import { dayOf, daysIn, hasDay, monthsIn, partsOfDay, rangeText } from './days.js';
 
 const PICTURES = { village, paper }; // cut out of what the mirror draws
@@ -92,10 +97,35 @@ const TryOut = ({ modes, look }) => {
   );
 };
 
+// Whose birthday comes next, who has none entered, and who is not celebrated.
+const Birthdays = () => {
+  const { mirror: { celebrations: texts }, format } = useTexts();
+  const { draft } = useSettings();
+  const { members } = draft.household;
+  const { next, missing, hidden } = birthdaysOf(members, new Date());
+  const enter = () => (missing.length ? goToSetting(`/household/members${pathTo(missing[0].id)}/birthdate`, draft) : goTo('people'));
+  if (!next.length && !hidden.length) return <Notice tone="amber" title={texts.noBirthdays} action={<Button onClick={enter}>{texts.enterOne}</Button>}>{texts.noBirthdaysHelp}</Notice>;
+  const rowOf = (member, rest) => <Row key={member.id} to={`people/${member.id}`} lead={<Avatar name={member.name} place={members.indexOf(member)} />} title={member.name} {...rest} />;
+  return (
+    <>
+      <List label={texts.nextBirthdays}>
+        {next.map(({ member, day, days, isLeapDay }) => rowOf(member, { sub: `${format.dayOfYear(day)}, ${format.inDays(days)}${isLeapDay ? `. ${texts.leapDay}` : ''}` }))}
+        {hidden.map((member) => rowOf(member, { sub: texts.notCelebrated, isAmber: true }))}
+      </List>
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-soft">
+          <p className="min-w-0 flex-1 basis-56">{texts.missing(format.list(missing.map(({ name }) => name)))}</p>
+          <Button onClick={enter}>{texts.enterIt}</Button>
+        </div>
+      )}
+    </>
+  );
+};
+
 // The days on which the mirror dresses up.
 export const CelebrationsPage = () => {
   const { mirror: { title, celebrations: texts }, format } = useTexts();
-  const { christmas } = useSettings().draft.festive;
+  const { christmas, birthday } = useSettings().draft.festive;
   const { value: look } = useSetting('/festive/christmas/look');
   // A link can lead to a day that was changed before Christmas was switched off.
   const isChanged = useIsChangedAt('mirror/celebrations');
@@ -120,10 +150,12 @@ export const CelebrationsPage = () => {
         </Stack>
         <Stack>
           <Card title={texts.birthdays} help={texts.birthdaysHelp} action={<Cake size={24} aria-hidden className="text-pink" />}>
-            <SwitchField path="/festive/birthday/enabled" />
-            <Button to="people" className="mt-2">{texts.toPeople}</Button>
+            <div className="grid gap-2">
+              <SwitchField path="/festive/birthday/enabled" />
+              {birthday.enabled && <Birthdays />}
+            </div>
           </Card>
-          <TryOut modes={['christmas', 'christmas_eve']} look={look} />
+          <TryOut modes={['christmas', 'christmas_eve', 'birthday_before', 'birthday']} look={look} />
         </Stack>
       </Columns>
     </Page>

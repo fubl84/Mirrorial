@@ -84,6 +84,14 @@ test('a save of the settings during a try-out does not end it', async () => {
   assert.deepEqual(inFile().tryOut, tryOut);
 });
 
+test('the days before a birthday and a birthday can be tried out, and they have no look', async () => {
+  for (const mode of ['birthday_before', 'birthday']) {
+    const answer = await server.request('POST', '/api/festive/try-out', { body: { mode } });
+    assert.equal(answer.status, 200);
+    assert.deepEqual(inFile().tryOut, { mode, until: answer.json.until });
+  }
+});
+
 test('only what the mirror can show can be tried out', async () => {
   const before = server.readFile('config.json');
   for (const body of [{}, { mode: 'easter' }, { mode: ['christmas'] }, { mode: 'christmas', look: 'glass' }]) {

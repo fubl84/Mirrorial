@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../words.dart';
-import 'brush.dart';
-import 'sprites.dart';
+import '../../brush.dart';
+import '../../sprites.dart';
 
 /// Light snow in three depths over the whole screen: fine dust far away, soft flakes in the middle, and a few large ones
 /// near the eye that are so faint that every word behind them stays easy to read.

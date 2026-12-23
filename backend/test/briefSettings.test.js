@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { readSettings } = require('../src/brief/settings');
-const { buildBirthdayContext } = require('../src/brief/birthdays');
+const { nextBirthdays } = require('../src/brief/birthdays');
 const { normalizeConfig } = require('../src/settings/version1');
 const { normalizeHousehold } = require('../src/config/household');
 const { at, createCalendar, look } = require('./briefCorpus/helper');
@@ -72,37 +72,44 @@ test('calendars that were left out of the old brief stay out until the table of 
   assert.deepEqual(rolesWith({ briefCalendarMode: 'exclude_selected', briefExcludedCalendarIds: ['a', 'b'] }, { calendarRoles: saved }), saved);
 });
 
-test('the number of lines, the language and the days ahead of a birthday', () => {
+test('the number of lines and the language', () => {
   const lines = (maxItems) => settingsOf({ moduleSettings: { daily_brief: { maxItems } } }).maxLines;
   assert.deepEqual([undefined, 2, 5, 0, 'many'].map(lines), [3, 2, 3, 3, 3]);
   assert.deepEqual(['de', 'de-AT', 'en', 'fr', ''].map((displayLocale) => settingsOf({ system: { displayLocale } }).locale), ['de', 'de', 'en', 'en', 'en']);
-  assert.equal(settingsOf({ context: { birthdayLookaheadDays: 3 } }).lookaheadDays, 3);
 });
 
-// ---- the birthday animation ----
+// ---- the birthdays of the household ----
 
-const birthdayOn = (day, members, { lookaheadDays = 10, time = '12:00' } = {}) => buildBirthdayContext(
-  normalizeHousehold({ members }), { now: at(day, time), timeZone: 'Europe/Berlin', lookaheadDays });
+const birthdaysOn = (day, members, time = '12:00') => nextBirthdays(normalizeHousehold({ members }), { now: at(day, time), timeZone: 'Europe/Berlin' });
 
-test('the animation gets the next birthday, as before', () => {
-  const lena = { id: 'm2', name: 'Lena', nickname: 'Leni', birthdate: '1986-03-18', allowAgeReveal: true };
-  const jonas = { id: 'm1', name: 'Jonas', birthdate: '1984-03-22' };
-  assert.deepEqual(birthdayOn(DAY, [jonas, lena]), {
-    memberId: 'm2', memberName: 'Leni', legalName: 'Lena', birthdate: '1986-03-18', nextOccurrence: '2026-03-17T23:00:00.000Z',
-    daysUntil: 1, turning: 40, allowAgeReveal: true, isToday: false, isTomorrow: true,
-  });
-  assert.equal(birthdayOn(DAY, [{ ...lena, nickname: 'Leni, Lenchen' }]).memberName, 'Leni', 'the first of several nicknames');
-  assert.equal(birthdayOn('2026-03-18', [jonas, lena], { time: '00:05' }).isToday, true, 'from midnight on');
-  assert.equal(birthdayOn(DAY, [jonas], { lookaheadDays: 4 }), null);
-  assert.equal(birthdayOn(DAY, [{ ...lena, shareInBrief: false }]), null);
-  assert.equal(birthdayOn(DAY, [{ name: 'Lena', birthdate: 'in March' }, { name: 'Jonas' }]), null);
+test('the display gets the next birthday of everybody it may name, the nearest first', () => {
+  const jonas = { name: 'Jonas', birthdate: '1984-03-22' };
+  const lena = { name: 'Lena', nickname: 'Leni, Lenchen', birthdate: '1986-03-18', allowAgeReveal: true };
+  const mia = { name: 'Mia', birthdate: '2017-03-16', allowAgeReveal: true };
+  assert.deepEqual(birthdaysOn(DAY, [mia, jonas, lena]), [
+    { name: 'Leni', day: '2026-03-18', turning: 40 },
+    { name: 'Jonas', day: '2026-03-22', turning: null },
+    { name: 'Mia', day: '2027-03-16', turning: 10 },
+  ]);
+  assert.deepEqual(birthdaysOn('2026-03-18', [lena], '00:05').map(({ day }) => day), ['2026-03-18'], 'from midnight on');
+  assert.deepEqual(birthdaysOn('2026-03-18', [lena], '23:55').map(({ day }) => day), ['2026-03-18'], 'to midnight');
+  assert.deepEqual(birthdaysOn(DAY, [{ ...lena, shareInBrief: false }, { name: '', birthdate: '1986-03-18' }]), []);
+  for (const birthdate of ['in March', '', '1986-13-01', '1986-00-10', '1986-03-32', '18.03.1986']) assert.deepEqual(birthdaysOn(DAY, [{ name: 'Lena', birthdate }]), [], birthdate);
 });
 
-test('a birthday at the turn of the year and one on 29 February', () => {
-  const next = (day, birthdate) => { const { daysUntil, turning } = birthdayOn(day, [{ name: 'Lena', birthdate }]); return [daysUntil, turning]; };
-  assert.deepEqual(next('2026-12-30', '1986-01-02'), [3, 41]);
-  assert.deepEqual(next('2026-02-28', '1996-02-29'), [1, 30]);
-  assert.deepEqual(next('2028-02-28', '1996-02-29'), [1, 32]);
+test('the mirror congratulates with the name that it prints everywhere: the first nickname, or the first name', () => {
+  const names = birthdaysOn(DAY, [{ name: 'Mia Beispiel', birthdate: '2018-03-19' }, { name: 'Jonas Beispiel', nickname: 'Joni, Jo', birthdate: '2018-03-20' }]).map(({ name }) => name);
+  assert.deepEqual(names, ['Mia', 'Joni']);
+});
+
+test('birthdays on one day, at the turn of the year, on 29 February, and of a child that is not born yet', () => {
+  const next = (day, ...birthdates) => birthdaysOn(day, birthdates.map((birthdate, index) => ({ name: `P${index}`, birthdate, allowAgeReveal: true })))
+    .map(({ name, day: when, turning }) => [name, when, turning]);
+  assert.deepEqual(next(DAY, '1984-03-18', '2017-03-18'), [['P0', '2026-03-18', 42], ['P1', '2026-03-18', 9]], 'in the order of the household');
+  assert.deepEqual(next('2026-12-30', '1986-01-02', '1990-12-31'), [['P1', '2026-12-31', 36], ['P0', '2027-01-02', 41]]);
+  assert.deepEqual(next('2026-02-28', '1996-02-29'), [['P0', '2026-03-01', 30]]);
+  assert.deepEqual(next('2028-02-28', '1996-02-29'), [['P0', '2028-02-29', 32]]);
+  assert.deepEqual(next(DAY, '2026-06-01'), [['P0', '2026-06-01', null]]);
 });
 
 test('the number of lines is a setting of the brief, and until version 1 it was one of its part on the mirror', () => {

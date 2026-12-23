@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/services/config_service.dart';
@@ -142,6 +143,23 @@ void main() {
         ];
         await show(mirrorWith(tiles, rows: index.isEven ? 1 : 8), Size(width, index.isEven ? width * 0.7 : width * 3));
         expect(tester.takeException(), null, reason: '$name on $width');
+      }
+    }
+  });
+
+  testTiles('a name does not break in the middle of a word', (tester, home, show) async {
+    // Wide letters, as in the wider fonts that a family can choose.
+    const names = ['WWWWWWWWW', 'Schlafzimmer', 'WWWWWWWW oben'];
+    final tiles = [for (final (at, name) in names.indexed) tile(['sensor.bedroom', 'sensor.bath', 'light.hall'][at], 'medium', name: name)];
+    for (var width = 700.0; width < 1100; width += 12) {
+      await show(mirrorWith(tiles, rows: 8), Size(width, 1200));
+      for (final name in names) {
+        final paragraph = tester.renderObject<RenderParagraph>(find.descendant(of: find.text(name), matching: find.byType(RichText)));
+        for (final word in RegExp(r'\S+').allMatches(name)) {
+          final rows = paragraph.getBoxesForSelection(TextSelection(baseOffset: word.start, extentOffset: word.end)).map((box) => box.top.round()).toSet();
+          expect(rows.length, 1, reason: '$name on $width');
+        }
+        expect(paragraph.didExceedMaxLines, false, reason: '$name on $width');
       }
     }
   });

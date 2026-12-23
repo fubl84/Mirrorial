@@ -1,33 +1,24 @@
-// The next birthday in the household, for the birthday animation of the display.
+// The next birthday of everybody the mirror may name, for the festive days of the display. It counts the days itself, with its
+// own clock (display_app/lib/festive/birthday/birthdays.dart), so it gets all of them, also those that are far away.
 
-const { addDaysToKey, dayKeyDiff, getLocalDateKey } = require('../time/zone');
-const { wallTime } = require('./entries');
-const { nicknamesOf } = require('./who');
+const { addDaysToKey, getLocalDateKey } = require('../time/zone');
+const { shortNameOf } = require('./who');
 
 // On 29 February somebody is born who celebrates on 1 March in most years.
 const dayInYear = (birthdate, year) => addDaysToKey(`${year}${birthdate.slice(4, 10)}`, 0);
+const yearOf = (day) => Number(day.slice(0, 4));
 
-const buildBirthdayContext = (household, { now, timeZone, lookaheadDays }) => {
+// -> [{ name, day: '2027-03-14', turning }], the nearest one first. `turning` is null when the age may not be shown.
+const nextBirthdays = (household, { now, timeZone }) => {
   const today = getLocalDateKey(now, timeZone);
-  const year = Number(today.slice(0, 4));
-  const [next] = household.members
-    .filter((member) => member.shareInBrief && member.name && /^\d{4}-\d{2}-\d{2}/.test(member.birthdate))
+  return household.members
+    .filter((member) => member.shareInBrief && member.name && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/.test(member.birthdate))
     .map((member) => {
-      const day = [year, year + 1].map((each) => dayInYear(member.birthdate, each)).find((each) => each >= today);
-      return {
-        memberId: member.id,
-        memberName: nicknamesOf(member)[0] || member.name,
-        legalName: member.name,
-        birthdate: member.birthdate,
-        nextOccurrence: new Date(wallTime(day, '00:00', timeZone)).toISOString(),
-        daysUntil: dayKeyDiff(today, day),
-        turning: Number(day.slice(0, 4)) - Number(member.birthdate.slice(0, 4)),
-        allowAgeReveal: member.allowAgeReveal,
-      };
+      const day = [0, 1].map((later) => dayInYear(member.birthdate, yearOf(today) + later)).find((each) => each >= today);
+      const age = yearOf(day) - yearOf(member.birthdate);
+      return { name: shortNameOf(member), day, turning: member.allowAgeReveal && age > 0 ? age : null };
     })
-    .filter(({ daysUntil }) => daysUntil <= lookaheadDays)
-    .sort((a, b) => a.daysUntil - b.daysUntil);
-  return next ? { ...next, isToday: next.daysUntil === 0, isTomorrow: next.daysUntil === 1 } : null;
+    .sort((a, b) => (a.day < b.day ? -1 : Number(a.day > b.day)));
 };
 
-module.exports = { buildBirthdayContext };
+module.exports = { nextBirthdays };

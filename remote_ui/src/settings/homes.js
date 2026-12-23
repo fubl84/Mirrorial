@@ -21,7 +21,7 @@ export const HOMES = [
   ['/festive/christmas/from', 'mirror/celebrations', 'christmasFrom'],
   ['/festive/christmas/to', 'mirror/celebrations', 'christmasTo'],
   ['/festive/christmas/look', 'mirror/celebrations', 'christmasLook'],
-  ['/festive/birthday/enabled', 'mirror/celebrations', 'birthdayPicture'],
+  ['/festive/birthday/enabled', 'mirror/celebrations', 'birthdays'],
   ['/layouts/*/gap', 'mirror', 'gap'],
   ['/layouts/*/places', 'mirror', 'order'],
   ['/layouts/*/places/*', 'mirror/$2', 'part'],
@@ -76,7 +76,6 @@ export const HOMES = [
   ['/services/llm/enabled', 'brief', 'useAi'],
   ['/services/llm/privacyMode', 'brief', 'mayLeave'],
   ['/services/context/tripLookaheadDays', null],
-  ['/services/context/birthdayLookaheadDays', null],
   ['/services/context/calendarSyncMinutes', null],
   // These three count until the first calendar has an owner.
   ['/services/context/briefCalendarMode', null],

@@ -41,7 +41,6 @@
       },
       "context": {
         "tripLookaheadDays": 21,
-        "birthdayLookaheadDays": 10,
         "eventHintRules": [
           {
             "id": "rule_schwimmen",

@@ -146,7 +146,6 @@ const SECTIONS = {
     services: group({
       context: group({
         tripLookaheadDays: days(14),
-        birthdayLookaheadDays: days(10),
         briefCalendarMode: choice('exclude_selected', ['exclude_selected', 'include_selected', 'all']),
         briefIncludedCalendarIds: texts,
         briefExcludedCalendarIds: texts,

@@ -21,8 +21,9 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - Config-driven grid layout for mirror widgets
 - Clock, weather, calendar, Home Assistant, daily brief, and travel time modules
 - Calendar subscriptions (iCal / webcal links) and CalDAV sync through one backend calendar pipeline, with optional direct Google Calendar
-- Household-aware Daily Brief, birthday overlays, and per-member age reveal control
+- Household-aware Daily Brief
 - A Christmas mode from 23 to 27 December: lights at the clock, snow, and a winter landscape along the bottom
+- Birthdays of the household: guests bring presents to the clock in the three days before, and on the day the whole mirror celebrates
 - Google Calendar OAuth flow handled by the backend for advanced self-hosted setups
 - Runtime cache and account storage outside the repository in `~/.config/mirrorial`
 - macOS development workflow for running backend, UI, and display together
@@ -333,6 +334,18 @@ Treat a subscription link like a password: anyone with it can read the calendar.
 It comes and goes by itself. **System → Celebrations** in the Remote UI switches it off, chooses one of two looks (a winter village in the moonlight or paper lanterns), changes the days (a range may go over New Year), and shows it for two minutes on any day. It never covers a word: what reaches into the landscape gets shorter for these days. The settings are `festive.christmas` in `config.json`.
 
 On 24 December the tree stands dark all day. At 18:00 by the clock of the mirror its lamps come on from the bottom to the top, then the star, and "Frohe Weihnachten" (or "Merry Christmas") is written in the free room of the mirror, or above the landscape when there is none. It stays until midnight. A mirror that is switched on later shows it at once. *Show the moment of Christmas Eve* plays it on any day. When 24 December is not one of the chosen days, nothing of this happens.
+
+## Birthdays on the mirror
+
+In the three days before a birthday, guests bring presents to the free space beside the time: a mouse walks in with one, a robin carries one by its bow, balloons let one down. The presents stay and become more every day. A line above them says whose birthday it is and in how many days. Without space beside the time they stand in a free room of the mirror, and when there is none the modules get a little lower. They never cover a word.
+
+On the birthday all presents are there, and "Alles Gute, Mia!" is written in gold in the largest free room. Every module wears something of its own: a cake with burning candles, a garland, balloons, paper streamers with confetti, gold glitter or a paper plane. Each of them keeps away from the words. When a line gets longer, the decoration beside it goes and comes back where there is room. At every full hour from 7 to 21, and at midnight, a mouse climbs on a present and blows out the candles, three small fireworks go up, and the greeting is written anew. That takes 17 seconds. At midnight the mirror is decorated and the greeting is written first, and the candles are blown out ten seconds later.
+
+The age is on the cake and below the name only when *The age may be shown* is on for that person. Several people share one greeting. When their names would be too small to read, the greetings take turns. On a birthday at Christmas both are on the mirror, and from 18:00 on Christmas Eve the two greetings take turns.
+
+It needs the birthday of a person under **Household**, and *Show on the mirror* there. Somebody who was born on 29 February is celebrated on 1 March in years without that day. When several people have their birthday on one day, the line names all of them.
+
+**System → Celebrations** lists the next birthdays, says who has none entered, and switches the mode off (`festive.birthday.enabled` in `config.json`). *Show the days before a birthday* plays all three days in two minutes, with the name of whoever is next. *Show a birthday* shows the day for two minutes, with two of the moments of a full hour. The birthdays in the note of the daily brief have their own switch, under **Daily brief**.
 
 ## The daily brief
 

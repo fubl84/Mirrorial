@@ -17,6 +17,8 @@ const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#co
 const firstNameOf = (member) => `${member.name || ''}`.trim().split(/\s+/)[0];
 // "Jonas, Joni": each of them means him in a title, and the mirror prints the first one.
 const nicknamesOf = (member) => `${member.nickname || ''}`.split(',').map((name) => name.trim()).filter(Boolean);
+// What the mirror prints.
+const shortNameOf = (member) => nicknamesOf(member)[0] || firstNameOf(member);
 const namesOf = (member) => [...new Set([member.name, firstNameOf(member), ...nicknamesOf(member)])].filter(Boolean);
 
 // The names of a member as lists of words. Every word of every title is compared with them, so they are taken apart only once.
@@ -41,7 +43,7 @@ const membersOf = (household, now, timeZone) => {
     const taggedAsChild = CHILD_TAGS.some((tag) => (member.tags || []).some((own) => hasPhrase(own, tag)));
     return {
       ...member,
-      shortName: nicknamesOf(member)[0] || firstNameOf(member),
+      shortName: shortNameOf(member),
       child: age === null ? taggedAsChild : age < CHILD_UNTIL,
       small: age !== null && age < SMALL_UNTIL,
       isPrivate: member.shareInBrief === false,
@@ -167,4 +169,4 @@ const resolvePeople = (event, { members, calendar, rule, reading }) => {
   return { about, busy: unique(busy) };
 };
 
-module.exports = { calendarOf, looksLikeWork, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople };
+module.exports = { calendarOf, looksLikeWork, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople, shortNameOf };

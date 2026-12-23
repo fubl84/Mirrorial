@@ -317,14 +317,14 @@ test('travel that is switched off asks nobody and keeps its keys', () => {
   assert.deepEqual(secrets.secrets, { 'flights.aviationstack': { value: 'geheim-flug', address: '', user: '' }, 'routes.openrouteservice': { value: 'geheim-ors', address: 'https://ors.example.org', user: '' } });
 });
 
-test('the festive days keep what was chosen, and birthdays that were off are off in both places', () => {
+test('the festive days keep what was chosen, and the note about birthdays has a switch of its own', () => {
   const festiveFor = (christmas, others) => carry(home({ festive: { christmas, tryOut: { mode: 'christmas', look: 'paper', until: '2026-12-23T17:00:00.000Z' }, ...others } })).config.festive;
   const chosen = { enabled: false, from: '12-06', to: '01-06', look: 'paper' };
   assert.deepEqual(festiveFor(chosen), { christmas: chosen, birthday: { enabled: true } });
   assert.deepEqual(festiveFor({ ...chosen, from: '99-99' }, { birthday: { enabled: false } }), { christmas: { ...chosen, from: '12-23', to: '12-27' }, birthday: { enabled: false } });
 
   const { config } = carry(home({ festive: { christmas: chosen }, services: { context: { signals: { birthdays: false } } } }));
-  assert.deepEqual([config.festive.birthday.enabled, config.services.context.signals.birthdays], [false, false]);
+  assert.deepEqual([config.festive.birthday.enabled, config.services.context.signals.birthdays], [true, false]);
 });
 
 test('the language stays the one that was meant', () => {

@@ -13,5 +13,5 @@ cd "$PROJECT_ROOT/display_app"
 "$FLUTTER" test
 # The festive days start and end at midnight on the mirror, wherever it hangs.
 for zone in Pacific/Kiritimati America/Los_Angeles; do
-  TZ="$zone" "$FLUTTER" test test/festive_days_test.dart
+  TZ="$zone" "$FLUTTER" test test/festive_days_test.dart test/birthday_days_test.dart
 done

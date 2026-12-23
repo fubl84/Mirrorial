@@ -135,7 +135,6 @@ const DEFAULT_CONFIG = {
     context: {
       refreshMinutes: DEFAULT_CONTEXT_REFRESH_MINUTES,
       tripLookaheadDays: 14,
-      birthdayLookaheadDays: 10,
       usefulLocationWhitelist: [],
       eventHintRules: [],
       rules: { alwaysShow: [], neverShow: [], routineHints: [] },

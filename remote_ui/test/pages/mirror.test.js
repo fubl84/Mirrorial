@@ -489,12 +489,8 @@ test('the address of a part opens it, a reload keeps it, and Back leaves the pag
   await page.waitForFunction(() => window.location.hash === '#/home');
 });
 
-test('a part with a page of its own: its place is changed on the picture, everything else there', async (t) => {
+test('a part with a page of its own: its place is changed on the picture, everything else there', async () => {
   const page = await open({ address: 'mirror/ha_1' });
-  if (await page.locator('h1').innerText() === words.title) {
-    t.skip('no part has a page of its own yet (Details in src/modules/index.js)');
-    return;
-  }
   assert.equal(await page.locator('h1').innerText(), 'Smart Home');
   await page.getByRole('link', { name: words.title }).last().click();
   await panel(page).getByRole('heading', { name: 'Smart Home' }).waitFor();
@@ -513,7 +509,7 @@ test('a part with a page of its own: its place is changed on the picture, everyt
   await bar(page).waitFor({ state: 'hidden' });
 });
 
-// ---- Celebrations ----
+// ---- The look, the space and the names ----
 test('a colour that is hard to read on the black mirror gets a hint', async () => {
   const page = await open();
   const color = page.locator('[data-setting="/theme/secondaryColor"]');
@@ -536,17 +532,13 @@ test('two devices with another space between the parts: the question names both 
   for (const gap of [16, 24]) await question.getByText(words.choices.gap[gap], { exact: true }).waitFor();
 });
 
-test('two parts of the same kind say in the list what is set there', async (t) => {
+test('two parts of the same kind say in the list what is set there', async () => {
   await mirror.edit((tree) => {
     const weather = getAt(tree, '/modules/weather_1');
     const next = setAt(tree, '/modules/weather_2', { ...weather, config: { ...weather.config, displayName: 'Bad Beispiel' } });
     return setAt(next, '/layouts/portrait/places/weather_2', { ...getAt(tree, '/layouts/portrait/places/weather_1'), id: 'weather_2', y: 6, h: 6 });
   });
   const page = await open();
-  if (await inList(page, 'weather_2').innerText() === 'Weather 2') {
-    t.skip('no part says yet what is set there (summary in src/modules/index.js)');
-    return;
-  }
   assert.deepEqual((await inList(page, 'weather_2').innerText()).split('\n'), ['Weather 2', 'Bad Beispiel']);
   assert.equal(await inList(page, 'clock_1').innerText(), 'Clock', 'one alone needs no more words');
   await inList(page, 'clock_1').click();
@@ -556,6 +548,7 @@ test('two parts of the same kind say in the list what is set there', async (t) =
   assert.equal(await inList(page, 'clock_1').innerText(), 'Clock', 'nor do two that are the same');
 });
 
+// ---- Celebrations ----
 test('the celebrations: every field says that it is not saved, and Undo works there too', async () => {
   const page = await open({ address: 'mirror/celebrations' });
   const field = (path) => page.locator(`[data-setting="/festive/${path}"]`);
@@ -583,9 +576,46 @@ test('"Show it now" shows the look that stands on the page, and changes no setti
   assert.deepEqual(sent.map(({ body }) => body), [{ mode: 'christmas_eve', look: 'paper' }]);
   assert.equal(mirror.inFile('config').festive.tryOut.look, 'paper');
   assert.equal((await mirror.states()).length, states);
+  for (const mode of ['birthday_before', 'birthday']) {
+    await button(page, celebrations.modes[mode]).click();
+    await page.waitForFunction(() => !document.querySelector('button[aria-disabled]'));
+    assert.equal(mirror.inFile('config').festive.tryOut.mode, mode);
+  }
   mirror.trouble.isDown = true;
   await button(page, celebrations.modes.christmas).click();
   await page.getByRole('alert').getByText(en.shell.problems.silent).waitFor();
+});
+
+test('whose birthday comes next, who has none entered, and who is not celebrated', async () => {
+  const day = new Date();
+  day.setDate(day.getDate() + 2);
+  const birthdate = `2016-${`${day.getMonth() + 1}`.padStart(2, '0')}-${`${day.getDate()}`.padStart(2, '0')}`;
+  await mirror.edit((tree) => [['member_3/birthdate', birthdate], ['member_4/birthdate', ''], ['member_2/shareInBrief', false]]
+    .reduce((next, [path, value]) => setAt(next, `/household/members/${path}`, value), tree));
+  const page = await open({ address: 'mirror/celebrations' });
+  const { celebrations } = words;
+  const rows = page.getByRole('list', { name: celebrations.nextBirthdays }).getByRole('listitem');
+  const [first, , last] = (await rows.allInnerTexts()).map((text) => text.split('\n').filter((line) => line.length > 1));
+  assert.deepEqual(first, ['Mia', `${en.format.dayOfYear(birthdate)}, in 2 days`]);
+  assert.deepEqual(last, ['Lena', celebrations.notCelebrated]);
+  await page.getByText(celebrations.missing('Ben')).waitFor();
+
+  await button(page, celebrations.enterIt).click();
+  await page.waitForFunction(() => document.activeElement.closest('[data-setting="/household/members/member_4/birthdate"]'));
+  await page.locator('[data-setting="/household/members/member_4/birthdate"] input').fill('2021-05-04');
+  await page.goBack();
+  await rows.nth(2).waitFor();
+  assert.equal(await page.getByText(celebrations.missing('Ben')).count(), 0, 'also what is not saved yet counts');
+  await page.locator('[data-setting="/festive/birthday/enabled"]').getByRole('switch').uncheck();
+  await rows.first().waitFor({ state: 'detached' });
+});
+
+test('nobody has a birthday yet: the page says it and leads to the field', async () => {
+  await mirror.edit((tree) => tree.household.members.reduce((next, { id }) => setAt(next, `/household/members/${id}/birthdate`, ''), tree));
+  const page = await open({ address: 'mirror/celebrations' });
+  await page.getByText(words.celebrations.noBirthdays).waitFor();
+  await button(page, words.celebrations.enterOne).click();
+  await page.waitForFunction(() => document.activeElement.closest('[data-setting="/household/members/member_1/birthdate"]'));
 });
 
 // ---- The rules for every page (ADMIN.md, section 10) ----

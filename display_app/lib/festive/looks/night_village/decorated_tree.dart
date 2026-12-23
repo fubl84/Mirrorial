@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'brush.dart';
+import '../../brush.dart';
+import 'night.dart';
 import 'fir.dart';
 import 'snowman.dart' show paintBauble;
 

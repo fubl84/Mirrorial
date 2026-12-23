@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'alphabet.dart';
+
 /// Words in a round hand, as a pen writes them: thin on the way up, thick on the way down. The letters are drawn here,
 /// because no font on the mirror is festive, and it downloads none.
 class Lettering {
@@ -30,12 +32,27 @@ class Lettering {
     return Lettering._(path, pen, writing.dots);
   }
 
+  /// Whether the hand knows all letters of a text.
+  static bool canWrite(String text) => text.split('').every((letter) => letter == ' ' || alphabet.containsKey(letter) || _plain.containsKey(letter));
+
+  /// The letters with a mark: which letter it is without it, and which mark.
+  static final _plain = <String, (String, String)>{
+    for (final MapEntry(key: mark, value: letters) in marks.entries)
+      for (var i = 0; i < letters.length; i += 2) letters[i]: (letters[i + 1], mark),
+  };
+
   /// A single stroke of the same pen.
   static Path stroke(List<Offset> curves) {
     final path = Path();
     _ink(path, _alongCurves(curves));
     return path;
   }
+
+  /// The way of the pen of one letter of the alphabet as it stands, without the slant, up as the positive direction.
+  static List<List<Offset>> along(String curves) => [
+        for (final stroke in (_Writing().._draw(curves.replaceAll(' | ', ' '), 0)).strokes)
+          for (final points in [_alongCurves(stroke)]) [for (final point in points) Offset(point.dx + 0.3 * point.dy, -point.dy)],
+      ];
 
   static List<Offset> _alongCurves(List<Offset> curves) {
     const steps = 24;
@@ -110,19 +127,43 @@ class _Writing {
   Offset? _pen;
 
   void add(String letter) {
-    final form = _letters[letter];
+    final (plain, mark) = Lettering._plain[letter] ?? (letter, null);
+    final form = alphabet[plain];
     if (form == null) {
       _left += 64;
       _pen = null;
       return;
     }
     final (curves, wide) = form;
-    var pen = _pen;
-    if (pen == null && !curves.startsWith('M')) strokes.add([pen = Offset(_left - 16, 8)]);
-    final joined = strokes.lastOrNull;
+    final [main, ...extra] = curves.split(' | ');
+    if (_pen == null && !main.startsWith('M')) strokes.add([Offset(_left - 16, 8)]);
+    final first = strokes.length;
+    _draw(mark == null ? main : main.replaceFirst(RegExp(r'^D \S+ \S+ '), ''), _left);
+    final last = strokes.last;
+    if (mark != null && mark.isNotEmpty) {
+      final isCapital = plain != plain.toLowerCase();
+      final around = [for (final stroke in strokes.skip(first)) ...stroke, if (first == strokes.length) ...last].where((point) => point.dx >= _left).map((point) => point.dx);
+      final middle = plain == 'i' ? _left + 26 : (around.reduce(math.min) + around.reduce(math.max) - (wide == null ? 44 : 0)) / 2;
+      _draw(markStrokes[mark]!, middle, isCapital && !'¸/'.contains(mark) ? 112 : 0);
+    }
+    for (final part in extra) {
+      _draw(part, _left);
+    }
+    // The pen goes on from the main stroke, so what was drawn after it comes before it.
+    if (strokes.last != last) strokes.add(strokes.removeAt(strokes.indexOf(last)));
+    if (wide != null) {
+      _left += wide;
+      _pen = null;
+      return;
+    }
+    _pen = last.last;
+    _left = _pen!.dx;
+  }
+
+  void _draw(String curves, double left, [double up = 0]) {
     for (final part in curves.split(RegExp(' (?=[MCD])'))) {
       final numbers = part.substring(2).split(' ').map(double.parse).toList();
-      final points = [for (var i = 0; i < numbers.length; i += 2) Offset(_left + numbers[i], numbers[i + 1])];
+      final points = [for (var i = 0; i < numbers.length; i += 2) Offset(left + numbers[i], up + numbers[i + 1])];
       switch (part[0]) {
         case 'M':
           strokes.add([points.single]);
@@ -132,70 +173,5 @@ class _Writing {
           strokes.last.addAll(points);
       }
     }
-    if (wide != null) {
-      // A capital or a letter with a bar: the pen goes on from its main stroke, or begins anew.
-      _left += wide;
-      _pen = letter == 't' ? joined!.last : null;
-      if (letter == 't') strokes.insert(strokes.length - 2, strokes.removeLast());
-      return;
-    }
-    _pen = strokes.last.last;
-    _left = _pen!.dx;
   }
 }
-
-/// Each letter as M (put the pen down), C (a curve with its two handles) and D (a dot), from its left end and the line. The
-/// number is its width where the pen does not stop at the right end.
-const _letters = <String, (String, double?)>{
-  'F': (
-    'M 88 200 C 84 150 80 90 70 50 C 62 14 44 -4 20 0 C 2 4 -4 24 10 34 '
-        'M 6 166 C -6 196 18 222 52 212 C 92 200 124 194 170 224 M 40 110 C 70 122 100 104 132 118',
-    128,
-  ),
-  'W': (
-    'M -6 166 C -10 200 20 226 34 200 C 46 172 42 70 48 0 C 68 70 94 150 116 208 C 114 140 114 60 118 0 '
-        'C 140 60 158 130 174 180 C 184 212 204 226 222 214 C 232 206 230 192 218 190',
-    214,
-  ),
-  'M': (
-    'M -16 22 C -22 2 4 -8 16 14 C 32 60 50 150 62 212 C 70 150 84 60 94 0 C 110 70 138 150 162 212 '
-        'C 158 150 156 70 158 24 C 158 6 166 0 176 0 C 188 0 198 18 206 38',
-    null,
-  ),
-  'C': ('M 116 172 C 126 198 108 222 80 220 C 34 216 6 160 6 100 C 6 40 34 0 76 0 C 104 0 124 18 136 40', null),
-  'a': (
-    'C 3 44 6 50 9 58 M 64 84 C 58 96 48 101 40 101 C 18 101 8 72 8 44 C 8 16 18 0 34 0 C 50 0 62 36 68 100 '
-        'C 68 70 68 50 68 22 C 68 6 74 0 82 0 C 94 0 104 18 112 38',
-    null,
-  ),
-  'c': ('C 3 44 6 50 9 58 M 58 80 C 56 94 48 101 38 101 C 18 101 8 74 8 46 C 8 16 22 0 42 0 C 58 0 72 18 82 38', null),
-  'e': ('C 22 46 50 66 50 84 C 50 96 42 101 33 101 C 16 101 8 76 8 48 C 8 18 20 0 40 0 C 56 0 70 18 80 38', null),
-  'h': (
-    'C 14 90 54 180 54 218 C 54 244 34 244 30 210 C 27 180 27 60 27 0 C 27 40 44 100 66 100 C 80 100 80 86 80 72 '
-        'C 80 50 80 40 80 22 C 80 6 86 0 94 0 C 106 0 116 18 124 38',
-    null,
-  ),
-  'i': ('D 28 150 C 8 60 18 84 26 102 C 26 70 26 50 26 22 C 26 6 32 0 40 0 C 52 0 62 18 70 38', null),
-  'm': (
-    'C 8 62 14 100 26 100 C 36 100 36 86 36 72 C 36 50 36 20 36 0 C 36 40 50 100 70 100 C 84 100 84 86 84 72 '
-        'C 84 50 84 20 84 0 C 84 40 98 100 118 100 C 132 100 132 86 132 72 C 132 50 132 40 132 22 C 132 6 138 0 146 0 C 158 0 168 18 176 38',
-    null,
-  ),
-  'n': (
-    'C 8 62 14 100 26 100 C 36 100 36 86 36 72 C 36 50 36 20 36 0 C 36 40 52 100 74 100 C 88 100 88 86 88 72 '
-        'C 88 50 88 40 88 22 C 88 6 94 0 102 0 C 114 0 124 18 132 38',
-    null,
-  ),
-  'o': (
-    'C 3 44 6 50 9 58 M 42 100 C 20 100 8 72 8 46 C 8 18 20 0 38 0 C 58 0 72 26 72 56 C 72 84 60 100 42 100 C 46 82 66 74 92 88',
-    null,
-  ),
-  'r': ('C 8 64 12 92 18 116 C 26 98 40 94 54 97 C 63 97 62 86 62 74 C 62 50 62 40 62 22 C 62 6 68 0 76 0 C 88 0 98 18 106 38', null),
-  's': ('C 12 60 28 90 34 114 C 34 90 58 64 58 34 C 58 12 46 0 30 0 C 18 0 8 6 8 18 M 34 0 C 56 0 74 18 86 38', null),
-  't': ('C 8 70 20 130 28 172 C 28 120 28 60 28 22 C 28 6 34 0 42 0 C 54 0 64 18 72 38 M -8 104 C 14 118 40 98 66 112', 72),
-  'y': (
-    'C 8 62 14 100 24 100 C 34 100 34 86 34 72 C 34 50 34 40 34 26 C 34 8 42 0 52 0 C 68 0 80 40 84 100 '
-        'C 84 60 84 -10 84 -56 C 84 -94 66 -112 48 -112 C 32 -112 26 -98 32 -82 C 42 -56 92 -24 122 34',
-    null,
-  ),
-};

@@ -18,7 +18,7 @@ contract.config.festive = { christmas: { enabled: true, from: '12-06', to: '01-0
 
 const PROJECT = path.join(__dirname, '../..');
 const SCRIPT = path.join(PROJECT, 'scripts/settings-from-before.sh');
-const OLD_BACKEND = 'b84b559'; // the last version without the new admin: with Christmas mode, on the mirror since 23 December 2026
+const OLD_BACKEND = 'a0e3004'; // the last version without the new admin: with Christmas and birthdays, on the mirror since 23 December 2026
 const FILES = { 'config.json': 'config', 'household.json': 'household', 'calendar-sources.json': 'sources', 'secrets.json': 'secrets', 'cache/calendar-events.json': 'calendarCache' };
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-back-'));
@@ -142,7 +142,7 @@ test('the backend from before starts with the files that are back, shows its car
       const ask = async (method, path, body) => (await server.request(method, path, { token: server.token, body })).json;
       const config = await ask('GET', '/api/config');
       const seen = {
-        card: (await ask('GET', '/api/display/context')).card,
+        ...(await ask('GET', '/api/display/context')),
         entries: (await ask('GET', '/api/display/calendar/events')).events.length,
         household: await ask('GET', '/api/household'),
         sources: (await ask('GET', '/api/calendar-sources')).sources.map(({ url }) => url),
@@ -160,6 +160,8 @@ test('the backend from before starts with the files that are back, shows its car
   assert.equal(run.status, 0, run.stderr);
   const seen = JSON.parse(fs.readFileSync(path.join(old, 'seen.json'), 'utf8'));
   assert.ok(seen.card.lines.length > 0, JSON.stringify(seen.card));
+  const birthdays = contract.household.members.filter(({ birthdate, shareInBrief }) => birthdate && shareInBrief);
+  assert.equal(seen.birthdays.length, birthdays.length);
   assert.equal(seen.entries, contract.calendarCache.events.length);
   const ownersIn = ({ members }) => members.map(({ name, calendarIds }) => [name, calendarIds]);
   assert.deepEqual(ownersIn(seen.household), ownersIn(contract.household));

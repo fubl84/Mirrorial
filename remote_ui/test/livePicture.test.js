@@ -27,7 +27,7 @@ const event = (id, title, start, end) => ({ id, title, start, end, isAllDay: fal
 const invented = () => ({
   'GET /api/display/context': {
     card: { lines: [{ key: 'a', tone: 'act', when: { day: '', time: '08:10' }, main: 'Ben: Kinderarzt', detail: ['Gelbes Heft mitnehmen'], until: '2026-03-20T20:00:00Z', liveUntil: null }], note: null },
-    birthdayContext: null,
+    birthdays: [],
   },
   'GET /api/display/calendar/events': { events: [event('1', 'Schwimmen', '2026-03-18T14:00:00Z', '2026-03-18T15:00:00Z')] },
   'GET /api/display/weather': example('weather')[0].answer,
@@ -162,8 +162,9 @@ test('a changed setting is seen at once, and what did not change stays', options
   await page.waitForTimeout(300);
   assert.notEqual(await settled('clock_1'), clock, 'the day under the clock has the new colour');
 
+  const { h: before } = await rectOf('clock_1');
   await show(change((copy) => { copy.layouts.portrait.places[0].h = 6; }));
-  await page.waitForFunction((before) => window.rects.at(-1)[0].h < before - 50, (await rectOf('clock_1')).h);
+  await page.waitForFunction((height) => window.rects.at(-1)[0].h < height - 50, before);
   assert.equal(await settled('calendar_1'), calendar);
 });
 

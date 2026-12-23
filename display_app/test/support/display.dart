@@ -70,12 +70,12 @@ List<String> longestDetail() => (readExpected()['scenarios']['G03'] as List).cas
 /// A backend that answers the display. [card] null is an outage.
 class FakeBackend {
   Map<String, dynamic>? card;
-  Map<String, dynamic>? birthdayContext;
+  List<Map<String, dynamic>> birthdays;
   List<Map<String, dynamic>> events;
   List<Map<String, dynamic>> routes; // of the travel time
   final List<http.Request> asked = [];
 
-  FakeBackend({this.card, this.birthdayContext, this.events = const [], this.routes = const []});
+  FakeBackend({this.card, this.birthdays = const [], this.events = const [], this.routes = const []});
 
   http.Client get client => MockClient((request) async {
         if (request.url.path == '/api/display/calendar/events') {
@@ -91,7 +91,7 @@ class FakeBackend {
         if (card == null) {
           return http.Response('', 502);
         }
-        final body = {'schema': 2, 'card': card, 'birthdayContext': birthdayContext};
+        final body = {'schema': 2, 'card': card, 'birthdays': birthdays};
         final etag = '"${jsonEncode(body).hashCode}"';
         return request.headers['if-none-match'] == etag
             ? http.Response('', 304, headers: {'etag': etag})

@@ -14,7 +14,7 @@ export default {
     schoolName: 'School or nursery',
     words: 'Words that stand for this person',
     emails: 'Email addresses',
-    named: 'The brief may name this person',
+    named: 'The mirror may name this person',
     ageShown: 'Show the age on the birthday',
     owner: 'Whose is it?',
     workCalendar: 'Work calendar',
@@ -29,7 +29,7 @@ export default {
     busStation: 'Bus stop',
     tubeStation: 'Tram or underground stop',
   },
-  short: { owner: 'owner', otherNames: 'other names', words: 'words', named: 'in the brief', ageShown: 'age', emails: 'email addresses', work: 'work', workName: 'name of the work', school: 'school', schoolName: 'name of the school', usualWay: 'usual way', onMirror: 'on the mirror' },
+  short: { owner: 'owner', otherNames: 'other names', words: 'words', named: 'name on the mirror', ageShown: 'age', emails: 'email addresses', work: 'work', workName: 'name of the work', school: 'school', schoolName: 'name of the school', usualWay: 'usual way', onMirror: 'on the mirror' },
   choices: {
     owner: { shared: 'Everybody', info: 'Information', ignore: 'Not in the brief' },
     information: { birthdays: 'Birthdays', holidays: 'Public holidays', school_holidays: 'School holidays', bins: 'Bins', other: 'Other information' },
@@ -53,7 +53,7 @@ export default {
     asEverybody: 'Like everybody here',
     wordsHelp: 'An entry with one of these words is about this person too, for example "3b". Use commas between them.',
     emailsHelp: 'An invitation to one of these addresses is about this person. Use commas between them.',
-    namedHelp: 'Off: entries of this person show no name.',
+    namedHelp: 'Off: entries of this person show no name, and the birthday is not celebrated.',
     ageHelp: 'Off: it only says whose birthday it is.',
   },
   calendar: {

@@ -216,7 +216,7 @@ void main() {
   });
 
   testMirror('"nothing has changed" is an answer: the card stays for hours and nothing is built again', (tester) async {
-    final backend = FakeBackend(card: cardOf(['19:26 ICE 802'], until: after(1000)), birthdayContext: {'memberId': 'm1', 'memberName': 'Mia', 'isTomorrow': true});
+    final backend = FakeBackend(card: cardOf(['19:26 ICE 802'], until: after(1000)), birthdays: [{'name': 'Mia', 'day': '2027-03-14', 'turning': null}]);
     await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
     final rebuilt = <String>[];
     debugOnRebuildDirtyWidget = (element, builtOnce) => rebuilt.add('${element.widget.runtimeType}');
@@ -307,13 +307,5 @@ void main() {
       }
       expect(seen, {true, false}, reason: 'with something to say it takes its turn');
     });
-  });
-
-  testMirror('the birthday is still celebrated', (tester) async {
-    final backend = FakeBackend(card: {'lines': [], 'note': null}, birthdayContext: {'memberId': 'm1', 'memberName': 'Mia', 'isToday': true, 'turning': 9});
-    await pumpMirror(tester, backend, config: briefOnly(), size: wide, clock: clockFrom(tester, start));
-    expect(find.textContaining('Mia'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 9));
-    expect(find.textContaining('Mia'), findsNothing);
   });
 }

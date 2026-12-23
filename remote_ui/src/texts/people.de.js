@@ -14,7 +14,7 @@ export default {
     schoolName: 'Schule oder Kita',
     words: 'Wörter, die für diesen Menschen stehen',
     emails: 'E-Mail-Adressen',
-    named: 'Der Überblick darf diesen Menschen nennen',
+    named: 'Der Spiegel darf diesen Menschen nennen',
     ageShown: 'Am Geburtstag das Alter zeigen',
     owner: 'Wem gehört er?',
     workCalendar: 'Arbeitskalender',
@@ -29,7 +29,7 @@ export default {
     busStation: 'Bushaltestelle',
     tubeStation: 'Haltestelle für Tram oder U-Bahn',
   },
-  short: { owner: 'wem er gehört', otherNames: 'andere Namen', words: 'Wörter', named: 'im Überblick', ageShown: 'Alter', work: 'Arbeit', workName: 'Name der Arbeit', school: 'Schule', schoolName: 'Name der Schule', usualWay: 'Verkehrsmittel', onMirror: 'auf dem Spiegel', tubeStation: 'Haltestelle' },
+  short: { owner: 'wem er gehört', otherNames: 'andere Namen', words: 'Wörter', named: 'Name auf dem Spiegel', ageShown: 'Alter', work: 'Arbeit', workName: 'Name der Arbeit', school: 'Schule', schoolName: 'Name der Schule', usualWay: 'Verkehrsmittel', onMirror: 'auf dem Spiegel', tubeStation: 'Haltestelle' },
   choices: {
     owner: { shared: 'Alle', info: 'Information', ignore: 'Nicht im Überblick' },
     information: { birthdays: 'Geburtstage', holidays: 'Feiertage', school_holidays: 'Schulferien', bins: 'Müll', other: 'Andere Hinweise' },
@@ -53,7 +53,7 @@ export default {
     asEverybody: 'Wie alle hier',
     wordsHelp: 'Ein Termin mit einem dieser Wörter gehört auch zu diesem Menschen, zum Beispiel "3b". Trenne sie mit Komma.',
     emailsHelp: 'Eine Einladung an eine dieser Adressen gehört zu diesem Menschen. Trenne sie mit Komma.',
-    namedHelp: 'Aus: Termine dieses Menschen stehen ohne Namen da.',
+    namedHelp: 'Aus: Termine dieses Menschen stehen ohne Namen da, und der Geburtstag wird nicht gefeiert.',
     ageHelp: 'Aus: Es steht nur da, wer Geburtstag hat.',
   },
   calendar: {

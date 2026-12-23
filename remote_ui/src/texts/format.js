@@ -22,6 +22,8 @@ export const makeFormat = (language) => {
     locale,
     clock, // 07:04
     day: (value) => dayFormat.format(dateOf(value)), // 4 May 2021
+    dayOfYear: (value) => shortFormat.format(dateOf(value)), // 4 May
+    inDays: (days) => relative.format(days, 'day'), // today, tomorrow, in 3 days
     number: (value) => new Intl.NumberFormat(locale).format(value),
     list: (names) => list.format(names), // Mia and Ben
     // "Today, 07:04", "Yesterday, 19:20", "Monday, 17:11", "4 May, 17:11"
