@@ -133,18 +133,20 @@ const createSettings = ({
   const inTurn = createQueue();
   const history = createHistory({ dir: paths.history, now });
 
-  const ensureConfig = async () => {
-    if (!await fs.pathExists(paths.config)) await fs.copy(paths.configExample, paths.config);
+  // A new mirror starts with the example, and the files of an older version are carried over. Also while the backend runs:
+  // somebody can put back an old file by hand.
+  const prepare = async () => {
+    if (!await fs.pathExists(paths.config)) await writeFileAtomic(paths.config, await fs.readFile(paths.configExample), { mode: MODE });
+    await carryOver();
   };
 
-  // Also while the backend runs: somebody can put back an old file by hand.
-  let carrying = null;
+  // Many can ask at the same moment, and it happens once.
+  let preparing = null;
   const readConfigFile = async () => {
-    await ensureConfig();
-    const config = await fs.readJson(paths.config);
+    const config = await readJsonIfExists(paths.config, null);
     if (config?.version >= VERSION) return config;
-    carrying ??= carryOver().finally(() => { carrying = null; });
-    await carrying;
+    preparing ??= prepare().finally(() => { preparing = null; });
+    await preparing;
     return fs.readJson(paths.config);
   };
 
@@ -325,7 +327,7 @@ const createSettings = ({
   });
 
   return {
-    commit, compare, ensureConfig, listStates, load, outline, read, readNewest, restore, save, showNow,
+    commit, compare, listStates, load, outline, read, readNewest, restore, save, showNow,
   };
 };
 

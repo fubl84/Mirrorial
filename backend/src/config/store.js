@@ -79,7 +79,7 @@ const withDifference = (stored, from, to) => {
 const createConfigStore = ({
   settings, loadForDisplay, toVersion2, readGeocodeCache, writeGeocodeCache,
 }) => {
-  const { commit, ensureConfig, read } = settings;
+  const { commit, read } = settings;
 
   const readConfig = async () => oldConfigOf(await read(), await loadForDisplay());
   const readSecrets = async () => {
@@ -137,7 +137,7 @@ const createConfigStore = ({
   const changeHousehold = (change) => changePeople(change, { isAnswer: true });
 
   return {
-    changeHousehold, changeRules, ensureConfig, readConfig, readHousehold, readSecret, readSecrets, saveConfig, saveHousehold,
+    changeHousehold, changeRules, readConfig, readHousehold, readSecret, readSecrets, saveConfig, saveHousehold,
   };
 };
 

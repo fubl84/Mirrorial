@@ -42,8 +42,13 @@ const replaceNetwork = () => {
   return network;
 };
 
+// What the app still does in the background when a test closes it makes the folder again.
+const folders = [];
+process.on('exit', () => folders.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
+
 const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-http-'));
+  folders.push(dir);
   process.env.MIRRORIAL_DATA_DIR = path.join(dir, 'data');
   process.env.MIRRORIAL_CONFIG_PATH = path.join(dir, 'config.json');
   process.env.MIRRORIAL_ACCESS_TOKEN = TOKEN;
