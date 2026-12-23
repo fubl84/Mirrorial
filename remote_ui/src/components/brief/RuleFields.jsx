@@ -87,7 +87,7 @@ export const ScopeField = ({ scopes, scope, onScope, words, onWords, match, even
   );
 };
 
-const MAX_REMIND = 60; // as in backend/src/config/entryRule.js
+const MAX_REMIND = 50; // as in backend/src/config/entryRule.js
 
 export const RemindField = ({ value = '', change }) => (
   <Field label="Your sentence on the mirror" help={`The mirror shows it word for word on the line of the entry, every time. For things to pack use the field above. ${value.length} of ${MAX_REMIND} characters.`}>

@@ -74,6 +74,16 @@ void main() {
       expect(textsOn(tester).last, 'Los um 09:12, in 12 Min.\nBus 4 um 09:20 ab Klosterallee');
     });
 
+    for (final width in [560.0, 1080.0]) {
+      testMirror('a sentence of the family as long as it may be stays beside the time to leave, on a card of $width pixels', (tester) async {
+        const sentence = 'Denk dran: Taxi vorbestellen, Mama kommt um 7 nach'; // MAX_REMIND in backend/src/config/entryRule.js
+        final backend = FakeBackend(card: cardOf(['> 10:00 Physio / Los um 09:12, in 12 Min. · $sentence · Bus 4 um 09:20'], until: after(60)));
+        await pumpMirror(tester, backend, config: briefOnly(), size: Size(width, 300), clock: clockFrom(tester, start));
+        expect(sentence, hasLength(50));
+        expect(textsOn(tester).last.replaceAll(RegExp(r'\s'), ' '), allOf(startsWith('Los um 09:12, in 12 Min.'), contains(sentence)));
+      });
+    }
+
     testMirror('a question names everybody who is busy or nobody', (tester) async {
       final backend = FakeBackend(card: cardOf(['> 16:00 Ben abholen / Wer übernimmt? Jonas: Abstimmung Quartalsplanung bis 17:00 · Lena: Fortbildung Kinderschutz bis 18:00'], until: after(60)));
       await pumpMirror(tester, backend, config: briefOnly(), size: const Size(560, 300), clock: clockFrom(tester, start));

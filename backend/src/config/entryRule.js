@@ -6,7 +6,7 @@ const { TRAVEL_MODES } = require('./household');
 
 const MAX_EARLY = 480; // minutes
 // The sentence is shown word for word. This much finds room beside a time to leave, also on a narrow card.
-const MAX_REMIND = 60; // characters
+const MAX_REMIND = 50; // characters
 // 'list' is a word of the old lists that was changed, or deleted and brought back. A keyword stays in its profile.
 const STORED_ORIGINS = ['answer', 'list'];
 

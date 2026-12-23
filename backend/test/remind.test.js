@@ -74,13 +74,13 @@ test('what is cancelled reminds of nothing', () => {
   assert.deepEqual(textAt('07:00', [timed(DAY, '12:00', '14:00', 'ICE 905 nach Berlin', 'jonas')], {}, { seen }), ['> 12:00 Jonas: ICE 905 nach Berlin / Fällt aus']);
 });
 
-test('what is stored is one sentence of at most 60 characters', () => {
+test('what is stored is one sentence of at most 50 characters', () => {
   const stored = (remind) => normalizeEntryRule({ id: 'r', match: { scope: 'words', words: ['Physio'] }, remind }).remind;
-  assert.equal(MAX_REMIND, 60);
+  assert.equal(MAX_REMIND, 50);
   assert.equal(stored(`  ${TAXI}\n`), TAXI);
   assert.equal(stored('Taxi\nvorbestellen'), 'Taxi vorbestellen');
-  assert.equal(stored('x'.repeat(60)), 'x'.repeat(60));
-  [' ', 7, null, 'x'.repeat(61)].forEach((remind) => assert.equal(stored(remind), undefined));
+  assert.equal(stored('x'.repeat(50)), 'x'.repeat(50));
+  [' ', 7, null, 'x'.repeat(51)].forEach((remind) => assert.equal(stored(remind), undefined));
 });
 
 test('"Why is this here?" says that the family wrote it', () => {

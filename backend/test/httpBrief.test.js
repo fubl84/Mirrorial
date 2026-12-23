@@ -133,7 +133,7 @@ test('a sentence of the family is on the next card, and one that is too long is 
   const save = (remind) => mirror.request('POST', '/api/brief/rules', { token: mirror.token, body: { rule: { id: 'taxi', match: { scope: 'words', words: ['Kinderarzt'] }, remind } } });
   const refused = await save('Denk dran: Taxi vorbestellen und die Karte bei Lena holen, sie liegt im Flur!');
   assert.equal(refused.status, 400);
-  assert.match(refused.text, /too long.*60 characters/);
+  assert.match(refused.text, /too long.*50 characters/);
   assert.equal((await save('Denk dran: Taxi vorbestellen!')).status, 200);
   assert.deepEqual((await mirror.cardText())[1], '15:00 Kinderarzt Ben U8 / Los gegen 14:30 · Denk dran: Taxi vorbestellen!');
   await mirror.remove('/api/brief/rules/taxi');
