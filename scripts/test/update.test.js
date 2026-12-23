@@ -1,7 +1,8 @@
 // scripts/update.sh on an invented mirror: a folder with the scripts, a commit, and commands that only write down that they were
 // called. Run it with: node --test scripts/test/
 const assert = require('node:assert/strict');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
+const { once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -16,6 +17,7 @@ const COMMANDS = {
   systemctl: 'if [[ $1 == cat && -n ${NO_SERVICES:-} ]]; then exit 1; fi',
   journalctl: 'echo "a line of the log"',
   sleep: '',
+  sync: '',
   flutter: '',
   npm: 'if [[ -n ${NO_NETWORK:-} ]]; then exit 1; fi\nmkdir -p node_modules/new-one && touch node_modules/new-one/index.js && echo "$PWD" > node_modules/.package-lock.json',
   // The last argument is the address. A download copies the file that its path names.
@@ -33,7 +35,7 @@ const write = (file, text) => {
 };
 const read = (...parts) => fs.readFileSync(inProject(...parts), 'utf8').trim();
 const git = (...args) => execFileSync('git', ['-C', project, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], { encoding: 'utf8' }).trim();
-const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8').split('\n').filter((line) => line && !line.startsWith('sudo') && !/^systemctl cat|^sleep/.test(line));
+const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8').split('\n').filter((line) => line && !line.startsWith('sudo') && !/^systemctl cat|^sleep|^sync/.test(line));
 
 const makeArchive = ({ of = commit, arch = ARCH, without = null } = {}) => {
   const tree = fs.mkdtempSync(path.join(home, 'tree-'));
@@ -50,16 +52,21 @@ const archiveInItsPlace = () => {
   fs.copyFileSync(makeArchive(), inProject('dist', `mirrorial-${commit}-${ARCH}.tar.gz`));
 };
 
-const update = (args = [], env = {}) => {
+const command = (args = [], env = {}) => [inProject('scripts/update.sh'), args, {
+  encoding: 'utf8',
+  env: { HOME: home, PATH: `${path.join(home, 'bin')}:${path.dirname(process.execPath)}:/usr/bin:/bin`, CALLS: path.join(home, 'calls'), ...env },
+}];
+const update = (...how) => {
   fs.writeFileSync(path.join(home, 'calls'), '');
-  const { status, stdout, stderr } = spawnSync('bash', [inProject('scripts/update.sh'), ...args], {
-    encoding: 'utf8',
-    env: { HOME: home, PATH: `${path.join(home, 'bin')}:${path.dirname(process.execPath)}:/usr/bin:/bin`, CALLS: path.join(home, 'calls'), ...env },
-  });
+  const { status, stdout, stderr } = spawnSync(...command(...how));
   return { status, said: stdout + stderr };
 };
+const askForNewPackages = () => {
+  const later = new Date(Date.now() + 5000);
+  fs.utimesSync(inProject('backend/package-lock.json'), later, later);
+};
 
-const RESTARTS = ['systemctl restart mirror-backend.service', 'curl --fail --silent --output /dev/null http://127.0.0.1:3000/', 'systemctl restart mirror-display.service'];
+const RESTARTS = ['systemctl restart mirror-backend.service', 'curl --fail --silent --max-time 5 --output /dev/null http://127.0.0.1:3000/', 'systemctl restart mirror-display.service'];
 const isNew = () => [read('remote_ui/dist/index.html'), read('display_app/bundle/app.so')].join() === 'new index.html,new app.so';
 const isOld = () => [read('remote_ui/dist/index.html'), read('display_app/bundle/app.so')].join() === 'old index.html,old app.so';
 
@@ -116,7 +123,7 @@ test('a second time, also without the archive, it only restarts', () => {
 
 test('settings that cannot be carried over stop it before anything changes', () => {
   archiveInItsPlace();
-  fs.utimesSync(inProject('backend/package-lock.json'), new Date(), new Date(Date.now() + 5000));
+  askForNewPackages();
   const { status, said } = update([], { BAD_SETTINGS: '1' });
   assert.equal(status, 1);
   assert.match(said, /Nothing was changed/);
@@ -163,8 +170,7 @@ test('an archive from an address, and the .zip that GitHub puts around it', { sk
 
 test('new packages of the backend are fetched beside the old ones, and the settings are checked with them', () => {
   archiveInItsPlace();
-  const later = new Date(Date.now() + 5000);
-  fs.utimesSync(inProject('backend/package-lock.json'), later, later);
+  askForNewPackages();
   fs.appendFileSync(inProject('backend/src/settings/migrate.js'), "require('new-one');");
 
   const failed = update([], { NO_NETWORK: '1' });
@@ -176,6 +182,54 @@ test('new packages of the backend are fetched beside the old ones, and the setti
   assert.equal(status, 0, said);
   assert.deepEqual(calls(), ['npm ci --omit=dev --no-audit --no-fund', ...RESTARTS]);
   assert.equal(read('backend/node_modules/.package-lock.json'), inProject('dist/new-packages'));
+});
+
+// To delete a folder takes seconds on the card of a mirror. Whenever the power goes in that time, the mirror has to start again.
+test('a mirror that loses its power while it deletes something has every part whole, and the next try finishes it', () => {
+  // The rm with the number CUT empties its folders and ends everything.
+  write(path.join(home, 'bin/rm'), `#!/bin/bash
+echo x >> "$HOME/deleted"
+if [[ $(wc -l < "$HOME/deleted") == "\${CUT:-}" ]]; then
+  find "\${@: -1}" -type f -delete 2> /dev/null
+  kill -9 -- -$(ps -o pgid= $$ | tr -d ' ')
+fi
+exec /bin/rm "$@"
+`);
+  fs.chmodSync(path.join(home, 'bin/rm'), 0o755);
+  const packages = () => read('backend/node_modules/.package-lock.json');
+  let wasCut = true;
+  for (let cut = 1; wasCut; cut += 1) {
+    archiveInItsPlace();
+    askForNewPackages();
+    write(inProject('backend/node_modules/.package-lock.json'), 'old packages');
+    fs.utimesSync(inProject('backend/node_modules/.package-lock.json'), 1, 1);
+    fs.rmSync(path.join(home, 'deleted'), { force: true });
+    const [script, args, options] = command([], { CUT: cut });
+    wasCut = spawnSync('setsid', ['--wait', script, ...args], options).status !== 0;
+    assert.ok(cut > 3 || wasCut, 'something is deleted, or this test proves nothing');
+    assert.match(read('remote_ui/dist/index.html'), /^(old|new) index.html$/, `cut ${cut}`);
+    assert.match(read('display_app/bundle/app.so'), /^(old|new) app.so$/, `cut ${cut}`);
+    assert.ok(packages(), `cut ${cut}`);
+    const { status, said } = update();
+    assert.equal(status, 0, said);
+    assert.ok(isNew());
+    assert.equal(packages(), inProject('dist/new-packages'));
+    assert.deepEqual(fs.readdirSync(inProject('dist')), [`mirrorial-${commit}-${ARCH}.tar.gz`]);
+  }
+});
+
+test('a second update does not start while one is running', async () => {
+  archiveInItsPlace();
+  askForNewPackages();
+  write(path.join(home, 'bin/npm'), '#!/bin/bash\necho started\nread -r\nexit 1\n'); // hangs until somebody presses Enter
+  const first = spawn(...command());
+  await once(first.stdout, 'data');
+  const { status, said } = update();
+  first.stdin.end('\n');
+  await once(first, 'close');
+  assert.equal(status, 1);
+  assert.match(said, /running already/);
+  assert.ok(isOld());
 });
 
 test('a backend that does not answer leaves the display alone and shows the log', () => {

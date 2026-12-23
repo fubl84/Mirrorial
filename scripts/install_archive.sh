@@ -59,7 +59,7 @@ if unzip -tqq "$SOURCE" > /dev/null 2>&1; then
   unzip -p "$SOURCE" '*.tar.gz' > "$NEW/unzipped"
   SOURCE="$NEW/unzipped"
 fi
-tar -xzf "$SOURCE" -C "$NEW" 2> /dev/null || stop "The archive is broken or not whole."
+tar -xzf "$SOURCE" -C "$NEW" || stop "The archive is broken or not whole, or the disk is full."
 
 for part in remote_ui/dist display_app/bundle; do
   version=$(version_of "$NEW/$part")
@@ -67,6 +67,7 @@ for part in remote_ui/dist display_app/bundle; do
 done
 [[ -s "$NEW/remote_ui/dist/index.html" && -s "$NEW/display_app/bundle/app.so" ]] || stop "The archive is not whole."
 
+sync # otherwise a mirror that loses its power in the next half minute can have the new files, but empty
 put_in_place remote_ui/dist
 put_in_place display_app/bundle
 rm -rf "$OLD"

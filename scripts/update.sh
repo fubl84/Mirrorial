@@ -20,11 +20,15 @@ restart() { # unit
 
 backend_answers() {
   for _ in {1..90}; do
-    if curl --fail --silent --output /dev/null "http://127.0.0.1:${PORT:-3000}/"; then return 0; fi
+    if curl --fail --silent --max-time 5 --output /dev/null "http://127.0.0.1:${PORT:-3000}/"; then return 0; fi
     sleep 1
   done
   return 1
 }
+
+# The lock goes with this process, also when it is killed.
+exec 9< "$PROJECT_ROOT/scripts"
+flock --nonblock 9 || { echo "❌ An update is running already." >&2; exit 1; }
 
 rm -rf "$PACKAGES"
 if [[ "$BACKEND/package-lock.json" -nt "$BACKEND/node_modules/.package-lock.json" ]]; then
@@ -41,7 +45,9 @@ NODE_PATH="$PACKAGES/node_modules" node "$BACKEND/src/settings/migrate.js" --che
 "$PROJECT_ROOT/scripts/install_archive.sh" "$@"
 
 if [[ -d "$PACKAGES/node_modules" ]]; then
-  rm -rf "$BACKEND/node_modules"
+  sync
+  # A mirror without power in the middle of it has the old ones or the new ones. To delete takes seconds, so that comes last.
+  if [[ -e "$BACKEND/node_modules" ]]; then mv "$BACKEND/node_modules" "$PACKAGES/old"; fi
   mv "$PACKAGES/node_modules" "$BACKEND/node_modules"
 fi
 rm -rf "$PACKAGES"
