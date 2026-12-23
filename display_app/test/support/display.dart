@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mirrorial_display/main.dart';
 import 'package:mirrorial_display/services/backend_client.dart';
+import 'package:mirrorial_display/services/calendar_service.dart';
 import 'package:mirrorial_display/services/config_service.dart';
 import 'package:mirrorial_display/services/context_service.dart';
 import 'package:mirrorial_display/widgets/flex_grid.dart';
@@ -118,6 +119,7 @@ Future<void> pumpMirror(
     configStreamProvider.overrideWith((ref) => Stream.value(config)),
     backendClientProvider.overrideWithValue(BackendClient(client: backend.client, token: '')),
     briefClockProvider.overrideWithValue(clock),
+    calendarNowProvider.overrideWith((ref) => Stream.value(clock())),
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(

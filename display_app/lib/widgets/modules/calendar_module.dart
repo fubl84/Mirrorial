@@ -28,7 +28,9 @@ class CalendarModule extends ConsumerWidget {
 
     return eventsAsync.when(
       data: (result) {
-        final events = result.value;
+        // The backend also sends what was over yesterday.
+        final today = DateTime(now.year, now.month, now.day);
+        final events = result.value.where((event) => event.end.isAfter(today) || !event.start.isBefore(today)).toList();
         Widget marked(Widget child) => StaleBadge(
               stale: result.stale,
               locale: locale,
@@ -65,6 +67,7 @@ class CalendarModule extends ConsumerWidget {
             final maxItems = _maxItemsForLayout(constraints.maxHeight, density, config);
             return _AgendaCalendar(
               events: events.take(maxItems).toList(),
+              now: now,
               locale: locale,
               density: density,
               use24HourFormat: use24HourFormat,
@@ -95,12 +98,14 @@ int _resolveDayCount(Map config) {
 
 class _AgendaCalendar extends StatelessWidget {
   final List<CalendarEvent> events;
+  final DateTime now;
   final String locale;
   final ModuleVisualDensity density;
   final bool use24HourFormat;
 
   const _AgendaCalendar({
     required this.events,
+    required this.now,
     required this.locale,
     required this.density,
     required this.use24HourFormat,
@@ -153,7 +158,7 @@ class _AgendaCalendar extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _getRelativeDate(event.start, locale),
+                    _getRelativeDate(event.start, now, locale),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -183,9 +188,8 @@ class _DayCardCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime(now.year, now.month, now.day);
     final dayBuckets = List.generate(daysToShow, (offset) {
-      final target = today.add(Duration(days: offset));
+      final target = DateTime(now.year, now.month, now.day + offset);
       final bucketEvents = events.where((event) => _eventOccursOnDay(event, target)).toList()
         ..sort((left, right) => left.start.compareTo(right.start));
       return (day: target, events: bucketEvents);
@@ -267,7 +271,7 @@ class _DayColumn extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _buildDayHeader(day, locale),
+                _buildDayHeader(day, now, locale),
                 style: theme.textTheme.bodyLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                   fontSize: compact ? 14 : 15,
@@ -760,14 +764,15 @@ String? _buildFooterLabel({
       : 'Last event until $endLabel · $moreLabel';
 }
 
-String _getRelativeDate(DateTime date, String locale) {
-  final now = DateTime.now();
-  final diff = date.difference(DateTime(now.year, now.month, now.day)).inDays;
+/// Days of the calendar from [now] to [date], negative for the past. When the clocks change, a day has 23 or 25 hours.
+int _daysUntil(DateTime date, DateTime now) =>
+    DateTime.utc(date.year, date.month, date.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
 
-  if (diff == 0) return translateDisplayLabel('today', locale);
-  if (diff == 1) return translateDisplayLabel('tomorrow', locale);
-  return formatCalendarDate(date, locale);
-}
+String _getRelativeDate(DateTime date, DateTime now, String locale) => switch (_daysUntil(date, now)) {
+      0 => translateDisplayLabel('today', locale),
+      1 => translateDisplayLabel('tomorrow', locale),
+      _ => formatCalendarDate(date, locale),
+    };
 
 String _buildAgendaSubtitle(CalendarEvent event, String locale, bool use24HourFormat) {
   if (event.isAllDay) {
@@ -777,13 +782,11 @@ String _buildAgendaSubtitle(CalendarEvent event, String locale, bool use24HourFo
   return '${_formatTime(event.start, locale, use24HourFormat)} - ${_formatTime(event.end, locale, use24HourFormat)}';
 }
 
-String _buildDayHeader(DateTime date, String locale) {
-  final now = DateTime.now();
-  final dayDelta = date.difference(DateTime(now.year, now.month, now.day)).inDays;
-  if (dayDelta == 0) return translateDisplayLabel('today', locale);
-  if (dayDelta == 1) return translateDisplayLabel('tomorrow', locale);
-  return DateFormat(locale == 'de' ? 'E. d MMM' : 'E d MMM', locale).format(date);
-}
+String _buildDayHeader(DateTime date, DateTime now, String locale) => switch (_daysUntil(date, now)) {
+      0 => translateDisplayLabel('today', locale),
+      1 => translateDisplayLabel('tomorrow', locale),
+      _ => DateFormat(locale == 'de' ? 'E. d MMM' : 'E d MMM', locale).format(date),
+    };
 
 String _formatTime(DateTime value, String locale, bool use24HourFormat) =>
     DateFormat(use24HourFormat ? 'HH:mm' : 'hh:mm a', locale).format(value);
