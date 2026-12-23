@@ -7,10 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/festive.dart';
-import 'package:mirrorial_display/festive/look.dart';
 import 'package:mirrorial_display/festive/room.dart';
 import 'package:mirrorial_display/festive/season.dart';
-import 'package:mirrorial_display/festive/tree_glow.dart';
 import 'package:mirrorial_display/layout/layout_helpers.dart';
 import 'package:mirrorial_display/main.dart';
 import 'package:mirrorial_display/services/config_service.dart';
@@ -19,48 +17,7 @@ import 'package:mirrorial_display/widgets/modules/clock_module.dart';
 
 import 'support/display.dart';
 import 'support/layouts.dart';
-
-/// Shows which layer is in front of which, and counts what the mirror asks a look for.
-class PlainLook implements ChristmasLook {
-  static const landscape = Color(0xFF0000FF), snow = Color(0xFF00FF00), lights = Color(0xFFFF0000);
-
-  int made = 0, disposed = 0, painted = 0;
-  List<Rect> words = const [];
-  TreeGlow? tree;
-  (String, double)? greeting;
-
-  late final Override plugIn = christmasLookProvider.overrideWith((ref) {
-    made += 1;
-    ref.onDispose(dispose);
-    return this;
-  });
-
-  void _fill(Canvas canvas, Rect place, Color color, double shown) => canvas.drawRect(place, Paint()..color = color.withValues(alpha: shown));
-
-  @override
-  void paintScene(Canvas canvas, Size size, double seconds, {double shown = 1, TreeGlow tree = TreeGlow.lit}) {
-    this.tree = tree;
-    _fill(canvas, Offset.zero & size, landscape, shown);
-  }
-
-  /// One flake over the left half of the mirror.
-  @override
-  void paintSnow(Canvas canvas, Size size, double seconds, {double shown = 1, List<Rect> words = const []}) {
-    painted += 1;
-    this.words = words;
-    _fill(canvas, Offset.zero & Size(size.width / 2, size.height), snow, shown);
-  }
-
-  @override
-  void paintGreeting(Canvas canvas, Size size, double seconds, String text, {double shown = 1, double written = 1}) =>
-      greeting = (text, shown * written);
-
-  @override
-  void paintLights(Canvas canvas, Size size, double seconds, {double shown = 1}) => _fill(canvas, Offset.zero & size, lights, shown);
-
-  @override
-  void dispose() => disposed += 1;
-}
+import 'support/look.dart';
 
 FestiveRoom christmasRoom(Map<String, dynamic> grid, Size size, {bool isEve = false}) => FestiveRoom.of(grid, size, (scene: true, greeting: isEve, shelf: false));
 
@@ -198,6 +155,31 @@ void main() {
       expect(room.greeting!.bottom, closeTo(room.scene!.top, 0.01));
       expect(room.modules.single.bottom, lessThan(room.greeting!.top));
       expect(room.modules.single.height, greaterThan(size.height * 0.7));
+    });
+
+    // The presents of a birthday need a shelf when the clock has no room for them.
+    for (final MapEntry(key: name, value: (config, size)) in layouts.entries) {
+      test('the presents, the greeting and the landscape are never on each other or on a module: $name', () {
+        for (final scene in [false, true]) {
+          final grid = gridFor(config, size), room = FestiveRoom.of(grid, size, (scene: scene, greeting: true, shelf: true));
+          final things = [...room.modules, room.greeting!, room.shelf!, if (scene) room.scene!];
+          for (final (i, thing) in things.indexed) {
+            expect((Offset.zero & size).expandToInclude(thing), Offset.zero & size);
+            expect(things.skip(i + 1).where((other) => other.deflate(0.01).overlaps(thing)), isEmpty, reason: '$scene: $thing');
+          }
+          expect(room.greetingRoom!.expandToInclude(room.greeting!), room.greetingRoom);
+        }
+      });
+    }
+
+    test('a low clock at the top of a wide mirror keeps its height, whatever needs room', () {
+      final config = mirrorOf(24, 24, [('clock', 0, 0, 24, 3), ('weather', 0, 3, 24, 15), ('calendar', 0, 18, 24, 6)]);
+      final grid = gridFor(config, landscape), before = gridPlaces(grid, landscape);
+      final room = FestiveRoom.of(grid, landscape, (scene: true, greeting: true, shelf: true));
+      expect(room.modules.first, before.first);
+      expect(room.modules[1].top - room.modules[0].bottom, closeTo(16, 0.01));
+      expect(room.modules[1].height / before[1].height, inInclusiveRange(0.6, 0.9), reason: 'all below it get lower together');
+      expect(room.greeting!.center.dy, room.shelf!.center.dy, reason: 'side by side they take only one row');
     });
 
     test('the lights hang at the top when there is no clock and when they would cut through a module', () {

@@ -12,8 +12,8 @@ class FestiveRoom {
   /// The landscape along the bottom and the lights along the upper edge of the clock. Null when it is not Christmas.
   final Rect? scene, lights;
 
-  /// Where the greeting is written: in the largest free room, or at the bottom.
-  final Rect? greeting;
+  /// Where the greeting is written: in the largest free room, or at the bottom. And all of that room, for the fireworks around it.
+  final Rect? greeting, greetingRoom;
 
   /// Where the presents stand when the clock has no room for them: at the lower end of a free room, or at the bottom.
   final Rect? shelf;
@@ -24,7 +24,7 @@ class FestiveRoom {
   /// How much lower than on other days the content of each module starts, to stay below the lights.
   final List<double> insets;
 
-  const FestiveRoom._(this.scene, this.lights, this.greeting, this.shelf, this.modules, this.insets);
+  const FestiveRoom._(this.scene, this.lights, this.greeting, this.greetingRoom, this.shelf, this.modules, this.insets);
 
   factory FestiveRoom.of(Map<String, dynamic> grid, Size size, RoomNeeds needs) {
     final gap = gridGap(grid), side = size.shortestSide;
@@ -40,34 +40,57 @@ class FestiveRoom {
       return Rect.fromLTWH((size.width - width) / 2, low, width, height);
     }
 
-    Rect? greeting, shelf;
-    if (needs.shelf) {
-      const form = 5.0;
-      final free = _freeFor(form, taken(), Rect.fromLTRB(0, 0, size.width, low), side);
-      final width = math.min(free?.width ?? double.infinity, 0.66 * side), height = width / form;
-      shelf = free == null ? fromTheModules(width, height) : Rect.fromLTWH(free.room.center.dx - width / 2, free.room.bottom - height, width, height);
-      if (shelf.bottom > low - 1) low = shelf.top;
+    const shelfForm = 5.0;
+    final shelfWidth = 0.66 * side, greetingWidth = 0.62 * side;
+    Rect? shelfInFreeRoom() {
+      final free = _freeFor(shelfForm, taken(), Rect.fromLTRB(0, 0, size.width, low), side);
+      if (free == null) return null;
+      final width = math.min(free.width, shelfWidth), height = width / shelfForm;
+      return Rect.fromLTWH(free.room.center.dx - width / 2, free.room.bottom - height, width, height);
     }
+
+    Rect shelfFromTheModules() => fromTheModules(shelfWidth, shelfWidth / shelfForm);
+
+    final freeShelf = needs.shelf ? shelfInFreeRoom() : null;
+    Rect? greeting, greetingRoom, shelf = needs.shelf ? freeShelf ?? shelfFromTheModules() : null;
     if (needs.greeting) {
       final free = _freeFor(Greeting.form, [...taken(), if (shelf != null) shelf], Rect.fromLTRB(0, 0, size.width, low), side);
-      final width = free?.width ?? 0.62 * side, height = width / Greeting.form;
-      greeting = free == null ? fromTheModules(width, height) : Rect.fromCenter(center: free.room.center, width: width, height: height);
+      if (free != null) {
+        greetingRoom = free.room;
+        greeting = Rect.fromCenter(center: free.room.center, width: free.width, height: free.width / Greeting.form);
+      } else if (shelf != null && size.width > 1.5 * side) {
+        // On a wide mirror the presents stand beside it, so that the modules lose only one row.
+        if (freeShelf != null) shelf = shelfFromTheModules();
+        greetingRoom = Rect.fromLTRB(0, shelf.top, size.width / 2, shelf.bottom);
+        greeting = Rect.fromCenter(center: greetingRoom.center, width: greetingWidth, height: greetingWidth / Greeting.form);
+        shelf = shelf.shift(Offset(size.width / 4, 0));
+      } else {
+        greeting = fromTheModules(greetingWidth, greetingWidth / Greeting.form);
+        greetingRoom = Rect.fromLTRB(0, greeting.top, size.width, greeting.bottom);
+        // The modules have moved, so the free room for the presents may be gone.
+        if (freeShelf != null) shelf = shelfInFreeRoom() ?? shelfFromTheModules();
+      }
     }
 
     final lights = lightsAbove(modules);
-    return FestiveRoom._(scene, lights, greeting, shelf, modules, [
+    return FestiveRoom._(scene, lights, greeting, greetingRoom, shelf, modules, [
       for (final place in modules)
         lights != null && place.top < lights.bottom && place.bottom > lights.top ? math.max(0.0, lights.bottom + 4 - place.top - modulePadding) : 0.0,
     ]);
   }
 
-  /// What reaches into the scene gets shorter. If less than half of a module were left, all of them move together instead.
+  /// What reaches into the scene gets shorter. If less than half of a module were left, all of them move together instead, but
+  /// not a clock at the top: it is low already, and the lights take some of it.
   static List<Rect> _above(double sceneTop, Map<String, dynamic> grid, Size size, double gap) {
     final everyday = gridPlaces(grid, size);
     final limit = sceneTop - gap;
     final shortened = [for (final place in everyday) _endingAt(limit, place)];
     if (everyday.indexed.every((entry) => shortened[entry.$1].height >= entry.$2.height / 2)) return shortened;
-    return [for (final place in gridPlaces(grid, Size(size.width, sceneTop))) _endingAt(limit, place)];
+    final types = [for (final module in grid['modules'] as List) module['type']];
+    final clocks = [for (final (index, place) in everyday.indexed) if (types[index] == 'clock' && place.bottom < sceneTop / 3) place.bottom];
+    final fixed = clocks.fold(0.0, math.max) + gap;
+    double moved(double y) => y <= fixed ? y : fixed + (y - fixed) * (sceneTop - fixed) / (size.height - fixed);
+    return [for (final place in everyday) _endingAt(limit, Rect.fromLTRB(place.left, moved(place.top), place.right, moved(place.bottom + gap) - gap))];
   }
 
   /// The free room with the largest place for something of this [form] (its width for a height of 1), and how wide it can be there.
