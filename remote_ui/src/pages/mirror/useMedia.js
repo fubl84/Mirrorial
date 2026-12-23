@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-export const WIDE = '(min-width: 768px)';
+export const WIDE = '(min-width: 768px)'; // a tablet or a computer
+export const VERY_WIDE = '(min-width: 1000px)';
 
 export const useMedia = (query) => useSyncExternalStore(
   useCallback((onChange) => {

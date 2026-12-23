@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { RemovedRow } from '../../ui/List.jsx';
-import { choose } from './designer.js';
+import { choose } from './actions.js';
 import { iconOf } from './partIcon.js';
 import { pagesOf, rowsAt } from './parts.js';
 

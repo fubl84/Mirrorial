@@ -12,7 +12,7 @@ import { PartList } from './PartList.jsx';
 import { PartPanel } from './PartPanel.jsx';
 import { Stage } from './Stage.jsx';
 import { Toolbar } from './Toolbar.jsx';
-import { HEADING, actionsFor, designer, focusSoon, open, useDesigner } from './designer.js';
+import { HEADING, actionsFor, designer, focusSoon, open, useDesigner } from './actions.js';
 import { overlaps } from './layout.js';
 import { AddPanel, GapPanel, LookPanel, ReadyMadePanel } from './panels.jsx';
 import { sideOf } from './parts.js';
@@ -71,6 +71,7 @@ export const Designer = () => {
   const { texts, places, side, hangs, nameOf } = now;
   const { format } = useTexts();
   useAim(now);
+  useEffect(() => () => designer.set({ note: '' }), []);
   const covered = [...new Set(overlaps(places).flat())];
   const Panel = PANELS[now.open.what];
   const isUpright = side === 'portrait';

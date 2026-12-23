@@ -14,7 +14,7 @@ import { More } from '../../ui/List.jsx';
 import { ChoiceField } from '../../ui/fields.jsx';
 import { fieldClass } from '../../ui/styles.js';
 import { SidePanel } from './SidePanel.jsx';
-import { setTool } from './designer.js';
+import { setTool } from './actions.js';
 import { iconOf } from './partIcon.js';
 import { ownerOf, placesPath } from './parts.js';
 import { WIDE, useMedia } from './useMedia.js';
@@ -85,11 +85,11 @@ const Cells = ({ id, now, actions, only = Object.keys(CELLS) }) => {
   const { texts, places, grid, side, least } = now;
   const place = places.find((each) => each.id === id);
   const box = useRef(null);
-  const { wanted } = useStore(route);
+  const { wanted, address } = useStore(route);
   const small = least(id);
   const limits = { x: [1, grid.columns - place.w + 1], y: [1, grid.rows - place.h + 1], w: [Math.min(small.w, place.w), grid.columns], h: [Math.min(small.h, place.h), grid.rows] };
-  // Somebody comes from "Weather: moved".
-  const aim = only.find((name) => wanted?.key.endsWith(` ${CELLS[name]}`));
+  // Somebody comes from "Weather: moved". The address follows a moment after the wish.
+  const aim = only.find((name) => wanted?.address === address && wanted.key.endsWith(` ${CELLS[name]}`));
   useEffect(() => {
     if (!aim) return;
     const field = box.current.children[only.indexOf(aim)].querySelector('input');
@@ -100,7 +100,7 @@ const Cells = ({ id, now, actions, only = Object.keys(CELLS) }) => {
 
   const isSize = (name) => CELLS[name] === 'size';
   return (
-    <div ref={box} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2.5">
+    <div ref={box} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(8rem,40%)),1fr))] gap-2.5">
       {only.map((name) => (
         <Cell
           key={name}
@@ -119,16 +119,16 @@ const Cells = ({ id, now, actions, only = Object.keys(CELLS) }) => {
 
 const ToolButton = ({ icon, name, now }) => {
   const isOpen = now.open.tool === name;
-  return <Button icon={icon} aria-expanded={isOpen} onClick={() => setTool(name)} className={`min-w-0 max-md:gap-1.5 max-md:px-1.5 ${isOpen ? 'border-pink bg-pink/10' : ''}`}>{now.texts.tools[name]}</Button>;
+  return <Button icon={icon} aria-expanded={isOpen} onClick={() => setTool(name)} className={`min-w-0 !gap-1.5 !px-1 ${isOpen ? 'border-pink bg-pink/10' : ''}`}>{now.texts.tools[name]}</Button>;
 };
 const Hint = ({ children }) => <p className="text-small text-soft">{children}</p>;
 
 const MoveTool = ({ id, now, actions, isWide }) => {
   const { texts } = now;
-  const arrow = (Icon, name, by, className) => <Button icon={Icon} aria-label={texts.arrows[name]} title={texts.arrows[name]} onClick={() => actions.move(id, by)} className={`w-14 ${className}`} />;
+  const arrow = (Icon, name, by, className) => <Button icon={Icon} aria-label={texts.arrows[name]} title={texts.arrows[name]} onClick={() => actions.move(id, by)} className={`!px-0 ${className}`} />;
   return (
     <>
-      <div className="mx-auto grid w-max grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-[repeat(3,minmax(0,3.5rem))] justify-center gap-1.5">
         {arrow(ArrowUp, 'up', { x: 0, y: -1 }, 'col-start-2')}
         {arrow(ArrowLeft, 'left', { x: -1, y: 0 }, 'col-start-1')}
         {arrow(ArrowDown, 'down', { x: 0, y: 1 }, '')}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
 import { placesOf } from '../../mirror/bridge.js';
-import { choose, designer } from './designer.js';
+import { choose, designer } from './actions.js';
 import { iconOf } from './partIcon.js';
 import { ownerOf, withPageShown, withPlaces } from './parts.js';
 import { photoOf } from './photo.js';
@@ -99,6 +99,8 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
     const rect = rectOf(id);
     let result = null;
     let photo = null;
+    // Safari gives a button no focus when it is pressed. The arrow keys go on from here.
+    event.currentTarget.focus({ preventScroll: true });
     begin(event, {
       onStart: () => {
         choose(tree, id);
@@ -161,7 +163,7 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
       ref={layer}
       role="group"
       aria-label={texts.onPicture}
-      className="absolute left-0 top-0 w-full"
+      className="absolute left-0 top-0 w-full select-none"
       style={{ aspectRatio: `${size.width} / ${size.height}` }}
       onClick={(event) => { if (event.target === event.currentTarget) designer.set({ open: { what: 'look' }, note: '' }); }}
     >

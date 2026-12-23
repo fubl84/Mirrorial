@@ -6,9 +6,9 @@ import { Button } from '../../ui/Button.jsx';
 import { IconTile } from '../../ui/Lead.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { celebrationsText } from './days.js';
-import { designer, gapText, open, useSteps } from './designer.js';
+import { designer, gapText, open, useSteps } from './actions.js';
 import { SIDES } from './parts.js';
-import { WIDE, useMedia } from './useMedia.js';
+import { VERY_WIDE, WIDE, useMedia } from './useMedia.js';
 
 const Sides = ({ now, className = '' }) => {
   const { side, texts } = now;
@@ -52,7 +52,8 @@ const Entries = ({ now, onLeave }) => {
   );
 };
 
-const Menu = ({ now, isWide }) => {
+//   hasSides  there is no room for them beside the other buttons
+const Menu = ({ now, isWide, hasSides }) => {
   const { texts } = now;
   const [isOpen, setIsOpen] = useState(false);
   const box = useRef(null);
@@ -74,18 +75,19 @@ const Menu = ({ now, isWide }) => {
     };
   }, [isOpen, isWide]);
 
+  const inside = <>{hasSides && <Sides now={now} className={isWide ? 'my-2.5' : ''} />}<Entries now={now} onLeave={close} /></>;
   return (
     <div ref={box} className="relative" onBlur={(event) => { if (isWide && event.relatedTarget && !box.current.contains(event.relatedTarget)) close(); }}>
       <Button icon={Ellipsis} aria-label={texts.menu} title={texts.menu} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className="w-11 !px-0" />
-      {isOpen && isWide && <div className="absolute right-0 top-full z-30 mt-1 w-[366px] rounded-card border border-control bg-sheet px-[18px] py-2 shadow-[0_30px_80px_#000]"><Entries now={now} onLeave={close} /></div>}
-      {isOpen && !isWide && <Sheet title={texts.menu} onClose={close}><Sides now={now} /><Entries now={now} onLeave={close} /></Sheet>}
+      {isOpen && isWide && <div className="absolute right-0 top-full z-30 mt-1 w-[366px] rounded-card border border-control bg-sheet px-[18px] py-2 shadow-[0_30px_80px_#000]">{inside}</div>}
+      {isOpen && !isWide && <Sheet title={texts.menu} onClose={close}>{inside}</Sheet>}
     </div>
   );
 };
 
 export const Toolbar = ({ now }) => {
   const { texts, shell, open: { what } } = now;
-  const isWide = useMedia(WIDE);
+  const [isWide, isVeryWide] = [useMedia(WIDE), useMedia(VERY_WIDE)];
   const { canUndo, canRedo, undo, redo } = useSteps();
   const small = 'max-md:gap-1.5 max-md:px-2.5';
   const on = (each) => (what === each ? 'border-pink bg-pink/10' : '');
@@ -96,8 +98,8 @@ export const Toolbar = ({ now }) => {
       <Button icon={Plus} onClick={() => open('add')} className={`${small} ${on('add')}`}>{isWide ? texts.addPart : texts.addShort}</Button>
       <Button icon={Palette} onClick={() => open('look')} className={`${small} ${on('look')}`}>{texts.look}</Button>
       <span className="flex-1" />
-      {isWide && <Sides now={now} />}
-      <Menu now={now} isWide={isWide} />
+      {isVeryWide && <Sides now={now} />}
+      <Menu {...{ now, isWide, hasSides: !isVeryWide }} />
     </div>
   );
 };

@@ -5,7 +5,7 @@ import { IconTile } from '../../ui/Lead.jsx';
 import { ChoiceField, ColorField, NumberField, SelectField } from '../../ui/fields.jsx';
 import { isSame } from '../../settings/merge.js';
 import { SidePanel } from './SidePanel.jsx';
-import { GAPS, gapText, steps } from './designer.js';
+import { GAPS, gapText, steps } from './actions.js';
 import { iconOf } from './partIcon.js';
 import { setUpBefore } from './parts.js';
 import { READY_MADE } from './readyMade.js';
@@ -31,8 +31,8 @@ export const LookPanel = ({ now }) => {
       <div className="grid gap-2">
         <NumberField path="/theme/fontSizeBase" {...TEXT} />
         <div className="flex flex-wrap gap-2">
-          <Button icon={Minus} isWaiting={size <= TEXT.min} onClick={() => set(size - 1)}>{texts.textSmaller}</Button>
-          <Button icon={Plus} isWaiting={size >= TEXT.max} onClick={() => set(size + 1)}>{texts.textLarger}</Button>
+          <Button icon={Minus} isWaiting={!(size > TEXT.min)} onClick={() => set(size - 1)}>{texts.textSmaller}</Button>
+          <Button icon={Plus} isWaiting={!(size < TEXT.max)} onClick={() => set(size + 1)}>{texts.textLarger}</Button>
         </div>
       </div>
       <SelectField path="/theme/fontFamily" />

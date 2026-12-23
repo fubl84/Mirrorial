@@ -40,6 +40,8 @@ export const focusSoon = (...selectors) => requestAnimationFrame(() => {
   element?.scrollIntoView({ block: 'nearest' });
 });
 export const HEADING = '[data-panel] h2';
+// The same, only when nothing has the focus any more.
+const keepFocus = () => requestAnimationFrame(() => { if (document.activeElement === document.body) focusSoon(HEADING); });
 
 export const open = (what) => {
   designer.set({ open: { what }, note: '' });
@@ -222,6 +224,7 @@ export const useSteps = () => {
     designer.set({ note: '', ...(touched.length && !touched.includes(side) ? { side: touched[0] } : {}) });
     const names = namesFor({ saved: step.before, draft: step.after, names: settings.get().names }, texts);
     announce(said(changeTexts(listChanges(step.before, step.after), names, texts).join('. ')));
+    keepFocus();
   };
   return {
     canUndo: done.length > 0,

@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button.jsx';
 import { Card, Stack } from '../../ui/Card.jsx';
 import { Page } from '../../ui/Page.jsx';
 import { pathTo } from '../../settings/paths.js';
-import { useDesigner } from './designer.js';
+import { useDesigner } from './actions.js';
 import { sideOf } from './parts.js';
 
 // A part whose settings need room: "#/mirror/ha_1". Beside them stands this part alone, as it is on the mirror.

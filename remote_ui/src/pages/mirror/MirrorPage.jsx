@@ -6,7 +6,7 @@ import { useSettings } from '../../settings/index.js';
 import { CelebrationsPage } from './CelebrationsPage.jsx';
 import { Designer } from './Designer.jsx';
 import { PartPage } from './PartPage.jsx';
-import { useSteps } from './designer.js';
+import { useSteps } from './actions.js';
 
 const TYPING = 'input:not([type=checkbox], [type=radio], [type=color]), textarea';
 

@@ -105,6 +105,7 @@ test('a part that is dragged into the middle of another one changes places with 
   assert.deepEqual(await shown(page), AT_START);
   await dragWithMouse(page, await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'ha_1')), { letsGo: false });
   await page.getByText(words.swapWith('Smart Home')).waitFor();
+  assert.match(await focused(page), /data-part="weather_1"/, 'the arrow keys go on from here, in Safari too');
   assert.deepEqual(await shown(page), AT_START, 'nothing changes before the part is let go');
   await page.mouse.up();
   await says(page, words.swapped('Weather', 'Smart Home'));
@@ -303,8 +304,10 @@ test('a new part comes to a full mirror, everything else stays readable, and one
   assert.equal(Object.keys(await places()).length, 7);
   await button(page, words.addPart).click();
   await panel(page).getByRole('button', { name: new RegExp(words.add.about.clock) }).click();
+  await panel(page).getByRole('heading', { name: 'Clock 3' }).waitFor();
   await page.keyboard.press('Control+z');
   assert.equal(Object.keys(await shown(page)).length, 7);
+  await page.waitForFunction(() => document.activeElement !== document.body);
   assert.equal(await bar(page).getByText(en.shell.bar.notSaved).count(), 0);
 });
 
@@ -532,6 +535,12 @@ test('the frame of every part stands where the picture draws it, and a part that
 
   // At another place that has colours, so the copy is no black box.
   await dragWithMouse(page, await middleOf(part(page, 'ha_1')), await middleOf(part(page, 'brief_1')), { letsGo: false });
+  if (browser.browserType().name() === 'webkit') {
+    // WebKit forgets what it has drawn unless the picture asks it to keep it. Then the part is a card with its name.
+    await page.locator('[data-photo] canvas').or(page.getByText(en.modules.types.home_assistant, { exact: true }).nth(1)).first().waitFor();
+    await page.mouse.up();
+    return;
+  }
   const colors = await page.locator('[data-photo] canvas').evaluate((canvas) => {
     const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     return new Set(Array.from({ length: data.length / 4 }, (_, at) => data.slice(at * 4, at * 4 + 3).join())).size;
