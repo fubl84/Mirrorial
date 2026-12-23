@@ -135,7 +135,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
             if (code && !busy) attempt(words.looking, () => look(file, code));
           }}
         >
-          <CodeField help={words.hasKeys} value={code} onChange={setCode} error={error} />
+          <CodeField autoFocus help={words.hasKeys} value={code} onChange={setCode} error={error} />
         </form>
       )}
       {isNothing && !isDone && <Notice>{words.nothing}</Notice>}

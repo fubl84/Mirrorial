@@ -12,7 +12,7 @@ import { keepFocus } from './focus.js';
 const CARD = 'earlier-states';
 const SHOWN = 3;
 // The time stands in front of the words where there is room.
-const IN_COLUMNS = '[&>div]:basis-56 lg:[&>div]:grid lg:[&>div]:grid-cols-[8.5rem_minmax(0,1fr)] lg:[&>div]:gap-x-3 lg:[&>div>p:first-child]:pt-0.5 lg:[&>div>p:nth-child(3)]:col-start-2';
+const IN_COLUMNS = '[&>div]:basis-36 lg:[&>div]:grid lg:[&>div]:grid-cols-[8.5rem_minmax(0,1fr)] lg:[&>div]:gap-x-3 lg:[&>div>p:first-child]:pt-0.5 lg:[&>div>p:nth-child(3)]:col-start-2';
 
 export const EarlierStates = () => {
   const { system: { earlier: texts }, shell, format } = useTexts();
@@ -48,7 +48,7 @@ export const EarlierStates = () => {
           </li>
         ))}
       </ul>
-      {states.length > SHOWN && <Button kind="quiet" className="-ml-4 text-pink" aria-expanded={isAll} onClick={() => setIsAll(!isAll)}>{isAll ? texts.fewer : texts.all(states.length)}</Button>}
+      {states.length > SHOWN && <Button kind="quiet" className="-ml-4 !text-pink" aria-expanded={isAll} onClick={() => setIsAll(!isAll)}>{isAll ? texts.fewer : texts.all(states.length)}</Button>}
     </Card>
   );
 };

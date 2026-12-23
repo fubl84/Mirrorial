@@ -327,7 +327,7 @@ describe('the backup file', () => {
     await upload(page, { ...file, secrets: { ...file.secrets, ...other } });
     await seen(sheet(page).getByText(t.backup.open.hasKeys));
     assert.equal(await sheet(page).getByText(t.backup.open.replaces).count(), 0, 'nothing is said before the token is there');
-    await code(page).fill('wrong');
+    await page.keyboard.type('wrong'); // the field has the focus
     await page.keyboard.press('Enter');
     await seen(sheet(page).getByText(t.backup.codes.code_wrong));
     await code(page).fill(CODE);
