@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mergeSettings, takeTheirs } from '../src/settings/mergeSettings.js';
 import { getAt, setAt } from '../src/settings/paths.js';
 import { treeOf } from '../src/settings/sections.js';
-import { contract } from './helpers/fakeMirror.js';
+import { contract } from './helpers/contract.js';
 
 // One choice of a person can be stored at several places. Two devices change it, and never is half of it from here and half
 // from there.

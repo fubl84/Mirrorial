@@ -1,0 +1,129 @@
+import { Buffer } from 'node:buffer';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import process from 'node:process';
+import { changedSections, treeOf } from '../../src/settings/sections.js';
+import { contract } from './contract.js';
+
+// The backend itself with the invented family of the contract. Between it and the page stands a small server, which gives the
+// built page to the browser, writes down what is asked, and makes the trouble that a real house makes.
+
+const require = createRequire(import.meta.url);
+const { startFamilyMirror } = require('../../../backend/test/helpers/familyMirror.js');
+const { refusal } = require('../../../backend/test/helpers/server.js');
+export { refusal };
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+
+// The buttons for a restart run real commands. In a test they reach a file that does nothing.
+const commands = mkdtempSync(join(tmpdir(), 'mirrorial-commands-'));
+for (const name of ['sudo', 'systemctl']) {
+  writeFileSync(join(commands, name), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(commands, name), 0o755);
+}
+process.env.PATH = `${commands}:${process.env.PATH}`;
+process.on('exit', () => rmSync(commands, { recursive: true, force: true }));
+
+const TOWNS = [['Bremen', 53.0758, 8.8072], ['Delmenhorst', 53.0508, 8.6316]].map(([name, latitude, longitude]) => ({ name, admin1: '', country: 'Deutschland', latitude, longitude, timezone: 'Europe/Berlin' }));
+const SERVICES = {
+  'geocoding-api.open-meteo.com': ({ name }) => ({ results: TOWNS.filter((town) => town.name.startsWith(name)) }),
+  'api.transitous.org': ({ text }) => [{
+    type: 'ADDRESS', name: text.split(',')[0], zip: '28195', country: 'DE', lat: 53.0758, lon: 8.8072, tz: 'Europe/Berlin', areas: [{ name: 'Bremen', adminLevel: 6, matched: true, unique: true, default: true }],
+  }],
+};
+
+//   folder  of the built page
+//   token   the access token, '' = none is needed
+// -> all that startFamilyMirror() gives (backend/test/helpers/familyMirror.js), and:
+//   url, port    what the browser opens
+//   token        can be changed: then the mirror wants another one
+//   requests     [{ method, path, body }] of the page
+//   answers      { 'GET /state': () => [status, body] }, what the backend does not answer itself
+//   services     { host: (params, body) => answer or refusal(401) }, the services out in the internet. Any other one is silent
+//   trouble      { losesAnswers: count, dropsSaves, isDown, holds: (method, path) -> Promise of [status, body] or of nothing }
+//   tree()       the settings as the mirror has them, `edit(change)` saves like another device: (tree) -> tree
+//   states()     the earlier states, the present one first
+export const startMirror = async ({ folder = '', token = '' } = {}) => {
+  // Two earlier states, so that Last changes has something to tell.
+  const family = await startFamilyMirror((files) => {
+    Object.assign(files.config.modules.weather_1.config, { location: 'Delmenhorst, Deutschland', lat: 53.0508, lon: 8.6316 });
+    files.household.members.find(({ id }) => id === 'member_3').places.school = { address: '', location: null };
+    return files;
+  });
+  const wanted = contract('settings').sections;
+  await family.save('people', () => wanted.people.value);
+  await family.save('mirror', () => wanted.mirror.value);
+
+  const readTree = async () => treeOf((await family.readSettings()).sections);
+  const mirror = {
+    ...family,
+    token,
+    requests: [],
+    trouble: {},
+    services: { ...SERVICES },
+    tree: readTree,
+    states: async () => (await family.states()).states,
+    edit: async (change) => {
+      const { sections } = await family.readSettings();
+      const { status, text } = await family.ask('PUT', '/api/settings', changedSections(sections, change(treeOf(sections))));
+      if (status !== 200) throw new Error(`The mirror did not take it: ${text}`);
+    },
+    // How the mirror and its services are doing, as in the contract. It is alive, so the times are from now.
+    state: contract('state'),
+    lastSeenAt: null,
+  };
+  mirror.answers = {
+    'GET /state': () => [200, { ...mirror.state, mirror: { ...mirror.state.mirror, lastSeenAt: mirror.lastSeenAt ?? new Date().toISOString() } }],
+  };
+  family.network.answer = (url, params, body) => mirror.services[new URL(url).hostname]?.(params, body) ?? null;
+
+  const sendFile = (response, pathname) => {
+    try {
+      const content = readFileSync(join(folder, pathname === '/' ? 'index.html' : pathname));
+      response.writeHead(200, { 'Content-Type': TYPES[extname(pathname) || '.html'] ?? 'application/octet-stream' });
+      response.end(content);
+    } catch {
+      response.writeHead(404);
+      response.end();
+    }
+  };
+  const isLoggedIn = ({ authorization }) => !mirror.token || authorization === `Bearer ${mirror.token}`;
+
+  const server = createServer(async (request, response) => {
+    const { pathname, search } = new URL(request.url, 'http://mirror');
+    if (mirror.trouble.isDown) return request.socket.destroy();
+    if (!pathname.startsWith('/api/')) return sendFile(response, pathname);
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const text = Buffer.concat(chunks).toString();
+    const [method, path] = [request.method, pathname.slice('/api'.length)];
+    mirror.requests.push({ method, path, body: text ? JSON.parse(text) : undefined });
+    if (mirror.trouble.dropsSaves && method === 'PUT') return request.socket.destroy();
+
+    const invented = await mirror.trouble.holds?.(method, path) ?? (isLoggedIn(request.headers) && mirror.answers[`${method} ${path}`]?.());
+    const headers = { 'content-type': 'application/json', authorization: isLoggedIn(request.headers) ? `Bearer ${family.token}` : request.headers.authorization ?? '' };
+    const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) } : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined });
+    // It has done what it was asked for, and the page never hears about it.
+    if (mirror.trouble.losesAnswers && method !== 'GET') {
+      mirror.trouble.losesAnswers -= 1;
+      return request.socket.destroy();
+    }
+    response.writeHead(answer.status, { 'Content-Type': 'application/json' });
+    return response.end(answer.text);
+  });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const { port } = server.address();
+
+  return Object.assign(mirror, {
+    port,
+    url: `http://127.0.0.1:${port}/`,
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise((resolve) => { server.close(resolve); });
+      await family.close();
+    },
+  });
+};

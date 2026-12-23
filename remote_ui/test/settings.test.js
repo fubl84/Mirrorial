@@ -5,7 +5,7 @@ import { bringBack, getAt, rowsOf, setAt } from '../src/settings/paths.js';
 import { changedSections, treeOf } from '../src/settings/sections.js';
 import { changeTexts, namesFor } from '../src/settings/words.js';
 import { TEXTS } from '../src/texts/index.js';
-import { contract, revisionOf } from './helpers/fakeMirror.js';
+import { contract, revisionOf } from './helpers/contract.js';
 
 const { sections } = contract('settings');
 const tree = treeOf(sections);

@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { MENU } from '../../src/app/menu.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
-import { startMirror } from '../helpers/fakeMirror.js';
+import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
 import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
 
@@ -28,11 +28,11 @@ beforeEach(async (t) => {
   mirror = await startMirror({ folder: site.folder });
   t.after(async () => {
     await Promise.all(browser.contexts().map((context) => context.close()));
-    await mirror.stop();
+    await mirror.close();
   });
 });
 const open = (options) => openPage(browser, mirror, options);
-const stored = (path) => getAt(mirror.tree(), path);
+const stored = async (path) => getAt(await mirror.tree(), path);
 
 const field = (page, path) => page.locator(`[data-setting="${path}"]`);
 const input = (page, path) => field(page, path).locator('input, select').first();
@@ -128,14 +128,14 @@ test('the bar names the changes of all pages, and they stay on the way from one 
   await seen(menuItem(page, 'people').getByText('1', { exact: true }));
   await save(page);
   await seen(page.getByRole('region', { name: en.shell.bar.label }).getByText(en.shell.bar.saved));
-  assert.deepEqual([stored(`${BEN}/birthdate`), stored('/theme/fontSizeBase')], ['2021-05-05', 20]);
+  assert.deepEqual([await stored(`${BEN}/birthdate`), await stored('/theme/fontSizeBase')], ['2021-05-05', 20]);
 });
 
 // ---- S2 ----
 test('S2: the same field on two devices is a question, and the answer is saved', async () => {
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
-  mirror.save((tree) => setAt(tree, `${BEN}/name`, 'Benjamin'));
+  await mirror.edit((tree) => setAt(tree, `${BEN}/name`, 'Benjamin'));
   await save(page);
   const sheet = page.getByRole('dialog', { name: en.shell.both.title });
   await seen(sheet.getByText('Benno', { exact: true }));
@@ -143,33 +143,33 @@ test('S2: the same field on two devices is a question, and the answer is saved',
   await checkRules(page, 'the question about two values');
   await sheet.getByRole('button', { name: en.shell.both.keepYours }).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal(stored(`${BEN}/name`), 'Benno');
+  assert.equal(await stored(`${BEN}/name`), 'Benno');
 });
 
 test('S2: somebody removed what was changed here', async () => {
   const page = await open({ address: 'people/member_3' });
   await input(page, '/household/members/member_3/birthdate').fill('2016-09-15');
-  mirror.save((tree) => setAt(tree, '/household/members/member_3', undefined));
+  await mirror.edit((tree) => setAt(tree, '/household/members/member_3', undefined));
   await save(page);
   await seen(page.getByText('Mia was removed on another device. Bring it back with your change?'));
   await page.getByRole('button', { name: en.shell.both.bringBack }).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal(stored('/household/members/member_3/birthdate'), '2016-09-15');
+  assert.equal(await stored('/household/members/member_3/birthdate'), '2016-09-15');
 });
 
 test('S2: a colour is asked about as a colour, and one set back to Standard is no removed calendar', async () => {
   const COLOR = '/services/calendars/colors/calendar_source_3';
-  mirror.save((tree) => setAt(tree, COLOR, '#EF4444'));
+  await mirror.edit((tree) => setAt(tree, COLOR, '#EF4444'));
   const page = await open({ address: 'people/calendar_source_3' });
   await field(page, COLOR).getByRole('radio', { name: en.shell.colors.standard, exact: true }).click();
-  mirror.save((tree) => setAt(tree, COLOR, '#22C55E'));
+  await mirror.edit((tree) => setAt(tree, COLOR, '#22C55E'));
   await save(page);
   const sheet = page.getByRole('dialog', { name: en.shell.both.title });
   await seen(sheet.getByText(en.shell.colors.standard, { exact: true }));
   await seen(sheet.getByText(en.shell.colors.green, { exact: true }));
   await sheet.getByRole('button', { name: en.shell.both.keepYours }).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal(stored(COLOR), undefined);
+  assert.equal(await stored(COLOR), undefined);
 });
 
 test('S2: whose a calendar is and where the parts stand are one question each, in words of a person', async () => {
@@ -177,7 +177,7 @@ test('S2: whose a calendar is and where the parts stand are one question each, i
   const STANDS = '/layouts/portrait/places/weather_1';
   const page = await open({ address: 'people/calendar_source_3' });
   await field(page, ROLE).getByRole('button', { name: 'Mia', exact: true }).click();
-  mirror.save((tree) => setAt(setAt(tree, ROLE, { role: 'shared', info: null, work: false }), `${STANDS}/x`, 0));
+  await mirror.edit((tree) => setAt(setAt(tree, ROLE, { role: 'shared', info: null, work: false }), `${STANDS}/x`, 0));
   await page.evaluate((path) => window.settings.set(path, 9), `${STANDS}/y`);
   await save(page);
   const sheet = page.getByRole('dialog', { name: en.shell.both.title });
@@ -191,21 +191,21 @@ test('S2: whose a calendar is and where the parts stand are one question each, i
   assert.match(await focused(page), /^<h2/, 'the button of the answer is gone');
   await sheet.getByRole('button', { name: en.shell.both.takeOther }).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal(stored(`${ROLE}/role`), 'shared');
-  assert.equal(stored(`${STANDS}/x`), 0);
+  assert.equal(await stored(`${ROLE}/role`), 'shared');
+  assert.equal(await stored(`${STANDS}/x`), 0);
 });
 
 test('S2: a reload keeps the draft, and a page that comes back into view shows what another device saved', async () => {
   const page = await open({ address: 'people/member_4' });
   page.on('dialog', (dialog) => dialog.accept()); // the browser asks before it leaves
   await input(page, `${BEN}/name`).fill('Benno');
-  mirror.save((tree) => setAt(tree, `${BEN}/birthdate`, '2021-05-05'));
+  await mirror.edit((tree) => setAt(tree, `${BEN}/birthdate`, '2021-05-05'));
   await page.reload();
   await seen(bar(page).getByText('Benno: name'));
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Benno');
   assert.equal(await input(page, `${BEN}/birthdate`).inputValue(), '2021-05-05');
 
-  mirror.save((tree) => setAt(tree, `${BEN}/birthdate`, '2021-05-06'));
+  await mirror.edit((tree) => setAt(tree, `${BEN}/birthdate`, '2021-05-06'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForFunction((path) => document.querySelector(`[data-setting="${path}"] input`).value === '2021-05-06', `${BEN}/birthdate`);
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Benno');
@@ -229,14 +229,14 @@ test('the browser asks before a tab with changes closes, and only then', async (
 // ---- S4 ----
 test('S4: an answer that gets lost is sent again by itself, and makes one state', async () => {
   const page = await open({ address: 'people/member_4' });
-  const states = mirror.history.length;
+  const { length } = await mirror.states();
   await input(page, `${BEN}/name`).fill('Benno');
   mirror.trouble.losesAnswers = 1;
   await save(page);
   // The page asks whether the mirror is there, finds it, and saves again.
   await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal(mirror.history.length, states + 1);
-  assert.equal(stored(`${BEN}/name`), 'Benno');
+  assert.equal((await mirror.states()).length, length + 1);
+  assert.equal(await stored(`${BEN}/name`), 'Benno');
 });
 
 test('S4: the mirror goes away during a save, and everything goes on when it is back', async () => {
@@ -255,7 +255,7 @@ test('S4: the mirror goes away during a save, and everything goes on when it is 
 
   mirror.trouble.isDown = false;
   await bar(page).getByText(en.shell.bar.saved).waitFor({ timeout: 15_000 });
-  assert.deepEqual([stored(`${BEN}/name`), stored(`${BEN}/birthdate`)], ['Benno', '2021-05-05']);
+  assert.deepEqual([await stored(`${BEN}/name`), await stored(`${BEN}/birthdate`)], ['Benno', '2021-05-05']);
   await gone(page.getByText(en.shell.silent.savesItself));
 });
 
@@ -275,7 +275,7 @@ test('S4: the access token is refused, the login comes, and the save goes on', a
   await page.keyboard.press('Enter');
   await gone(login);
   await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal(stored(`${BEN}/name`), 'Benno');
+  assert.equal(await stored(`${BEN}/name`), 'Benno');
 });
 
 test('S4: somebody closes the login, keeps the changes, and signs in later', async () => {
@@ -408,7 +408,7 @@ test('a restart on purpose is no problem, and the page goes on by itself', async
 test('one question without an answer is not said yet: a phone that wakes up is not in the Wi-Fi yet', async () => {
   const page = await open({ address: 'people/member_4' });
   await seen(page.getByText(en.shell.mirror.on).first());
-  mirror.save((tree) => setAt(tree, `${BEN}/name`, 'Benjamin'));
+  await mirror.edit((tree) => setAt(tree, `${BEN}/name`, 'Benjamin'));
   mirror.trouble.isDown = true;
   await page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
@@ -456,7 +456,7 @@ test('Last changes leads to a field that is not saved, and takes the last save b
   await button.click();
   await page.locator('section').filter({ has: page.getByRole('heading', { name: en.shell.last.title }) }).getByRole('button', { name: en.shell.undo }).click();
   await seen(bar(page).getByText(en.shell.bar.restored));
-  assert.deepEqual([stored(`${BEN}/name`), stored('/theme/fontSizeBase')], ['Ben', 18]);
+  assert.deepEqual([await stored(`${BEN}/name`), await stored('/theme/fontSizeBase')], ['Ben', 18]);
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Ben');
 });
 
@@ -465,12 +465,12 @@ test('Undo right after a save asks when somebody else has saved after it', async
   await input(page, `${BEN}/name`).fill('Benno');
   await save(page);
   await seen(bar(page).getByText(en.shell.bar.saved));
-  mirror.save((tree) => setAt(tree, '/theme/fontSizeBase', 24));
+  await mirror.edit((tree) => setAt(tree, '/theme/fontSizeBase', 24));
   await bar(page).getByRole('button', { name: en.shell.undo }).click();
   const sheet = page.getByRole('dialog', { name: en.shell.back.title });
   await seen(sheet.getByText('Text size'));
   await sheet.getByRole('button', { name: en.shell.cancel }).click();
-  assert.equal(stored(`${BEN}/name`), 'Benno');
+  assert.equal(await stored(`${BEN}/name`), 'Benno');
 });
 
 test('on a phone a refused value can be thrown away too: in the bar there is only room for Show and Save', async () => {
@@ -492,7 +492,7 @@ test('Undo pressed twice asks nothing', async () => {
   await bar(page).getByRole('button', { name: en.shell.undo }).dblclick();
   await seen(bar(page).getByText(en.shell.bar.restored));
   assert.equal(await page.getByRole('dialog').count(), 0);
-  assert.equal(stored(`${BEN}/name`), 'Ben');
+  assert.equal(await stored(`${BEN}/name`), 'Ben');
 });
 
 test('Discard empties the page and can be taken back', async () => {
@@ -520,7 +520,7 @@ test('A10: a refused value leads to its field and says why', async () => {
   assert.equal(told.ariaInvalid, 'true');
   assert.match(told.words, /Only whole numbers from 12 to 32/);
   await seen(bar(page).getByText(en.shell.bar.refused(1)));
-  assert.equal(stored(`${BEN}/name`), 'Ben', 'nothing is stored');
+  assert.equal(await stored(`${BEN}/name`), 'Ben', 'nothing is stored');
   await checkRules(page, 'a refused value');
 });
 
@@ -590,7 +590,8 @@ test('A3: nothing scrolls sideways at 320 px, and nothing is lost with text of 2
         await checkWidth(page, `${id}, ${size.width} px, ${scale} %, ${language}`);
         if (id === 'people') {
           await page.evaluate((path) => window.settings.set(path, 'Benno'), `${BEN}/name`);
-          mirror.save((tree) => setAt(tree, `${BEN}/name`, `Benjamin ${mirror.history.length}`));
+          const { length } = await mirror.states();
+          await mirror.edit((tree) => setAt(tree, `${BEN}/name`, `Benjamin ${length}`));
           await page.evaluate(() => { window.settings.save(); });
           await seen(page.getByRole('dialog'));
           await checkWidth(page, `the question about two values, ${size.width} px, ${scale} %, ${language}`);
@@ -686,7 +687,7 @@ test('a key is tested before it is saved, can be saved untested, and never comes
   await page.getByRole('button', { name: en.shell.secret.replace }).click();
   const sheet = page.getByRole('dialog', { name: 'Replace the Google Routes key' });
   await checkRules(page, 'the sheet for a key');
-  mirror.trouble.refusesKeys = 'network';
+  mirror.services['routes.googleapis.com'] = () => null;
   // Else Chrome puts the access token of the mirror into it.
   assert.equal(await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).getAttribute('autocomplete'), 'new-password');
   await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).press('Enter'); // nothing to send yet
@@ -717,7 +718,7 @@ test('the page that the mirror gets opens, and has no page of the tests in it', 
     assert.equal(await page.getByText('A line under it').count(), 0);
     assert.deepEqual(page.problems, []);
   } finally {
-    await own.stop();
+    await own.close();
     real.remove();
   }
 });

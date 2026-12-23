@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
 import { build } from 'vite';
+
+export { openBrowser } from './browser.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -18,14 +19,6 @@ export const buildSite = async ({ withTestPages = false } = {}) => {
   await build({ root: ROOT, logLevel: 'error', build: { outDir: folder, emptyOutDir: true, ...(withTestPages ? { rollupOptions: { input: join(ROOT, 'test/helpers/site.html') } } : {}) } });
   if (withTestPages) renameSync(join(folder, 'test/helpers/site.html'), join(folder, 'index.html'));
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
-};
-
-// The browser of the computer. MIRRORIAL_BROWSER names another one.
-const BROWSERS = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
-export const openBrowser = () => {
-  const executablePath = process.env.MIRRORIAL_BROWSER ?? BROWSERS.find(existsSync);
-  if (!executablePath) throw new Error('No Chrome or Chromium was found. Name one with MIRRORIAL_BROWSER=/path/to/it.');
-  return chromium.launch({ executablePath });
 };
 
 export const SIZES = { computer: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };

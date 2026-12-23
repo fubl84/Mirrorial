@@ -21,6 +21,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # one test starts the version from before the new settings, out of the history
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -75,10 +77,10 @@ jobs:
         run: npm test
         env:
           MIRRORIAL_NEEDS_PICTURE: 1
-      - name: The live picture in WebKit, the engine of every browser on iPhone and iPad
+      - name: The page and the live picture in WebKit, the engine of every browser on iPhone and iPad
         run: |
           npx playwright-core install --with-deps webkit
-          node --test test/livePicture.test.js
+          node --test --test-concurrency=2 test/livePicture.test.js test/pages/*.test.js
         env:
           MIRRORIAL_BROWSER: webkit
           MIRRORIAL_NEEDS_PICTURE: 1
@@ -100,3 +102,5 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
+      - name: The festive days on other sides of the world
+        run: for zone in Pacific/Kiritimati America/Los_Angeles; do TZ="$zone" flutter test test/festive_days_test.dart; done

@@ -5,7 +5,7 @@ import { HOMES, homeOf, rowsFor } from '../src/settings/homes.js';
 import { idOf, isListWithIds, isObject, pathTo } from '../src/settings/paths.js';
 import { treeOf } from '../src/settings/sections.js';
 import { TEXTS } from '../src/texts/index.js';
-import { contract } from './helpers/fakeMirror.js';
+import { contract } from './helpers/contract.js';
 
 // H1: every stored setting has a home. The settings come from the answer of a mirror. Every key is always in it, and
 // backend/test/contract.test.js holds it to the code. The rules of the brief have routes of their own, but they are in the

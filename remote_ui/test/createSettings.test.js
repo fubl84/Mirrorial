@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { createSettings } from '../src/settings/createSettings.js';
 import { getAt, setAt } from '../src/settings/paths.js';
-import { startMirror } from './helpers/fakeMirror.js';
+import { startMirror } from './helpers/mirror.js';
 
 // The settings of one page against a mirror. The same in a browser: test/pages/shell.test.js.
 
@@ -13,8 +13,8 @@ const TILES = '/modules/ha_1/config/entityCards';
 
 let mirror;
 beforeEach(async (t) => {
-  mirror = await startMirror({ folder: '' });
-  t.after(() => mirror.stop());
+  mirror = await startMirror();
+  t.after(() => mirror.close());
 });
 
 // What app/api.js does, without the login.
@@ -33,8 +33,8 @@ const open = async (storage = storageOf()) => {
   await settings.load();
   return settings;
 };
-const stored = (path) => getAt(mirror.tree(), path);
-const states = () => mirror.history.length;
+const stored = async (path) => getAt(await mirror.tree(), path);
+const states = async () => (await mirror.states()).length;
 const idsIn = (list) => list.map(({ id, entityId }) => id ?? entityId);
 
 test('S2: two pages change different fields, and both are stored', async () => {
@@ -44,28 +44,28 @@ test('S2: two pages change different fields, and both are stored', async () => {
   await one.save();
   await two.save();
   assert.equal(two.get().save.step, 'saved');
-  assert.deepEqual([stored(NAME), stored(BIRTHDATE)], ['Benjamin', '2021-05-05']);
+  assert.deepEqual([await stored(NAME), await stored(BIRTHDATE)], ['Benjamin', '2021-05-05']);
 });
 
 test('S2: the same field is a question, and each answer counts', async () => {
   for (const [whose, name] of [['mine', 'Benno'], ['theirs', 'Benjamin']]) {
     const page = await open();
     page.set(NAME, 'Benno');
-    mirror.save((tree) => setAt(tree, NAME, 'Benjamin'));
+    await mirror.edit((tree) => setAt(tree, NAME, 'Benjamin'));
     await page.save();
     assert.equal(page.get().save.step, 'asking');
-    assert.equal(stored(NAME), 'Benjamin', 'nothing is stored before somebody has decided');
+    assert.equal(await stored(NAME), 'Benjamin', 'nothing is stored before somebody has decided');
     await page.decide(page.get().both[0].key, whose);
     assert.equal(page.get().save.step, 'saved');
-    assert.equal(stored(NAME), name);
-    mirror.save((tree) => setAt(tree, NAME, 'Ben'));
+    assert.equal(await stored(NAME), name);
+    await mirror.edit((tree) => setAt(tree, NAME, 'Ben'));
   }
 });
 
 test('S2: a question that waits goes away when the same is typed here, and else asks about what stands here now', async () => {
   const page = await open();
   page.set(NAME, 'Benno');
-  mirror.save((tree) => setAt(tree, NAME, 'Benjamin'));
+  await mirror.edit((tree) => setAt(tree, NAME, 'Benjamin'));
   await page.save();
   page.rest();
   page.set(NAME, 'Benjamin');
@@ -73,7 +73,7 @@ test('S2: a question that waits goes away when the same is typed here, and else 
   page.set(NAME, 'Bennie');
   await page.save();
   assert.equal(page.get().save.step, 'saved', 'it was changed after somebody had seen the other name');
-  assert.equal(stored(NAME), 'Bennie');
+  assert.equal(await stored(NAME), 'Bennie');
 });
 
 test('S2: a person who is kept or brought back stands where everybody knows it', async () => {
@@ -82,43 +82,40 @@ test('S2: a person who is kept or brought back stands where everybody knows it',
     const page = await open();
     const before = idsIn(page.get().draft.household.members);
     page.set(change ? `${PERSON}/name` : PERSON, change);
-    mirror.save((tree) => (change ? setAt(tree, PERSON, undefined) : setAt(tree, `${PERSON}/name`, 'Helena')));
+    await mirror.edit((tree) => (change ? setAt(tree, PERSON, undefined) : setAt(tree, `${PERSON}/name`, 'Helena')));
     await page.save();
     assert.equal(page.get().save.step, 'asking');
     await page.decide(page.get().both[0].key, whose);
     assert.equal(page.get().save.step, 'saved');
-    assert.deepEqual(idsIn(stored('/household/members')), before);
+    assert.deepEqual(idsIn(await stored('/household/members')), before);
   }
 });
 
 test('S2: a calendar that comes back brings its owner and its colour, also from the sections that nothing was changed in here', async () => {
   const id = 'calendar_source_2';
-  const before = mirror.tree();
+  const before = await mirror.tree();
   const page = await open();
   page.set(`/sources/${id}/name`, 'Schule 3c');
-  // The mirror takes a calendar that is gone out of everything, and its answer only has the sections that were sent.
-  mirror.save((tree) => {
-    const members = tree.household.members.map((member) => ({ ...member, calendarIds: member.calendarIds.filter((each) => each !== id) }));
-    return [`/sources/${id}`, `/household/calendarRoles/${id}`, `/services/calendars/colors/${id}`].reduce((now, path) => setAt(now, path, undefined), setAt(tree, '/household/members', members));
-  });
+  // The mirror takes a calendar that is gone out of everything.
+  await mirror.edit((tree) => setAt(tree, `/sources/${id}`, undefined));
   await page.save();
   assert.deepEqual(page.get().both.map(({ key }) => key).filter((key, index, all) => all.indexOf(key) === index), [`gone people/${id}`]);
   await page.decide(`gone people/${id}`, 'mine');
   assert.equal(page.get().save.step, 'saved');
-  assert.deepEqual(mirror.tree(), setAt(before, `/sources/${id}/name`, 'Schule 3c'));
+  assert.deepEqual(await mirror.tree(), setAt(before, `/sources/${id}/name`, 'Schule 3c'));
 });
 
 test('S2: the order of another device does not take away a tile that is new here', async () => {
   const page = await open();
   const tiles = getAt(page.get().draft, TILES);
   page.set(TILES, [tiles[1], tiles[0], ...tiles.slice(2)]);
-  mirror.save((tree) => setAt(tree, TILES, tiles.toReversed()));
+  await mirror.edit((tree) => setAt(tree, TILES, tiles.toReversed()));
   await page.save();
   page.rest();
   page.set(TILES, [...getAt(page.get().draft, TILES), { ...tiles[0], entityId: 'light.neu' }]);
   await page.save();
   await page.decide(page.get().both[0].key, 'theirs');
-  assert.deepEqual(idsIn(stored(TILES)), [...idsIn(tiles).reverse(), 'light.neu'].toSorted((a, b) => (a === 'light.neu') - (b === 'light.neu')));
+  assert.deepEqual(idsIn(await stored(TILES)), [...idsIn(tiles).reverse(), 'light.neu'].toSorted((a, b) => (a === 'light.neu') - (b === 'light.neu')));
 });
 
 test('S2: a draft that nobody can read any more does not keep the page from opening', async () => {
@@ -132,17 +129,17 @@ test('S2: a draft survives a reload, and what another page saved in the meantime
   const storage = storageOf();
   const before = await open(storage);
   before.set(NAME, 'Benjamin');
-  mirror.save((tree) => setAt(setAt(tree, BIRTHDATE, '2021-05-05'), FONT, 24));
+  await mirror.edit((tree) => setAt(setAt(tree, BIRTHDATE, '2021-05-05'), FONT, 24));
   const after = await open(storage);
   assert.deepEqual(after.get().changes.map(({ label }) => label), ['name']);
   await after.save();
-  assert.deepEqual([stored(NAME), stored(BIRTHDATE), stored(FONT)], ['Benjamin', '2021-05-05', 24]);
+  assert.deepEqual([await stored(NAME), await stored(BIRTHDATE), await stored(FONT)], ['Benjamin', '2021-05-05', 24]);
 });
 
 test('S2: a draft after a reload does not go over the same field from another page', async () => {
   const storage = storageOf();
   (await open(storage)).set(NAME, 'Benno');
-  mirror.save((tree) => setAt(tree, NAME, 'Benjamin'));
+  await mirror.edit((tree) => setAt(tree, NAME, 'Benjamin'));
   const after = await open(storage);
   await after.save();
   assert.equal(after.get().save.step, 'asking');
@@ -150,7 +147,7 @@ test('S2: a draft after a reload does not go over the same field from another pa
 
 test('S4: an answer that gets lost makes one state, and the next try counts as saved', async () => {
   const page = await open();
-  const before = states();
+  const before = await states();
   page.set(NAME, 'Benjamin');
   mirror.trouble.losesAnswers = 1;
   await page.save();
@@ -159,7 +156,7 @@ test('S4: an answer that gets lost makes one state, and the next try counts as s
   await page.save();
   assert.equal(page.get().save.step, 'saved');
   assert.equal(page.get().changes.length, 0);
-  assert.equal(states(), before + 1);
+  assert.equal(await states(), before + 1);
 });
 
 test('S4: what was changed after a lost answer is saved too, without a question', async () => {
@@ -170,7 +167,7 @@ test('S4: what was changed after a lost answer is saved too, without a question'
   page.set(NAME, 'Benno');
   await page.save();
   assert.equal(page.get().save.step, 'saved');
-  assert.equal(stored(NAME), 'Benno');
+  assert.equal(await stored(NAME), 'Benno');
 });
 
 test('S4: what was typed on after a lost answer is no question about the own earlier value', async () => {
@@ -178,7 +175,7 @@ test('S4: what was typed on after a lost answer is no question about the own ear
   page.set(NAME, 'Benjamin');
   mirror.trouble.losesAnswers = 1;
   await page.save();
-  assert.equal(stored(NAME), 'Benjamin');
+  assert.equal(await stored(NAME), 'Benjamin');
   page.set(NAME, 'Benno');
   mirror.trouble.dropsSaves = true;
   await page.save();
@@ -186,17 +183,17 @@ test('S4: what was typed on after a lost answer is no question about the own ear
   page.set(FONT, 20);
   await page.save();
   assert.deepEqual([page.get().save.step, page.get().both], ['saved', []]);
-  assert.deepEqual([stored(NAME), stored(FONT)], ['Benno', 20]);
+  assert.deepEqual([await stored(NAME), await stored(FONT)], ['Benno', 20]);
 });
 
 test('S4: the save goes on by itself when the mirror is back, but does not ask forever', async () => {
   const page = await open();
-  const before = states();
+  const before = await states();
   page.set(NAME, 'Benjamin');
   mirror.trouble.losesAnswers = 1;
   await page.save();
   await page.resume();
-  assert.deepEqual([page.get().save.step, states()], ['saved', before + 1]);
+  assert.deepEqual([page.get().save.step, await states()], ['saved', before + 1]);
 
   page.set(NAME, 'Benno');
   mirror.trouble.dropsSaves = true;
@@ -208,12 +205,12 @@ test('S4: the save goes on by itself when the mirror is back, but does not ask f
   assert.deepEqual([page.get().save.step, page.get().changes.length], ['unreached', 1]);
   mirror.trouble.dropsSaves = false;
   await page.save();
-  assert.equal(stored(NAME), 'Benno');
+  assert.equal(await stored(NAME), 'Benno');
 });
 
 test('a setting that is put back is no change', async () => {
   const page = await open();
-  const before = stored(NAME);
+  const before = await stored(NAME);
   page.set(NAME, 'Benjamin');
   assert.equal(page.get().changes.length, 1);
   page.set(NAME, before);
@@ -227,7 +224,7 @@ test('what is typed while a save is on its way stays', async () => {
   page.set(FONT, 24);
   await saving;
   assert.deepEqual(page.get().changes.map(({ label }) => label), ['textSize']);
-  assert.equal(stored(FONT), 18);
+  assert.equal(await stored(FONT), 18);
 });
 
 test('a refused value names its field and stores nothing', async () => {
@@ -237,7 +234,7 @@ test('a refused value names its field and stores nothing', async () => {
   await page.save();
   assert.equal(page.get().save.step, 'refused');
   assert.deepEqual(page.get().errors, [{ path: FONT, code: 'wrong_type' }]);
-  assert.equal(stored(NAME), 'Ben');
+  assert.equal(await stored(NAME), 'Ben');
   page.set(FONT, 24);
   assert.deepEqual(page.get().errors, [], 'the reason goes when the field changes');
 });
@@ -247,28 +244,27 @@ test('undo goes back before the last save, and asks when somebody saved after it
   page.set(NAME, 'Benjamin');
   await page.save();
   await page.undo();
-  assert.equal(stored(NAME), 'Ben');
+  assert.equal(await stored(NAME), 'Ben');
   assert.equal(page.get().save.step, 'restored');
 
   page.set(NAME, 'Benjamin');
   await page.save();
-  mirror.save((tree) => setAt(tree, FONT, 24));
+  await mirror.edit((tree) => setAt(tree, FONT, 24));
   await page.undo();
   const { back } = page.get();
   assert.equal(back.step, 'asking');
   assert.deepEqual(back.lost.map(({ changes }) => changes[0].path), [FONT]);
-  assert.equal(stored(NAME), 'Benjamin');
+  assert.equal(await stored(NAME), 'Benjamin');
   await page.goBack(back.id, back.newest);
-  assert.deepEqual([stored(NAME), stored(FONT)], ['Ben', 18]);
+  assert.deepEqual([await stored(NAME), await stored(FONT)], ['Ben', 18]);
 });
 
 test('the reason at a list of words goes when the words change', async () => {
   const EMAILS = '/household/members/member_4/emails';
   const page = await open();
-  page.set(EMAILS, ['ben at example']);
-  mirror.trouble.refuses = [{ path: `${EMAILS}/0`, code: 'unreadable' }]; // the mirror names the word by its number
+  page.set(EMAILS, ['ben@example.com', `${'b'.repeat(500)}@example.com`]);
   await page.save();
-  assert.equal(page.get().errors.length, 1);
+  assert.deepEqual(page.get().errors, [{ path: `${EMAILS}/1`, code: 'too_long' }], 'the mirror names the word by its number');
   page.set(NAME, 'Benno');
   assert.equal(page.get().errors.length, 1, 'another field changes nothing about it');
   page.set(EMAILS, ['ben@example.com']);
@@ -280,7 +276,7 @@ test('Undo pressed twice goes back once and asks nothing', async () => {
   page.set(NAME, 'Benjamin');
   await page.save();
   await Promise.all([page.undo(), page.undo()]);
-  assert.deepEqual([page.get().back, page.get().save.step, stored(NAME)], [null, 'restored', 'Ben']);
+  assert.deepEqual([page.get().back, page.get().save.step, await stored(NAME)], [null, 'restored', 'Ben']);
 });
 
 test('after a lost answer nobody knows which state is the own one, so Undo does not take back what somebody else saved', async () => {
@@ -288,27 +284,27 @@ test('after a lost answer nobody knows which state is the own one, so Undo does 
   page.set(NAME, 'Benjamin');
   mirror.trouble.losesAnswers = 1;
   await page.save();
-  mirror.save((tree) => setAt(tree, FONT, 24));
+  await mirror.edit((tree) => setAt(tree, FONT, 24));
   await page.save();
   assert.deepEqual(page.get().save, { step: 'saved', newest: null });
   await page.undo();
-  assert.deepEqual([stored(NAME), stored(FONT)], ['Benjamin', 24]);
+  assert.deepEqual([await stored(NAME), await stored(FONT)], ['Benjamin', 24]);
 });
 
 test('an answer from before going back does not come over it', async () => {
   const page = await open();
   page.set(NAME, 'Benjamin');
   await page.save();
-  const before = { ...mirror.settings.sections };
+  const before = await mirror.readSettings();
   const until = async (isTrue) => { while (!isTrue()) await new Promise((resolve) => { setTimeout(resolve, 1); }); };
   // The page asks while it goes back. The answer is from before, and comes when the page is back already.
   let isAsked = false;
   mirror.trouble.holds = async (method, path) => {
     if (path.endsWith('/restore')) await until(() => isAsked);
-    if (path !== '/settings') return undefined;
+    if (path !== '/settings' || isAsked) return undefined;
     isAsked = true;
     await until(() => getAt(page.get().saved, NAME) === 'Ben');
-    return [200, { ...mirror.settings, sections: before }];
+    return [200, before];
   };
   const going = page.undo();
   await until(() => mirror.requests.some(({ path }) => path.endsWith('/restore')));
