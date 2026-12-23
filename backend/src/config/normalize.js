@@ -251,6 +251,23 @@ const deepMerge = (base, override) => {
   return result;
 };
 
+const MAX_TILE_NAME = 40;
+
+const TILE_COLOR = /^#[0-9a-f]{6}$/;
+
+// What the family has chosen for one tile: { name?, color? }. Without a name the tile has the one from Home Assistant,
+// without a colour it has the standard colours.
+const normalizeTileChoices = ({ name, color }) => {
+  const ownName = typeof name === 'string'
+    ? [...name.replace(/\s+/g, ' ').trim()].slice(0, MAX_TILE_NAME).join('').trim()
+    : '';
+  const ownColor = typeof color === 'string' ? color.trim().toLowerCase() : '';
+  return {
+    ...(ownName && { name: ownName }),
+    ...(TILE_COLOR.test(ownColor) && { color: ownColor }),
+  };
+};
+
 const normalizeHaEntityCard = (entry) => {
   if (typeof entry === 'string') {
     const entityId = entry.trim();
@@ -284,6 +301,7 @@ const normalizeHaEntityCard = (entry) => {
     entityId,
     icon,
     displayType: normalizedDisplayType,
+    ...normalizeTileChoices(entry),
   };
 };
 
@@ -292,7 +310,7 @@ const normalizeHomeAssistantModuleConfig = (config = {}) => {
   const configuredCards = Array.isArray(config.entityCards) ? config.entityCards : [];
   const normalizedCards = (configuredCards.length ? configuredCards : legacyEntities)
     .map((entry) => normalizeHaEntityCard(entry))
-    .filter(Boolean);
+    .filter((card, index, cards) => card && cards.findIndex((other) => other?.entityId === card.entityId) === index);
 
   return {
     ...config,

@@ -1804,6 +1804,190 @@
   "idempotent": true,
   "validate": "ok"
  },
+ "homeAssistantTiles": {
+  "normalized": {
+   "system": {
+    "fps": 30,
+    "rotation": 0,
+    "units": "metric",
+    "timezone": "UTC",
+    "displayLocale": "en",
+    "timeFormat": "24h",
+    "previewResolution": "auto",
+    "backendUrl": "http://127.0.0.1:3000",
+    "power": {
+     "autoShutdownEnabled": false,
+     "autoShutdownTime": "23:00"
+    }
+   },
+   "theme": {
+    "primaryColor": "#FFFFFF",
+    "secondaryColor": "#888888",
+    "accentColor": "#00BCD4",
+    "fontSizeBase": 16,
+    "fontFamily": "Roboto"
+   },
+   "services": {
+    "google": {
+     "clientId": "",
+     "redirectUri": "",
+     "selectedCalendarIds": []
+    },
+    "context": {
+     "refreshMinutes": 180,
+     "tripLookaheadDays": 14,
+     "birthdayLookaheadDays": 10,
+     "usefulLocationWhitelist": [],
+     "eventHintRules": [],
+     "rules": {
+      "alwaysShow": [],
+      "neverShow": [],
+      "routineHints": []
+     },
+     "briefCalendarMode": "exclude_selected",
+     "briefIncludedCalendarIds": [],
+     "briefExcludedCalendarIds": [],
+     "suppressRoutineRecurringEvents": true,
+     "signals": {
+      "travel": true,
+      "birthdays": true,
+      "commute": true,
+      "household": true,
+      "visitors": true,
+      "nextEvent": true,
+      "highlights": true
+     }
+    },
+    "llm": {
+     "enabled": false,
+     "provider": "openai",
+     "model": "gpt-6-luna",
+     "baseUrl": "",
+     "privacyMode": "cloud-redacted",
+     "pipeline": "dossier",
+     "timeoutSeconds": 45,
+     "suppressRoutineRecurringEvents": true
+    },
+    "transport": {
+     "enabled": false,
+     "provider": "none",
+     "homeAirport": "",
+     "homeStation": "",
+     "refreshMinutes": 30
+    },
+    "routing": {
+     "enabled": false,
+     "provider": "none",
+     "baseUrl": "",
+     "profile": "driving-car",
+     "refreshMinutes": 30,
+     "googleRoutesEnabled": false,
+     "googleRoutesForAllModes": false
+    },
+    "travel": {
+     "enabled": false,
+     "transportProvider": "none",
+     "routingProvider": "none",
+     "routingBaseUrl": "",
+     "routingProfile": "driving-car",
+     "googleRoutesEnabled": false,
+     "googleRoutesForAllModes": false,
+     "refreshMinutes": 30,
+     "homeAirport": "",
+     "closestTrainStation": "",
+     "closestBusStation": "",
+     "closestTubeStation": ""
+    }
+   },
+   "gridLayout": {
+    "template": "portrait_focus",
+    "columns": 4,
+    "rows": 8,
+    "gap": 16,
+    "modules": []
+   },
+   "gridLayouts": {
+    "portrait": {
+     "template": "portrait_focus",
+     "columns": 4,
+     "rows": 8,
+     "gap": 16,
+     "modules": []
+    },
+    "landscape": {
+     "template": "landscape_dashboard",
+     "columns": 6,
+     "rows": 4,
+     "gap": 16,
+     "modules": []
+    }
+   },
+   "moduleSettings": {
+    "clock": {},
+    "weather": {
+     "provider": "open-meteo",
+     "lat": 52.52,
+     "lon": 13.41,
+     "refreshMinutes": 30,
+     "location": "Berlin",
+     "displayName": "Berlin",
+     "city": "Berlin",
+     "postalCode": "",
+     "country": "Germany"
+    },
+    "home_assistant": {
+     "url": "http://ha.local:8123",
+     "entityCards": [
+      {
+       "entityId": "sensor.bedroom_temperature",
+       "icon": "thermometer",
+       "displayType": "medium",
+       "name": "Bed room",
+       "color": "#3b82f6"
+      },
+      {
+       "entityId": "light.hall",
+       "icon": "auto",
+       "displayType": "medium"
+      },
+      {
+       "entityId": "switch.coffee",
+       "icon": "auto",
+       "displayType": "medium"
+      },
+      {
+       "entityId": "lock.door",
+       "icon": "auto",
+       "displayType": "medium"
+      }
+     ],
+     "enabled": true,
+     "token": "",
+     "entities": [
+      "sensor.bedroom_temperature",
+      "light.hall",
+      "switch.coffee",
+      "lock.door"
+     ]
+    },
+    "calendar": {
+     "maxItems": 5,
+     "viewMode": "list",
+     "daysToShow": 4,
+     "calendarColors": {}
+    },
+    "daily_brief": {
+     "maxItems": 3,
+     "pageSeconds": 10
+    },
+    "travel_time": {
+     "items": []
+    }
+   }
+  },
+  "idempotent": true,
+  "validate": "ok"
+ },
  "twoLayouts": {
   "normalized": {
    "system": {
