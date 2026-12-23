@@ -86,6 +86,8 @@ const lostSettings = (before, after) => {
   const { gridLayout, gridLayouts, moduleSettings, ...rest } = before.config;
   leavesOf(rest).forEach(([keys, value]) => look(['config', ...keys].join('.'), value, () => {
     if (/(apiKey|clientSecret|baseUrl)$/i.test(keys.at(-1))) return isSecret(value);
+    // The note and the picture for a birthday had one switch.
+    if (keys.join('.') === 'festive.birthday.enabled') return at(config, keys) === (value && rest.services?.context?.signals?.birthdays !== false);
     if (keys.at(-1) === 'provider' && rest.services.llm.baseUrl) return ['custom', value].includes(at(config, keys)); // an address of its own is an own server
     return at(config, keys) === value || isRenumbered(value) || (keys.at(-1) === 'timezone' && value === 'UTC'); // "UTC" always meant the zone of the mirror
   }));

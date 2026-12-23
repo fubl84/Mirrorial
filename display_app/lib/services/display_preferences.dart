@@ -65,6 +65,7 @@ String translateDisplayLabel(String key, String locale) {
       'transit_suburban_train': 'Suburban',
       'transit_train': 'Train',
       'transit_ferry': 'Ferry',
+      'merry_christmas': 'Merry Christmas',
     },
     'de': {
       'upcoming_events': 'Nächste Termine',
@@ -99,6 +100,7 @@ String translateDisplayLabel(String key, String locale) {
       'transit_suburban_train': 'S-Bahn',
       'transit_train': 'Zug',
       'transit_ferry': 'Fähre',
+      'merry_christmas': 'Frohe Weihnachten',
     },
   };
 

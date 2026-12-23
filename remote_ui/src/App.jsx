@@ -22,6 +22,7 @@ import { fetchQuestions } from './pages/brief/briefApi';
 import { BriefSection } from './pages/brief/BriefSection';
 import { Problem } from './ui/Panel';
 import { useLoaded } from './ui/useLoaded';
+import { Celebrations } from './components/Celebrations';
 import { HomeAssistant } from './modules/homeassistant/HomeAssistant';
 import { Household } from './pages/people/Household';
 import { SaveBar } from './components/SaveBar';
@@ -1984,6 +1985,10 @@ function App() {
                 </div>
 
               </section>
+
+              <div className="md:col-span-2">
+                <Celebrations festive={config.festive} onChange={updateConfig} />
+              </div>
             </div>
           )}
 

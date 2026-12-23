@@ -716,6 +716,17 @@
           }
         ]
       }
+    },
+    "festive": {
+      "christmas": {
+        "enabled": true,
+        "from": "12-23",
+        "to": "12-27",
+        "look": "village"
+      },
+      "birthday": {
+        "enabled": true
+      }
     }
   },
   "household": {

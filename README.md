@@ -22,6 +22,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - Clock, weather, calendar, Home Assistant, daily brief, and travel time modules
 - Calendar subscriptions (iCal / webcal links) and CalDAV sync through one backend calendar pipeline, with optional direct Google Calendar
 - Household-aware Daily Brief, birthday overlays, and per-member age reveal control
+- A Christmas mode from 23 to 27 December: lights at the clock, snow, and a winter landscape along the bottom
 - Google Calendar OAuth flow handled by the backend for advanced self-hosted setups
 - Runtime cache and account storage outside the repository in `~/.config/mirrorial`
 - macOS development workflow for running backend, UI, and display together
@@ -314,6 +315,12 @@ The recommended way is a **calendar subscription link**, which works with any pr
 CalDAV accounts (Nextcloud, iCloud, Fastmail, ...) are available as well. The direct Google connection is kept as an optional advanced setup.
 
 Treat a subscription link like a password: anyone with it can read the calendar. Mirrorial stores it on the device and shows it in the Remote UI and to the display app (as the event link). It is not hidden from anyone who has the access token.
+
+## Christmas on the mirror
+
+It comes and goes by itself. **System → Celebrations** in the Remote UI switches it off, chooses one of two looks (a winter village in the moonlight or paper lanterns), changes the days (a range may go over New Year), and shows it for two minutes on any day. It never covers a word: what reaches into the landscape gets shorter for these days. The settings are `festive.christmas` in `config.json`.
+
+On 24 December the tree stands dark all day. At 18:00 by the clock of the mirror its lamps come on from the bottom to the top, then the star, and "Frohe Weihnachten" (or "Merry Christmas") is written in the free room of the mirror, or above the landscape when there is none. It stays until midnight. A mirror that is switched on later shows it at once. *Show the moment of Christmas Eve* plays it on any day. When 24 December is not one of the chosen days, nothing of this happens.
 
 ## The daily brief
 

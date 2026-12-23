@@ -150,6 +150,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -510,6 +521,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -665,6 +687,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -850,6 +883,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -1083,6 +1127,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -1239,6 +1294,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -1394,6 +1460,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -1641,6 +1718,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -1814,6 +1902,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -2004,6 +2103,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -2204,6 +2314,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -2359,6 +2480,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -2516,6 +2648,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -2671,6 +2814,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },
@@ -2828,6 +2982,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -2984,6 +3149,17 @@
     "travel_time": {
      "items": []
     }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
+    }
    }
   },
   "idempotent": true,
@@ -3139,6 +3315,17 @@
     },
     "travel_time": {
      "items": []
+    }
+   },
+   "festive": {
+    "christmas": {
+     "enabled": true,
+     "from": "12-23",
+     "to": "12-27",
+     "look": "village"
+    },
+    "birthday": {
+     "enabled": true
     }
    }
   },

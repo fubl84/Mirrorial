@@ -12,11 +12,13 @@ const path = require('node:path');
 
 const { carryOver } = require('../src/settings/migrate');
 
-const contract = require('./fixtures/contract/before.json');
+const contract = structuredClone(require('./fixtures/contract/before.json'));
+// Not the usual days, so it shows whether they are kept.
+contract.config.festive = { christmas: { enabled: true, from: '12-06', to: '01-06', look: 'paper' }, birthday: { enabled: false } };
 
 const PROJECT = path.join(__dirname, '../..');
 const SCRIPT = path.join(PROJECT, 'scripts/settings-from-before.sh');
-const OLD_BACKEND = '3bef3dc'; // the last version without the new admin
+const OLD_BACKEND = 'b84b559'; // the last version without the new admin: with Christmas mode, on the mirror since 23 December 2026
 const FILES = { 'config.json': 'config', 'household.json': 'household', 'calendar-sources.json': 'sources', 'secrets.json': 'secrets', 'cache/calendar-events.json': 'calendarCache' };
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-back-'));
@@ -147,6 +149,7 @@ test('the backend from before starts with the files that are back, shows its car
         // The first save is where the old backend loses the keys when it finds the files of the new one.
         saved: (await ask('POST', '/api/config', config)).success,
         secrets: JSON.parse(server.readFile('data/secrets.json')),
+        festive: JSON.parse(server.readFile('config.json')).festive,
       };
       fs.writeFileSync('seen.json', JSON.stringify(seen));
       await server.close();
@@ -163,4 +166,5 @@ test('the backend from before starts with the files that are back, shows its car
   assert.deepEqual(seen.sources, contract.sources.sources.map(({ url }) => url));
   assert.equal(seen.saved, true);
   assert.deepEqual(seen.secrets, contract.secrets);
+  assert.deepEqual(seen.festive, contract.config.festive);
 });

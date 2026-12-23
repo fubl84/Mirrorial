@@ -313,9 +313,12 @@ const createSettings = ({
   });
 
   // "Show it now" of the festive days. It ends by itself, so it is no setting.
-  const showNow = (tryOut) => inTurn(async () => {
+  //   change  (section mirror) -> it with `festive.tryOut`, see config/festive.js
+  const showNow = (change) => inTurn(async () => {
     const stored = await read();
-    await write({ ...stored, tree: { ...stored.tree, festive: { ...stored.tree.festive, tryOut } } }, stored);
+    const { festive } = change(stored.values.mirror);
+    await write({ ...stored, tree: { ...stored.tree, festive } }, stored);
+    return festive;
   });
 
   // After a power cut or on a worn memory card a file can be there and say nothing. One of them must not keep the whole mirror

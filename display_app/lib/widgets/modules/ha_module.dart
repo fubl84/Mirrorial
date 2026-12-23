@@ -166,7 +166,7 @@ class _TileGrid {
     required double spacing,
     required int rows,
   }) {
-    final smallestCell = rows == 1 ? 48.0 : 58.0;
+    final smallestCell = rows == 1 ? 44.0 : 58.0;
     final mostColumns = math.min(10, tiles.length * 2);
     var best = _empty;
     for (final filling in _Filling.values) {

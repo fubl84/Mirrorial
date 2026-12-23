@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 const Set<String> _rotatorChildTypes = {
@@ -167,6 +169,35 @@ Map<String, dynamic> normalizeGridLayout(Map<String, dynamic> config, {String or
     'gap': 16.0,
     'modules': <Map<String, dynamic>>[],
   };
+}
+
+/// The layout for a mirror of this size.
+Map<String, dynamic> gridFor(Map<String, dynamic> config, Size size) =>
+    normalizeGridLayout(config, orientation: size.width > size.height ? 'landscape' : 'portrait');
+
+double gridGap(Map<String, dynamic> grid) => (grid['gap'] as num).toDouble().clamp(0.0, 48.0);
+
+/// The space between the edge of a module and its content.
+const modulePadding = 16.0;
+
+/// Where the modules of [grid] stand, in their order.
+List<Rect> gridPlaces(Map<String, dynamic> grid, Size size) {
+  final columns = grid['columns'] as int;
+  final rows = grid['rows'] as int;
+  final gap = gridGap(grid);
+  final cellWidth = math.max(1.0, (size.width - ((columns + 1) * gap)) / columns);
+  final cellHeight = math.max(1.0, (size.height - ((rows + 1) * gap)) / rows);
+  int cells(Map module, String key, int least) => math.max(least, (module[key] as num?)?.toInt() ?? least);
+
+  return [
+    for (final module in (grid['modules'] as List).cast<Map>())
+      Rect.fromLTWH(
+        gap + (((module['x'] as num?)?.toInt() ?? 0) * (cellWidth + gap)),
+        gap + (((module['y'] as num?)?.toInt() ?? 0) * (cellHeight + gap)),
+        (cells(module, 'w', 1) * (cellWidth + gap)) - gap,
+        (cells(module, 'h', 1) * (cellHeight + gap)) - gap,
+      ),
+  ];
 }
 
 enum ModuleVisualDensity { compact, medium, expanded }

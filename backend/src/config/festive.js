@@ -1,0 +1,50 @@
+// The festive days, as `config.festive`:
+//   { christmas: { enabled, from: "12-23", to: "12-27", look: "village" }, birthday: { enabled }, tryOut?: { mode, look, until } }
+// Both are on unless somebody switched them off. A range may go over New Year. The display reads this from config.json
+// and decides itself what day it is (display_app/lib/festive/season.dart).
+
+const { isObject } = require('../runtime/jsonStore');
+
+const FIRST_DAY = '12-23';
+const LAST_DAY = '12-27';
+const TRY_OUT_MS = 2 * 60 * 1000;
+// "christmas_eve" is the moment of 24 December at 18:00.
+const TRY_OUT_MODES = ['christmas', 'christmas_eve'];
+const LOOKS = ['village', 'paper'];
+
+// A day of any year, 29 February too.
+const isDay = (value) => {
+  if (typeof value !== 'string' || !/^\d\d-\d\d$/.test(value)) return false;
+  const [month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(2024, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+
+const lookOf = (value) => (LOOKS.includes(value) ? value : LOOKS[0]);
+
+const isTryOut = (tryOut) => isObject(tryOut) && TRY_OUT_MODES.includes(tryOut.mode)
+  && typeof tryOut.until === 'string' && !Number.isNaN(Date.parse(tryOut.until));
+
+const normalizeFestive = (raw) => {
+  const { christmas, birthday, tryOut } = isObject(raw) ? raw : {};
+  // One wrong day makes both the usual ones: half a range could be on for most of the year.
+  const areDays = isDay(christmas?.from) && isDay(christmas?.to);
+  return {
+    christmas: {
+      enabled: christmas?.enabled !== false,
+      from: areDays ? christmas.from : FIRST_DAY,
+      to: areDays ? christmas.to : LAST_DAY,
+      look: lookOf(christmas?.look),
+    },
+    birthday: { enabled: birthday?.enabled !== false },
+    ...(isTryOut(tryOut) ? { tryOut: { mode: tryOut.mode, look: lookOf(tryOut.look), until: tryOut.until } } : {}),
+  };
+};
+
+// Shows a mode on the mirror for two minutes, in any look, also one that is not saved. The display ends it by itself, so
+// nobody has to take it out of the file.
+const withTryOut = (config, { mode, look = config.festive.christmas.look }, now) => ({
+  ...config, festive: { ...config.festive, tryOut: { mode, look, until: new Date(now + TRY_OUT_MS).toISOString() } },
+});
+
+module.exports = { LOOKS, TRY_OUT_MODES, normalizeFestive, withTryOut };

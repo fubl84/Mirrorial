@@ -1,6 +1,6 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../layout/layout_helpers.dart';
 import '../../services/calendar_service.dart';
 import '../../services/display_preferences.dart';
+import '../../services/slow_clock.dart';
 import '../stale_badge.dart';
 
 class CalendarModule extends ConsumerWidget {
@@ -70,6 +71,7 @@ class CalendarModule extends ConsumerWidget {
               now: now,
               locale: locale,
               density: density,
+              hasTitle: density != ModuleVisualDensity.compact && constraints.maxHeight >= _agendaTitle + _agendaRow,
               use24HourFormat: use24HourFormat,
             );
           },
@@ -81,13 +83,17 @@ class CalendarModule extends ConsumerWidget {
   }
 }
 
+/// The heights in the list: the line above it, and an entry with a title of one row.
+const _agendaTitle = 37.0, _agendaRow = 57.0;
+
 int _maxItemsForLayout(double height, ModuleVisualDensity density, Map config) {
   final configured = (config['maxItems'] as num?)?.toInt() ?? 5;
   if (density == ModuleVisualDensity.compact) {
-    return configured.clamp(2, 4).toInt();
+    return math.min(configured.clamp(2, 4).toInt(), (height / _agendaRow).floor().clamp(1, 4).toInt());
   }
 
-  final estimated = ((height - 48) / (density == ModuleVisualDensity.expanded ? 76 : 68)).floor().clamp(2, 10).toInt();
+  final least = height < _agendaTitle + 2 * _agendaRow ? 1 : 2;
+  final estimated = ((height - 48) / (density == ModuleVisualDensity.expanded ? 76 : 68)).floor().clamp(least, 10).toInt();
   return configured.clamp(1, estimated).toInt();
 }
 
@@ -101,6 +107,7 @@ class _AgendaCalendar extends StatelessWidget {
   final DateTime now;
   final String locale;
   final ModuleVisualDensity density;
+  final bool hasTitle;
   final bool use24HourFormat;
 
   const _AgendaCalendar({
@@ -108,6 +115,7 @@ class _AgendaCalendar extends StatelessWidget {
     required this.now,
     required this.locale,
     required this.density,
+    required this.hasTitle,
     required this.use24HourFormat,
   });
 
@@ -116,7 +124,7 @@ class _AgendaCalendar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (density != ModuleVisualDensity.compact) ...[
+        if (hasTitle) ...[
           Text(
             translateDisplayLabel('upcoming_events', locale),
             style: Theme.of(context).textTheme.titleLarge,
@@ -265,6 +273,7 @@ class _DayColumn extends StatelessWidget {
             hiddenCount: hiddenCount,
             lastEventEnd: processed.lastEventEnd,
             use24HourFormat: use24HourFormat,
+            compact: compact,
           );
 
           return Column(
@@ -504,7 +513,7 @@ class _DayFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(10),
@@ -522,7 +531,7 @@ class _DayFooter extends StatelessWidget {
   }
 }
 
-class _AutoScrollText extends StatefulWidget {
+class _AutoScrollText extends StatelessWidget {
   final String text;
   final TextStyle? style;
 
@@ -532,146 +541,113 @@ class _AutoScrollText extends StatefulWidget {
   });
 
   @override
-  State<_AutoScrollText> createState() => _AutoScrollTextState();
-}
-
-class _AutoScrollTextState extends State<_AutoScrollText> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  double _overflow = 0;
-  String _loopKey = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 1));
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _scheduleLoop(String key, double overflow) {
-    if (_loopKey == key && _overflow == overflow) {
-      return;
-    }
-
-    _loopKey = key;
-    _overflow = overflow;
-    _controller.stop();
-    _controller.value = 0;
-
-    if (overflow <= 0) {
-      return;
-    }
-
-    unawaited(_runLoop(key, overflow));
-  }
-
-  Future<void> _runLoop(String key, double overflow) async {
-    while (mounted && _loopKey == key && overflow > 0) {
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted || _loopKey != key) {
-        break;
-      }
-
-      final duration = Duration(milliseconds: math.max(3200, (overflow * 18).round()));
-      await _controller.animateTo(1, duration: duration, curve: Curves.linear);
-      if (!mounted || _loopKey != key) {
-        break;
-      }
-
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted || _loopKey != key) {
-        break;
-      }
-
-      await _controller.animateTo(0, duration: duration, curve: Curves.linear);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final style = widget.style ?? DefaultTextStyle.of(context).style;
+        final style = this.style ?? DefaultTextStyle.of(context).style;
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
+          text: TextSpan(text: text, style: style),
           maxLines: 1,
           textDirection: Directionality.of(context),
         )..layout(maxWidth: double.infinity);
 
         final overflow = math.max(0.0, painter.width - constraints.maxWidth).toDouble();
-        final loopKey = '${widget.text}|${constraints.maxWidth.round()}';
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _scheduleLoop(loopKey, overflow);
-          }
-        });
-
         if (overflow <= 0) {
           return Text(
-            widget.text,
+            text,
             maxLines: 1,
             overflow: TextOverflow.clip,
             style: style,
           );
         }
 
-        return ClipRect(
-          child: SizedBox(
-            width: constraints.maxWidth,
-            height: painter.height,
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final gap = compactGapForStyle(style);
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: -(overflow + gap) * _controller.value,
-                      top: 0,
-                      child: child!,
-                    ),
-                  ],
-                );
-              },
-              child: SizedBox(
-                width: (painter.width * 2) + compactGapForStyle(style),
-                height: painter.height,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: painter.width,
-                      child: Text(
-                        widget.text,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: style,
-                      ),
-                    ),
-                    SizedBox(width: compactGapForStyle(style)),
-                    SizedBox(
-                      width: painter.width,
-                      child: Text(
-                        widget.text,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: style,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        final gap = compactGapForStyle(style);
+        final line = SizedBox(
+          width: painter.width,
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            style: style,
+          ),
+        );
+        return _ScrollingLine(
+          key: ValueKey('$text|${constraints.maxWidth.round()}'),
+          size: Size(constraints.maxWidth, painter.height),
+          distance: overflow + gap,
+          seconds: math.max(3.2, overflow * 0.018),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [line, SizedBox(width: gap), line],
           ),
         );
       },
+    );
+  }
+}
+
+/// Goes to the end of a line that is too long and back, then rests. All lines set out together, so that the mirror stands
+/// still in between.
+class _ScrollingLine extends ConsumerStatefulWidget {
+  final Size size;
+  final double distance;
+  final double seconds; // for one way
+  final Widget child;
+
+  const _ScrollingLine({super.key, required this.size, required this.distance, required this.seconds, required this.child});
+
+  @override
+  ConsumerState<_ScrollingLine> createState() => _ScrollingLineState();
+}
+
+class _ScrollingLineState extends ConsumerState<_ScrollingLine> {
+  static const _everySeconds = 20;
+  static const _pauseAtTheEnd = 2.0;
+
+  late final ValueListenable<double> _clock = ref.read(slowClockProvider).pace(30);
+  late final double _shownSince = _clock.value;
+  final _shift = ValueNotifier(0.0);
+
+  @override
+  void initState() {
+    super.initState();
+    _clock.addListener(_move);
+  }
+
+  @override
+  void dispose() {
+    _clock.removeListener(_move);
+    _shift.dispose();
+    super.dispose();
+  }
+
+  void _move() {
+    final way = widget.seconds;
+    final pass = way + _pauseAtTheEnd + way;
+    final cycle = (pass * 2 / _everySeconds).ceil() * _everySeconds; // it rests at least as long as it moves
+    final moment = _clock.value % cycle;
+    // A line that appears while the others are on their way waits for the next time.
+    final isOnItsWay = moment < pass && _clock.value - moment > _shownSince;
+    _shift.value = isOnItsWay ? widget.distance * math.min(1, math.min(moment, pass - moment) / way) : 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: ClipRect(
+        child: SizedBox.fromSize(
+          size: widget.size,
+          child: ValueListenableBuilder(
+            valueListenable: _shift,
+            builder: (context, shift, child) => Transform.translate(offset: Offset(-shift, 0), child: child),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [Positioned(left: 0, top: 0, child: widget.child)],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -733,15 +709,17 @@ List<CalendarEvent> _visibleTimedEventsForHeight(
     return const [];
   }
 
-  final headerHeight = compact ? 28.0 : 30.0;
-  final gapAfterHeader = compact ? 8.0 : 10.0;
-  final allDayHeight = hasAllDayStrip ? (compact ? 32.0 : 36.0) + (compact ? 8.0 : 10.0) : 0.0;
-  final eventTileHeight = compact ? 60.0 : 68.0;
-  const footerHeight = 32.0;
+  // As high as they are drawn, with the gap below each. At Christmas the days are lower, and a pixel too much here takes an
+  // entry away.
+  final headerHeight = compact ? 29.0 : 33.0;
+  final allDayHeight = hasAllDayStrip ? (compact ? 39.0 : 45.0) : 0.0;
+  final eventTileHeight = compact ? 58.0 : 69.0;
+  const footerHeight = 25.0;
 
-  int capacity = ((height - headerHeight - gapAfterHeader - allDayHeight) / eventTileHeight).floor().clamp(1, 12);
+  final room = height - headerHeight - allDayHeight;
+  int capacity = (room / eventTileHeight).floor().clamp(1, 12);
   if (timedEvents.length > capacity) {
-    capacity = ((height - headerHeight - gapAfterHeader - allDayHeight - footerHeight) / eventTileHeight).floor().clamp(1, 12);
+    capacity = ((room - footerHeight) / eventTileHeight).floor().clamp(1, 12);
   }
 
   return timedEvents.take(capacity).toList();
@@ -752,6 +730,7 @@ String? _buildFooterLabel({
   required int hiddenCount,
   required DateTime? lastEventEnd,
   required bool use24HourFormat,
+  required bool compact,
 }) {
   if (hiddenCount <= 0 || lastEventEnd == null) {
     return null;
@@ -759,6 +738,7 @@ String? _buildFooterLabel({
 
   final endLabel = _formatTime(lastEventEnd, locale, use24HourFormat);
   final moreLabel = locale == 'de' ? '+$hiddenCount mehr' : '+$hiddenCount more';
+  if (compact) return moreLabel; // a narrow day has one row for it
   return locale == 'de'
       ? 'Letzter Termin bis $endLabel · $moreLabel'
       : 'Last event until $endLabel · $moreLabel';
@@ -785,7 +765,7 @@ String _buildAgendaSubtitle(CalendarEvent event, String locale, bool use24HourFo
 String _buildDayHeader(DateTime date, DateTime now, String locale) => switch (_daysUntil(date, now)) {
       0 => translateDisplayLabel('today', locale),
       1 => translateDisplayLabel('tomorrow', locale),
-      _ => DateFormat(locale == 'de' ? 'E. d MMM' : 'E d MMM', locale).format(date),
+      _ => DateFormat('E d MMM', locale).format(date),
     };
 
 String _formatTime(DateTime value, String locale, bool use24HourFormat) =>

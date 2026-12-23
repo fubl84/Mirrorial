@@ -17,6 +17,7 @@ const PARTS = {
   ],
   Household: ({ household }) => [without(household, 'calendarRoles', 'members'), household.members.map((member) => without(member, 'calendarIds'))],
   System: ({ config }) => config.system,
+  Celebrations: ({ config }) => config.festive,
   Layout: ({ config }) => Object.values(config.gridLayouts).map(layoutOf),
   Styling: ({ config }) => config.theme,
   Integrations: ({ config: { services, moduleSettings }, sources }) => [without(services, 'context', 'llm'), without(moduleSettings, 'daily_brief'), sources],

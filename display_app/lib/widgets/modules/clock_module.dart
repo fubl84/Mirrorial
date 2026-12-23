@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../layout/layout_helpers.dart';
+import '../../services/context_service.dart';
 import '../../services/display_preferences.dart';
 
-class ClockModule extends StatelessWidget {
+class ClockModule extends ConsumerStatefulWidget {
   final Map config;
   final ModuleLayoutData? layoutData;
   final Map<String, dynamic>? rootConfig;
@@ -11,64 +14,89 @@ class ClockModule extends StatelessWidget {
   const ClockModule({super.key, required this.config, this.layoutData, this.rootConfig});
 
   @override
+  ConsumerState<ClockModule> createState() => _ClockModuleState();
+}
+
+class _ClockModuleState extends ConsumerState<ClockModule> {
+  late DateTime _shown = _time();
+  late final Timer _look;
+
+  bool get _showsSeconds => widget.config['showSeconds'] == true;
+
+  /// The time as far as it is on the mirror.
+  DateTime _time() {
+    final now = ref.read(briefClockProvider)();
+    return DateTime(now.year, now.month, now.day, now.hour, now.minute, _showsSeconds ? now.second : 0);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // It looks every second, because the time of a board without a battery jumps after the start. It only draws what is new.
+    _look = Timer.periodic(const Duration(seconds: 1), (_) {
+      final time = _time();
+      if (time != _shown) setState(() => _shown = time);
+    });
+  }
+
+  @override
+  void dispose() {
+    _look.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final showSeconds = config['showSeconds'] ?? false;
-    final locale = resolveDisplayLocale(rootConfig);
-    final use24HourFormat = resolveUse24HourFormat(config, rootConfig);
+    final locale = resolveDisplayLocale(widget.rootConfig);
+    final use24HourFormat = resolveUse24HourFormat(widget.config, widget.rootConfig);
+    final now = _shown;
+    final timeString = formatClockTime(now, locale, use24HourFormat: use24HourFormat, includeSeconds: _showsSeconds);
+    final dateString = formatLongDate(now, locale);
+    final weekdayString = formatShortWeekday(now, locale);
+    final weekdayLongString = _formatWeekdayLong(now, locale);
+    final monthDayString = formatMonthDay(now, locale);
+    final quarterLabel = _buildQuarterLabel(now, locale);
+    final calendarWeekLabel = _buildCalendarWeekLabel(now, locale);
 
-    return StreamBuilder(
-      stream: Stream.periodic(const Duration(seconds: 1)),
-      builder: (context, snapshot) {
-        final now = DateTime.now();
-        final timeString = formatClockTime(now, locale, use24HourFormat: use24HourFormat, includeSeconds: showSeconds);
-        final dateString = formatLongDate(now, locale);
-        final weekdayString = formatShortWeekday(now, locale);
-        final weekdayLongString = _formatWeekdayLong(now, locale);
-        final monthDayString = formatMonthDay(now, locale);
-        final quarterLabel = _buildQuarterLabel(now, locale);
-        final calendarWeekLabel = _buildCalendarWeekLabel(now, locale);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final variant = _resolveClockVariant(constraints, widget.layoutData);
+        final align = widget.layoutData?.align ?? 'stretch';
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final variant = _resolveClockVariant(constraints, layoutData);
-            final align = layoutData?.align ?? 'stretch';
-
-            return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: switch (variant) {
-                _ClockVariant.banner => _ClockBannerLayout(
-                    key: const ValueKey('clock-banner'),
-                    timeString: timeString,
-                    weekdayString: weekdayString,
-                    weekdayLongString: weekdayLongString,
-                    monthDayString: monthDayString,
-                    quarterLabel: quarterLabel,
-                    calendarWeekLabel: calendarWeekLabel,
-                    align: align,
-                  ),
-                _ClockVariant.split => _ClockSplitLayout(
-                    key: const ValueKey('clock-split'),
-                    timeString: timeString,
-                    dateString: dateString,
-                    quarterLabel: quarterLabel,
-                    calendarWeekLabel: calendarWeekLabel,
-                  ),
-                _ClockVariant.hero => _ClockHeroLayout(
-                    key: const ValueKey('clock-hero'),
-                    timeString: timeString,
-                    dateString: dateString,
-                    quarterLabel: quarterLabel,
-                    calendarWeekLabel: calendarWeekLabel,
-                  ),
-                _ClockVariant.compact => _ClockCompactLayout(
-                    key: const ValueKey('clock-compact'),
-                    timeString: timeString,
-                    weekdayString: weekdayString,
-                    monthDayString: monthDayString,
-                    calendarWeekLabel: calendarWeekLabel,
-                  ),
-              },
-            );
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: switch (variant) {
+            _ClockVariant.banner => _ClockBannerLayout(
+                key: const ValueKey('clock-banner'),
+                timeString: timeString,
+                weekdayString: weekdayString,
+                weekdayLongString: weekdayLongString,
+                monthDayString: monthDayString,
+                quarterLabel: quarterLabel,
+                calendarWeekLabel: calendarWeekLabel,
+                align: align,
+              ),
+            _ClockVariant.split => _ClockSplitLayout(
+                key: const ValueKey('clock-split'),
+                timeString: timeString,
+                dateString: dateString,
+                quarterLabel: quarterLabel,
+                calendarWeekLabel: calendarWeekLabel,
+              ),
+            _ClockVariant.hero => _ClockHeroLayout(
+                key: const ValueKey('clock-hero'),
+                timeString: timeString,
+                dateString: dateString,
+                quarterLabel: quarterLabel,
+                calendarWeekLabel: calendarWeekLabel,
+              ),
+            _ClockVariant.compact => _ClockCompactLayout(
+                key: const ValueKey('clock-compact'),
+                timeString: timeString,
+                weekdayString: weekdayString,
+                monthDayString: monthDayString,
+                calendarWeekLabel: calendarWeekLabel,
+              ),
           },
         );
       },
@@ -205,21 +233,27 @@ class _ClockBannerLayout extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  weekdayString,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 24),
+              Flexible(
+                flex: 4,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    weekdayString,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 24),
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '$monthDayString • $quarterLabel • $calendarWeekLabel',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '$monthDayString • $quarterLabel • $calendarWeekLabel',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
+                  ),
                 ),
               ),
             ],

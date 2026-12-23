@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../layout/layout_helpers.dart';
 import '../../services/display_preferences.dart';
+import '../../services/slow_clock.dart';
 import '../../services/weather_service.dart';
 
 class WeatherModule extends ConsumerWidget {
@@ -30,7 +31,9 @@ class WeatherModule extends ConsumerWidget {
         return LayoutBuilder(
           builder: (context, constraints) {
             final variant = _resolveWeatherVariant(constraints, layoutData);
-            final forecastCount = _forecastCountForVariant(variant, constraints.maxWidth, weather.forecast.length);
+            // Below this height the days would hang out of the module.
+            final hasRoomForDays = constraints.maxHeight >= 180;
+            final forecastCount = hasRoomForDays ? _forecastCountForVariant(variant, constraints.maxWidth, weather.forecast.length) : 0;
             final align = layoutData?.align ?? 'stretch';
 
             return AnimatedSwitcher(
@@ -464,7 +467,7 @@ class _ForecastRow extends StatelessWidget {
         final dayFontSize = math.min(cardHeight * 0.14, cardWidth * 0.22).clamp(15.0, largeCards ? 24.0 : 19.0);
         final highFontSize = math.min(cardHeight * 0.2, cardWidth * 0.28).clamp(22.0, largeCards ? 34.0 : 28.0);
         final lowFontSize = math.min(cardHeight * 0.12, cardWidth * 0.16).clamp(13.0, largeCards ? 19.0 : 16.0);
-        final verticalPadding = largeCards ? 14.0 : 12.0;
+        final verticalPadding = ((cardHeight - iconSize - dayFontSize - highFontSize - 5) / 2).clamp(2.0, largeCards ? 14.0 : 12.0);
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -532,39 +535,27 @@ class _ForecastRow extends StatelessWidget {
   }
 }
 
-class _AnimatedWeatherHeroIcon extends StatefulWidget {
+class _AnimatedWeatherHeroIcon extends ConsumerWidget {
+  static const _loopSeconds = 4;
+
   final String kind;
   final double size;
 
   const _AnimatedWeatherHeroIcon({required this.kind, required this.size});
 
   @override
-  State<_AnimatedWeatherHeroIcon> createState() => _AnimatedWeatherHeroIconState();
-}
-
-class _AnimatedWeatherHeroIconState extends State<_AnimatedWeatherHeroIcon> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) => _WeatherGlyph(
-        kind: widget.kind,
-        size: widget.size,
-        progress: _controller.value,
+  Widget build(BuildContext context, WidgetRef ref) {
+    // From one picture to the next nothing on the icon moves more than about one pixel. The short flash of a storm is seen at
+    // 7.5 pictures a second and missed at 5.
+    final clock = ref.watch(slowClockProvider).pace(switch (kind) { 'rain' || 'snow' || 'fog' || 'storm' => 7.5, _ => 5 });
+    return RepaintBoundary(
+      child: ValueListenableBuilder(
+        valueListenable: clock,
+        builder: (context, seconds, _) => _WeatherGlyph(
+          kind: kind,
+          size: size,
+          progress: (seconds / _loopSeconds) % 1,
+        ),
       ),
     );
   }

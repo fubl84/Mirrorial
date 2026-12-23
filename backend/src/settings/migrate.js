@@ -298,7 +298,6 @@ const calendarCacheOf = (stored, sources, numberOf) => {
 const OPENAI = 'https://api.openai.com/v1';
 const AI_ON_THE_MIRROR = 'http://127.0.0.1:11434/v1'; // what "custom" means today without an address
 const HOME_ASSISTANT_EXAMPLE = 'http://homeassistant.local:8123';
-const FESTIVE = { christmas: { enabled: true, from: '12-23', to: '12-27', look: 'village' }, birthday: { enabled: true } };
 
 // "UTC" is what every file of today says that nobody has touched. It already means the zone of the mirror.
 const zoneOf = (value) => (value !== 'UTC' && safeTimeZone(value) === value ? value : '');
@@ -406,7 +405,7 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
   // calendars with a role are gone.
   const isListOver = rolesIn(normalizeHousehold(household)) > 0 && !rolesIn(newHousehold);
   const context = contextOf(services.context, { maxLines: moduleSettings.daily_brief.maxItems, isListOver }, numberOf);
-  const festive = sameKind(FESTIVE, objectOf(old.festive));
+  const { tryOut, ...festive } = old.festive; // config/festive.js has already put it right
 
   return {
     config: {

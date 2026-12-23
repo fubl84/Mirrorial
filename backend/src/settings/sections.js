@@ -7,6 +7,7 @@
 
 const { createHash } = require('node:crypto');
 const { parseOwnerEmails } = require('../calendar/icsMeta');
+const { LOOKS, normalizeFestive } = require('../config/festive');
 const { INFO, ROLES, TRAVEL_MODES } = require('../config/household');
 const { isObject } = require('../runtime/jsonStore');
 const { isSafeOutboundUrl } = require('../security/urlGuard');
@@ -33,11 +34,12 @@ const isDay = (value) => {
 };
 const day = (usual) => text(usual, { isReadable: isDay });
 
+const { christmas, birthday } = normalizeFestive();
 const festive = group({
   christmas: group({
-    enabled: flag(true), from: day('12-23'), to: day('12-27'), look: choice('village', ['village', 'paper']),
+    enabled: flag(christmas.enabled), from: day(christmas.from), to: day(christmas.to), look: choice(christmas.look, LOOKS),
   }),
-  birthday: group({ enabled: flag(true) }),
+  birthday: group({ enabled: flag(birthday.enabled) }),
 });
 
 // What the backend does not know about a part it leaves as it is.

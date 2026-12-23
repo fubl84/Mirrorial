@@ -85,7 +85,7 @@ const createOldHome = (seed) => {
   const travel = {
     enabled: true, transportProvider: oneOf(['none', 'aviationstack']), routingProvider: oneOf(['none', 'openrouteservice']), routingBaseUrl: is(0.3) ? `https://ors-${seed}.example.org/` : '', googleRoutesEnabled: is(), googleRoutesForAllModes: is(), refreshMinutes: between(5, 60), homeAirport: word('Flughafen'), closestTrainStation: word('Bahnhof'), closestBusStation: word('Bus'), closestTubeStation: '',
   };
-  return {
+  const home = {
     config: {
       system: { fps: 30, rotation: oneOf([0, 90, 180, 270]), units: 'metric', timezone: oneOf(['UTC', 'Europe/Berlin', 'Etc/UTC']), displayLocale: oneOf(['de', 'en']), timeFormat: oneOf(['12h', '24h']), previewResolution: 'auto', backendUrl: 'http://127.0.0.1:3000', power: { autoShutdownEnabled: is(), autoShutdownTime: '22:15' } },
       theme: { primaryColor: color(), secondaryColor: color(), accentColor: color(), fontSizeBase: between(12, 32), fontFamily: oneOf(['Roboto', 'Inter']) },
@@ -123,6 +123,8 @@ const createOldHome = (seed) => {
       sources: sources.map(({ id, type, name, url }) => ({ id, type, name: name || url, status: 'ready', eventCount: 1 })),
     },
   };
+  home.config.festive = { christmas: { enabled: is(), from: oneOf(['12-01', '12-23']), to: oneOf(['12-27', '01-06']), look: oneOf(['village', 'paper']) }, birthday: { enabled: is() } };
+  return home;
 };
 
 module.exports = { createOldHome };

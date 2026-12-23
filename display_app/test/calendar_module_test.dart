@@ -49,4 +49,35 @@ void main() {
     await rowsOf(tester, [event('Kino', '2026-03-18T20:00:00', '2026-03-18T22:30:00')]);
     expect(find.text('Keine anstehenden Termine'), findsOneWidget);
   });
+
+  group('at Christmas, when it is lower, a day still shows', () {
+    /// How often each text stands on the days of the hall.
+    Future<int Function(String)> hang(WidgetTester tester, int timed, {bool holidays = false}) async {
+      final titles = ['Krippenspiel', 'Bescherung', 'Raclette', 'Christmette'].take(timed);
+      await pumpMirror(
+        tester,
+        FakeBackend(events: [
+          if (holidays) event('Weihnachtsferien', '2026-12-23', '2027-01-07', isAllDay: true),
+          for (final (i, title) in titles.indexed) event(title, '2026-12-26T${14 + 2 * i}:00:00', '2026-12-26T${15 + 2 * i}:00:00'),
+        ]),
+        config: hallMirror(),
+        size: const Size(1080, 1920),
+        clock: () => DateTime(2026, 12, 23, 12),
+      );
+      expect(find.text('Sa. 26 Dez.'), findsOneWidget);
+      return (text) => find.text(text).evaluate().length;
+    }
+
+    testMirror('three entries', (tester) async {
+      final count = await hang(tester, 3);
+      expect([count('Krippenspiel'), count('Bescherung'), count('Raclette')], [1, 1, 1]);
+      expect(find.textContaining('mehr'), findsNothing);
+    });
+
+    testMirror('the holidays, two entries and how many more there are', (tester) async {
+      final count = await hang(tester, 4, holidays: true);
+      expect([count('Weihnachtsferien'), count('Krippenspiel'), count('Bescherung'), count('Raclette')], [4, 1, 1, 0]);
+      expect(find.textContaining('+2 mehr'), findsOneWidget);
+    });
+  });
 }
