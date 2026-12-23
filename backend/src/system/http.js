@@ -1,55 +1,44 @@
 // What this device can do, and the commands for the mirror as a whole.
 
 const { exec } = require('child_process');
-const { answerWithError, createRateLimiter, rateLimitMiddleware } = require('../security');
+const {
+  PublicError, answerWithError, createRateLimiter, rateLimitMiddleware,
+} = require('../security');
+const { getSystemTimeZone } = require('../time/zone');
 const { detectSystemCapabilities } = require('./device');
 
-const registerSystemRoutes = (app) => {
-  const systemCommandLimiter = createRateLimiter({ windowMs: 60000, max: 5 });
-  const limitSystemCommands = rateLimitMiddleware(systemCommandLimiter);
+//   needs  what the device has to be able to do for it
+// A picture that hangs is only ended after a minute and a half. So the answer does not wait for it: the page would take that
+// for a mirror that is silent.
+const COMMANDS = {
+  reboot: { needs: 'canReboot', run: 'sudo reboot' },
+  shutdown: { needs: 'canReboot', run: 'sudo shutdown -h now' },
+  'restart-display': { needs: 'canRestartDisplay', run: 'sudo systemctl restart --no-block mirror-display' },
+};
+const COMMANDS_A_MINUTE = 5;
 
+const registerSystemRoutes = (app, { detect = detectSystemCapabilities, run = exec } = {}) => {
+  // The zone that counts when the settings name none. A browser only knows its own.
   app.get('/api/system/capabilities', async (req, res) => {
     try {
-      res.json(await detectSystemCapabilities());
+      res.json({ ...await detect(), timeZone: getSystemTimeZone() });
     } catch (error) {
       answerWithError(res, 'Failed to detect system capabilities', error);
     }
   });
 
-  app.post('/api/system/:command', limitSystemCommands, async (req, res) => {
+  const limit = rateLimitMiddleware(createRateLimiter({ windowMs: 60000, max: COMMANDS_A_MINUTE }));
+  app.post('/api/system/:command', limit, async (req, res) => {
     const { command } = req.params;
-    const capabilities = await detectSystemCapabilities();
-    let shellCmd = '';
-
-    switch (command) {
-      case 'reboot':
-        if (!capabilities.canReboot) {
-          return res.status(400).json({ error: 'Reboot is not supported on this device.', capabilities });
-        }
-        shellCmd = 'sudo reboot';
-        break;
-      case 'shutdown':
-        if (!capabilities.canReboot) {
-          return res.status(400).json({ error: 'Shutdown is not supported on this device.', capabilities });
-        }
-        shellCmd = 'sudo shutdown -h now';
-        break;
-      case 'restart-display':
-        if (!capabilities.canRestartDisplay) {
-          return res.status(400).json({ error: 'Display restart is not supported on this device.', capabilities });
-        }
-        shellCmd = 'sudo systemctl restart mirror-display';
-        break;
-      default:
-        return res.status(400).json({ error: 'Invalid command' });
+    try {
+      if (!Object.hasOwn(COMMANDS, command)) throw new PublicError('There is no such command.', 400, 'no_such_command');
+      const { needs, run: line } = COMMANDS[command];
+      if (!(await detect())[needs]) throw new PublicError('This device cannot do that.', 400, 'not_here');
+      await new Promise((resolve, reject) => { run(line, (error) => (error ? reject(error) : resolve())); });
+      res.json({ success: true, message: `Command ${command} triggered` });
+    } catch (error) {
+      answerWithError(res, 'The command was not carried out', error);
     }
-
-    exec(shellCmd, (error) => {
-      if (error) {
-        return answerWithError(res, 'Command execution failed', error);
-      }
-      return res.json({ success: true, message: `Command ${command} triggered` });
-    });
   });
 };
 

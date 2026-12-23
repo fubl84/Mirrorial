@@ -111,12 +111,15 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
   // The files of the live picture come from the backend, as bytes, and so does what the window of a sign-in sees.
   const pass = (request, response) => {
     const { method, url, headers } = request;
-    ask({ host: '127.0.0.1', port: family.port, method, path: url, headers }, (answer) => {
+    const asked = ask({ host: '127.0.0.1', port: family.port, method, path: url, headers }, (answer) => {
       // The window goes to an invented Google and never to the real one: another origin, but this computer.
-      const [, asked] = /^https:\/\/accounts\.google\.com\/[^?]*(\?.*)$/.exec(answer.headers.location) ?? [];
-      response.writeHead(answer.statusCode, { ...answer.headers, ...(asked ? { location: `http://localhost:${request.socket.localPort}/google${asked}` } : {}) });
+      const [, query] = /^https:\/\/accounts\.google\.com\/[^?]*(\?.*)$/.exec(answer.headers.location) ?? [];
+      response.writeHead(answer.statusCode, { ...answer.headers, ...(query ? { location: `http://localhost:${request.socket.localPort}/google${query}` } : {}) });
       answer.pipe(response);
-    }).on('error', () => response.destroy()).end();
+    }).on('error', () => response.destroy());
+    // A browser that leaves in the middle of a large file. Else close() waits for the rest of it for ever.
+    response.on('close', () => asked.destroy());
+    asked.end();
   };
   const showGoogle = (response, params) => {
     const back = mirror.atGoogle && `${params.get('redirect_uri')}?${new URLSearchParams({ ...mirror.atGoogle, state: params.get('state') })}`;

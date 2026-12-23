@@ -2,11 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startPowerManager } = require('../src/system/power');
 
-// The commands of one hour, from 22:30 on, on this kind of computer.
-const commandsOf = async (t, { isPi, power }) => {
+// The commands of one hour on this kind of computer.
+//   from  the first minute, 22:30 of the device itself when nobody says another one
+const commandsOf = async (t, { isPi, power, timezone = '', from = new Date(2026, 11, 24, 22, 30) }) => {
   const commands = [];
-  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: new Date(2026, 11, 24, 22, 30) });
-  startPowerManager({ readConfig: async () => ({ system: { power } }) }, { detect: async () => ({ isPi }), run: (command) => commands.push(command) });
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: from });
+  startPowerManager({ readConfig: async () => ({ system: { power, timezone } }) }, { detect: async () => ({ isPi }), run: (command) => commands.push(command) });
   for (let minute = 0; minute < 60; minute += 1) {
     t.mock.timers.tick(60000);
     await new Promise((resolve) => { setImmediate(resolve); });
@@ -22,4 +23,14 @@ test('the mirror switches itself off at its time, once', async (t) => {
 
 test('a computer that is no Pi is never switched off, whatever the settings say', async (t) => {
   assert.deepEqual(await commandsOf(t, { isPi: false, power: { autoShutdownEnabled: true, autoShutdownTime: '23:00' } }), []);
+});
+
+test('the time is the one on the wall, also when the device stands in another zone', async (t) => {
+  const power = { autoShutdownEnabled: true, autoShutdownTime: '23:00' };
+  const elevenIn = { 'Europe/Berlin': '2026-12-24T22:00Z', 'America/New_York': '2026-12-25T04:00Z' };
+  for (const [timezone, eleven] of Object.entries(elevenIn)) {
+    const before = (minutes) => new Date(Date.parse(eleven) - minutes * 60000);
+    assert.deepEqual(await commandsOf(t, { isPi: true, power, timezone, from: before(30) }), ['sudo shutdown -h now'], timezone);
+    assert.deepEqual(await commandsOf(t, { isPi: true, power, timezone, from: before(120) }), [], timezone);
+  }
 });

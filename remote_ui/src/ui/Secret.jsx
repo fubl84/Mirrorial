@@ -85,22 +85,34 @@ const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onSaved, 
 };
 
 const RemoveSheet = ({ name, service, onClose }) => {
-  const { shell } = useTexts();
+  const { shell, system: { copies: words } } = useTexts();
   const { secret } = shell;
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [copies, setCopies] = useState(undefined); // old copies of the settings that still have it, null when nobody knows
   const remove = async () => {
     setIsBusy(true);
     try {
-      settings.take(await api.delete(routeOf(name)));
-      onClose();
+      const { secrets, oldCopies = [] } = await api.delete(routeOf(name));
+      settings.take({ secrets });
       announce(secret.isRemoved);
+      if (oldCopies?.length === 0) onClose();
+      else setCopies(oldCopies);
+      setIsBusy(false);
     } catch (error) {
       setIsBusy(false);
       setProblem(problemOf(error));
       announce(problemOf(error));
     }
   };
+  if (copies !== undefined) {
+    return (
+      <Sheet title={secret.isRemoved} onClose={onClose} footer={<><Button kind="quiet" onClick={onClose}>{shell.close}</Button><Button kind="main" to="system/copies">{words.toCopies}</Button></>}>
+        <p>{copies ? words.stillIn(copies.length) : words.maybeIn}</p>
+        <p className="text-soft">{words.endIt}</p>
+      </Sheet>
+    );
+  }
   return (
     <Sheet
       title={secret.removeTitle(service)}
