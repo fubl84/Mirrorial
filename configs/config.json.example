@@ -20,6 +20,16 @@
     "fontSizeBase": 16,
     "fontFamily": "Roboto"
   },
+  "festive": {
+    "christmas": {
+      "enabled": true,
+      "from": "12-23",
+      "to": "12-27"
+    },
+    "birthday": {
+      "enabled": true
+    }
+  },
   "services": {
     "google": {
       "clientId": "",

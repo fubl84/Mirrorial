@@ -58,6 +58,7 @@ const {
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
 } = require('./src/config/normalize');
+const { TRY_OUT_MODES, withTryOut } = require('./src/config/festive');
 const { normalizeHousehold, updateHousehold } = require('./src/config/household');
 const {
   attachCalendarSourceStatuses,
@@ -424,9 +425,10 @@ const withSelectedCalendars = (config, selectedCalendarIds) => ({
   ...config, services: { ...config.services, google: { ...config.services.google, selectedCalendarIds } },
 });
 
-// The rules of the brief have their own routes. A settings page that was opened before an answer was given does not know it.
-const withStoredRules = (config, { services: { context: { eventHintRules, rules } } }) => ({
-  ...config, services: { ...config?.services, context: { ...config?.services?.context, eventHintRules, rules } },
+// What a settings page does not know stays as it is: the rules of the brief, which have their own routes and can change while
+// the page is open, and the festive days, when the page is still open from before the update.
+const withStoredParts = (config, { festive, services: { context: { eventHintRules, rules } } }) => ({
+  festive, ...config, services: { ...config?.services, context: { ...config?.services?.context, eventHintRules, rules } },
 });
 
 const readCalendarSources = async () => {
@@ -1894,11 +1896,25 @@ app.get('/api/config', async (req, res) => {
 
 app.post('/api/config', async (req, res) => {
   try {
-    const publicConfig = await saveConfig((stored) => withStoredRules(req.body, stored));
+    const publicConfig = await saveConfig((stored) => withStoredParts(req.body, stored));
     await briefService.build('settings');
     res.json({ success: true, config: publicConfig });
   } catch (error) {
     res.status(statusFor(error)).json({ error: 'Failed to save config', details: safeDetails(error) });
+  }
+});
+
+// Shows a festive mode on the mirror at once, for two minutes, on any day. The display sees that the file changed.
+app.post('/api/festive/try-out', limitExpensive, async (req, res) => {
+  const mode = req.body?.mode;
+  if (!TRY_OUT_MODES.includes(mode)) {
+    return res.status(400).json({ error: `mode must be one of: ${TRY_OUT_MODES.join(', ')}.` });
+  }
+  try {
+    const { festive } = await saveConfig((stored) => withTryOut(stored, mode, Date.now()));
+    return res.json({ success: true, until: festive.tryOut.until });
+  } catch (error) {
+    return res.status(statusFor(error)).json({ error: 'Failed to show it on the mirror', details: safeDetails(error) });
   }
 });
 

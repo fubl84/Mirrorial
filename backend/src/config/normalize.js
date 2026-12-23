@@ -8,6 +8,7 @@
 const { PublicError, assertSafeOutboundUrl } = require('../security');
 const { normalizeContextRules } = require('../brief/rules');
 const { normalizeEntryRule } = require('./entryRule');
+const { normalizeFestive } = require('./festive');
 
 const SHARED_MODULE_TYPES = new Set(['clock', 'weather', 'home_assistant', 'calendar', 'daily_brief', 'travel_time']);
 
@@ -561,6 +562,7 @@ const normalizeConfig = (rawConfig = {}) => {
   config.services.routing.baseUrl = typeof config.services.routing.baseUrl === 'string'
     ? config.services.routing.baseUrl.trim()
     : '';
+  config.festive = normalizeFestive(rawConfig?.festive);
 
   return config;
 };

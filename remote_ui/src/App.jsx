@@ -33,6 +33,7 @@ import { fetchQuestions } from './components/brief/briefApi';
 import { BriefSection } from './components/brief/BriefSection';
 import { Problem } from './components/brief/Panel';
 import { useLoaded } from './components/brief/useLoaded';
+import { Celebrations } from './components/Celebrations';
 import { Household } from './components/Household';
 import { SaveBar } from './components/SaveBar';
 import { BUTTON_CLASS } from './components/styles';
@@ -2274,6 +2275,10 @@ function App() {
                 </div>
 
               </section>
+
+              <div className="md:col-span-2">
+                <Celebrations festive={config.festive} onChange={updateConfig} />
+              </div>
             </div>
           )}
 
