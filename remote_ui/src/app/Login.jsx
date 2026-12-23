@@ -29,8 +29,6 @@ const useLogin = () => {
         label={login.token}
         value={token}
         error={error}
-        name="mirrorial-access-token"
-        autoComplete="current-password"
         onChange={(text) => {
           setToken(text);
           setError('');

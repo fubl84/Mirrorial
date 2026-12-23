@@ -57,6 +57,12 @@ export const checkWidth = async (page, where) => {
   assert.deepEqual(cut, [], `A3 ${where}`);
 };
 
+// Chrome offers to keep what is typed into a field for passwords, and later gives it to whoever holds the device. No test can see
+// that, because a browser without a window does not do it.
+const checkNotKept = async (page, where) => {
+  assert.equal(await page.locator('input[type=password], input[autocomplete$=password]').count(), 0, `a browser would keep what is typed, ${where}`);
+};
+
 // A5. Goes through the whole page with the Tab key.
 export const checkFocus = async (page, where) => {
   await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
@@ -131,6 +137,7 @@ export const checkTitle = async (page, where, { title, language }) => {
 };
 
 export const checkRules = async (page, where) => {
+  await checkNotKept(page, where);
   await checkAxe(page, where);
   await checkTargets(page, where);
   await checkWidth(page, where);

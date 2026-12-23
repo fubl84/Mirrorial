@@ -329,7 +329,7 @@ describe('the backup file', () => {
       await code(page).fill(`wrong ${tries}`);
       await page.keyboard.press('Enter');
       await seen(sheet(page).getByText(t.backup.codes.code_wrong));
-      await page.waitForFunction((count) => document.querySelector('dialog input[type=password]').value.endsWith(count), String(tries));
+      await page.waitForFunction((count) => document.querySelector('dialog input:not([type=radio])').value.endsWith(count), String(tries));
       for (let waits = 0; waits < 50 && posts('/backup/with-keys').length < tries; waits += 1) await page.waitForTimeout(50);
     }
     await code(page).fill(CODE);
@@ -562,7 +562,7 @@ describe('a phone or tablet', () => {
     const page = await openSheet();
     const posts = () => mirror.requests.filter(({ method }) => method === 'POST');
     await button(sheet(page), t.phone.button).click();
-    assert.equal(await page.evaluate(() => document.activeElement.type), 'password');
+    assert.ok(await code(page).evaluate((input) => input === document.activeElement));
     assert.deepEqual(posts(), []);
     for (let tries = 1; tries <= 4; tries += 1) assert.equal((await mirror.ask('POST', '/api/backup/with-keys', { code: `wrong ${tries}` })).status, 403);
     await code(page).fill('wrong 5');

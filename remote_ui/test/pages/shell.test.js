@@ -479,6 +479,19 @@ test('a new device asks for the access token once and keeps it', async () => {
   }
 });
 
+test('what somebody types into the field for the access token is hidden until they press the eye', async () => {
+  mirror.token = 'geheim-eins';
+  const page = await open({ token: '' });
+  const field = page.getByRole('textbox', { name: en.shell.login.token });
+  const isHidden = () => field.evaluate((input) => getComputedStyle(input).webkitTextSecurity === 'disc');
+  await field.fill('geheim-eins');
+  assert.ok(await isHidden());
+  await page.getByRole('button', { name: en.shell.secret.show }).click();
+  assert.ok(!await isHidden());
+  await page.getByRole('button', { name: en.shell.secret.show }).click();
+  assert.ok(await isHidden());
+});
+
 test('the code of another device brings the access token, and it does not stay in the address', async () => {
   mirror.token = 'geheim-eins';
   const page = await open({ token: '' });
@@ -864,8 +877,6 @@ test('a key is tested before it is saved, can be saved untested, and never comes
   const sheet = page.getByRole('dialog', { name: 'Replace the Google Routes key' });
   await checkRules(page, 'the sheet for a key');
   mirror.services['routes.googleapis.com'] = () => null;
-  // Else Chrome puts the access token of the mirror into it.
-  assert.equal(await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).getAttribute('autocomplete'), 'new-password');
   await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).press('Enter'); // nothing to send yet
   await sheet.getByLabel(en.shell.secret.newKey, { exact: true }).fill('geheim-neu');
   await page.keyboard.press('Enter');
