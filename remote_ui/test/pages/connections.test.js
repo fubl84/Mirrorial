@@ -403,6 +403,8 @@ test('Google refuses the account: the page asks to sign in again, and says why',
   await testOf(page, 'googleCalendar').click();
   await seen(inGoogle(page, t.google.signInAgain));
   await says(page, 'googleCalendar', t.problems.signed_out);
+  await seen(head(page, 'googleCalendar').getByText('jonas@example.com'));
+  assert.equal(await row(page, 'googleCalendar').getByText(t.google.signedInAs('jonas@example.com')).count(), 0, 'nobody is signed in now');
 });
 
 test('what the mirror says about the way back: only on the mirror itself, when it is localhost', async () => {

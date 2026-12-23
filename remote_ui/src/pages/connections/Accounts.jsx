@@ -87,9 +87,9 @@ const Account = ({ status, connection, reload }) => {
   return (
     <>
       {!isConnected && <p className="text-small text-soft">{clientConfigured ? t.easier : `${t.easier} ${t.needsClient}`}</p>}
-      {isConnected && email && <p className="break-words font-semibold">{t.signedInAs(email)}</p>}
+      {!needsSignIn && email && <p className="break-words font-semibold">{t.signedInAs(email)}</p>}
       {isConnected && needsSignIn && <p className="font-semibold text-amber">{whyGoogle[connection.code] ?? why[connection.code]}</p>}
-      {isConnected && !needsSignIn && tokenStatus.refreshTokenExpiresAt && <p className="text-small text-soft">{t.endsOn(format.day(tokenStatus.refreshTokenExpiresAt))}</p>}
+      {!needsSignIn && tokenStatus.refreshTokenExpiresAt && <p className="text-small text-soft">{t.endsOn(format.day(tokenStatus.refreshTokenExpiresAt))}</p>}
       {(clientConfigured || isConnected) && (
         <div className="flex flex-wrap items-center gap-2">
           {needsSignIn && <Button kind="main" isWaiting={isBusy || isChanged} onClick={signIn}>{(isBusy && t.waiting) || (isConnected ? t.signInAgain : t.signIn)}</Button>}
