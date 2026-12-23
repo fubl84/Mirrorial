@@ -1,6 +1,6 @@
 // Why an entry gets a line on the mirror. One line is one entry and one reason. Every entry that gets none is told why.
 
-const { addDaysToKey } = require('../time/zone');
+const { addDaysToKey, dayKeyDiff } = require('../time/zone');
 const { mayTakeTime, wallTime, withoutCodes } = require('./entries');
 const { lookupKeyOf, minutesLate } = require('./journeyState');
 const { cityName } = require('./journeys');
@@ -26,6 +26,8 @@ const ON_TIME = { until: 2 * HOUR, seenWithin: 30 * MIN };
 const MUCH_LATER_THAN_LAST_WEEK = 30 * MIN;
 const BUSY_DAY = 3; // single entries of one person on one day
 const ONE_ROW = 45; // characters that fit in one row of a card as wide as the mirror
+// A weekday of the next week would be read as this week's.
+const NEXT_WITHIN = 6; // days
 const NAMES_AN_END = /\b(?:bis|until|till?)\b|\d\.?\s*[-–]\s*\d/i;
 
 // ---- small things ----
@@ -95,14 +97,14 @@ const rankOf = (entry, actAt, ctx, { tomorrow = 4 } = {}) => {
   return actAt < wallTime(ctx.tomorrow, '08:00', ctx.timeZone) ? 2 : tomorrow;
 };
 
-const lineFor = (entry, reason, ctx, { main = headline(entry, ctx), ...fields }) => ({
+const lineFor = (entry, reason, ctx, { main = headline(entry, ctx), detail = [], ...fields }) => ({
   key: `${reason}:${entry.id}`,
   reason,
   entryId: entry.id,
   title: entry.title,
   when: { day: isTomorrow(entry, ctx) ? capital(ctx.say.tomorrow) : '', time: ctx.clock(entry.start) },
   main: markPlan(main, entry, ctx),
-  detail: [],
+  detail: detail.filter(Boolean),
   actAt: entry.start,
   until: entry.start,
   ids: [entry.id], // the entries it is about
@@ -111,10 +113,17 @@ const lineFor = (entry, reason, ctx, { main = headline(entry, ctx), ...fields })
   ...fields,
 });
 
-// "Urlaub bis Freitag". A title that would get too long, or that speaks of an end itself, leaves it to the second row.
-//   end   the text of the end, or a falsy value
+// Until when it lasts, where that matters at home: over more than one day, or because somebody has to be there for a craftsman.
+const endOf = (entry, ctx) => {
+  if (entry.allDay) return entry.days > 1 && dayWord(addDaysToKey(entry.day, entry.days - 1), ctx.today, ctx.locale);
+  const isVisit = !entry.busy.length && !entry.place.value && entry.end - entry.start >= 2 * HOUR && hourOf(entry.start, ctx) < 12;
+  return isVisit && clockOver(entry, entry.end, ctx);
+};
+
+// "Urlaub bis Freitag". A title that would get too long, or that names an end itself, leaves it to the second row.
 // -> fields of the line
-const withEnd = (entry, end, detail, ctx) => {
+const withEnd = (entry, detail, ctx) => {
+  const end = endOf(entry, ctx);
   if (!end) return { detail };
   const until = ctx.say.until(end);
   const main = headline({ ...entry, label: `${entry.label} ${until}` }, ctx);
@@ -224,18 +233,17 @@ const bins = (entry, ctx) => {
 
 const allDay = (entry, ctx) => {
   if (!entry.allDay) return null;
-  const { say, now, today, tomorrow, locale, timeZone } = ctx;
+  const { say, now, tomorrow, timeZone } = ctx;
   if (entry.often && !entry.bring.length && !entry.pin) return { why: 'part of the weekly routine' };
   const morning = wallTime(entry.day, '08:00', timeZone);
   const end = wallTime(entry.day, '20:00', timeZone);
   if (now >= end) return { why: 'the day is over' };
   const outside = { from: Math.max(now, morning), to: wallTime(entry.day, '17:00', timeZone), bothEnds: true };
-  const lastDay = addDaysToKey(entry.day, entry.days - 1);
   return {
     line: lineFor(entry, 'all_day', ctx, {
       rank: (isToday(entry, ctx) && 3) || (entry.bring.length ? 2 : 4),
       when: { day: capital(entry.day === tomorrow ? say.tomorrow : say.today), time: '' },
-      ...withEnd(entry, entry.days > 1 && dayWord(lastDay, today, locale), [
+      ...withEnd(entry, [
         bringClause(entry.bring, ctx),
         entry.about.some((person) => person.child) && rainClause(entry, outside, ctx),
       ], ctx),
@@ -456,15 +464,13 @@ const single = (entry, ctx) => {
   if (isDaytime && !asksForSomething && !concernsChild && !entry.pin && (isBusyDay || entry.work)) {
     return { why: entry.work ? 'work appointment with nothing to do' : 'one of many appointments that day' };
   }
-  // Somebody has to be at home for a craftsman.
-  const isVisit = !entry.busy.length && !entry.place.value && entry.end - entry.start >= 2 * HOUR && hourOf(entry.start, ctx) < 12;
   const actAt = way?.at ?? goal;
   const reason = (entry.moved && 'moved') || (way ? 'leave' : 'single');
   const rank = rankOf(entry, actAt, ctx, { tomorrow: entry.bring.length ? 2 : 4 });
   return {
     line: lineFor(entry, reason, ctx, {
       rank: entry.moved ? Math.min(rank, 2) : rank,
-      ...withEnd(entry, isVisit && clockOver(entry, entry.end, ctx), detail, ctx),
+      ...withEnd(entry, detail, ctx),
       actAt,
     }),
   };
@@ -562,14 +568,39 @@ const buildLines = (ctx) => {
   });
 
   const named = new Set(lines.flatMap((line) => line.named));
-  const isRepeated = (line) => line.reason === 'single' && named.has(line.entryId) && !line.end && !line.detail.some(Boolean);
+  const isRepeated = (line) => line.reason === 'single' && named.has(line.entryId) && !line.end && !line.detail.length;
   lines.filter(isRepeated).forEach((line) => leave({ id: line.entryId, title: line.title }, 'named in another line'));
 
   return {
-    lines: [...lines.filter((line) => !isRepeated(line)), ...workingDayLines(ctx, lines), ...warningLines(ctx)]
-      .map((line) => ({ ...line, detail: line.detail.filter(Boolean) })),
+    lines: [...lines.filter((line) => !isRepeated(line)), ...workingDayLines(ctx, lines), ...warningLines(ctx)],
     left,
   };
 };
 
-module.exports = { buildLines, comesHome, headline, journeyText, markPlan };
+// For a card that has nothing else to say: the next single entry, with what is known about it days before. -> line or null
+const nextLine = (ctx) => {
+  const { entries, today, evening, clock, dayOf, say, locale } = ctx;
+  const isWork = (entry) => entry.work && !entry.allDay && !entry.journey;
+  const isAway = (entry) => !entry.journey && entry.about.some((person) => awayDuring(person, entry, ctx));
+  const counts = (entry) => entry.label && !entry.often && !entry.cancelled && !entry.hide && !entry.nobody && !['info', 'ignore'].includes(entry.role)
+    && entry.kind.value !== 'bins' && !isWork(entry) && !isAway(entry);
+  const aheadOf = (entry) => dayKeyDiff(today, speaksOn(entry, ctx));
+  const next = entries.find((entry) => counts(entry) && aheadOf(entry) >= (evening ? 2 : 1) && aheadOf(entry) <= NEXT_WITHIN);
+  if (!next) return null;
+
+  const isArrival = comesHome(next, ctx);
+  const at = isArrival ? next.end : next.start;
+  const goal = goalOf(next);
+  const bring = bringClause(next.bring, ctx);
+  return lineFor(next, 'next', ctx, {
+    rank: 4,
+    when: { day: capital(dayWord(speaksOn(next, ctx), today, locale)), time: next.allDay ? '' : clock(at) },
+    ...(isTravel(next)
+      ? { main: journeyText(next, ctx), detail: [ctx.isCancelled(next) ? plain(say.journeyCancelled) : !isArrival && bring] }
+      : withEnd(next, [next.moved && movedClause(next, ctx), goal !== next.start && plain(say.meet(clock(goal))), bring], ctx)),
+    actAt: at,
+    until: at,
+  });
+};
+
+module.exports = { buildLines, nextLine };

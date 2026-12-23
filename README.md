@@ -317,7 +317,7 @@ Treat a subscription link like a password: anyone with it can read the calendar.
 
 ## The daily brief
 
-The brief shows at most three lines and one dim note. Each line is one calendar entry that somebody has to act on: a single appointment, a clash, a pick-up that nobody is free for, a journey, the bins. What repeats every week is routine and stays silent until something about it changes. When there is nothing to say, the mirror shows no card at all, and a rotator skips it.
+The brief shows at most three lines and one dim note. Each line is one calendar entry that somebody has to act on: a single appointment, a clash, a pick-up that nobody is free for, a journey, the bins. What repeats every week is routine and stays silent until something about it changes. When there is nothing to say, the next entry within six days takes the place of a line. Without one the mirror shows no card at all, and a rotator skips it.
 
 Everything on it comes from the calendars, from an answer of the family, or from a live source whose answer is still fresh. Mirrorial does not guess. Whose entry it is, where it takes place and whether it is a journey is only said when the calendar, its owner or a rule says so. A time to leave appears only when the address was found with street and number, and an exact minute only with live data. A line disappears when it is over, and a delay or a countdown when it is too old. The display asks for the card once a minute. When the backend does not answer, it keeps the last lines for up to two hours, but not past midnight, and the note for five minutes.
 

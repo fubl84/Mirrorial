@@ -22,9 +22,9 @@ test('a weekday stands only for one of the next six days', () => {
   assert.deepEqual(['2026-03-11', '2026-03-10'].map((day) => said(day, 'de')), ['gestern', '10. März']);
 });
 
-test('the note about the next entry looks six days ahead', () => {
+test('the next entry on an empty card is at most six days ahead', () => {
   const flight = (day) => [timed(day, '15:10', '16:45', 'EW 254 HAM - VIE', 'jonas')];
-  assert.deepEqual(textAt(flight('2026-03-18'), THURSDAY, '19:00'), ['~ Mittwoch 15:10 · Jonas: EW 254 nach Wien']);
+  assert.deepEqual(textAt(flight('2026-03-18'), THURSDAY, '19:00'), ['Mittwoch 15:10 Jonas: EW 254 nach Wien']);
   assert.deepEqual(textAt(flight('2026-03-19'), THURSDAY, '19:00'), [], 'on a Thursday evening, "Donnerstag" would mean today');
 });
 

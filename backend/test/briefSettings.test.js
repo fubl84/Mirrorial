@@ -40,7 +40,7 @@ test('every switch takes its part from the card and nothing else', () => {
   assert.deepEqual(cardWith({ signals: { commute: false, visitors: false } }, events), [now, afternoon, evening], 'the old brief guessed these');
 });
 
-test('a switch also counts for the note', () => {
+test('a switch also counts for the note and for the next entry', () => {
   const birthday = allDay(DAY, 1, 'Oma Renate', 'family', { ...WEEKLY, title: 'Renate Geburtstag', everyDays: 365 });
   assert.match(cardWith({}, [birthday]).join(), /Renate/);
   assert.deepEqual(cardWith(off('birthdays'), [birthday]), []);

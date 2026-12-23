@@ -94,6 +94,7 @@ test('every entry of today and tomorrow that is not shown is explained, whatever
     allDay('2026-03-15', 5, 'Messe', 'lena'), timed('2026-03-16', '22:00', '23:30', 'Kino', 'lena'), timed('2026-03-16', '23:00', '23:59', 'Konzert', 'jonas'),
     { ...timed('2026-03-16', '21:00', '22:00', 'Nachtwanderung', 'jonas'), end: '2026-03-17T01:00:00.000Z' },
     { ...timed('2026-03-18', '22:00', '23:00', 'LH 2091 MUC - HAM', 'jonas'), end: '2026-03-19T05:00:00.000Z' }, timed('2026-03-19', '19:00', '20:00', 'Elternabend', 'lena'),
+    timed('2026-03-18', '20:00', '21:00', 'Probetraining', 'lena'),
   ]);
   const { left } = await service().explain({});
   assert.deepEqual(left.map(({ title, why }) => `${title}: ${why}`), [

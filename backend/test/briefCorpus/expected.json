@@ -110,16 +110,16 @@
     },
     "2026-03-22": {
       "07:00": {
-        "de": ["~ Dienstag 10:55 · Lena: LH 400 nach New York"],
-        "en": ["~ Tuesday 10:55 · Lena: LH 400 to New York"]
+        "de": ["Dienstag 10:55 Lena: LH 400 nach New York"],
+        "en": ["Tuesday 10:55 Lena: LH 400 to New York"]
       },
       "13:00": {
-        "de": ["~ Dienstag 10:55 · Lena: LH 400 nach New York"],
-        "en": ["~ Tuesday 10:55 · Lena: LH 400 to New York"]
+        "de": ["Dienstag 10:55 Lena: LH 400 nach New York"],
+        "en": ["Tuesday 10:55 Lena: LH 400 to New York"]
       },
       "19:00": {
-        "de": ["~ Dienstag 10:55 · Lena: LH 400 nach New York"],
-        "en": ["~ Tuesday 10:55 · Lena: LH 400 to New York"]
+        "de": ["Dienstag 10:55 Lena: LH 400 nach New York"],
+        "en": ["Tuesday 10:55 Lena: LH 400 to New York"]
       }
     }
   },
@@ -135,13 +135,13 @@
     "valencia": {
       "nobody knows Joni": {
         "de": {
-          "days before": ["~ Freitag · Valencia Joni"],
+          "days before": ["Freitag Valencia Joni bis Sonntag"],
           "the evening before": ["Morgen Valencia Joni bis Sonntag"],
           "the first day": ["Heute Valencia Joni bis Sonntag"],
           "the second day": []
         },
         "en": {
-          "days before": ["~ Friday · Valencia Joni"],
+          "days before": ["Friday Valencia Joni until Sunday"],
           "the evening before": ["Tomorrow Valencia Joni until Sunday"],
           "the first day": ["Today Valencia Joni until Sunday"],
           "the second day": []
@@ -149,13 +149,13 @@
       },
       "Joni is a nickname": {
         "de": {
-          "days before": ["~ Freitag · Jonas: Valencia"],
+          "days before": ["Freitag Jonas: Valencia bis Sonntag"],
           "the evening before": ["Morgen Jonas: Valencia bis Sonntag"],
           "the first day": ["Heute Jonas: Valencia bis Sonntag"],
           "the second day": []
         },
         "en": {
-          "days before": ["~ Friday · Jonas: Valencia"],
+          "days before": ["Friday Jonas: Valencia until Sunday"],
           "the evening before": ["Tomorrow Jonas: Valencia until Sunday"],
           "the first day": ["Today Jonas: Valencia until Sunday"],
           "the second day": []
@@ -163,13 +163,13 @@
       },
       "and it is not fixed": {
         "de": {
-          "days before": ["~ Freitag · Jonas: Valencia (noch nicht fest)"],
+          "days before": ["Freitag Jonas: Valencia bis Sonntag (noch nicht fest)"],
           "the evening before": ["Morgen Jonas: Valencia bis Sonntag (noch nicht fest)"],
           "the first day": ["Heute Jonas: Valencia bis Sonntag (noch nicht fest)"],
           "the second day": []
         },
         "en": {
-          "days before": ["~ Friday · Jonas: Valencia (not fixed yet)"],
+          "days before": ["Friday Jonas: Valencia until Sunday (not fixed yet)"],
           "the evening before": ["Tomorrow Jonas: Valencia until Sunday (not fixed yet)"],
           "the first day": ["Today Jonas: Valencia until Sunday (not fixed yet)"],
           "the second day": []
@@ -237,11 +237,11 @@
   },
   "scenarios": {
     "A01": [],
-    "A02": ["~ Morgen · Jonas: Urlaub"],
+    "A02": ["Morgen Jonas: Urlaub bis 22. März"],
     "A03": [],
     "A04": [],
-    "A05": ["~ Morgen 15:00 · Mia: Spielenachmittag: Reise nach Jerusalem"],
-    "A06": ["~ Morgen 19:00 · Lena: Vortrag Reise nach Island"],
+    "A05": ["Morgen 15:00 Mia: Spielenachmittag: Reise nach Jerusalem"],
+    "A06": ["Morgen 19:00 Lena: Vortrag Reise nach Island"],
     "A07": ["Heute Babysitter: Florence bis Samstag"],
     "A08": ["Heute Aktion: Dubai Schokolade bis Samstag"],
     "A09": ["20:00 Filmabend: Grand Budapest Hotel"],
@@ -249,13 +249,13 @@
     "A11": [],
     "A12": [],
     "A13": ["19:00 Jonas: JavaScript Meetup"],
-    "A14": ["~ Samstag 10:00 · Frühstück mit Oma, Hotel am Park"],
+    "A14": ["Samstag 10:00 Frühstück mit Oma, Hotel am Park"],
     "A15": [],
     "A16": ["Heute Kita Schließtage: Fortbildung bis morgen"],
     "A17": ["18:20 Jonas: Oma vom Flughafen abholen / Los gegen 17:45"],
     "A18": ["21:00 HSV - Real Madrid"],
     "A19": [],
-    "B01": ["~ Morgen 08:00 · Jonas: Dienstreise nach Zürich"],
+    "B01": ["Morgen 08:00 Jonas: Dienstreise nach Zürich"],
     "B02": ["18:00 Jonas: Nähcafé Meetup"],
     "B03": ["17:00 Flight to Wien"],
     "B04": ["10:00 Jonas: LH 2070 nach München"],
@@ -265,7 +265,7 @@
       "> 09:00 Jonas: Zahnarzt",
       "15:00 Jonas: Reise nach Prag"
     ],
-    "B09": ["~ Morgen 20:15 · Jonas: LH 2091 aus München kommt an"],
+    "B09": ["Morgen 20:15 Jonas: LH 2091 aus München kommt an"],
     "B10": [],
     "B08": [],
     "C01": [
@@ -311,14 +311,14 @@
     "D03": ["10:00 Lena: Besuch beim Zahnarzt"],
     "D04": ["19:00 Abendessen Bernie's Grill"],
     "D05": ["17:00 Kino: Jurassic Park"],
-    "D06": ["~ Samstag 09:00 · Lena: Frühstück im Holiday Inn"],
+    "D06": ["Samstag 09:00 Lena: Frühstück im Holiday Inn"],
     "D07": ["18:00 Jonas: Push-Ups Challenge"],
     "D08": ["14:00 Zoo mit Ben"],
     "D09": ["16:00 Lena: Friseur"],
     "D10": [],
     "D11": [],
-    "D12": ["~ Montag 17:00 · Schrank kaufen"],
-    "D13": ["~ Morgen 08:00 · Heizung Service Techniker"],
+    "D12": ["Montag 17:00 Schrank kaufen"],
+    "D13": ["Morgen 08:00 Heizung Service Techniker bis 12:00"],
     "E01": ["19:30 Lena: Reservierung Trattoria"],
     "E02": ["17:00 Jonas: Ersatzteile abholen"],
     "E03": ["> 08:00 Mathe fällt aus"],
@@ -344,12 +344,12 @@
     "G03": ["> 16:00 Ben abholen / Wer übernimmt? Jonas: Workshop bis 18:00 · Lena: Vorstellungsgespräch bis 17:00"],
     "H01": ["10:00 Lena: Zahnarzt (noch nicht fest)", "10:30 Lena: Telefonat Bank"],
     "H02": ["19:00 Jonas: Abendessen Kegelclub"],
-    "H03": ["~ Morgen 14:20 · Jonas: EW 257 aus Wien kommt an (noch nicht fest)"]
+    "H03": ["Morgen 14:20 Jonas: EW 257 aus Wien kommt an (noch nicht fest)"]
   },
   "week": {
     "2026-03-16": {
       "07:00": ["10:30 Lena: Rückbildung"],
-      "13:00": ["~ Morgen 15:00 · Kinderarzt Ben U8"],
+      "13:00": ["Morgen 15:00 Kinderarzt Ben U8"],
       "19:00": [
         "Heute Abend Restmüll rausstellen",
         "Morgen 15:00 Kinderarzt Ben U8 / Los gegen 14:30"
@@ -422,7 +422,7 @@
     },
     "2026-03-22": {
       "07:00": ["11:00 Brunch mit Familie Wolf bis 14:00"],
-      "13:00": ["~ Morgen · Lena: Urlaub"],
+      "13:00": ["Morgen Lena: Urlaub bis Freitag"],
       "19:00": [
         "Morgen Lena: Urlaub bis Freitag",
         "Morgen 09:00 Lena: Zahnarzt"

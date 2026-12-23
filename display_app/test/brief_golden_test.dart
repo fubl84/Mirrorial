@@ -38,6 +38,8 @@ void main() {
   // The longest title that the backend puts into one row (ONE_ROW in backend/src/brief/lines.js).
   picture('not_fixed_yet', ['Morgen Jonas: Valencia bis Sonntag (noch nicht fest)'], size: const Size(1080, 160));
   picture('not_fixed_yet_560', ['Morgen Jonas: Valencia bis Sonntag (noch nicht fest)'], size: const Size(560, 160));
+  picture('next_entry', ['Donnerstag 15:00 Kinderarzt Ben U8'], size: const Size(1080, 160));
+  picture('next_entry_all_day', ['Donnerstag Lena: Urlaub bis Freitag'], size: const Size(1080, 160));
 
   testMirror('empty_card_next_to_calendar', (tester) async {
     final backend = FakeBackend(card: {'lines': [], 'note': null}, events: [

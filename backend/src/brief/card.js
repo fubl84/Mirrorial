@@ -3,7 +3,7 @@
 const { addDaysToKey, formatLocalTime, getLocalDateKey } = require('../time/zone');
 const { takesTime } = require('./entries');
 const { journeyStates } = require('./journeyState');
-const { buildLines } = require('./lines');
+const { buildLines, nextLine } = require('./lines');
 const { chooseNote } = require('./note');
 const { awaySpans, homeCitiesOf, workDays } = require('./spans');
 const { membersOf } = require('./who');
@@ -93,9 +93,11 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   const { lines, left } = buildLines(context);
   const isLineOff = (line) => isOff(switchOf(line, context));
   const ranked = lines.filter((line) => !isLineOff(line)).sort((a, b) => a.rank - b.rank || a.actAt - b.actAt);
-  const shown = ranked.slice(0, maxLines).sort((a, b) => a.actAt - b.actAt);
+  const chosen = ranked.slice(0, maxLines).sort((a, b) => a.actAt - b.actAt);
   const cut = ranked.slice(maxLines);
-  const note = chooseNote(context, { lines: shown, cut, isOff });
+  const note = chooseNote(context, { lines: chosen, cut, isOff });
+  const next = chosen.length || note || isOff('nextEvent') ? null : nextLine(context);
+  const shown = next ? [next] : chosen;
 
   const isBroken = brokenTextIn(context.entries);
   const broken = [];
@@ -107,7 +109,7 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   const off = lines.filter(isLineOff).map((line) => leftOut(line, 'switched off in the settings'));
   return {
     card: { lines: finished.map(drawn), note: note?.text ?? null },
-    left: [...left, ...off, ...noRoom, ...broken],
+    left: [...left.filter(({ entryId }) => entryId !== next?.entryId), ...off, ...noRoom, ...broken],
     basis: finished.map(({ key, ids, named, clauses }) => ({ key, ids, named, live: [...new Set(clauses.map(({ from }) => from).filter(Boolean))] })),
   };
 };

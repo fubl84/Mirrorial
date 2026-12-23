@@ -576,7 +576,7 @@ const scenarios = [
     title: 'Handwerker / repair tomorrow',
     truth: 'Someone must be home 08:00-12:00.',
     events: [ev('Heizung Service Techniker', tomorrow('08:00'), tomorrow('12:00'), 'family')],
-    must: /08:00 · Heizung Service Techniker/,
+    must: /08:00 Heizung Service Techniker bis 12:00/,
   },
 
   // E: Changes, bins, birthdays, school
