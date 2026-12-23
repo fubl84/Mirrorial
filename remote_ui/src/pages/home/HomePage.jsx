@@ -92,12 +92,13 @@ const Picture = ({ settings, reported, isWide }) => {
   // The mirror says how it is every 30 seconds, and the picture is only given what is new.
   const picture = useMemo(() => <LiveMirror settings={settings} size={width ? { width, height } : null} />, [settings, width, height]);
   const time = format.clock(since);
-  const title = isPictureStill ? texts.titleStill : texts.title;
-  const about = (status !== 'answers' && texts.old(time)) || (isPictureStill ? texts.still : texts.live(time));
+  const isOld = status !== 'answers';
+  const title = (isOld && texts.titleOld) || (isPictureStill ? texts.titleStill : texts.title);
+  const about = (isOld && texts.old(time)) || (isPictureStill ? texts.still : texts.live(time));
   return (
     <section aria-label={title} className={`flex min-w-0 flex-wrap items-center gap-x-6 gap-y-4 px-3 xl:row-span-2 xl:block xl:px-0 ${isWide ? 'flex-col [&>*]:w-full' : ''}`}>
       <div data-may-cut className={`min-w-0 overflow-hidden rounded-[18px] border border-line bg-raised/60 p-1.5 xl:w-full xl:max-w-none xl:p-2 ${isWide ? '' : 'w-[42%] max-w-[300px]'}`}>
-        <div className="overflow-hidden rounded-xl">{picture}</div>
+        <div className={`overflow-hidden rounded-xl ${isOld ? 'opacity-50 grayscale' : ''}`}>{picture}</div>
       </div>
       <div className={`flex min-w-0 flex-col items-start gap-3 xl:mt-3.5 xl:flex-row xl:flex-wrap xl:items-center xl:justify-between xl:px-2 ${isWide ? '' : 'flex-1 basis-32'}`}>
         <div className="min-w-0">

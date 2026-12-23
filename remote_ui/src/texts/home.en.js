@@ -19,6 +19,8 @@ export default {
     titleStill: 'This is how your mirror should look now',
     still: 'An older picture is on the wall.',
     live: (time) => `Live picture, ${time}`,
+    // The mirror does not answer. The picture is grey then.
+    titleOld: 'This is how your mirror looked last',
     old: (time) => `As it was at ${time}`,
     change: 'Change it',
   },

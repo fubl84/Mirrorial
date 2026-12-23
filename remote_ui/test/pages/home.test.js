@@ -85,13 +85,16 @@ test('a service out in the internet that is silent is one quiet line, with nothi
   assert.equal(await card(page).getByRole('button').count(), 0);
 });
 
-test('a mirror that does not answer: Home says since when, and what it knows stays', async () => {
+test('a mirror that does not answer: Home says since when, its picture is grey, and what it knows stays', async () => {
   const page = await open();
   await seen(card(page).getByText(look.none));
+  const picture = (title) => page.getByRole('region', { name: title, exact: true }).locator('.grayscale');
+  assert.equal(await picture(en.home.picture.title).count(), 0);
   mirror.trouble.isDown = true;
   await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
   await card(page).getByText(look.unknown).waitFor({ timeout: 45_000 });
   await seen(page.getByText(/^As it was at \d\d:\d\d$/));
+  assert.equal(await picture(en.home.picture.titleOld).count(), 1);
   await seen(page.getByRole('list', { name: en.home.parts.title }).getByRole('link', { name: /Bremen/ }));
 });
 

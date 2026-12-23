@@ -19,6 +19,8 @@ export default {
     titleStill: 'So sollte dein Spiegel gerade aussehen',
     still: 'An der Wand steht ein älteres Bild.',
     live: (time) => `Live, ${time} Uhr`,
+    // Der Spiegel antwortet nicht. Das Bild ist dann grau.
+    titleOld: 'So sah dein Spiegel zuletzt aus',
     old: (time) => `Stand von ${time} Uhr`,
     change: 'Ändern',
   },
