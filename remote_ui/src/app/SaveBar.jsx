@@ -13,6 +13,7 @@ import { useNames } from './useNames.js';
 import { useRoom } from './useRoom.js';
 
 const GOES_AFTER_MS = 10_000;
+const NAMED = 3; // things. All of them stand in "Last changes"
 
 // What the bar says and offers. One look at a time, the first that fits.
 const lookOf = ({ changes, save, errors, both }, isSilent, shell) => {
@@ -35,7 +36,8 @@ const Bar = ({ look }) => {
   const { shell } = texts;
   const { changes, draft, errors, save } = useSettings();
   const bar = useRoom('--bar');
-  const what = changeTexts(changes, useNames(), texts).join('. ');
+  const all = changeTexts(changes, useNames(), texts);
+  const what = [...all.slice(0, NAMED), ...(all.length > NAMED ? [shell.bar.andMore(all.length - NAMED)] : [])].join('. ');
 
   // The first field that needs a look takes the focus, and a person who uses a screen reader hears how it ended.
   useEffect(() => {
@@ -72,7 +74,7 @@ const Bar = ({ look }) => {
       className={`fixed inset-x-2.5 bottom-[calc(var(--tabs,0px)+10px)] z-30 flex flex-wrap items-center justify-end gap-1 rounded-[17px] border bg-bar py-2 pl-3.5 pr-2 shadow-[0_18px_50px_rgba(0,0,0,0.55)] md:bottom-6 md:left-[calc(var(--menu)+var(--side))] md:right-[var(--side)] md:gap-3.5 md:rounded-card md:py-3 md:pl-5 md:pr-3 ${isDone ? 'border-green/50' : 'border-amber/50'}`}
     >
       <Icon size={21} aria-hidden className={`shrink-0 max-md:hidden ${isDone ? 'text-green' : 'text-amber'}`} />
-      <p className="min-w-0 flex-1 basis-[7.5rem] leading-snug max-md:text-small">
+      <p data-may-cut className="min-w-0 flex-1 basis-[7.5rem] leading-snug max-md:text-small md:line-clamp-3">
         <b className={`max-md:block ${isDone ? '' : 'max-md:text-amber'}`}>{title}</b>{' '}
         {more && <span className="text-soft">{more} </span>}
         {changes.length > 0 && !error && <span data-may-cut className="text-soft max-md:line-clamp-1 max-md:break-all">{what}</span>}

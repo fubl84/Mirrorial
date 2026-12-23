@@ -44,10 +44,11 @@ export const listChanges = (before, now) => groupChanges(
 );
 
 const namesOfParts = (modules = {}) => Object.values(modules).flatMap(({ config }) => [
-  ...(config?.entityCards ?? []).map(({ entityId, name }) => [entityId, name || entityId]),
+  ...(config?.entityCards ?? []).map(({ entityId, name }) => [entityId, name]),
   ...(config?.items ?? []).map(({ id, label }) => [id, label]),
 ]);
-// -> { id: name } of the people, places, calendars, tiles and ways. The names of the parts are words of the page.
+// -> { id: name } of the people, places, calendars, tiles and ways, '' for one without a name. The names of the parts are words
+// of the page.
 export const namesIn = ({ household, sources, modules } = {}) => Object.fromEntries([
   ...[...(household?.members ?? []), ...(household?.savedPlaces ?? []), ...(sources ?? [])].map(({ id, name }) => [id, name]),
   ...namesOfParts(modules),

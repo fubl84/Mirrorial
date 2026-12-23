@@ -37,6 +37,7 @@ export default {
   bar: {
     label: 'Changes that are not saved',
     notSaved: 'Not saved yet.',
+    andMore: (count) => `And ${count} more`,
     changedThere: 'Some of it was changed on another device too.',
     silent: 'Not saved, the mirror does not answer.',
     refused: (count) => (count === 1 ? 'Not saved. One field needs a look.' : `Not saved. ${count} fields need a look.`),

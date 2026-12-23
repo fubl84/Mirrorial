@@ -12,9 +12,10 @@ import { PlaceContext } from '../../ui/place.js';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { MoveButtons } from '../../ui/SortableList.jsx';
 import { ChoiceField, NumberField } from '../../ui/fields.jsx';
-import { Beside, ListCard } from '../Beside.jsx';
+import { Beside } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
+import { iconOf } from '../icons.js';
 import { MODULES } from '../index.js';
 import { MOST_PAGES, addNewPage, addPage, putBack, setUpBefore, takeOut, typesForPages } from './turns.js';
 
@@ -29,7 +30,7 @@ const Page = ({ id, name, summary, type, order, onRemove }) => {
   const { shell, modules: { turns: words } } = useTexts();
   return (
     <List>
-      <Row id={id} lead={<IconTile icon={MODULES[type].icon} />} title={name} sub={summary}>
+      <Row id={id} lead={<IconTile icon={iconOf(type)} />} title={name} sub={summary}>
         <Fields isBesideGrip={order.count > 1}>
           <div><Button to={`mirror/${id}`}>{words.settings}</Button></div>
           <div className="flex flex-wrap justify-between gap-2">
@@ -65,13 +66,13 @@ const NewPage = ({ turningId, onClose }) => {
       {before.length > 0 && (
         <div>
           <h3 className={heading}>{words.before}</h3>
-          <div className="grid gap-2">{before.map((id) => <Choice key={id} icon={MODULES[partOf(id).type].icon} name={nameOf(id)} sub={summaryOf(id)} onClick={() => add((tree) => addPage(tree, turningId, id), nameOf(id))} />)}</div>
+          <div className="grid gap-2">{before.map((id) => <Choice key={id} icon={iconOf(partOf(id).type)} name={nameOf(id)} sub={summaryOf(id)} onClick={() => add((tree) => addPage(tree, turningId, id), nameOf(id))} />)}</div>
         </div>
       )}
       <div>
         {before.length > 0 && <h3 className={heading}>{words.fresh}</h3>}
         <div className="grid gap-2 sm:grid-cols-2">
-          {typesForPages(moduleTypes).filter((type) => MODULES[type]).map((type) => <Choice key={type} icon={MODULES[type].icon} name={types[type]} onClick={() => add((tree) => addNewPage(tree, turningId, type, moduleTypes), types[type])} />)}
+          {typesForPages(moduleTypes).filter((type) => MODULES[type]).map((type) => <Choice key={type} icon={iconOf(type)} name={types[type]} onClick={() => add((tree) => addNewPage(tree, turningId, type, moduleTypes), types[type])} />)}
         </div>
       </div>
     </Sheet>
@@ -88,7 +89,7 @@ export const TurnsPage = ({ id, path }) => {
   const isFull = count >= MOST_PAGES;
   return (
     <Beside id={id}>
-      <ListCard title={words.title} help={count === MOST_PAGES ? words.most(MOST_PAGES) : undefined} action={!isFull && <Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
+      <Card title={words.title} help={count === MOST_PAGES ? words.most(MOST_PAGES) : undefined} action={!isFull && <Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
         {count === 0 && <p className="text-soft">{words.none}</p>}
         {/* Each part has an address of its own, "#/mirror/rotator_weather_1". Its settings are there. */}
         <PlaceContext.Provider value="mirror">
@@ -103,7 +104,7 @@ export const TurnsPage = ({ id, path }) => {
             {(page, order, onRemove) => <Page id={page.id} type={partOf(page.id).type} name={nameOf(page.id)} summary={summaryOf(page.id)} {...{ order, onRemove }} />}
           </SortableThings>
         </PlaceContext.Provider>
-      </ListCard>
+      </Card>
       <Card title={words.look}>
         <div className="grid gap-4">
           <NumberField path={`${path}/rotationSeconds`} min={3} max={120} unit={words.seconds} />

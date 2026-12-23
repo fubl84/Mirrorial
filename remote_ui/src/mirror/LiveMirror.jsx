@@ -1,24 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Blocks, CalendarDays, Clock, CloudSun, Home, Newspaper, RefreshCw, Route,
-} from 'lucide-react';
 import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
 import { API_BASE, request } from '../app/api';
+import { iconOf } from '../modules/icons';
 import { useTexts } from '../texts';
 import { connectPicture, findPart, placesOf, uprightSize, withPageHeld } from './bridge';
 
 const NEXT_TRY = 30000;
 const PATIENCE = 10000;
-
-const ICONS = {
-  calendar: CalendarDays,
-  clock: Clock,
-  daily_brief: Newspaper,
-  home_assistant: Home,
-  module_rotator: RefreshCw,
-  travel_time: Route,
-  weather: CloudSun,
-};
 
 // A browser opens six connections to the mirror. When it hangs, those of the picture must not stand in the way of a save.
 const askMirror = async (method, path, body) => {
@@ -68,11 +56,11 @@ const inPercent = (rect, { width, height }) => ({
 
 const Boxes = ({ places, partOf, size, names }) => places.map((place) => {
   const { type } = partOf(place.id);
-  const Icon = ICONS[type] || Blocks;
+  const Icon = iconOf(type);
   return (
     <div
       key={place.id}
-      className="absolute flex flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-white/20 bg-white/5 text-xs text-slate-300"
+      className="absolute flex flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border border-line bg-card text-tiny text-soft"
       style={inPercent(place, size)}
     >
       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -143,7 +131,7 @@ const Picture = ({ display, size, only, onRects, children }) => {
           {children}
         </div>
       </div>
-      {isMissing && <p role="status" className="mt-2 text-sm text-slate-400">{words.missing}</p>}
+      {isMissing && <p role="status" className="mt-2 text-small text-soft">{words.missing}</p>}
     </div>
   );
 };

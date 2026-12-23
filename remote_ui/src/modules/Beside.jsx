@@ -29,9 +29,6 @@ const OnMirror = ({ id }) => {
   );
 };
 
-// With large text the button of a <Card> leaves no room for the title, so here it goes below it.
-export const ListCard = (props) => <Card {...props} className="[&>:first-child]:flex-wrap" />;
-
 // The page of a part: its things, and beside them how it looks on the mirror.
 //   id    of the part
 //   more  a block below the picture

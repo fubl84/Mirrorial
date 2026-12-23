@@ -8,12 +8,19 @@ const shortOf = ({ page, label }, texts) => texts[page]?.short?.[label] ?? texts
 
 const partsIn = (tree, texts) => Object.entries(tree?.modules ?? {}).map(([id, { type }]) => [id, texts.modules.types[type]]);
 
-// { id: name } of everything that a change can be about. What is gone in the draft still has its name in `saved`.
+const named = (names) => Object.fromEntries(Object.entries(names).filter(([, name]) => name));
+// The last word for a tile that nobody has given a name, while Home Assistant is silent.
+const idsOfTiles = ({ modules = {} } = {}) => Object.fromEntries(Object.values(modules).flatMap(({ config }) => config?.entityCards ?? []).map(({ entityId }) => [entityId, entityId]));
+
+// { id: name } of everything that a change can be about. What is gone in the draft still has its name in `saved`. A name that
+// somebody gave here wins over the one that a thing has in Home Assistant or at Google.
 export const namesFor = ({ saved, draft, names }, texts) => ({
-  ...names,
+  ...idsOfTiles(saved),
+  ...idsOfTiles(draft),
+  ...named(names),
   ...Object.fromEntries([...partsIn(saved, texts), ...partsIn(draft, texts)]),
-  ...namesIn(saved),
-  ...Object.fromEntries(Object.entries(namesIn(draft)).filter(([, name]) => name)),
+  ...named(namesIn(saved)),
+  ...named(namesIn(draft)),
 });
 
 const nameOf = ({ page, thing, name, module }, names, texts) => name || names[thing] || texts.modules.types[module] || texts[page]?.names?.[thing] || '';

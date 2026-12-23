@@ -12,7 +12,7 @@ import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { MoveButtons } from '../../ui/SortableList.jsx';
 import { ChoiceField, SwitchField, TextField } from '../../ui/fields.jsx';
-import { Beside, ListCard } from '../Beside.jsx';
+import { Beside } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
 import { PlaceChoice } from './PlaceChoice.jsx';
@@ -122,13 +122,13 @@ export const WaysPage = ({ id, path }) => {
   };
   return (
     <Beside id={id} more={<Card title={words.source} action={<Button to="connections">{open}</Button>}><p className="text-small text-soft">{words.sourceText}</p></Card>}>
-      <ListCard title={words.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
+      <Card title={words.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
         {ways.length === 0 && <p className="text-soft">{words.none}</p>}
         {problem && <div className="my-2"><Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice></div>}
         <SortableThings path={list} label={words.title} nameOf={nameOf}>
           {(way, order, onRemove) => <Way path={`${list}${pathTo(way.id)}`} {...{ way, name: nameOf(way), places, before, time: timeOf(way), order, onRemove }} />}
         </SortableThings>
-      </ListCard>
+      </Card>
       {isAdding && <NewWay places={places} onAdd={add} onClose={() => setIsAdding(false)} />}
     </Beside>
   );

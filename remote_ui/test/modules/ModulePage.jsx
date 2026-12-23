@@ -1,4 +1,5 @@
 import { route } from '../../src/app/route.js';
+import { iconOf } from '../../src/modules/icons.js';
 import { MODULES } from '../../src/modules/index.js';
 import { useStore } from '../../src/settings/createStore.js';
 import { useSettings } from '../../src/settings/index.js';
@@ -22,7 +23,7 @@ export const ModulePage = () => {
         <Card>
           <List>
             {Object.entries(draft.modules).map(([each, { type, config }]) => (
-              <Row key={each} id={each} lead={<IconTile icon={MODULES[type].icon} />} title={texts.modules.types[type]} sub={MODULES[type].summary(config, texts)} to={`mirror/${each}`} />
+              <Row key={each} id={each} lead={<IconTile icon={iconOf(type)} />} title={texts.modules.types[type]} sub={MODULES[type].summary(config, texts)} to={`mirror/${each}`} />
             ))}
           </List>
         </Card>

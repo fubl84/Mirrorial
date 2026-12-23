@@ -1,9 +1,9 @@
 import { Fragment } from 'react';
+import { iconOf } from '../../modules/icons.js';
 import { MODULES } from '../../modules/index.js';
 import { useTexts } from '../../texts/index.js';
 import { RemovedRow } from '../../ui/List.jsx';
 import { choose } from './actions.js';
-import { iconOf } from './partIcon.js';
 import { pagesOf, partFor, rowsAt } from './parts.js';
 
 // Everything that hangs on the mirror, from top to bottom. A part that takes turns has its pages below it.

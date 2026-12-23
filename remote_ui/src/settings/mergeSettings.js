@@ -7,7 +7,7 @@
 import { differences, typeAt } from './changes.js';
 import { THINGS, homeOf } from './homes.js';
 import { isSame, mergeChanges } from './merge.js';
-import { bringBack, getAt, idOf, inOrder, setAt, weave } from './paths.js';
+import { bringBack, getAt, idOf, inOrder, isListWithIds, isObject, setAt, weave } from './paths.js';
 
 const STANDS = /^\/layouts\/([^/]+)\/places\/[^/]+\/[xywh]$/;
 const ADDRESSES = ['address', 'work', 'school'];
@@ -44,10 +44,36 @@ const spotWithoutQuestion = (had, has, there) => {
   return there.address === had.address ? has.location : undefined;
 };
 
+// What a new thing has before somebody chooses something.
+const isNothing = (value) => value === '' || value === 'auto' || value === null || value === undefined || (Array.isArray(value) && !value.length);
+const startOf = (mine, theirs) => {
+  if (isSame(mine, theirs) || isNothing(mine)) return mine;
+  if (isNothing(theirs)) return theirs;
+  return isObject(mine) && isObject(theirs) ? startOfNew(mine, theirs) : undefined;
+};
+const startOfNew = (mine, theirs) => Object.fromEntries(Object.keys(theirs).map((key) => [key, startOf(mine[key], theirs[key])]).filter(([, value]) => value !== undefined));
+
+// The same tile can be new on both sides. Then they are compared field by field, and what only one side has filled in is no
+// question.
+//   -> `saved` with these things in it, as they were before somebody chose something
+const withNewOnBoth = (saved, draft, stored) => {
+  if (saved === undefined) return isObject(draft) && isObject(stored) ? startOfNew(draft, stored) : undefined;
+  const all = [saved, draft, stored];
+  if (all.every(isObject)) {
+    const keys = [...new Set([...Object.keys(saved), ...Object.keys(stored)])];
+    return Object.fromEntries(keys.map((key) => [key, withNewOnBoth(saved[key], draft[key], stored[key])]).filter(([, value]) => value !== undefined));
+  }
+  if (!all.every(isListWithIds)) return saved;
+  const [had, here, there] = all.map((list) => new Map(list.map((item) => [idOf(item), item])));
+  const items = [...new Set([...had.keys(), ...there.keys()])].map((id) => withNewOnBoth(had.get(id), here.get(id), there.get(id))).filter((item) => item !== undefined);
+  return inOrder(items, weave([...had.keys()], [...there.keys()]));
+};
+
 //   -> { merged, both: [{ key, path, gone? }] }
 //      both  what somebody has to decide. All with one `key` are one question, and everything in it stays as it is here until
 //            then. `gone` is the path of the thing that one side removed
-export const mergeSettings = (saved, draft, stored) => {
+export const mergeSettings = (before, draft, stored) => {
+  const saved = withNewOnBoth(before, draft, stored);
   const { merged, both } = mergeChanges(saved, draft, stored);
   const [mine, theirs] = [changesIn(saved, draft), changesIn(saved, stored)];
   const gone = new Map([...removals(mine, theirs, both, false), ...removals(theirs, mine, both, true)]);

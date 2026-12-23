@@ -8,8 +8,8 @@ export const Card = ({ id, title, help, action, children, className = '' }) => {
   return (
     <section id={id} aria-labelledby={title ? titleId : undefined} className={`min-w-0 rounded-card border border-line bg-card p-4 md:px-[22px] md:py-5 ${className}`}>
       {title && (
-        <div className="mb-2 flex items-center justify-between gap-4">
-          <div className="min-w-0">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-[7.5rem]">
             <h2 id={titleId} className="text-title font-bold leading-snug">{title}</h2>
             {help && <p className="mt-0.5 text-small text-soft">{help}</p>}
           </div>

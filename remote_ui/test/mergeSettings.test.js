@@ -170,3 +170,22 @@ test('different words in one list come together without a question', () => {
   const { merged, both } = mergeSettings(tree, change({ [TAGS]: ['Keks'] }), change({ [TAGS]: ['Krümel'] }));
   assert.deepEqual([getAt(merged, TAGS).toSorted(), both], [['Keks', 'Krümel'], []]);
 });
+
+test('the same tile that both devices added is compared field by field, and only what both have filled in is a question', () => {
+  const tile = (more) => ({ entityId: 'light.neu', displayType: 'medium', icon: 'auto', name: '', color: '', ...more });
+  const [mine, theirs] = [change({ [TILES]: [tile({ name: 'Garten', color: '#22c55e' }), ...tiles] }), change({ [TILES]: [...tiles, tile({ name: 'Terrasse', icon: 'light' })] })];
+  const found = mergeSettings(tree, mine, theirs);
+  assert.deepEqual(found.both.map(({ path }) => path), [`${TILES}/light.neu/name`]);
+  assert.deepEqual(getAt(answer(found, 'mine', theirs), TILES), [tile({ name: 'Garten', color: '#22c55e', icon: 'light' }), ...tiles]);
+  assert.equal(getAt(answer(found, 'theirs', theirs), `${TILES}/light.neu/name`), 'Terrasse');
+  assert.deepEqual(mergeSettings(tree, mine, mine), { merged: mine, both: [] });
+});
+
+test('a part that both devices hang up at another place is one question about where the parts stand', () => {
+  const saved = change({ [PLACE]: undefined });
+  const place = getAt(tree, PLACE);
+  const [mine, theirs] = [change({ [PLACE]: place }, saved), change({ [PLACE]: { ...place, y: place.y + 1 } }, saved)];
+  const found = mergeSettings(saved, mine, theirs);
+  assert.deepEqual(keysIn(found.both), ['stands portrait']);
+  for (const [whose, side] of Object.entries({ mine, theirs })) assert.deepEqual(getAt(answer(found, whose, theirs), PLACE), getAt(side, PLACE));
+});

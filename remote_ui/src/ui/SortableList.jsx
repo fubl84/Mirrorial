@@ -19,7 +19,7 @@ export const SortableList = ({ label, rows, onMove, children }) => {
   const { listRef, gripOf, styleOf, dragged, keepFocus } = useReorder({ ids, onMove: move });
   return (
     <>
-      {rows.length > 1 && <p className="text-small text-soft">{order.hint}</p>}
+      {rows.length > 1 && <p className="mb-2 text-small text-soft">{order.hint}</p>}
       <ul ref={listRef} aria-label={label} className="relative divide-y divide-line">
         {rows.map((row, index) => (
           <li key={row.id} style={styleOf(row.id)} className={`flex items-start gap-1 bg-card ${dragged === row.id ? 'rounded-control bg-raised shadow-[0_10px_30px_#000]' : ''}`}>

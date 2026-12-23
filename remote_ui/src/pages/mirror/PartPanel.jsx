@@ -3,6 +3,7 @@ import {
   ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Minus, Move, Plus, Scaling, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { forgetWanted, route } from '../../app/route.js';
+import { iconOf } from '../../modules/icons.js';
 import { MODULES } from '../../modules/index.js';
 import { useStore } from '../../settings/createStore.js';
 import { pathTo } from '../../settings/paths.js';
@@ -14,7 +15,6 @@ import { ChoiceField } from '../../ui/fields.jsx';
 import { fieldClass } from '../../ui/styles.js';
 import { SidePanel } from './SidePanel.jsx';
 import { setTool } from './actions.js';
-import { iconOf } from './partIcon.js';
 import { ownerOf, placesAt, placesPath } from './parts.js';
 import { WIDE, useMedia } from './useMedia.js';
 

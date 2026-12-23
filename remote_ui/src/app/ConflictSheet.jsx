@@ -1,8 +1,11 @@
 import { typeAt } from '../settings/changes.js';
 import { homeOf } from '../settings/homes.js';
 import { settings, useSettings } from '../settings/index.js';
+import { isSame } from '../settings/merge.js';
 import { getAt, idOf, isObject, partsOf } from '../settings/paths.js';
 import { changeText } from '../settings/words.js';
+import { isColor } from '../modules/homeassistant/tileColors.js';
+import { Drawing } from '../pages/mirror/Drawing.jsx';
 import { useTexts } from '../texts/index.js';
 import { Button } from '../ui/Button.jsx';
 import { GOOD_COLORS } from '../ui/goodColors.js';
@@ -18,6 +21,7 @@ const valueText = (value, { page, label }, names, texts) => {
   if (typeof value === 'boolean') return value ? on : off;
   if (Array.isArray(value)) return texts.format.list(value.map((each) => (isObject(each) && names[idOf(each)]) || String(idOf(each)))) || nothing;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return texts.format.day(value);
+  if (/^\d{2}-\d{2}$/.test(value)) return texts.format.dayOfYear(`2024-${value}`); // a leap year has every day
   return String(value ?? '') || nothing;
 };
 
@@ -25,7 +29,8 @@ const Color = ({ value }) => {
   const { colors } = useTexts().shell;
   if (!value) return colors.standard;
   const [name = 'other'] = Object.entries(GOOD_COLORS).find(([, color]) => color === value.toLowerCase()) ?? [];
-  return <span className="inline-flex items-center gap-2"><Dot color={value} />{colors[name]}</span>;
+  // Two other colours are both "Another colour".
+  return <span className="inline-flex items-center gap-2"><Dot color={value} />{colors[name]}{name === 'other' && ` ${value.toUpperCase()}`}</span>;
 };
 
 const ownerText = (tree, id, texts) => {
@@ -39,19 +44,35 @@ const ownerText = (tree, id, texts) => {
 // What one side has: the settings of this page or of the mirror.
 const Side = ({ tree, home, paths, names }) => {
   const texts = useTexts();
-  if (home.label === 'color') return <Color value={getAt(tree, paths[0])} />;
   if (home.label === 'owner') return ownerText(tree, home.thing, texts);
   // A place has a name and its coordinates.
   const values = paths.map((path) => getAt(tree, path));
+  if (home.label === 'color' || isColor(values[0])) return <Color value={values[0]} />;
   return valueText(values.find((value) => typeof value === 'string') ?? values[0], home, names, texts);
 };
 
 const Choice = ({ title, children, button, onChoose }) => (
   <div className="flex flex-wrap items-center gap-3 rounded-control border border-line bg-card py-2.5 pl-4 pr-2.5">
-    <div className="min-w-0 flex-1 basis-[4.5rem]"><p className="text-small text-soft">{title}</p>{children && <p className="font-semibold">{children}</p>}</div>
+    <div className="min-w-0 flex-1 basis-[4.5rem]"><p className="text-small text-soft">{title}</p><p className="font-semibold">{children}</p></div>
     <Button onClick={onChoose}>{button}</Button>
   </div>
 );
+
+// Where the parts stand is one answer for the whole layout. A drawing shows it, with the parts that differ in pink.
+const Places = ({ tree, side, differ, names }) => {
+  const { mirror } = useTexts();
+  const { places } = tree.layouts[side];
+  return (
+    <>
+      <Drawing places={places} side={side} typeOf={(id) => tree.modules[id]?.type} marked={differ} className={`mt-1.5 ${side === 'portrait' ? 'w-24' : 'w-36'} max-w-full`} />
+      <span className="sr-only">{places.filter(({ id }) => differ.includes(id)).map((place) => mirror.part(names[place.id], place)).join('. ')}</span>
+    </>
+  );
+};
+const differing = (side, ...trees) => {
+  const [here, there] = trees.map((tree) => new Map(tree.layouts[side].places.map((place) => [place.id, place])));
+  return [...new Set([...here.keys(), ...there.keys()])].filter((id) => !isSame(here.get(id), there.get(id)));
+};
 
 //   question  [{ key, path, gone? }], all with one key (settings/mergeSettings.js)
 const Question = ({ question, names }) => {
@@ -76,14 +97,15 @@ const Question = ({ question, names }) => {
   }
   const module = typeAt(draft, path) ?? typeAt(saved, path);
   const home = homeOf(path, module);
-  // Columns and rows say nothing to a person. The picture on the page shows how it is here.
-  const isAboutPlaces = key.startsWith('stands ');
-  const side = { home, paths: question.map((each) => each.path), names };
+  // Columns and rows say nothing to a person.
+  const [, side] = /^stands (.*)/.exec(key) ?? [];
+  const differ = side && differing(side, draft, saved);
+  const show = (tree) => (side ? <Places {...{ tree, side, differ, names }} /> : <Side {...{ tree, home, paths: question.map((each) => each.path), names }} />);
   return (
     <div className="grid gap-2">
-      <p className="font-semibold">{isAboutPlaces ? both.stands : changeText({ ...home, module }, names, texts)}</p>
-      <Choice title={both.yours} button={both.keepYours} onChoose={decide('mine')}>{!isAboutPlaces && <Side {...side} tree={draft} />}</Choice>
-      <Choice title={both.other} button={both.takeOther} onChoose={decide('theirs')}>{!isAboutPlaces && <Side {...side} tree={saved} />}</Choice>
+      <p className="font-semibold">{side ? both.stands : changeText({ ...home, module }, names, texts)}</p>
+      <Choice title={both.yours} button={both.keepYours} onChoose={decide('mine')}>{show(draft)}</Choice>
+      <Choice title={both.other} button={both.takeOther} onChoose={decide('theirs')}>{show(saved)}</Choice>
     </div>
   );
 };

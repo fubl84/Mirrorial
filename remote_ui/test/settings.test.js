@@ -59,3 +59,19 @@ test('a place and its spot on the map are one change', () => {
   const moved = setAt(setAt(tree, '/household/home/address', 'Am Ufer 3'), '/household/home/location', null);
   assert.equal(listChanges(tree, moved).length, 1);
 });
+
+test('a tile is called as on the mirror: the name that somebody gave it, else the one of Home Assistant, and its id only as the last word', () => {
+  const TILE = '/modules/ha_1/config/entityCards/light.neu';
+  const add = (name) => setAt(tree, '/modules/ha_1/config/entityCards', [...getAt(tree, '/modules/ha_1/config/entityCards'), { entityId: 'light.neu', name, icon: 'auto', color: '', displayType: 'medium' }]);
+  const nameOf = (draft, names) => namesFor({ saved: tree, draft, names }, TEXTS.en)['light.neu'];
+  assert.equal(nameOf(add('Terrasse'), { 'light.neu': 'Licht Terrasse Süd' }), 'Terrasse');
+  assert.equal(nameOf(add(''), { 'light.neu': 'Licht Terrasse Süd' }), 'Licht Terrasse Süd');
+  assert.equal(nameOf(add(''), {}), 'light.neu');
+  assert.equal(nameOf(setAt(add('Terrasse'), TILE, undefined), { 'light.neu': 'Licht Terrasse Süd' }), 'Licht Terrasse Süd');
+});
+
+test('a calendar without a name of its own is called as at Google', () => {
+  const draft = setAt(tree, '/sources/calendar_source_3/name', '');
+  const saved = draft;
+  assert.equal(namesFor({ saved, draft, names: { calendar_source_3: 'Abfuhr' } }, TEXTS.en).calendar_source_3, 'Abfuhr');
+});

@@ -136,7 +136,7 @@ const SEGMENT = 'flex min-h-[38px] min-w-[44px] items-center justify-center roun
 const Option = ({ group, id, text, content, isOn, isSegment, onChoose }) => (
   <label title={content ? text : undefined} className={`relative cursor-pointer ${isSegment ? 'flex min-h-[44px] items-center' : ''}`}>
     <input type="radio" name={group} value={id} checked={isOn} onChange={() => onChoose(id)} className={`peer absolute inset-0 h-full w-full cursor-pointer appearance-none ${isSegment ? 'rounded-control' : 'rounded-full'}`} />
-    <span className={`pointer-events-none ${isSegment ? SEGMENT : chipClass(isOn)}`}>
+    <span className={`pointer-events-none ${isSegment ? SEGMENT : chipClass(isOn, Boolean(content))}`}>
       {content ?? text}
       {content && <span className="sr-only">{text}</span>}
     </span>

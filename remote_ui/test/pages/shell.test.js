@@ -32,6 +32,12 @@ beforeEach(async (t) => {
   });
 });
 const open = (options) => openPage(browser, mirror, options);
+// Changes that no page of the tests has a field for.
+//   changes  { path: value }
+const setAll = async (page, changes) => {
+  await page.waitForFunction(() => window.settings?.get().draft);
+  await page.evaluate((all) => Object.entries(all).forEach(([path, value]) => window.settings.set(path, value)), changes);
+};
 const stored = async (path) => getAt(await mirror.tree(), path);
 
 const field = (page, path) => page.locator(`[data-setting="${path}"]`);
@@ -193,6 +199,53 @@ test('S2: whose a calendar is and where the parts stand are one question each, i
   await seen(bar(page).getByText(en.shell.bar.saved));
   assert.equal(await stored(`${ROLE}/role`), 'shared');
   assert.equal(await stored(`${STANDS}/x`), 0);
+});
+
+test('S2: a day, a colour and a layout stand in the question as a person sees them', async () => {
+  const page = await open({ address: 'mirror' });
+  const mine = { '/festive/christmas/from': '11-28', '/theme/accentColor': '#123ABC', '/layouts/portrait/places/weather_1/y': 9 };
+  const theirs = { '/festive/christmas/from': '12-01', '/theme/accentColor': '#EF4444', '/layouts/portrait/places/weather_1/x': 0 };
+  await setAll(page, mine);
+  await mirror.edit((tree) => Object.entries(theirs).reduce((now, [path, value]) => setAt(now, path, value), tree));
+  await save(page);
+  const sheet = page.getByRole('dialog', { name: en.shell.both.title });
+  for (const text of ['28 November', '1 December', `${en.shell.colors.other} #123ABC`, en.shell.colors.red]) await seen(sheet.getByText(text, { exact: true }));
+  for (const at of ['column 13, row 10', 'column 1, row 1']) await sheet.getByText(new RegExp(`^Weather, ${at}, `)).waitFor({ state: 'attached' });
+  await checkRules(page, 'a day, a colour and a layout');
+});
+
+test('S2: the same tile on two devices is asked about by its name, and what only one has chosen is no question', async () => {
+  const TILES = '/modules/ha_1/config/entityCards';
+  const tile = (more) => ({ entityId: 'light.neu', name: '', icon: 'auto', color: '', displayType: 'medium', ...more });
+  const add = (more) => (tree) => setAt(tree, TILES, [...getAt(tree, TILES), tile(more)]);
+  const page = await open({ address: 'people' });
+  await setAll(page, { [TILES]: [...await stored(TILES), tile({ name: 'Garten', color: '#22c55e' })] });
+  await seen(bar(page).getByText('Garten is new'));
+  await mirror.edit(add({ name: 'Terrasse', icon: 'light' }));
+  await save(page);
+  const sheet = page.getByRole('dialog', { name: en.shell.both.title });
+  for (const text of ['Garten', 'Terrasse']) await seen(sheet.getByText(text, { exact: true }));
+  assert.equal(await sheet.getByRole('button', { name: en.shell.both.keepYours }).count(), 1);
+  await sheet.getByRole('button', { name: en.shell.both.keepYours }).click();
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  assert.deepEqual(await stored(`${TILES}/light.neu`), tile({ name: 'Garten', color: '#22c55e', icon: 'light' }));
+});
+
+test('the bar for saving stays low with many changes, and says how many more there are', async () => {
+  for (const [name, size] of Object.entries({ ...SIZES, sideways: { width: 844, height: 390 } })) {
+    const page = await open({ size, address: 'people' });
+    const { household: { members }, modules } = await mirror.tree();
+    await setAll(page, Object.fromEntries([
+      ...members.flatMap(({ id }) => [[`/household/members/${id}/name`, `Someone with a long name ${id}`], [`/household/members/${id}/nicknames`, ['Eins', 'Zwei']], [`/household/members/${id}/tags`, ['Drei']]]),
+      ...Object.keys(modules).map((id) => [`/layouts/portrait/places/${id}/align`, 'end']),
+    ]));
+    await seen(bar(page));
+    await page.waitForTimeout(100);
+    const { height } = await bar(page).boundingBox();
+    assert.ok(height < Math.min(110, size.height / 3), `${name}: ${height} px`);
+    if (name === 'computer') assert.match(await bar(page).innerText(), /And \d+ more/);
+    await page.context().close();
+  }
 });
 
 test('S2: a reload keeps the draft, and a page that comes back into view shows what another device saved', async () => {

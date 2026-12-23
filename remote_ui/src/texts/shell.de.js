@@ -37,6 +37,7 @@ export default {
   bar: {
     label: 'Änderungen, die nicht gespeichert sind',
     notSaved: 'Nicht gespeichert.',
+    andMore: (count) => `Und ${count} weitere`,
     changedThere: 'Manches davon wurde auch auf einem anderen Gerät geändert.',
     silent: 'Nicht gespeichert, der Spiegel antwortet nicht.',
     refused: (count) => (count === 1 ? 'Nicht gespeichert. Schau dir bitte ein Feld an.' : `Nicht gespeichert. Schau dir bitte ${count} Felder an.`),

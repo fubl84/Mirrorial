@@ -14,7 +14,8 @@ export const FIELD_CLASS = fieldClass();
 export const LABEL_CLASS = 'block text-label font-semibold text-ink';
 export const HELP_CLASS = 'mt-1.5 text-small text-soft';
 
-const CHIP = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full border px-4 py-1.5 text-label font-semibold leading-tight transition';
+const CHIP = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border text-label font-semibold leading-tight transition';
 const CHOSEN = 'border-pink bg-pink/10 text-ink';
 const NOT_CHOSEN = 'border-control text-soft hover:text-ink';
-export const chipClass = (isOn) => `${CHIP} ${isOn ? CHOSEN : NOT_CHOSEN}`;
+//   isRound  for an icon or a colour alone
+export const chipClass = (isOn, isRound = false) => `${CHIP} ${isRound ? 'w-11' : 'min-w-[44px] px-4 py-1.5'} ${isOn ? CHOSEN : NOT_CHOSEN}`;

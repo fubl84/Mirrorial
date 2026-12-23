@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
 import { placesOf } from '../../mirror/bridge.js';
+import { iconOf } from '../../modules/icons.js';
 import { isSame } from '../../settings/merge.js';
 import { choose, designer } from './actions.js';
-import { iconOf } from './partIcon.js';
 import { ownerOf, withPageShown, withPlaces } from './parts.js';
 import { photoOf } from './photo.js';
 import { WIDE, useMedia } from './useMedia.js';

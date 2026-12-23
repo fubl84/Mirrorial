@@ -52,7 +52,7 @@ export default {
   redo: 'Wiederholen',
   undone: (what) => `Rückgängig gemacht. ${what}`,
   redone: (what) => `Wiederholt. ${what}`,
-  addPart: 'Teil hinzufügen',
+  addPart: 'Neues Teil',
   addShort: 'Neu',
   look: 'Aussehen',
   menu: 'Mehr zum Spiegel',

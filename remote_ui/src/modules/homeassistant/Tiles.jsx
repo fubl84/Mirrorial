@@ -12,7 +12,7 @@ import { NotSaved } from '../../ui/Field.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { State } from '../../ui/State.jsx';
 import { PlaceContext, useAddressOf } from '../../ui/place.js';
-import { Beside, ListCard } from '../Beside.jsx';
+import { Beside } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
 import { ThingPicker } from './ThingPicker.jsx';
@@ -104,7 +104,7 @@ export const TilesPage = ({ id, path }) => {
   return (
     <div style={{ '--mirror-font': `"${draft.theme.fontFamily}"` }}>
       <Beside id={id} more={<Connection isConnected={isConnected} isAsking={isAsking} />}>
-        <ListCard title={texts.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{texts.add}</Button>}>
+        <Card title={texts.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{texts.add}</Button>}>
           {tiles.length === 0 && <p className="text-soft">{texts.none}</p>}
           {problem && <div className="my-2"><Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice></div>}
           <SortableThings path={list} label={texts.title} nameOf={(tile) => nameOf(tile, originOf(tile.entityId))}>
@@ -117,7 +117,7 @@ export const TilesPage = ({ id, path }) => {
               );
             }}
           </SortableThings>
-        </ListCard>
+        </Card>
       </Beside>
       {isAdding && <ThingPicker chosenIds={tiles.map(({ entityId }) => entityId)} onAdd={(thing) => settings.change((tree) => setAt(tree, list, addTile(getAt(tree, list), thing)))} onClose={closePicker} />}
     </div>
