@@ -33,13 +33,22 @@ export const readQuestion = ({ method, path }) => {
   return `${address.pathname}${address.search}`;
 };
 
-// `ask(method, path, body)` resolves with { status, body }. A new picture goes out only when the last one is drawn.
-export const connectPicture = ({ getFrame, ask, onShown }) => {
+const PATIENCE = 20000;
+
+// A new picture goes out only when the last one is drawn.
+//   ask(method, path, body)  resolves with { status, body }
+//   onShown(rects)           a picture is drawn
+//   onLate()                 one is not drawn after 20 seconds: its files do not come, or the frame has died, as it can on a phone
+//                            that runs out of memory
+export const connectPicture = ({ getFrame, ask, onShown, onLate }) => {
   let newest = null;
   let isNew = false;
   let isReady = false;
   let drawing = 0;
   let seq = 0;
+  let timer = null;
+
+  const expect = () => { timer ??= setTimeout(onLate, PATIENCE); };
 
   const tell = (message) => getFrame()?.postMessage({ to: 'mirror', ...message }, window.location.origin);
 
@@ -71,8 +80,13 @@ export const connectPicture = ({ getFrame, ask, onShown }) => {
       send();
     } else if (data.type === 'shown' && data.seq === drawing) {
       drawing = 0;
+      clearTimeout(timer);
+      timer = null;
       onShown(data.rects);
-      send();
+      if (isNew) {
+        expect();
+        send();
+      }
     } else if (data.type === 'ask') {
       answer(data);
     }
@@ -85,10 +99,14 @@ export const connectPicture = ({ getFrame, ask, onShown }) => {
       if (text !== newest) {
         newest = text;
         isNew = true;
+        expect();
         send();
       }
     },
-    close: () => window.removeEventListener('message', onMessage),
+    close() {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+    },
   };
 };
 

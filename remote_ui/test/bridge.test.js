@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, test } from 'node:test';
+import {
+  afterEach, beforeEach, mock, test,
+} from 'node:test';
 import {
   connectPicture, findPart, placesOf, readQuestion, uprightSize, withPageHeld,
 } from '../src/mirror/bridge.js';
@@ -71,6 +73,7 @@ const frame = { postMessage: (message, origin) => received.push({ ...message, or
 const fromFrame = (data, more = {}) => listeners.forEach((listen) => listen({ origin: 'http://mirror', source: frame, data: { from: 'mirror', ...data }, ...more }));
 
 beforeEach(() => {
+  mock.timers.enable({ apis: ['setTimeout'] });
   listeners = new Set();
   received = [];
   globalThis.window = {
@@ -79,9 +82,12 @@ beforeEach(() => {
     removeEventListener: (type, listen) => listeners.delete(listen),
   };
 });
-afterEach(() => { delete globalThis.window; });
+afterEach(() => {
+  mock.timers.reset();
+  delete globalThis.window;
+});
 
-const connect = (more = {}) => connectPicture({ getFrame: () => frame, ask: async () => ({ status: 200, body: {} }), onShown: () => {}, ...more });
+const connect = (more = {}) => connectPicture({ getFrame: () => frame, ask: async () => ({ status: 200, body: {} }), onShown: () => {}, onLate: () => {}, ...more });
 
 test('the next picture waits until the last one is drawn, and only the newest goes out', () => {
   const drawn = [];
@@ -108,6 +114,37 @@ test('the same picture goes out once, and again when the frame starts anew', () 
   assert.equal(received.length, 1);
   fromFrame({ type: 'ready' });
   assert.deepEqual(received.map(({ config }) => config), [{ a: 1 }, { a: 1 }]);
+});
+
+test('a picture that is not drawn after 20 seconds is late, the first one and every other', () => {
+  let late = 0;
+  const picture = connect({ onLate: () => { late += 1; } });
+  picture.show({ config: 'a' });
+  mock.timers.tick(19999);
+  assert.equal(late, 0);
+  mock.timers.tick(1);
+  assert.equal(late, 1, 'the frame has never said that it is ready');
+
+  fromFrame({ type: 'ready' });
+  fromFrame({ type: 'shown', seq: 1, rects: [] });
+  mock.timers.tick(60000);
+  assert.equal(late, 1, 'nothing is waited for');
+
+  picture.show({ config: 'b' });
+  mock.timers.tick(15000);
+  picture.show({ config: 'c' });
+  mock.timers.tick(5000);
+  assert.equal(late, 2, 'counted from the first one that was not drawn');
+
+  fromFrame({ type: 'shown', seq: 2, rects: [] });
+  mock.timers.tick(20000);
+  assert.equal(late, 3, 'the newest one was sent and is not drawn');
+
+  const other = connect({ onLate: () => { late += 1; } });
+  other.show({ config: 'a' });
+  other.close();
+  mock.timers.tick(60000);
+  assert.equal(late, 3, 'nobody waits after the end');
 });
 
 test('an answer goes back with the number of the question, a question that is not allowed gets none', async () => {

@@ -136,6 +136,9 @@ List<Map<String, Object>> _drawnRects() {
   }
 
   visit(_mirror.currentContext! as Element, isInGrid: false);
+  if (rects.isEmpty) {
+    return const []; // also for settings that the display cannot draw, and that cannot be read here either
+  }
   final parts = normalizeGridLayout(config, orientation: size.width > size.height ? 'landscape' : 'portrait')['modules'] as List;
   return [
     for (final (index, rect) in rects.indexed)

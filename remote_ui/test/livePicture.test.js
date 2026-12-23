@@ -54,6 +54,7 @@ let page;
 let answers;
 let requests; // every one that the browser sends, of the page and of the frame
 let asked; // those to the API: 'GET /api/...'
+let tokens; // what they brought as Authorization
 
 before(async () => {
   if (options.skip) return;
@@ -82,15 +83,18 @@ beforeEach(async () => {
   answers = invented();
   requests = [];
   asked = [];
+  tokens = new Set();
   const context = await browser.newContext({ viewport: { width: 900, height: 1000 }, timezoneId: 'Europe/Berlin' });
   context.on('request', (request) => requests.push(request.url()));
   await context.route('**/api/**', async (route) => {
     const request = route.request();
     const question = `${request.method()} ${new URL(request.url()).pathname}`;
     asked.push(question);
+    tokens.add(request.headers().authorization);
     const answer = answers[question];
     await (answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 503, json: { error: 'invented' } }));
   });
+  await context.addInitScript(() => localStorage.setItem('mirrorial.accessToken', 'invented-token'));
   page = await context.newPage();
   await page.clock.install({ time: new Date(NOW) });
   await open();
@@ -184,6 +188,7 @@ test('the picture can ask for its data and for nothing else', options, async () 
   await settled('travel_1');
   const allowed = ['GET /api/display/calendar/events', 'GET /api/display/context', 'GET /api/ha/entities', 'POST /api/display/travel-time'];
   assert.deepEqual([...new Set(asked)].sort(), allowed, 'and not POST /api/display/status, which every start of the display sends');
+  assert.deepEqual([...tokens], ['Bearer invented-token'], 'every phone and computer needs it, only the mirror itself does not');
 
   asked = [];
   const got = await page.frames()[1].evaluate(async () => {
@@ -242,6 +247,9 @@ test('one part alone, also a page of a part that takes turns', options, async ()
 
   await show({ only: 'rotator_home_assistant_1' });
   assert.equal(await page.getByRole('img').count(), 0, 'upright this part is not on the mirror');
+  await show({ only: 'weather_1' });
+  await page.getByText('Weather').waitFor(); // the frame starts anew, and until then the box stands there
+  await pictureIsThere();
 });
 
 test('a mirror without the files of the picture shows boxes with names, at the same places', options, async () => {
@@ -274,6 +282,33 @@ test('a picture that does not come within 20 seconds is given up, and taken all 
   release();
   await pictureIsThere();
   assert.equal(await page.getByRole('status').count(), 0);
+});
+
+test('a picture that has died is not taken for the mirror: the boxes go on with the settings', options, async () => {
+  await show();
+  await pictureIsThere();
+  const { h } = await rectOf('clock_1');
+  await page.frames()[1].evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await page.waitForTimeout(100);
+  await show(change((copy) => { copy.layouts.portrait.places[0].h = 6; }));
+  await page.clock.runFor(21000);
+  await page.getByRole('status').waitFor();
+  await page.getByText('Weather').waitFor();
+  await page.waitForFunction((before) => window.rects.at(-1)[0].h < before - 50, h);
+});
+
+test('settings that the display cannot draw do not take the places of the parts away', options, async () => {
+  await show();
+  await pictureIsThere();
+  const before = await lastRects();
+  await show(change((copy) => { copy.theme.accentColor = ''; copy.layouts.portrait.gap = '8'; }));
+  await page.waitForTimeout(500);
+  assert.deepEqual((await lastRects()).map(({ id }) => id), before.map(({ id }) => id));
+  await show(change((copy) => { copy.layouts.portrait.places.pop(); }));
+  await page.waitForFunction(() => window.rects.at(-1).length === 5);
+  await page.waitForTimeout(500);
+  await page.clock.runFor(21000);
+  assert.equal(await page.getByRole('status').count(), 0, 'and the picture goes on afterwards');
 });
 
 test('the picture is only looked at: it takes no key, adds nothing to the history and goes with its page', options, async () => {

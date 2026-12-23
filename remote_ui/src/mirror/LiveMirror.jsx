@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import axios from 'axios';
 import {
   Blocks, CalendarDays, Clock, CloudSun, Home, Newspaper, RefreshCw, Route,
 } from 'lucide-react';
 import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
-import { getBackendOrigin } from '../api';
+import { getBackendOrigin, getStoredToken } from '../api';
 import de from '../texts/picture.de';
 import en from '../texts/picture.en';
 import { connectPicture, findPart, placesOf, uprightSize, withPageHeld } from './bridge';
 
-const PATIENCE = 20000;
 const NEXT_TRY = 30000;
+const PATIENCE = 10000;
 
 const ICONS = {
   calendar: CalendarDays,
@@ -22,12 +21,20 @@ const ICONS = {
   weather: CloudSun,
 };
 
-const askMirror = async (method, path, data) => {
+const askMirror = async (method, path, body) => {
+  const token = getStoredToken();
+  const headers = { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) };
   try {
-    const answer = await axios({ method, url: `${getBackendOrigin()}${path}`, data });
-    return { status: answer.status, body: answer.data };
+    const answer = await fetch(`${getBackendOrigin()}${path}`, {
+      method,
+      headers,
+      body: method === 'GET' ? undefined : JSON.stringify(body),
+      // A browser opens six connections to the mirror. When it hangs, those of the picture must not stand in the way of a save.
+      signal: AbortSignal.timeout?.(PATIENCE),
+    });
+    return { status: answer.status, body: await answer.json() };
   } catch (error) {
-    return { status: error.response?.status ?? 0, body: error.response?.data ?? null };
+    return { status: 0, body: null };
   }
 };
 
@@ -58,6 +65,8 @@ const usePictureAddress = () => {
   return address;
 };
 
+const namesOf = (places) => JSON.stringify(places.map(({ id }) => id));
+
 const inPercent = (rect, { width, height }) => ({
   left: `${(rect.x / width) * 100}%`,
   top: `${(rect.y / height) * 100}%`,
@@ -80,30 +89,27 @@ const Boxes = ({ places, partOf, size, names }) => places.map((place) => {
   );
 });
 
-// The mirror as it looks with `settings`, drawn by the display app itself.
-//   settings   the tree with the values of the sections mirror and system
-//   size       { width, height } as the display reports them. Without it: 1080 x 1920
-//   only       id of a module. Shows this part of the mirror alone, and nothing when it is not on it
-//   onRects    gets [{ id, x, y, w, h }] in points of the mirror, at the start and whenever a part is somewhere else
-//   children   lie over the whole mirror, also when only a part of it is seen
-export default function LiveMirror({ settings, size: reported = null, only = null, onRects = null, children = null }) {
+const Picture = ({ display, size, only, onRects, children }) => {
   const words = document.documentElement.lang === 'de' ? de : en;
-  const made = forDisplay(settings);
-  const display = only ? withPageHeld(made, only) : made;
-  const size = uprightSize(reported, settings.system.rotation);
-
   const address = usePictureAddress();
   const [drawn, setDrawn] = useState(null);
   const [isLate, setIsLate] = useState(false);
   const frame = useRef(null);
   const picture = useRef(null);
 
-  const places = drawn || placesOf(display, size);
+  const isThere = Boolean(drawn) && !isLate;
+  const expected = placesOf(display, size);
+  // What is drawn can still be the mirror from before a change, or nothing at all when the display cannot draw these settings.
+  const places = isThere && namesOf(drawn) === namesOf(expected) ? drawn : expected;
   const part = only && findPart(display, size, only);
   const seen = (part && places.find(({ id }) => id === part.id)) || { x: 0, y: 0, w: size.width, h: size.height };
 
   useEffect(() => {
-    picture.current = connectPicture({ getFrame: () => frame.current?.contentWindow, ask: askMirror, onShown: setDrawn });
+    const onShown = (rects) => {
+      setDrawn(rects);
+      setIsLate(false);
+    };
+    picture.current = connectPicture({ getFrame: () => frame.current?.contentWindow, ask: askMirror, onShown, onLate: () => setIsLate(true) });
     return () => picture.current.close();
   }, []);
 
@@ -111,14 +117,6 @@ export default function LiveMirror({ settings, size: reported = null, only = nul
     // The picture is not turned: it stands as somebody in front of the mirror sees it.
     picture.current.show({ ...size, cut: part ? seen : null, config: { ...display, system: { ...display.system, rotation: 0 } } });
   });
-
-  useEffect(() => {
-    if (!address) {
-      return undefined;
-    }
-    const timer = setTimeout(() => setIsLate(true), PATIENCE);
-    return () => clearTimeout(timer);
-  }, [address]);
 
   const report = useRef(null);
   const placesText = JSON.stringify(places);
@@ -129,11 +127,7 @@ export default function LiveMirror({ settings, size: reported = null, only = nul
     report.current?.(JSON.parse(placesText));
   }, [placesText]);
 
-  if (only && !part) {
-    return null;
-  }
-
-  const isMissing = !drawn && (address === '' || isLate);
+  const isMissing = address === '' || (address !== null && isLate);
   return (
     <div>
       <div className="relative w-full overflow-hidden bg-black" style={{ aspectRatio: `${seen.w} / ${seen.h}` }}>
@@ -150,14 +144,29 @@ export default function LiveMirror({ settings, size: reported = null, only = nul
           )}
         </div>
         <div
-          className={`absolute ${drawn ? '' : 'bg-black'}`}
+          className={`absolute ${isThere ? '' : 'bg-black'}`}
           style={inPercent({ x: -seen.x, y: -seen.y, w: size.width, h: size.height }, { width: seen.w, height: seen.h })}
         >
-          {!drawn && <Boxes places={places} partOf={(id) => findPart(display, size, id)} size={size} names={words.parts} />}
+          {!isThere && <Boxes places={places} partOf={(id) => findPart(display, size, id)} size={size} names={words.parts} />}
           {children}
         </div>
       </div>
       {isMissing && <p role="status" className="mt-2 text-sm text-slate-400">{words.missing}</p>}
     </div>
   );
+};
+
+// The mirror as it looks with `settings`, drawn by the display app itself.
+//   settings   the tree with the values of the sections mirror and system
+//   size       { width, height } as the display reports them. Without it: 1080 x 1920
+//   only       id of a module. Shows this part of the mirror alone, and nothing when it is not on it
+//   onRects    gets [{ id, x, y, w, h }] in points of the mirror, at the start and whenever a part is somewhere else
+//   children   lie over the whole mirror, also when only a part of it is seen
+export default function LiveMirror({ settings, size: reported = null, only = null, onRects = null, children = null }) {
+  const display = forDisplay(settings);
+  const size = uprightSize(reported, settings.system.rotation);
+  if (only && !findPart(display, size, only)) {
+    return null;
+  }
+  return <Picture display={only ? withPageHeld(display, only) : display} size={size} only={only} onRects={onRects}>{children}</Picture>;
 }
