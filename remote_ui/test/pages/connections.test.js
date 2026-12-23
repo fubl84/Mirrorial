@@ -228,15 +228,24 @@ test('with a change that is not saved the test waits, because the mirror would t
   await page.waitForFunction((name) => ![...document.querySelectorAll('button')].find((each) => each.getAttribute('aria-label') === name)?.disabled, `${t.test}: ${TITLES.googleRoutes}`);
 });
 
-test('the number in the menu goes away when the last problem is gone', async () => {
+test('the number in the menu follows what a person has to do', async () => {
   const page = await open('homeAssistant');
   const link = page.getByRole('link', { name: new RegExp(`^${t.title}`) }).first();
+  const number = async () => Number((await link.textContent()).match(/\d+/)?.[0] ?? 0);
   await says(page, 'homeAssistant', t.states.works);
-  assert.match(await link.textContent(), /1/);
+  const before = await number();
   mirror.services['ha.example'] = () => null;
   await testOf(page, 'homeAssistant').click();
   await says(page, 'homeAssistant', t.problems.network);
-  assert.match(await link.textContent(), /2/);
+  assert.equal(await number(), before, 'a server at home that only restarts needs nobody');
+  mirror.services['ha.example'] = () => refusal(401);
+  await testOf(page, 'homeAssistant').click();
+  await says(page, 'homeAssistant', t.problems.auth);
+  assert.equal(await number(), before + 1);
+  mirror.services['ha.example'] = () => ({ message: 'API running.' });
+  await testOf(page, 'homeAssistant').click();
+  await says(page, 'homeAssistant', t.states.works);
+  assert.equal(await number(), before);
 });
 
 // ---- Keys ----

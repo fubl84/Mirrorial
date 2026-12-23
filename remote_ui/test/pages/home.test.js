@@ -61,6 +61,10 @@ const QUESTIONS = ['Elternabend', 'Zahnarzt'].map((title, index) => ({
   match: { source: 'calendar_source_1', uid: `event_${index}` }, about: [], people: ['member_1', 'member_2'], suggested: [], changes: ['member_1', 'member_2'],
 }));
 const DAMAGED = 'secrets.json.damaged-2026-03-17T18-20-00';
+const loseKeys = async () => {
+  await mirror.ask('DELETE', '/api/secrets/google.clientSecret');
+  writeFileSync(mirror.dataFile(DAMAGED), 'broken');
+};
 
 test('when everything works, Home says so, and only after the mirror has answered', async () => {
   const waits = {};
@@ -80,6 +84,24 @@ test('what could not be asked is not said to work', async () => {
   const page = await open();
   await seen(card(page).getByText(look.uncertain));
   assert.equal(await page.getByText(look.none).count(), 0);
+});
+
+test('a mirror that cannot say how it is gets no "One moment" for ever, and goes on when it can again', async () => {
+  mirror.answers['GET /state'] = () => [500, { error: 'no' }];
+  const page = await open();
+  await seen(card(page).getByText(look.uncertain));
+  mirror.answers['GET /state'] = () => [200, state];
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await seen(card(page).getByText(look.none));
+});
+
+test('the menu counts the connections that Home names, and no others', async () => {
+  setConnection('ai', { code: 'auth' });
+  setConnection('brightSky', { code: 'network' });
+  const page = await open();
+  await seen(reason(page, look.refused.title('Anthropic')));
+  const link = page.getByRole('navigation').first().getByRole('link', { name: new RegExp(`^${en.connections.title}`) });
+  assert.match(await link.textContent(), /, 1 thing waits for you$/);
 });
 
 test('a service out in the internet that is silent is one quiet line, with nothing to press', async () => {
@@ -114,7 +136,7 @@ describe('every reason leads to where it is put right', () => {
     ['a calendar has lost its link', () => mirror.ask('DELETE', '/api/secrets/calendar.calendar_source_2'), look.noLink.title(1), look.noLink.button, 'people/calendar_source_2'],
     ['a calendar has no owner', () => mirror.edit((tree) => setAt(tree, '/household/calendarRoles/calendar_source_3', undefined)), look.whose.title(1), look.whose.button, 'people/calendar_source_3'],
     ['there are questions', () => { mirror.answers['GET /brief/questions'] = () => [200, { questions: QUESTIONS }]; }, look.questions.title(2), look.questions.button, 'brief'],
-    ['the file with the keys was damaged', () => writeFileSync(mirror.dataFile(DAMAGED), 'broken'), look.damaged.keys.title, look.damaged.keys.button, 'system/backup'],
+    ['the file with the keys was damaged', loseKeys, look.damaged.keys.title, look.damaged.keys.button, 'system/backup'],
     ['the settings were damaged', () => writeFileSync(mirror.dataFile(DAMAGED.replace('secrets', 'household')), 'broken'), look.damaged.settings.title, look.damaged.settings.button, 'system/copies'],
   ];
   for (const [what, happen, title, words, address] of CASES) {
@@ -154,7 +176,7 @@ describe('every reason leads to where it is put right', () => {
 });
 
 test('that files were damaged is said until somebody has seen it, and the copies stay', async () => {
-  writeFileSync(mirror.dataFile(DAMAGED), 'broken');
+  await loseKeys();
   const both = ['household', 'calendar-sources'].map((name) => mirror.dataFile(DAMAGED.replace('secrets', name)));
   both.forEach((file) => writeFileSync(file, 'broken'));
   const page = await open();
@@ -216,7 +238,7 @@ describe('the rules', () => {
     setSource('calendar_source_2', { status: 'error', code: 'auth', lastSuccessAt: ago(3 * DAY) });
     setConnection('homeAssistant', { code: 'network', lastAnswerAt: ago(DAY) });
     setConnection('brightSky', { code: 'network' });
-    writeFileSync(mirror.dataFile(DAMAGED), 'broken');
+    await loseKeys();
     state.mirror.lastSeenAt = ago(6 * MINUTE);
     mirror.answers['GET /brief/questions'] = () => [200, { questions: QUESTIONS }];
   };

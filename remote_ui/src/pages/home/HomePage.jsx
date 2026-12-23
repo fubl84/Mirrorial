@@ -143,7 +143,7 @@ const Parts = ({ tree, side, about }) => {
 export const HomePage = () => {
   const texts = useTexts();
   const { saved, secrets, names, savedTimes } = useSettings();
-  const { answer, isPictureStill, since } = useStore(mirror);
+  const { answer, isUnknown, isPictureStill, since } = useStore(mirror);
   const { brief: questions = 0 } = useStore(attention);
   const [hidden, hide] = useHidden();
   const round = `${savedTimes} ${Math.floor(since / EVERY)}`;
@@ -156,7 +156,7 @@ export const HomePage = () => {
   const facts = { tree: saved, secrets, names, side, now: since, isPictureStill, questions, answer, calendars: calendars.data, copies: copies.data, hidden };
   const { reasons, silent } = reasonsOf(facts, texts);
   const isAsking = !answer || !calendars.data || !copies.data;
-  const isUncertain = Boolean(calendars.problem || copies.problem);
+  const isUncertain = Boolean(isUnknown || calendars.problem || copies.problem);
   const onMirror = calendars.data && listCalendars({ saved, draft: saved, secrets, names, answer: calendars.data }).filter(({ isOn }) => isOn).reduce((sum, { kind, parts }) => sum + (kind === 'account' ? parts.length : 1), 0);
   return (
     <Page address="home" title={texts.home.title} sub={texts.home.sub}>

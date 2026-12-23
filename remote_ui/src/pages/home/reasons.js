@@ -2,7 +2,7 @@
 // It works with the saved settings, with what the mirror says about itself, and with words in both languages.
 
 import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Link, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
-import { needOf } from './needs.js';
+import { needOf } from '../../app/needs.js';
 import { listCalendars } from '../people/calendarList.js';
 import { readRole } from '../people/calendarRoles.js';
 import { pathTo } from '../../settings/paths.js';
@@ -52,6 +52,12 @@ const missingKeys = ({ tree, secrets, side }) => {
     ['ai', llm.enabled && llm.privacyMode !== 'off' && `ai.${llm.provider}`],
   ];
   return wanted.filter(([, name]) => name && !secrets[name]).map(([id]) => id);
+};
+// Something in use has lost its key or its link.
+const isKeyMissing = (facts) => {
+  const { tree: { sources, services }, secrets } = facts;
+  const isGoogleUsed = services.google.selectedCalendarIds.length > 0;
+  return missingKeys(facts).length > 0 || sources.some(({ id }) => !secrets[`calendar.${id}`]) || (isGoogleUsed && !secrets['google.clientSecret']);
 };
 const ofKeys = (facts, texts) => {
   const missing = missingKeys(facts);
@@ -124,8 +130,10 @@ const ofHousehold = ({ tree, side }, texts) => {
 
 // ---- damaged files ----
 
-// A power cut can hit several files at once. That is one thing to know about the settings, and one about the keys.
-const ofDamaged = ({ copies, hidden, now }, { home: { look: { damaged: words } }, format }) => {
+// A power cut can hit several files at once. That is one thing to know about the settings, and one about the keys. The second is
+// over when they are entered again or loaded.
+const ofDamaged = (facts, { home: { look: { damaged: words } }, format }) => {
+  const { copies, hidden, now } = facts;
   const news = (copies?.oldCopies ?? []).filter(({ kind, name }) => kind === 'damaged' && !hidden.includes(name));
   const isKeys = ({ name }) => name.startsWith('secrets.');
   const about = (what, some, to) => some.length > 0 && {
@@ -137,7 +145,7 @@ const ofDamaged = ({ copies, hidden, now }, { home: { look: { damaged: words } }
     to,
     hides: some.map(({ name }) => name),
   };
-  return [about('keys', news.filter(isKeys), 'system/backup'), about('settings', news.filter((copy) => !isKeys(copy)), 'system/copies')].filter(Boolean);
+  return [isKeyMissing(facts) && about('keys', news.filter(isKeys), 'system/backup'), about('settings', news.filter((copy) => !isKeys(copy)), 'system/copies')].filter(Boolean);
 };
 
 //   facts  { tree, secrets, names, side, now, isPictureStill, questions,

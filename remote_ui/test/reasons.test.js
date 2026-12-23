@@ -205,14 +205,23 @@ test('a damaged file is said until somebody has seen it, and the one with the ke
   const copy = (name) => ({ name, kind: 'damaged', at: '2026-03-17T18:20:00.000Z' });
   const [settings, keys] = [copy('household.json.damaged-2026-03-17T18-20-00'), copy('secrets.json.damaged-2026-03-17T18-20-00')];
   assert.match(only({ copies: { oldCopies: [settings] } }).text, /the last ones it had saved/);
-  assert.match(only({ copies: { oldCopies: [keys] } }).text, /Load a backup file with keys/);
-  assert.deepEqual(reasons({ copies: { oldCopies: [keys] }, hidden: [keys.name] }), []);
+  const [first, ...others] = reasons({ copies: { oldCopies: [keys] }, secrets: {} });
+  assert.match(first.text, /Load a backup file with keys/);
+  assert.deepEqual(reasons({ copies: { oldCopies: [keys] }, hidden: [keys.name], secrets: {} }), others);
   assert.deepEqual(reasons({ copies: { oldCopies: [{ name: 'before-admin', kind: 'before', at: '2026-03-14T17:22:08.000Z' }] } }), [], 'the copy from before the update is no reason');
+});
+
+test('the notice about the keys goes when everything in use has its key again', () => {
+  const oldCopies = [{ name: 'secrets.json.damaged-2026-03-17T18-20-00', kind: 'damaged', at: '2026-03-17T18:20:00.000Z' }];
+  const isSaid = (change) => reasons({ copies: { oldCopies }, ...change }).some(({ id }) => id === 'damaged keys');
+  assert.equal(isSaid({}), false);
+  for (const name of ['homeAssistant', 'routes.google', 'google.clientSecret', 'calendar.calendar_source_1']) assert.ok(isSaid({ secrets: { ...FINE.secrets, [name]: false } }), name);
+  assert.equal(isSaid({ secrets: { ...FINE.secrets, 'weather.openweathermap': false } }), false, 'nobody uses this one');
 });
 
 test('several files that were damaged together are one reason for the settings and one for the keys', () => {
   const copies = ['config', 'household', 'calendar-sources', 'secrets'].map((name) => ({ name: `${name}.json.damaged-2026-03-17T18-20-00`, kind: 'damaged', at: '2026-03-17T18:20:00.000Z' }));
-  const all = reasons({ copies: { oldCopies: copies } });
+  const all = reasons({ copies: { oldCopies: copies }, secrets: {} }).filter(({ hides }) => hides);
   assert.deepEqual(all.map(({ id, to }) => [id, to]), [['damaged keys', 'system/backup'], ['damaged settings', 'system/copies']]);
   assert.deepEqual(all.flatMap(({ hides }) => hides).sort(), copies.map(({ name }) => name).sort());
   const next = { ...copies[0], name: 'config.json.damaged-2026-03-18T05-20-00' };

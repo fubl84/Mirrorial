@@ -135,7 +135,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     if (pathname.startsWith('/preview') || ['/api/auth/google/start', '/api/auth/google/callback'].includes(pathname)) return pass(request, response);
     if (!pathname.startsWith('/api/')) return sendFile(response, pathname);
     const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
+    try { for await (const chunk of request) chunks.push(chunk); } catch { return undefined; } // the browser has left in the middle of it
     const text = Buffer.concat(chunks).toString();
     const [method, path] = [request.method, pathname.slice('/api'.length)];
     mirror.requests.push({ method, path, body: text ? JSON.parse(text) : undefined });
