@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../layout/layout_helpers.dart';
 import '../../module_registry.dart';
+import '../../services/slow_clock.dart';
 
-class RotatingModuleContainer extends StatefulWidget {
+class RotatingModuleContainer extends ConsumerStatefulWidget {
   final Map<String, dynamic> config;
   final ModuleLayoutData? layoutData;
   final Map<String, dynamic>? rootConfig;
@@ -16,33 +19,19 @@ class RotatingModuleContainer extends StatefulWidget {
   });
 
   @override
-  State<RotatingModuleContainer> createState() => _RotatingModuleContainerState();
+  ConsumerState<RotatingModuleContainer> createState() => _RotatingModuleContainerState();
 }
 
-class _RotatingModuleContainerState extends State<RotatingModuleContainer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _progressController;
+class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContainer> {
+  late final ValueListenable<double> _clock = ref.read(slowClockProvider).pace(2.5);
+  late double _pageSince = _clock.value;
+  final _progress = ValueNotifier(0.0); // of the page, in steps that can be seen on its dot
   int _activeIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _progressController = AnimationController(vsync: this);
-    _progressController.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) {
-        final pageCount = _pages.length;
-        if (pageCount <= 1) {
-          _progressController.value = 1;
-          return;
-        }
-
-        setState(() {
-          _activeIndex = (_activeIndex + 1) % pageCount;
-        });
-        _progressController.forward(from: 0);
-      }
-    });
-    _syncProgressController();
+    _clock.addListener(_turn);
   }
 
   @override
@@ -51,13 +40,26 @@ class _RotatingModuleContainerState extends State<RotatingModuleContainer>
     if (_activeIndex >= _pages.length) {
       _activeIndex = 0;
     }
-    _syncProgressController();
   }
 
   @override
   void dispose() {
-    _progressController.dispose();
+    _clock.removeListener(_turn);
+    _progress.dispose();
     super.dispose();
+  }
+
+  void _turn() {
+    final progress = (_clock.value - _pageSince) / _rotationSeconds;
+    if (progress >= 1) {
+      _pageSince = _clock.value;
+      _progress.value = 0;
+      if (_pages.length > 1) {
+        setState(() => _activeIndex = (_activeIndex + 1) % _pages.length);
+      }
+    } else {
+      _progress.value = (progress * _RotatorPageIndicator.steps).floor() / _RotatorPageIndicator.steps;
+    }
   }
 
   List<Map<String, dynamic>> get _pages {
@@ -93,9 +95,7 @@ class _RotatingModuleContainerState extends State<RotatingModuleContainer>
         .toList();
   }
 
-  Duration get _rotationDuration => Duration(
-        seconds: ((widget.config['rotationSeconds'] as num?)?.toInt() ?? 10).clamp(3, 120),
-      );
+  int get _rotationSeconds => ((widget.config['rotationSeconds'] as num?)?.toInt() ?? 10).clamp(3, 120);
 
   String get _animationType => switch (widget.config['animation']?.toString()) {
         'blend' => 'blend',
@@ -103,19 +103,6 @@ class _RotatingModuleContainerState extends State<RotatingModuleContainer>
         'none' => 'none',
         _ => 'swipe',
       };
-
-  void _syncProgressController() {
-    _progressController.duration = _rotationDuration;
-    if (_pages.length <= 1) {
-      _progressController.stop();
-      _progressController.value = 1;
-      return;
-    }
-
-    if (!_progressController.isAnimating) {
-      _progressController.forward(from: 0);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -164,12 +151,12 @@ class _RotatingModuleContainerState extends State<RotatingModuleContainer>
             right: 0,
             bottom: 6,
             child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _progressController,
-                builder: (context, _) => _RotatorPageIndicator(
+              child: ValueListenableBuilder(
+                valueListenable: _progress,
+                builder: (context, progress, _) => _RotatorPageIndicator(
                   count: pages.length,
                   activeIndex: _activeIndex,
-                  progress: _progressController.value,
+                  progress: progress,
                 ),
               ),
             ),
@@ -211,6 +198,8 @@ class _RotatingModuleContainerState extends State<RotatingModuleContainer>
 }
 
 class _RotatorPageIndicator extends StatelessWidget {
+  static const steps = 12; // the dot is 6 pixels wide inside its rim
+
   final int count;
   final int activeIndex;
   final double progress;

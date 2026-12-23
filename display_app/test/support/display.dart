@@ -13,6 +13,7 @@ import 'package:mirrorial_display/services/backend_client.dart';
 import 'package:mirrorial_display/services/calendar_service.dart';
 import 'package:mirrorial_display/services/config_service.dart';
 import 'package:mirrorial_display/services/context_service.dart';
+import 'package:mirrorial_display/services/weather_service.dart';
 import 'package:mirrorial_display/widgets/flex_grid.dart';
 
 /// What main() does at the start, and the fonts that come with the app.
@@ -111,6 +112,7 @@ Future<void> pumpMirror(
   required Size size,
   required DateTime Function() clock,
   ThemeData? theme,
+  WeatherData? weather,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -120,6 +122,7 @@ Future<void> pumpMirror(
     backendClientProvider.overrideWithValue(BackendClient(client: backend.client, token: '')),
     briefClockProvider.overrideWithValue(clock),
     calendarNowProvider.overrideWith((ref) => Stream.value(clock())),
+    weatherProvider.overrideWith((ref) => Stream.value(weather)),
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
@@ -133,6 +136,62 @@ Future<void> pumpMirror(
   await tester.pump();
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// A mirror as it may hang in a hall, 1080 x 1920: the clock across the top, then the weather, two pages in turn, the brief,
+/// room for the face, and the days of the calendar down to the bottom edge.
+Map<String, dynamic> hallMirror({Map<String, dynamic> festive = const {}}) => {
+      'system': {'displayLocale': 'de'},
+      'festive': festive,
+      'gridLayout': {
+        'columns': 24,
+        'rows': 48,
+        'gap': 16,
+        'modules': [
+          {'type': 'clock', 'x': 0, 'y': 0, 'w': 24, 'h': 4, 'align': 'center'},
+          {'type': 'weather', 'x': 0, 'y': 4, 'w': 24, 'h': 8},
+          {
+            'type': 'module_rotator', 'x': 0, 'y': 13, 'w': 24, 'h': 5, //
+            'config': {
+              'rotationSeconds': 10,
+              'modules': [
+                {'type': 'home_assistant'},
+                {'type': 'travel_time'},
+              ],
+            },
+          },
+          {'type': 'daily_brief', 'x': 0, 'y': 18, 'w': 24, 'h': 7},
+          {'type': 'calendar', 'x': 0, 'y': 34, 'w': 24, 'h': 14, 'config': {'viewMode': 'day_cards', 'daysToShow': 4}},
+        ],
+      },
+    };
+
+WeatherData weatherOf(String kind) => WeatherData(
+      temp: 3,
+      feelsLike: 1,
+      condition: 'Cloudy',
+      icon: '03d',
+      locationLabel: 'Musterstadt',
+      visualKind: kind,
+      forecast: [
+        for (var day = 1; day <= 6; day++)
+          WeatherForecastItem(date: DateTime(2026, 7, day), minTemp: 1, maxTemp: 6, icon: '03d', visualKind: kind),
+      ],
+    );
+
+int? _drawn;
+
+/// How many pictures the display draws in [time] on a screen that can show 60 in a second.
+Future<int> countPictures(WidgetTester tester, Duration time) async {
+  if (_drawn == null) {
+    tester.binding.addPersistentFrameCallback((_) => _drawn = _drawn! + 1);
+  }
+  _drawn = 0;
+  const refresh = Duration(microseconds: 1000000 ~/ 60);
+  for (var passed = Duration.zero; passed < time; passed += refresh) {
+    await tester.pump(refresh);
+  }
+  return _drawn!;
 }
 
 /// A mirror with nothing but the brief.

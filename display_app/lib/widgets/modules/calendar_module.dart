@@ -1,6 +1,6 @@
-import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../layout/layout_helpers.dart';
 import '../../services/calendar_service.dart';
 import '../../services/display_preferences.dart';
+import '../../services/slow_clock.dart';
 import '../stale_badge.dart';
 
 class CalendarModule extends ConsumerWidget {
@@ -522,7 +523,7 @@ class _DayFooter extends StatelessWidget {
   }
 }
 
-class _AutoScrollText extends StatefulWidget {
+class _AutoScrollText extends StatelessWidget {
   final String text;
   final TextStyle? style;
 
@@ -532,146 +533,113 @@ class _AutoScrollText extends StatefulWidget {
   });
 
   @override
-  State<_AutoScrollText> createState() => _AutoScrollTextState();
-}
-
-class _AutoScrollTextState extends State<_AutoScrollText> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  double _overflow = 0;
-  String _loopKey = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 1));
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _scheduleLoop(String key, double overflow) {
-    if (_loopKey == key && _overflow == overflow) {
-      return;
-    }
-
-    _loopKey = key;
-    _overflow = overflow;
-    _controller.stop();
-    _controller.value = 0;
-
-    if (overflow <= 0) {
-      return;
-    }
-
-    unawaited(_runLoop(key, overflow));
-  }
-
-  Future<void> _runLoop(String key, double overflow) async {
-    while (mounted && _loopKey == key && overflow > 0) {
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted || _loopKey != key) {
-        break;
-      }
-
-      final duration = Duration(milliseconds: math.max(3200, (overflow * 18).round()));
-      await _controller.animateTo(1, duration: duration, curve: Curves.linear);
-      if (!mounted || _loopKey != key) {
-        break;
-      }
-
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted || _loopKey != key) {
-        break;
-      }
-
-      await _controller.animateTo(0, duration: duration, curve: Curves.linear);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final style = widget.style ?? DefaultTextStyle.of(context).style;
+        final style = this.style ?? DefaultTextStyle.of(context).style;
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
+          text: TextSpan(text: text, style: style),
           maxLines: 1,
           textDirection: Directionality.of(context),
         )..layout(maxWidth: double.infinity);
 
         final overflow = math.max(0.0, painter.width - constraints.maxWidth).toDouble();
-        final loopKey = '${widget.text}|${constraints.maxWidth.round()}';
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _scheduleLoop(loopKey, overflow);
-          }
-        });
-
         if (overflow <= 0) {
           return Text(
-            widget.text,
+            text,
             maxLines: 1,
             overflow: TextOverflow.clip,
             style: style,
           );
         }
 
-        return ClipRect(
-          child: SizedBox(
-            width: constraints.maxWidth,
-            height: painter.height,
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final gap = compactGapForStyle(style);
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: -(overflow + gap) * _controller.value,
-                      top: 0,
-                      child: child!,
-                    ),
-                  ],
-                );
-              },
-              child: SizedBox(
-                width: (painter.width * 2) + compactGapForStyle(style),
-                height: painter.height,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: painter.width,
-                      child: Text(
-                        widget.text,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: style,
-                      ),
-                    ),
-                    SizedBox(width: compactGapForStyle(style)),
-                    SizedBox(
-                      width: painter.width,
-                      child: Text(
-                        widget.text,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
-                        style: style,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        final gap = compactGapForStyle(style);
+        final line = SizedBox(
+          width: painter.width,
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            style: style,
+          ),
+        );
+        return _ScrollingLine(
+          key: ValueKey('$text|${constraints.maxWidth.round()}'),
+          size: Size(constraints.maxWidth, painter.height),
+          distance: overflow + gap,
+          seconds: math.max(3.2, overflow * 0.018),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [line, SizedBox(width: gap), line],
           ),
         );
       },
+    );
+  }
+}
+
+/// Goes to the end of a line that is too long and back, then rests. All lines set out together, so that the mirror stands
+/// still in between.
+class _ScrollingLine extends ConsumerStatefulWidget {
+  final Size size;
+  final double distance;
+  final double seconds; // for one way
+  final Widget child;
+
+  const _ScrollingLine({super.key, required this.size, required this.distance, required this.seconds, required this.child});
+
+  @override
+  ConsumerState<_ScrollingLine> createState() => _ScrollingLineState();
+}
+
+class _ScrollingLineState extends ConsumerState<_ScrollingLine> {
+  static const _everySeconds = 20;
+  static const _pauseAtTheEnd = 2.0;
+
+  late final ValueListenable<double> _clock = ref.read(slowClockProvider).pace(30);
+  late final double _shownSince = _clock.value;
+  final _shift = ValueNotifier(0.0);
+
+  @override
+  void initState() {
+    super.initState();
+    _clock.addListener(_move);
+  }
+
+  @override
+  void dispose() {
+    _clock.removeListener(_move);
+    _shift.dispose();
+    super.dispose();
+  }
+
+  void _move() {
+    final way = widget.seconds;
+    final pass = way + _pauseAtTheEnd + way;
+    final cycle = (pass * 2 / _everySeconds).ceil() * _everySeconds; // it rests at least as long as it moves
+    final moment = _clock.value % cycle;
+    // A line that appears while the others are on their way waits for the next time.
+    final isOnItsWay = moment < pass && _clock.value - moment > _shownSince;
+    _shift.value = isOnItsWay ? widget.distance * math.min(1, math.min(moment, pass - moment) / way) : 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: ClipRect(
+        child: SizedBox.fromSize(
+          size: widget.size,
+          child: ValueListenableBuilder(
+            valueListenable: _shift,
+            builder: (context, shift, child) => Transform.translate(offset: Offset(-shift, 0), child: child),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [Positioned(left: 0, top: 0, child: widget.child)],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
