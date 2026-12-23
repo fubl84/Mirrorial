@@ -18,6 +18,9 @@ class StaleBadge extends StatelessWidget {
   final StaleInfo? stale;
   final String locale;
   final bool use24HourFormat;
+
+  /// For a [child] that can have something in that corner: it moves down a little and is not covered.
+  final bool hasOwnLine;
   final Widget child;
 
   const StaleBadge({
@@ -25,6 +28,7 @@ class StaleBadge extends StatelessWidget {
     required this.stale,
     required this.locale,
     required this.use24HourFormat,
+    this.hasOwnLine = false,
     required this.child,
   });
 
@@ -35,33 +39,40 @@ class StaleBadge extends StatelessWidget {
       return child;
     }
 
+    final mark = IgnorePointer(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 11, color: Colors.white54),
+            const SizedBox(width: 4),
+            Text(
+              staleLabel(info, locale, use24HourFormat: use24HourFormat),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (hasOwnLine) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(alignment: Alignment.topRight, child: mark),
+          Expanded(child: child),
+        ],
+      );
+    }
     return Stack(
       children: [
         Positioned.fill(child: child),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: IgnorePointer(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off, size: 11, color: Colors.white54),
-                  const SizedBox(width: 4),
-                  Text(
-                    staleLabel(info, locale, use24HourFormat: use24HourFormat),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        Positioned(top: 0, right: 0, child: mark),
       ],
     );
   }

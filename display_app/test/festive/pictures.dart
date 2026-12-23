@@ -140,7 +140,7 @@ Map<String, dynamic> _config(LookName look, Size size) {
 
 const _modules = <(String, Map<String, dynamic>, (int, int, int, int), (int, int, int, int))>[
   ('clock', {}, (0, 0, 24, 4), (0, 0, 24, 3)),
-  ('weather', {'forecastDays': 5}, (0, 4, 24, 8), (0, 3, 12, 8)),
+  ('weather', {'displayName': 'Tannenried'}, (0, 4, 24, 8), (0, 3, 12, 8)),
   (
     'module_rotator',
     {
@@ -182,9 +182,6 @@ class _Home extends HANotifier {
 final _weather = WeatherData(
   temp: -2,
   feelsLike: -5,
-  condition: 'Snow',
-  icon: '13d',
-  locationLabel: 'Tannenried',
   visualKind: 'snow',
   forecast: [
     for (final (i, (low, high, kind)) in const [
@@ -194,7 +191,7 @@ final _weather = WeatherData(
       (-3.0, 1.0, 'cloudy'),
       (-2.0, 2.0, 'snow'),
     ].indexed)
-      WeatherForecastItem(date: DateTime(2026, 12, 24 + i), minTemp: low, maxTemp: high, icon: '', visualKind: kind),
+      WeatherForecastItem(date: DateTime(2026, 12, 24 + i), minTemp: low, maxTemp: high, visualKind: kind),
   ],
 );
 

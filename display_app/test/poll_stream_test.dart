@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/services/polling.dart';
 
@@ -17,9 +19,10 @@ void main() {
       interval: () => const Duration(minutes: 5),
       placeholder: () => 'placeholder',
       now: () => clock,
-      wait: (duration) async {
+      startTimer: (duration, ask) {
         waits?.add(duration);
         clock = clock.add(duration);
+        return Timer(Duration.zero, ask);
       },
       log: (_) {},
     ).take(takeCount);
@@ -82,7 +85,7 @@ void main() {
       },
       interval: () => const Duration(minutes: 1),
       placeholder: () => -1,
-      wait: (_) async {},
+      startTimer: (_, ask) => Timer(Duration.zero, ask),
       log: (_) {},
     ).take(3).toList();
     expect(results.map((r) => r.value), [-1, -1, 3]);

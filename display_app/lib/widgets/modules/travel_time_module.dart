@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,15 +16,18 @@ class TravelTimeModule extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = (config['items'] as List? ?? []);
+    final ways = (config['items'] as List? ?? []).whereType<Map>().where((way) => way['enabled'] != false);
     final locale = resolveDisplayLocale(rootConfig);
     final use24HourFormat = resolveUse24HourFormat(config, rootConfig);
 
-    // One polling loop per route list. Before, `service.watchItems(items)` ran inside build(), so every rebuild
-    // started a new loop and a new request, and the old loop was never stopped.
-    final polled = ref.watch(travelTimeProvider(jsonEncode(items)));
+    if (ways.isEmpty) {
+      return Align(
+        alignment: Alignment.topLeft,
+        child: Text(translateDisplayLabel('travel_no_ways', locale), style: Theme.of(context).textTheme.bodyMedium),
+      );
+    }
 
-    return polled.when(
+    return ref.watch(travelTimeProvider(travelQuestionOf(config))).when(
       loading: () => const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
       error: (error, stackTrace) => const Icon(Icons.error_outline, color: Colors.red),
       data: (result) {
@@ -36,16 +38,11 @@ class TravelTimeModule extends ConsumerWidget {
             stale: result.stale,
             locale: locale,
             use24HourFormat: use24HourFormat,
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Text(
-                'Configure Travel Time routes in the Remote UI.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
+            child: const SizedBox.expand(),
           );
         }
 
+        final names = {for (final way in ways) way['id']: '${way['label'] ?? ''}'.trim()};
         final density = layoutData?.density ?? ModuleVisualDensity.medium;
 
         return StaleBadge(
@@ -96,6 +93,7 @@ class TravelTimeModule extends ConsumerWidget {
                         height: gridPlan.cardHeight,
                         child: _TravelTimeCompactCard(
                           route: route,
+                          name: names[route.id]?.isNotEmpty == true ? names[route.id]! : route.label,
                           density: density,
                           cardHeight: gridPlan.cardHeight,
                           locale: locale,
@@ -273,11 +271,12 @@ String _formatTransitLineLabel(TransitLineDetail detail, String locale) {
 
 class _TravelTimeCompactCard extends StatelessWidget {
   final TravelTimeItem route;
+  final String name;
   final ModuleVisualDensity density;
   final double cardHeight;
   final String locale;
 
-  const _TravelTimeCompactCard({required this.route, required this.density, required this.cardHeight, required this.locale});
+  const _TravelTimeCompactCard({required this.route, required this.name, required this.density, required this.cardHeight, required this.locale});
 
   @override
   Widget build(BuildContext context) {
@@ -307,14 +306,18 @@ class _TravelTimeCompactCard extends StatelessWidget {
             : null;
 
         final durationText = route.durationMinutes != null ? '${route.durationMinutes}m' : '--';
+        final delay = route.trafficDelayMinutes ?? 0;
         final footerText = transitLines ??
-            (route.trafficDelayMinutes != null && route.trafficDelayMinutes! > 0
-                ? '+${route.trafficDelayMinutes} min ${translateDisplayLabel('travel_traffic_delay', locale)}'
-                : (route.status == 'unsupported_provider'
-                    ? translateDisplayLabel('travel_provider_needed', locale)
-                    : (route.status == 'missing_location'
-                        ? translateDisplayLabel('travel_check_route', locale)
-                        : translateDisplayLabel('travel_on_time', locale))));
+            (delay > 0
+                ? '+$delay min ${translateDisplayLabel('travel_traffic_delay', locale)}'
+                : translateDisplayLabel(
+                    switch (route.status) {
+                      'unsupported_provider' => 'travel_provider_needed',
+                      'missing_location' => 'travel_check_route',
+                      'estimated' => 'travel_estimated', // from the distance: nobody has looked at the traffic
+                      _ => 'travel_on_time',
+                    },
+                    locale));
 
         return Container(
           clipBehavior: Clip.antiAlias,
@@ -380,7 +383,7 @@ class _TravelTimeCompactCard extends StatelessWidget {
                   _buildModePill(context, modeColor, ultraCompact, compact),
                   SizedBox(height: ultraCompact ? 5 : (compact ? 6 : 10)),
                   Text(
-                    route.label,
+                    name,
                     style: titleStyle,
                     maxLines: ultraCompact ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
@@ -445,7 +448,7 @@ class _TravelTimeCompactCard extends StatelessWidget {
               ),
               SizedBox(height: ultraCompact ? 4 : 6),
               Text(
-                route.label,
+                name,
                 style: titleStyle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

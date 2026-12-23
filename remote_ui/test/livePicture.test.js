@@ -17,7 +17,8 @@ const PICTURE = path.join(ROOT, 'remote_ui/dist/preview');
 const hasPicture = existsSync(PICTURE) && readdirSync(PICTURE).length > 0;
 const options = { skip: !hasPicture && !process.env.MIRRORIAL_NEEDS_PICTURE && 'build the picture first: scripts/build_preview.sh', timeout: 90000 };
 
-const contract = JSON.parse(readFileSync(path.join(ROOT, 'backend/test/fixtures/contract/settings.json')));
+const example = (name) => JSON.parse(readFileSync(path.join(ROOT, `backend/test/fixtures/contract/${name}.json`)));
+const contract = example('settings');
 const settings = { ...contract.sections.mirror.value, ...contract.sections.system.value };
 const PANEL = { width: 1920, height: 1080 }; // stands on its side, as the display reports it
 const NOW = '2026-03-18T07:02:00+01:00';
@@ -29,6 +30,7 @@ const invented = () => ({
     birthdayContext: null,
   },
   'GET /api/display/calendar/events': { events: [event('1', 'Schwimmen', '2026-03-18T14:00:00Z', '2026-03-18T15:00:00Z')] },
+  'GET /api/display/weather': example('weather')[0].answer,
   'GET /api/ha/entities': {
     entities: [
       { id: 'sensor.sonde_schlafzimmer_temperatur', name: 'Sonde Schlafzimmer Temperatur', state: '18.5', domain: 'sensor', unit: '°C', deviceClass: 'temperature', icon: null },
@@ -104,12 +106,13 @@ const lastRects = () => page.evaluate(() => window.rects.at(-1));
 const rectOf = async (id) => (await lastRects()).find((rect) => rect.id === id);
 const pictureIsThere = () => page.waitForFunction(() => document.querySelector('iframe') && !document.querySelector('[role="img"] + .bg-black'), null, { timeout: 60000 });
 
-// What stands at a part of the mirror, as pixels.
+// What stands at a part of the mirror, as pixels. Without its rim, where the moving cloud of the weather beside it glows a little.
 const look = async (id) => {
   const mirror = await page.getByRole('img').boundingBox();
   const scale = mirror.width / 1080;
   const { x, y, w, h } = await rectOf(id);
-  const clip = { x: mirror.x + x * scale, y: mirror.y + y * scale, width: w * scale, height: h * scale };
+  const rim = 24;
+  const clip = { x: mirror.x + (x + rim) * scale, y: mirror.y + (y + rim) * scale, width: (w - 2 * rim) * scale, height: (h - 2 * rim) * scale };
   return (await page.screenshot({ clip })).toString('base64');
 };
 
@@ -180,7 +183,7 @@ test('the picture can ask for its data and for nothing else', options, async () 
   await show();
   await pictureIsThere();
   await settled('travel_1');
-  const allowed = ['GET /api/display/calendar/events', 'GET /api/display/context', 'GET /api/ha/entities', 'POST /api/display/travel-time'];
+  const allowed = ['GET /api/display/calendar/events', 'GET /api/display/context', 'GET /api/display/weather', 'GET /api/ha/entities', 'POST /api/display/travel-time'];
   assert.deepEqual([...new Set(asked)].sort(), allowed, 'and not POST /api/display/status, which every start of the display sends');
   assert.deepEqual([...tokens], ['Bearer invented-token'], 'every phone and computer needs it, only the mirror itself does not');
 
@@ -334,21 +337,27 @@ test('a hidden page asks nothing, and catches up when somebody looks again', opt
   await hide(false);
   await page.clock.runFor(2000);
   await page.waitForTimeout(300);
-  assert.deepEqual([...new Set(asked)].sort(), ['GET /api/display/calendar/events', 'GET /api/display/context', 'GET /api/ha/entities']);
-  assert.equal(asked.length, 3, 'once each');
+  assert.deepEqual([...new Set(asked)].sort(), ['GET /api/display/calendar/events', 'GET /api/display/context', 'GET /api/display/weather', 'GET /api/ha/entities']);
+  assert.equal(asked.length, 4, 'once each');
 });
 
-test('a way is worked out when its name is typed, not for each letter', options, async () => {
+test('a way is worked out when its address is typed, not for each letter, and not at all for its name', options, async () => {
   await show();
   await pictureIsThere();
   await settled('travel_1');
-  asked = [];
-  for (const label of ['A', 'Ar', 'Arb', 'Arbe', 'Arbeit']) {
-    await show(change((copy) => { copy.modules.travel_1.config.items[0].label = label; }));
-    await page.clock.runFor(200);
-    await page.waitForTimeout(100);
-  }
-  await page.clock.runFor(1500);
-  await page.waitForTimeout(300);
-  assert.equal(asked.filter((question) => question === 'POST /api/display/travel-time').length, 1);
+  const questionsFor = async (setting, texts) => {
+    asked = [];
+    for (const text of texts) {
+      await show(change((copy) => { copy.modules.travel_1.config.items[0][setting] = text; }));
+      await page.clock.runFor(200);
+      await page.waitForTimeout(100);
+    }
+    await page.clock.runFor(1500);
+    await page.waitForTimeout(300);
+    return asked.filter((question) => question === 'POST /api/display/travel-time').length;
+  };
+  const before = await settled('travel_1');
+  assert.equal(await questionsFor('label', ['A', 'Ar', 'Arb', 'Arbe', 'Arbeit']), 0);
+  assert.notEqual(await settled('travel_1'), before, 'the name is seen at once');
+  assert.equal(await questionsFor('destinationAddress', ['H', 'Ha', 'Haf', 'Hafenweg 1']), 1);
 });

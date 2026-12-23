@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../layout/layout_helpers.dart';
+import '../../services/context_service.dart';
 import '../../services/display_preferences.dart';
 import '../../services/slow_clock.dart';
 import '../../services/weather_service.dart';
+import '../stale_badge.dart';
 
 class WeatherModule extends ConsumerWidget {
   final Map config;
@@ -16,19 +18,39 @@ class WeatherModule extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final weatherAsync = ref.watch(weatherProvider);
+    final question = weatherQuestionOf(config);
     final locale = resolveDisplayLocale(rootConfig);
+    // Without a name of its own it is the town alone, as the page says it: "Bremen" of "Bremen, Deutschland".
+    final place = [config['displayName'], '${config['location'] ?? ''}'.split(',').first]
+        .whereType<String>()
+        .map((name) => name.trim())
+        .firstWhere((name) => name.isNotEmpty, orElse: () => '');
+    // Nobody can tell small parts for several towns apart without their names. A single one stays without.
+    final towns = {
+      for (final part in getAllModules(rootConfig ?? const {}))
+        if (part['type'] == 'weather') weatherQuestionOf(part['config'] as Map),
+    };
 
-    return weatherAsync.when(
-      data: (weather) {
+    return ref.watch(weatherProvider(question)).when(
+      data: (result) {
+        final (:weather, :whyNot) = result.value;
         if (weather == null) {
-          return Text(
-            translateDisplayLabel('configure_weather', locale),
-            style: const TextStyle(color: Colors.grey),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (question != null && place.isNotEmpty) Text(place, style: Theme.of(context).textTheme.bodyLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(translateDisplayLabel(whyNot ?? 'weather_none', locale), style: const TextStyle(color: Colors.grey)),
+            ],
           );
         }
 
-        return LayoutBuilder(
+        return StaleBadge(
+          stale: weather.stale ?? result.stale,
+          locale: locale,
+          use24HourFormat: resolveUse24HourFormat(null, rootConfig),
+          hasOwnLine: true,
+          child: LayoutBuilder(
           builder: (context, constraints) {
             final variant = _resolveWeatherVariant(constraints, layoutData);
             // Below this height the days would hang out of the module.
@@ -42,12 +64,14 @@ class WeatherModule extends ConsumerWidget {
                 _WeatherVariant.compact => _CompactWeather(
                     key: const ValueKey('weather-compact'),
                     weather: weather,
+                    place: towns.length > 1 && constraints.maxHeight >= 80 ? place : '',
                     locale: locale,
                     align: align,
                   ),
                 _WeatherVariant.card => _WeatherCardLayout(
                     key: const ValueKey('weather-card'),
                     weather: weather,
+                    place: place,
                     locale: locale,
                     forecastCount: forecastCount,
                     wideMode: false,
@@ -56,6 +80,7 @@ class WeatherModule extends ConsumerWidget {
                 _WeatherVariant.panorama => _WeatherCardLayout(
                     key: const ValueKey('weather-panorama'),
                     weather: weather,
+                    place: place,
                     locale: locale,
                     forecastCount: forecastCount,
                     wideMode: true,
@@ -64,6 +89,7 @@ class WeatherModule extends ConsumerWidget {
                 _WeatherVariant.hero => _WeatherHeroLayout(
                     key: const ValueKey('weather-hero'),
                     weather: weather,
+                    place: place,
                     locale: locale,
                     forecastCount: forecastCount,
                     align: align,
@@ -71,7 +97,7 @@ class WeatherModule extends ConsumerWidget {
               },
             );
           },
-        );
+        ));
       },
       loading: () => const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))),
       error: (e, st) => const Icon(Icons.error_outline, color: Colors.red),
@@ -118,10 +144,11 @@ int _forecastCountForVariant(_WeatherVariant variant, double width, int availabl
 
 class _CompactWeather extends StatelessWidget {
   final WeatherData weather;
+  final String place;
   final String locale;
   final String align;
 
-  const _CompactWeather({super.key, required this.weather, required this.locale, required this.align});
+  const _CompactWeather({super.key, required this.weather, required this.place, required this.locale, required this.align});
 
   @override
   Widget build(BuildContext context) {
@@ -132,24 +159,34 @@ class _CompactWeather extends StatelessWidget {
         children: [
           _AnimatedWeatherHeroIcon(kind: weather.visualKind, size: 46),
           const SizedBox(width: 12),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${weather.temp.round()}°',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: Theme.of(context).textTheme.displayLarge?.color,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              Text(
-                _localizedCondition(weather.condition, locale),
-                style: Theme.of(context).textTheme.bodyMedium,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+          Flexible(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (place.isNotEmpty)
+                  Text(
+                    place,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodyLarge?.color, fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                Text(
+                  '${weather.temp.round()}°',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        color: Theme.of(context).textTheme.displayLarge?.color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                Text(
+                  translateDisplayLabel('weather_${weather.visualKind}', locale),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -159,6 +196,7 @@ class _CompactWeather extends StatelessWidget {
 
 class _WeatherCardLayout extends StatelessWidget {
   final WeatherData weather;
+  final String place;
   final String locale;
   final int forecastCount;
   final bool wideMode;
@@ -167,6 +205,7 @@ class _WeatherCardLayout extends StatelessWidget {
   const _WeatherCardLayout({
     super.key,
     required this.weather,
+    required this.place,
     required this.locale,
     required this.forecastCount,
     required this.wideMode,
@@ -182,6 +221,7 @@ class _WeatherCardLayout extends StatelessWidget {
       children: [
         _HeroAndChangeBlock(
           weather: weather,
+          place: place,
           locale: locale,
           iconSize: wideMode ? 86 : 74,
           tempFontSize: wideMode ? 58 : 50,
@@ -204,6 +244,7 @@ class _WeatherCardLayout extends StatelessWidget {
 
 class _WeatherHeroLayout extends StatelessWidget {
   final WeatherData weather;
+  final String place;
   final String locale;
   final int forecastCount;
   final String align;
@@ -211,6 +252,7 @@ class _WeatherHeroLayout extends StatelessWidget {
   const _WeatherHeroLayout({
     super.key,
     required this.weather,
+    required this.place,
     required this.locale,
     required this.forecastCount,
     required this.align,
@@ -225,6 +267,7 @@ class _WeatherHeroLayout extends StatelessWidget {
       children: [
         _HeroAndChangeBlock(
           weather: weather,
+          place: place,
           locale: locale,
           iconSize: 96,
           tempFontSize: 64,
@@ -247,8 +290,9 @@ class _WeatherHeroLayout extends StatelessWidget {
   }
 }
 
-class _HeroAndChangeBlock extends StatelessWidget {
+class _HeroAndChangeBlock extends ConsumerWidget {
   final WeatherData weather;
+  final String place;
   final String locale;
   final double iconSize;
   final double tempFontSize;
@@ -256,6 +300,7 @@ class _HeroAndChangeBlock extends StatelessWidget {
 
   const _HeroAndChangeBlock({
     required this.weather,
+    required this.place,
     required this.locale,
     required this.iconSize,
     required this.tempFontSize,
@@ -263,16 +308,16 @@ class _HeroAndChangeBlock extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final weatherHero = _CurrentWeatherHero(
       weather: weather,
+      place: place,
       locale: locale,
       iconSize: iconSize,
       tempFontSize: tempFontSize,
     );
-    final upcoming = weather.upcomingChange != null
-        ? _UpcomingChangeChip(change: weather.upcomingChange!, locale: locale)
-        : null;
+    final change = weather.changeAfter(ref.read(briefClockProvider)());
+    final upcoming = change == null ? null : _UpcomingChangeChip(change: change, locale: locale);
 
     final heroGroup = LayoutBuilder(
       builder: (context, constraints) {
@@ -285,7 +330,7 @@ class _HeroAndChangeBlock extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              weatherHero,
+              Flexible(child: weatherHero),
               const SizedBox(width: 16),
               upcoming,
             ],
@@ -312,12 +357,14 @@ class _HeroAndChangeBlock extends StatelessWidget {
 
 class _CurrentWeatherHero extends StatelessWidget {
   final WeatherData weather;
+  final String place;
   final String locale;
   final double iconSize;
   final double tempFontSize;
 
   const _CurrentWeatherHero({
     required this.weather,
+    required this.place,
     required this.locale,
     required this.iconSize,
     required this.tempFontSize,
@@ -331,27 +378,29 @@ class _CurrentWeatherHero extends StatelessWidget {
       children: [
         _AnimatedWeatherHeroIcon(kind: weather.visualKind, size: iconSize),
         const SizedBox(width: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              weather.locationLabel,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              _localizedCondition(weather.condition, locale),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+        Flexible( // a long name gives way to the temperature
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                place,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                translateDisplayLabel('weather_${weather.visualKind}', locale),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
         const SizedBox(width: 12),
         Column(
@@ -547,7 +596,7 @@ class _AnimatedWeatherHeroIcon extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // From one picture to the next nothing on the icon moves more than about one pixel. The short flash of a storm is seen at
     // 7.5 pictures a second and missed at 5.
-    final clock = ref.watch(slowClockProvider).pace(switch (kind) { 'rain' || 'snow' || 'fog' || 'storm' => 7.5, _ => 5 });
+    final clock = ref.watch(slowClockProvider).pace(switch (kind) { 'clear' || 'partly_cloudy' || 'cloudy' => 5, _ => 7.5 });
     return RepaintBoundary(
       child: ValueListenableBuilder(
         valueListenable: clock,
@@ -598,8 +647,8 @@ class _WeatherGlyph extends StatelessWidget {
           'clear' => _buildClear(accent),
           'partly_cloudy' => _buildPartlyCloudy(accent),
           'cloudy' => _buildCloudy(accent),
-          'rain' => _buildRain(accent),
-          'snow' => _buildSnow(accent),
+          'rain' || 'rain_showers' => _buildRain(accent),
+          'snow' || 'snow_showers' => _buildSnow(accent),
           'storm' => _buildStorm(accent),
           'fog' => _buildFog(accent),
           _ => _buildClear(accent),
@@ -736,23 +785,24 @@ class _WeatherGlyph extends StatelessWidget {
   }
 
   List<Widget> _buildSnow(Color accent) {
-    final cloud = _outlinedIcon(Icons.cloud_rounded, size * 0.76, Colors.white.withValues(alpha: 0.84));
-
+    // The flakes fall out of the cloud: in front of it they are white on white.
     return [
-      Positioned(
-        top: size * 0.12,
-        child: cloud,
-      ),
-      ...List.generate(4, (index) {
-        final localProgress = (progress + (index * 0.19)) % 1.0;
-        final drift = math.sin((localProgress * math.pi * 2) + index) * 5;
-        final topBase = size * (0.58 + (localProgress * 0.2));
+      ...List.generate(3, (index) {
+        final fallen = (progress + (index * 0.4)) % 1.0;
+        final drift = math.sin((fallen * math.pi * 2) + index) * size * 0.03;
         return Positioned(
-          left: size * (0.24 + (index * 0.18)) + drift,
-          top: topBase,
-          child: Icon(Icons.ac_unit_rounded, size: size * 0.11, color: Colors.white.withValues(alpha: 0.94)),
+          left: size * (0.2 + (index * 0.22)) + drift,
+          top: size * (0.68 + (fallen * 0.2)),
+          child: Opacity(
+            opacity: math.min(1, (1 - fallen) * 5), // the last bit of the way it melts
+            child: Icon(Icons.ac_unit_rounded, size: size * 0.18, color: Colors.white),
+          ),
         );
       }),
+      Positioned(
+        top: size * 0.06,
+        child: _outlinedIcon(Icons.cloud_rounded, size * 0.76, Colors.white.withValues(alpha: 0.84)),
+      ),
     ];
   }
 
@@ -799,24 +849,6 @@ class _WeatherGlyph extends StatelessWidget {
   }
 }
 
-String _localizedCondition(String condition, String locale) {
-  if (locale != 'de') {
-    return condition;
-  }
-
-  const labels = {
-    'Clear': 'Klar',
-    'Partly cloudy': 'Leicht bewölkt',
-    'Cloudy': 'Bewölkt',
-    'Fog': 'Nebel',
-    'Rain': 'Regen',
-    'Snow': 'Schnee',
-    'Storm': 'Gewitter',
-  };
-
-  return labels[condition] ?? condition;
-}
-
 String _buildUpcomingChangeLabel(WeatherUpcomingChange change, String locale) {
   final hours = change.hoursUntil;
   final timeLabel = locale == 'de' ? 'in ~$hours Std.' : 'in ~$hours h';
@@ -824,9 +856,7 @@ String _buildUpcomingChangeLabel(WeatherUpcomingChange change, String locale) {
   if (locale == 'de') {
     return switch (change.code) {
       'rain_start' => 'Regen $timeLabel',
-      'rain_continues' => 'Regen hält an $timeLabel',
       'snow_start' => 'Schnee $timeLabel',
-      'snow_continues' => 'Schnee hält an $timeLabel',
       'storm_start' => 'Gewitterrisiko $timeLabel',
       'fog_start' => 'Nebel $timeLabel',
       'fog_lifts' => 'Nebel lichtet sich $timeLabel',
@@ -842,9 +872,7 @@ String _buildUpcomingChangeLabel(WeatherUpcomingChange change, String locale) {
 
   return switch (change.code) {
     'rain_start' => 'Rain $timeLabel',
-    'rain_continues' => 'Rain continues $timeLabel',
     'snow_start' => 'Snow $timeLabel',
-    'snow_continues' => 'Snow continues $timeLabel',
     'storm_start' => 'Storm risk $timeLabel',
     'fog_start' => 'Fog $timeLabel',
     'fog_lifts' => 'Fog lifting $timeLabel',

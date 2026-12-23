@@ -20,6 +20,7 @@ import 'main.dart';
 import 'services/backend_client.dart';
 import 'services/config_service.dart';
 import 'services/ha_service.dart';
+import 'services/travel_time_service.dart';
 import 'widgets/flex_grid.dart';
 
 /// What the page wants to see: a mirror of [size], and of it the part [cut]. Both are in points of the mirror.
@@ -157,7 +158,7 @@ class _PageClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final body = request is http.Request ? request.body : '';
     if (request.url.path == '/api/display/travel-time') {
-      // Each letter of a name that is being typed makes other ways of them, and some services charge for every question.
+      // Each letter of an address that is being typed makes other ways of them, and some services charge for every question.
       await Future<void>.delayed(const Duration(seconds: 1));
     }
     while (web.document.hidden) {
@@ -195,8 +196,7 @@ Iterable<Map<String, dynamic>> _configsOf(Map<String, dynamic> config, String ty
     getAllModules(config).where((module) => module['type'] == type).map((module) => module['config'] as Map<String, dynamic>);
 
 /// The bodies with which the app asks for its ways.
-Iterable<String> _waysOf(Map<String, dynamic> config) =>
-    _configsOf(config, 'travel_time').map((settings) => jsonEncode({'items': settings['items'] ?? const []}));
+Iterable<String> _waysOf(Map<String, dynamic> config) => _configsOf(config, 'travel_time').map(travelQuestionOf);
 
 Set<String> _tilesOf(Map<String, dynamic> config) =>
     {for (final settings in _configsOf(config, 'home_assistant')) ...parseConfiguredHAEntities(settings).map((tile) => tile.entityId)};

@@ -93,8 +93,8 @@ test('a change is seen in the picture at once, on the mirror after Save, and gon
   await says(page, en.shell.bar.restored);
   await waitForGreen(page, false);
   assert.equal(await colorOf(), before);
-  // The picture still asks the weather service itself, and its rules do not let it out of the house.
-  assert.deepEqual(page.problems.filter((text) => !text.includes('api.open-meteo.com')), []);
+  assert.deepEqual(page.problems, []);
+  assert.ok(mirror.network.requests.some(({ url }) => url === 'https://api.open-meteo.com/v1/forecast'), 'the weather comes through the mirror');
 });
 
 test('going back over the save of another device asks first, and the picture goes back too', options, async () => {

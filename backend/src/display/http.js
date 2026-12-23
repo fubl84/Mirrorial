@@ -4,7 +4,14 @@ const { answerWithError } = require('../security');
 const { isShown } = require('../calendar/window');
 const { readRuntimeJsonIfExists } = require('../runtime/files');
 
-const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, writeJsonAtomic }) => {
+const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, signs, writeJsonAtomic }) => {
+  // The wall names the settings that it shows. The live picture asks for the same card without them, and is no sign of life.
+  app.get('/api/display/context', (req, res, next) => {
+    const { shown } = req.query;
+    if (typeof shown === 'string' && /^[0-9a-f]{8}$/.test(shown)) signs.note({ shown });
+    next();
+  });
+
   const readDisplayStatus = async () => readRuntimeJsonIfExists(paths.displayStatus, {
     width: null,
     height: null,
