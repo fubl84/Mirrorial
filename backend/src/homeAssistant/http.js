@@ -5,7 +5,7 @@ const {
   PublicError, answerWithError, assertSafeOutboundUrl, sameUrlOrigin,
 } = require('../security');
 const { extractHomeAssistantToken } = require('../security/haToken');
-const { getAllModules, normalizeHomeAssistantModuleConfig, sanitizeHomeAssistantUrl } = require('../settings/version1');
+const { sanitizeHomeAssistantUrl } = require('../settings/version1');
 
 const codeOfStates = (status) => {
   if (status === 401 || status === 403) return 'auth';
@@ -19,68 +19,63 @@ const whyNoStates = (status) => {
   return 'Something else than Home Assistant answers at this address. Check the address and the port.';
 };
 
-const fetchHomeAssistantEntities = async ({ url, token }) => {
-  const normalizedUrl = sanitizeHomeAssistantUrl(url);
-  const normalizedToken = typeof token === 'string' ? token.trim() : '';
+// A thing that is not there any more: Home Assistant says so itself. Any other 404 comes from something else at this address.
+const isGone = ({ response }) => response?.status === 404 && /entity not found/i.test(response.data?.message);
 
-  if (!normalizedUrl || !normalizedToken) {
-    throw new Error('HA URL and token must be provided.');
-  }
+const readEntity = ({ entity_id: id, state, attributes }) => {
+  const { friendly_name: name, unit_of_measurement: unit, device_class: deviceClass, icon } = attributes ?? {};
+  return {
+    id, name: name || id, state, domain: id.includes('.') ? id.split('.')[0] : 'other', unit: unit || null, deviceClass: deviceClass || null, icon: icon || null,
+  };
+};
 
+//   ids   only these, a thing that is gone is left out. Without: everything in the house
+const fetchHomeAssistantEntities = async ({ url, token }, ids = null) => {
+  const address = sanitizeHomeAssistantUrl(url);
   try {
-    assertSafeOutboundUrl(normalizedUrl, 'Home Assistant URL');
+    assertSafeOutboundUrl(address, 'Home Assistant URL');
   } catch (error) {
     throw new PublicError(error.message, 400, 'address');
   }
 
+  const get = async (path) => (await axios.get(`${address}/api/states${path}`, {
+    headers: { Authorization: `Bearer ${token.trim()}` },
+    timeout: 10000,
+    maxRedirects: 0,
+  })).data;
+  const getOne = (id) => get(`/${id}`).catch((error) => {
+    if (isGone(error)) return null;
+    throw error;
+  });
+  // The first one alone: Home Assistant counts every question with a refused token as an attempt to break in.
+  const getThese = async ([first, ...others]) => (first ? [await getOne(first), ...await Promise.all(others.map(getOne))].filter(Boolean) : []);
+
   let states;
   try {
-    ({ data: states } = await axios.get(`${normalizedUrl}/api/states`, {
-      headers: { Authorization: `Bearer ${normalizedToken}` },
-      timeout: 10000,
-      maxRedirects: 0,
-    }));
+    states = ids ? await getThese(ids) : await get('');
   } catch (error) {
     console.error('[home assistant]', error.message);
     throw new PublicError(whyNoStates(error.response?.status), 503, codeOfStates(error.response?.status));
   }
-  if (!Array.isArray(states)) {
+  if (!Array.isArray(states) || (ids && states.some(({ entity_id: id }) => !ids.includes(id)))) {
     throw new PublicError(whyNoStates(200), 503, codeOfStates(200));
   }
-
   return states
-    .map((entity) => {
-      const entityId = typeof entity.entity_id === 'string' ? entity.entity_id : '';
-      const attributes = entity.attributes && typeof entity.attributes === 'object' ? entity.attributes : {};
-      return {
-        id: entityId,
-        name: attributes.friendly_name || entityId,
-        state: entity.state,
-        domain: entityId.includes('.') ? entityId.split('.')[0] : 'other',
-        unit: attributes.unit_of_measurement || null,
-        deviceClass: attributes.device_class || null,
-        icon: attributes.icon || null,
-      };
-    })
-    .filter((entity) => entity.id)
+    .filter(({ entity_id: id }) => typeof id === 'string' && id)
+    .map(readEntity)
     .sort((left, right) => left.name.localeCompare(right.name));
 };
 
-const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig }) => {
+const isId = (id) => /^\w+\.\w+$/.test(id);
+
+const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig, readSecret }) => {
+  // ?ids=light.hall,sensor.bath   the tiles on the mirror and on a page ask every 30 seconds, so they ask only for themselves
   app.get('/api/ha/entities', async (req, res) => {
     try {
-      const config = await readConfig();
-      const ha = normalizeHomeAssistantModuleConfig(
-        config.moduleSettings?.home_assistant
-          || getAllModules(config).find((module) => module.type === 'home_assistant')?.config,
-      );
-
-      if (!ha?.url || !ha?.token) {
-        return res.status(400).json({ error: 'HA URL and token must be saved first.' });
-      }
-
-      const entities = await fetchHomeAssistantEntities(ha);
-      return res.json({ entities });
+      const { address = '', value = '' } = await readSecret('homeAssistant') ?? {};
+      if (!address || !value) throw new PublicError('Home Assistant is not connected yet.', 400, 'not_connected');
+      const ids = typeof req.query.ids === 'string' ? [...new Set(req.query.ids.split(','))].filter(isId) : null;
+      return res.json({ entities: await fetchHomeAssistantEntities({ url: address, token: value }, ids) });
     } catch (error) {
       return answerWithError(res, 'Failed to fetch entities', error);
     }
@@ -100,7 +95,7 @@ const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig }) => {
       }
 
       if (!url.trim() || !token.trim()) {
-        return res.status(400).json({ error: 'Home Assistant URL and token are required.' });
+        return res.status(400).json({ error: 'Home Assistant URL and token are required.', code: 'not_connected' });
       }
 
       const entities = await fetchHomeAssistantEntities({ url, token });
