@@ -18,7 +18,7 @@ const NAMES = {
   homeAssistant: { hasAddress: true, needsAddress: true },
   'weather.openweathermap': {},
   'routes.google': {},
-  'routes.openrouteservice': { hasAddress: true, mayLackKey: true }, // '' is the public server
+  'routes.openrouteservice': { hasAddress: true }, // '' is the public server. An own one is only asked with a key too
   'flights.aviationstack': {},
   'ai.anthropic': {},
   'ai.openai': {},
@@ -77,6 +77,10 @@ const assertAddress = (address) => {
   }
 };
 
+// A copied key can bring a line break or an invisible character along. axios leaves these out when it asks, so the test would say
+// yes to a key that the display cannot send. A password of a calendar can have any character.
+const typedValue = (name, value) => (calendarOf(name) ? value.trim() : value.replace(/[^\x21-\x7e]/g, ''));
+
 // What somebody entered -> the secret to store. The stored key goes on only when its address stays the same.
 //   asked  { value?, address?, user? }
 const nextSecret = (name, asked, stored) => {
@@ -91,7 +95,7 @@ const nextSecret = (name, asked, stored) => {
   const address = calendarOf(name) ? typed : typed.replace(/\/+$/, '');
   const isNewAddress = address !== (stored?.address ?? '');
   if (isNewAddress && asked.value === undefined) refuse('A new address needs its key.', 'key_missing');
-  const value = (asked.value ?? stored?.value ?? '').trim();
+  const value = asked.value === undefined ? stored?.value ?? '' : typedValue(name, asked.value);
   if (!value && !kind.mayLackKey) refuse('Enter the key.', 'key_missing');
   if (!address && kind.needsAddress) refuse('Enter the address.', 'address');
   if (address) assertAddress(address);

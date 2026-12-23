@@ -80,6 +80,11 @@ test('after five wrong codes nobody gets a file with keys for a while, not even 
   assert.equal((await mirror.ask('GET', '/api/settings')).status, 200, 'and for nothing else');
 });
 
+test('an empty field is no try, so nobody locks the house out by pressing the button', async () => {
+  for (const code of ['', ' ', undefined, '', ' ', undefined]) assert.equal((await downloadWithKeys({ code })).status, 403);
+  assert.equal((await downloadWithKeys()).status, 200);
+});
+
 test('four wrong codes and then the right one: the count begins again', async () => {
   for (let round = 1; round <= 3; round += 1) {
     for (let time = 1; time <= 4; time += 1) await downloadWithKeys({ code: 'wrong' });

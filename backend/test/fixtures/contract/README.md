@@ -71,16 +71,16 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - **Codes of a refused value** (422 of `PUT /api/settings`): `missing`, `unknown`, `wrong_type`, `out_of_range`, `too_long`, `not_a_choice`, `unreadable` (a time, a day, a colour, an address), `twice` (an id, an e-mail address), `no_such` (a place without its module, a page without its module).
 - **States.** A number names one state of the mirror, and the first in the list is the present one. Undo is `POST /api/history/<the one before>/restore`. `newest` is the number of the present state, in every answer that can change it. A save that changes nothing makes no state. A restored state gets a new number.
 - `changes` says what made this state. `name` is the name of the person, place, calendar or tile in the path, `module` the type of the module, otherwise `''`. The page makes the words. `secrets` names the keys that were replaced or removed after this state, and going back does not bring them back.
-- 200 and 409 of a save have the sections that were sent. After going back it is the sections that changed.
+- 200 and 409 of a save have the sections that were sent. After going back it is the sections that changed. A calendar in them can be one that the page has not seen yet: then its name is missing in `secrets`, and the page reads the settings again.
 - Every other error is `{ error, details, code }`. 401 is only about the login: `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route.
-- **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service.
+- **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service. Line breaks and invisible characters that came along with a copied key are left out.
 
 ## Backup file
 
 The normal file has all settings and no key, no link and no login. A page loads it with `GET /api/backup`.
 
 The file with keys is made only for somebody who types the access code of the mirror again. Being logged in is not enough.
-- `POST /api/backup/with-keys` with `{ code }`. The code is in the body, because an address is written to the log. A wrong one is 403 `code_wrong`, never 401: 401 means that the login has ended. After five wrong ones everybody waits 15 minutes, 429 `too_many_tries`.
+- `POST /api/backup/with-keys` with `{ code }`. The code is in the body, because an address is written to the log. A wrong one is 403 `code_wrong`, never 401: 401 means that the login has ended. After five wrong ones everybody waits 15 minutes, 429 `too_many_tries`. An empty field is no try.
 - The name of the file ends in `-with-keys.json`. It stands in `Content-Disposition`.
 - Each key is in the file together with its address, as in `secrets.json`. The access code itself is never in a file, and neither is the sign-in at Google: after loading, Google is connected again.
 
@@ -95,7 +95,7 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 `POST /api/calendars` asks the calendar first and then stores everything that was said about it as one state.
 - `address` is the link, `user` and `value` are the login. `type` is `ics` or `caldav`. `name`, `color`, `ownerEmails`, `people` (ids of the persons whose calendar it is), `role`, `info` and `work` can be left out. `untested: true` stores it without asking.
 - `name` in the answer is what the calendar calls itself, `''` without a name.
-- A CalDAV account can have several calendars. `people` and `role` then count for each of them.
+- A CalDAV account can have several calendars. `people` and `role` then count for each of them. With `untested` nobody knows yet which ones there are, so for an account `people` and `role` are not stored: `sections.people` in the answer shows it, and the page has to ask again when the calendars are there.
 - The paths of a refused value start at the calendar: `/color`, `/role`, `/people/member_9`.
 
 ## State

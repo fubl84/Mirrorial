@@ -11,8 +11,9 @@ const MOST_TRIES = 5;
 //   -> (code) -> void, throws when it is not the right one
 const createCodeCheck = ({ getToken, limiter = createRateLimiter({ windowMs: WINDOW_MS, max: MOST_TRIES }) }) => (code) => {
   if (limiter.isBlocked('house')) throw new PublicError('Too many wrong tries. Try again in 15 minutes.', 429, 'too_many_tries');
-  if (typeof code !== 'string' || !tokensMatch(code.trim(), getToken())) {
-    limiter.consume('house');
+  const typed = typeof code === 'string' ? code.trim() : '';
+  if (!tokensMatch(typed, getToken())) {
+    if (typed) limiter.consume('house'); // an empty field is no try
     throw new PublicError('This is not the access code of the mirror.', 403, 'code_wrong');
   }
   limiter.reset('house');

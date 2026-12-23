@@ -101,6 +101,18 @@ test('an address inside the mirror or without http is refused', async () => {
   assert.equal(mirror.network.requests.length, 0);
 });
 
+test('what comes along with a copied key is left out, so that the wall sends the key that was tried', async () => {
+  mirror.network.answer = () => ({ message: 'API running.' });
+  const copied = await mirror.ask('PUT', '/api/secrets/homeAssistant', { address: 'http://192.168.0.20:8123', value: ' geheim-\r\nneu\u200b \n' });
+  assert.equal(copied.status, 200);
+  assert.deepEqual(askedAt('192.168.0.20').map(({ headers }) => headers.Authorization), ['Bearer geheim-neu']);
+  assert.equal(stored('homeAssistant').value, 'geheim-neu');
+  const [, , homeAssistant] = mirror.inFile('config').gridLayouts.portrait.modules;
+  assert.equal(homeAssistant.config.token, 'geheim-neu');
+  await mirror.ask('PUT', '/api/secrets/calendar.calendar_source_5', { value: ' pässwort mit platz ', untested: true });
+  assert.equal(stored('calendar.calendar_source_5').value, 'pässwort mit platz', 'a password can have any character');
+});
+
 test('"save anyway" asks nobody, for a service that is down', async () => {
   const saved = await mirror.ask('PUT', '/api/secrets/weather.openweathermap', { value: 'geheim-wetter', untested: true });
   assert.equal(saved.status, 200);
