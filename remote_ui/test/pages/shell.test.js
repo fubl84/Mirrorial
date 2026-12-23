@@ -421,6 +421,32 @@ describe('A1, A2, A3, A5, A9, A13: every page and part', () => {
   }
 });
 
+test('what is being typed stays in view when the bar for saving comes, and its row stays readable', async () => {
+  for (const size of [{ width: 320, height: 640 }, { width: 820, height: 1100 }]) {
+    const page = await open({ address: 'people/member_4', size, language: 'de' });
+    const name = input(page, `${BEN}/name`);
+    await name.fill('Benno');
+    await seen(bar(page, 'de'));
+    await page.waitForTimeout(200);
+    const { isCovered, titleLines, areInOneLine } = await page.evaluate((path) => {
+      const boxOf = (element) => element.getBoundingClientRect();
+      const field = boxOf(document.activeElement);
+      const title = [...document.querySelectorAll('main button span')].find((element) => element.textContent === 'Benno' && !element.children.length);
+      const header = document.querySelector('main header');
+      const middles = [...header.children].map(boxOf).map(({ top, height }) => top + height / 2);
+      return {
+        isCovered: !document.activeElement.closest(`[data-setting="${path}"]`)
+          || [...document.querySelectorAll('[data-over-page]')].filter((over) => over.checkVisibility()).map(boxOf).some((over) => field.top < over.bottom && field.bottom > over.top && field.left < over.right && field.right > over.left),
+        titleLines: Math.round(boxOf(title).height / parseFloat(getComputedStyle(title).lineHeight)),
+        areInOneLine: middles.length > 1 && Math.max(...middles) - Math.min(...middles) < 4,
+      };
+    }, `${BEN}/name`);
+    assert.ok(!isCovered, `${size.width} px: the bar lies over the field`);
+    assert.equal(titleLines, 1, `${size.width} px: the name is broken into pieces`);
+    assert.ok(areInOneLine, `${size.width} px: the header is in pieces`);
+  }
+});
+
 test('A3: nothing scrolls sideways at 320 px, and nothing is lost with text of 200 %', async () => {
   for (const language of ['en', 'de']) {
     for (const [size, scale] of [[{ width: 320, height: 640 }, 100], [SIZES.phone, 200], [SIZES.computer, 200]]) {
