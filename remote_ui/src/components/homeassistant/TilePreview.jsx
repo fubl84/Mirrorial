@@ -19,7 +19,7 @@ const Name = ({ text, size, room, rows = 2, align, color }) => {
   const letters = Math.max(...parts.map((part) => part.length));
   return (
     <span
-      className={`w-full [overflow-wrap:anywhere] ${rows === 1 ? 'line-clamp-1' : 'line-clamp-2'}`}
+      className={`w-full ${rows === 1 ? 'truncate' : 'line-clamp-2 [overflow-wrap:anywhere]'}`}
       style={{ color, fontSize: fittingSize(letters, { size, room, atLeast: size * 0.7 }), fontWeight: 500, textAlign: align }}
     >
       {text}
@@ -87,7 +87,7 @@ export const TilePreview = ({ tile, thing, missing }) => {
   return (
     <span
       className={`relative flex shrink-0 overflow-hidden ${box}`}
-      style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'Roboto, "Segoe UI", sans-serif', lineHeight: 1.15 }}
+      style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'var(--mirror-font), "Segoe UI", sans-serif', lineHeight: 1.15 }}
     >
       <Content name={nameOf(tile, thing)} content={content} colors={colors} path={content ? TILE_ICONS[content.icon].path : NO_VALUE_ICON.path} missing={missing} />
     </span>

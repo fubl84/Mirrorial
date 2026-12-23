@@ -32,6 +32,8 @@ import { useSettings } from './useSettings';
 const APP_VERSION = '1.0';
 const FONT_PREVIEW_STYLESHEETS = {
   Roboto: 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap',
+  Inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap',
+  'Open Sans': 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;700&display=swap',
   Montserrat: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700&display=swap',
 };
 const MODULE_TYPES = [
@@ -3272,6 +3274,7 @@ function App() {
                   <HomeAssistant
                     settings={config.moduleSettings.home_assistant}
                     saved={settings.config.saved.moduleSettings.home_assistant}
+                    font={config.theme.fontFamily}
                     onChange={(updater) => changeModuleSettings('home_assistant', updater)}
                   />
                 )}

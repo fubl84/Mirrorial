@@ -21,8 +21,9 @@ const summaryOf = (enabled, url, { data, problem, loading }) => {
 // Home Assistant: the connection, the tiles on the mirror and everything that can become one.
 //   settings  moduleSettings.home_assistant as it is on this page
 //   saved     the same as the mirror has it
+//   font      the one that the mirror writes with
 //   onChange  (settings => settings) -> void
-export const HomeAssistant = ({ settings, saved, onChange }) => {
+export const HomeAssistant = ({ settings, saved, font, onChange }) => {
   const { url, token } = settings;
   const isReady = Boolean(url) && tokenState(saved, settings) !== 'missing';
   // What Home Assistant is asked with. Not what stands in the fields, that changes with every key.
@@ -43,16 +44,16 @@ export const HomeAssistant = ({ settings, saved, onChange }) => {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={{ '--mirror-font': `"${font}"` }}>
       <Panel title="Connection" summary={summaryOf(settings.enabled, asked?.url, home)} startsOpen={startsOpen}>
         <Connection settings={settings} saved={saved} isAsking={loading} onChange={onChange} onConnect={ask} />
       </Panel>
       {problem && <Problem text={problem} onRetry={ask} />}
-      <Panel title="Tiles on the mirror" help="This is how they look on the mirror, with their present values. They stand there in this order, from left to right and from top to bottom.">
+      <Panel title="Tiles on the mirror" help="This is how they look on the mirror, with their present values. They stand there in this order, from left to right and from top to bottom. When there is not enough room, the mirror moves some of them so that more fit.">
         {!settings.enabled && <p className="text-sm text-amber-300">Home Assistant is switched off under Connection, so the mirror shows none of them.</p>}
         <TileList tiles={tiles} things={things} missing={missing} onChange={changeTiles} />
         {things && tiles.length > 0 && (
-          <button type="button" onClick={ask} className={`flex items-center gap-2 ${BUTTON_CLASS}`}><RefreshCcw size={16} aria-hidden /> Read the values again</button>
+          <button type="button" onClick={ask} className={`flex items-center gap-2 ${BUTTON_CLASS}`}><RefreshCcw size={16} aria-hidden /> {loading ? 'Reading the values…' : 'Read the values again'}</button>
         )}
       </Panel>
       <Panel title="Add a tile">
