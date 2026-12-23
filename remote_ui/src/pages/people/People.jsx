@@ -1,16 +1,16 @@
 import { Plus } from 'lucide-react';
 import { goToSetting } from '../../app/route.js';
 import { settings, useSetting, useSettings } from '../../settings/index.js';
-import { bringBack, getAt, newId, pathTo, rowsOf, setAt } from '../../settings/paths.js';
+import { getAt, newId, pathTo, rowsOf, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { Button } from '../../ui/Button.jsx';
 import { Card, FieldPair } from '../../ui/Card.jsx';
 import { Avatar } from '../../ui/Lead.jsx';
-import { List, More, RemovedRow, Row } from '../../ui/List.jsx';
+import { List, More, Row } from '../../ui/List.jsx';
 import { PlaceField } from '../../ui/PlaceField.jsx';
 import { ChoiceField, DateField, SwitchField, TextField, WordsField } from '../../ui/fields.jsx';
 import { EmailsField } from './EmailsField.jsx';
-import { RemoveButton } from './RemoveButton.jsx';
+import { RemoveButton, Removed } from './Removable.jsx';
 
 const MEMBERS = '/household/members';
 const CHILD_UNTIL = 18;
@@ -84,7 +84,7 @@ const Person = ({ id, place }) => {
         <SwitchField path={`${path}/shareInBrief`} help={t.namedHelp} />
         <SwitchField path={`${path}/allowAgeReveal`} help={t.ageHelp} />
       </More>
-      <RemoveButton name={name || people.noName} onClick={() => settings.set(path, undefined)} />
+      <RemoveButton path={path} name={name || people.noName} />
     </Row>
   );
 };
@@ -103,7 +103,7 @@ export const People = () => {
       {!members.length && <p className="text-soft">{people.person.none}</p>}
       <List label={people.person.title}>
         {rowsOf(saved.household.members, members).map(({ id, value, isRemoved }) => (isRemoved
-          ? <li key={id}><RemovedRow name={value.name || people.noName} onKeep={() => settings.change((tree) => bringBack(tree, saved, `${MEMBERS}${pathTo(id)}`))} /></li>
+          ? <Removed key={id} id={id} path={`${MEMBERS}${pathTo(id)}`} name={value.name || people.noName} />
           : <Person key={id} id={id} place={members.indexOf(value)} />))}
       </List>
     </Card>

@@ -11,7 +11,7 @@ import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
 import { Card, FieldPair } from '../../ui/Card.jsx';
 import { Avatar, Dot } from '../../ui/Lead.jsx';
-import { List, More, RemovedRow, Row } from '../../ui/List.jsx';
+import { List, More, Row } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { PeopleField } from '../../ui/PeopleField.jsx';
 import { SelectField, SwitchField, TextField } from '../../ui/fields.jsx';
@@ -20,7 +20,7 @@ import { useRun } from '../../ui/useRun.js';
 import { AddCalendar, ReplaceLink } from './CalendarSheets.jsx';
 import { ColorSelect } from './ColorSelect.jsx';
 import { EmailsField } from './EmailsField.jsx';
-import { RemoveButton } from './RemoveButton.jsx';
+import { RemoveButton, Removed } from './Removable.jsx';
 import { COLORS, SELECTED, listCalendars, secretOf } from './calendarList.js';
 import { readRole, takeBackRole, writeRole } from './calendarRoles.js';
 
@@ -64,7 +64,7 @@ const Owner = ({ calendar }) => {
   return (
     <>
       <span className="flex -space-x-1.5">{own.map((member) => <Avatar key={member.id} name={member.name} place={members.indexOf(member)} isSmall />)}</span>
-      <span data-may-cut className="font-semibold text-ink max-md:sr-only">{format.list(own.map(({ name }) => name || t.noName))}</span>
+      <span data-may-cut className="max-w-32 truncate font-semibold text-ink max-md:sr-only 2xl:max-w-48">{format.list(own.map(({ name }) => name || t.noName))}</span>
     </>
   );
 };
@@ -108,7 +108,7 @@ const LinkBox = ({ calendar, onSaved }) => {
   const texts = useTexts();
   const { people: { calendar: t, settings: labels } } = texts;
   const [isOpen, setIsOpen] = useState(false);
-  const { id, kind, host, user, hasLink, problem, parts } = calendar;
+  const { id, kind, name, host, user, hasLink, problem, parts } = calendar;
   const Icon = problem ? LockKeyhole : Lock;
   return (
     <div data-setting={`/secrets/${secretOf(id)}`}>
@@ -118,9 +118,9 @@ const LinkBox = ({ calendar, onSaved }) => {
         <p className="min-w-0 flex-1 basis-40">
           <span className={`block font-semibold ${problem ? 'text-amber' : ''}`}>{hasLink ? t.linkSaved : t.linkMissing}</span>
           {problem && hasLink && <span className="block text-small text-amber">{whyOf(problem, texts)}</span>}
-          {hasLink && <span className="block break-words text-small text-soft">{[kind === 'account' ? t.account(parts.length, host) : t.link(host), user].filter(Boolean).join(', ')}</span>}
+          {hasLink && <span className="block text-small text-soft">{[kind === 'account' ? t.account(parts.length, host) : t.link(host), user].filter(Boolean).join(', ')}</span>}
         </p>
-        <Button onClick={() => setIsOpen(true)}>{hasLink ? t.replace : t.enter}</Button>
+        <Button aria-label={`${hasLink ? t.replace : t.enter}: ${name}`} onClick={() => setIsOpen(true)}>{hasLink ? t.replace : t.enter}</Button>
       </div>
       {isOpen && (
         <ReplaceLink
@@ -136,21 +136,21 @@ const LinkBox = ({ calendar, onSaved }) => {
   );
 };
 
-const TestNow = ({ id, onTested }) => {
+const TestNow = ({ calendar: { id, name }, onTested }) => {
   const texts = useTexts();
   const { people: { calendar: t }, format } = texts;
   const { busy, outcome, run } = useRun();
   const test = () => run('test', async () => {
     const result = await api.post(`/calendars/${encodeURIComponent(id)}/test`, {}, { patience: PATIENCE })
       .then(({ entries, next }) => ({ isGood: true, text: t.works(entries, next && { title: next.title, time: next.isAllDay ? format.day(next.start) : format.when(next.start) }) }))
-      .catch((error) => ({ text: t.why[error.code] ? `${t.why[error.code]}.` : problemOf(error) }));
+      .catch((error) => ({ text: t.why[error.code] ? `${t.why[error.code]}.` : problemOf(error, { no_such_calendar: t.goneThere }) }));
     announce(result.text);
     onTested();
     return result;
   });
   return (
     <>
-      <Button icon={Play} isWaiting={Boolean(busy)} onClick={test}>{busy ? t.testing : t.test}</Button>
+      <Button icon={Play} aria-label={`${busy ? t.testing : t.test}: ${name}`} isWaiting={Boolean(busy)} onClick={test}>{busy ? t.testing : t.test}</Button>
       {outcome && <p className={`order-last w-full text-small ${outcome.isGood ? 'text-green' : 'text-amber'}`}>{outcome.text}</p>}
     </>
   );
@@ -166,8 +166,8 @@ const SourceEnd = ({ calendar, reload }) => {
   const { saved } = useSettings();
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {calendar.hasLink && <TestNow id={calendar.id} onTested={reload} />}
-      <RemoveButton name={calendar.name} onClick={() => settings.change((tree) => withoutSource(tree, saved, calendar))} />
+      {calendar.hasLink && <TestNow calendar={calendar} onTested={reload} />}
+      <RemoveButton path={sourcePath(calendar.id)} name={calendar.name} onRemove={() => settings.change((tree) => withoutSource(tree, saved, calendar))} />
     </div>
   );
 };
@@ -239,14 +239,13 @@ const Account = ({ calendar, ids, reload }) => {
         <More label={t.more}><EmailsField path={`${sourcePath(id)}/ownerEmails`} help={t.emailsHelp} /></More>
         <SourceEnd calendar={calendar} reload={reload} />
       </Row>
-      {parts.length > 0 && <li><ul aria-label={name} className="divide-y divide-line pl-8">{parts.map((part) => <Calendar key={part.id} calendar={part} ids={ids} reload={reload} />)}</ul></li>}
+      {parts.length > 0 && <li><ul aria-label={name} className="divide-y divide-line pl-4 md:pl-8">{parts.map((part) => <Calendar key={part.id} calendar={part} ids={ids} reload={reload} />)}</ul></li>}
     </>
   );
 };
 
 const Entry = ({ calendar, ...more }) => {
-  const { saved } = useSettings();
-  if (calendar.isRemoved) return <li><RemovedRow name={calendar.name} onKeep={() => settings.change((tree) => bringBack(tree, saved, sourcePath(calendar.id)))} /></li>;
+  if (calendar.isRemoved) return <Removed id={calendar.id} path={sourcePath(calendar.id)} name={calendar.name} />;
   const Kind = calendar.kind === 'account' ? Account : Calendar;
   return <Kind calendar={calendar} {...more} />;
 };
@@ -306,9 +305,10 @@ export const Calendars = () => {
       <List label={t.title}>{calendars.filter(({ wasOn }) => wasOn).map((calendar) => <Entry key={calendar.id} {...{ calendar, ids, reload }} />)}</List>
       {hidden.length > 0 && <NotShown calendars={hidden} ids={ids} reload={reload} />}
       {answer && !hasGoogle && <div className="border-t border-line py-2"><Button kind="quiet" icon={Plus} to={GOOGLE}>{t.connectGoogle}</Button></div>}
-      <LastRead {...{ answer, problem, reload }} />
+      {(calendars.length > 0 || problem) && <LastRead {...{ answer, problem, reload }} />}
       {isAdding && (
         <AddCalendar
+          colors={calendars.filter(({ isOn }) => isOn).flatMap(({ color, parts }) => [color, ...parts.map((part) => part.color)])}
           onClose={close}
           onAdded={(id) => {
             close();

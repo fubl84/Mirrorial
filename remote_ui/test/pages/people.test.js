@@ -8,7 +8,7 @@ import { treeOf } from '../../src/settings/sections.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { contract } from '../helpers/contract.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
-import { checkCalm, checkFocus, checkRules, checkTitle } from '../helpers/rules.js';
+import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
 import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
 
 // The page People and calendars, with the backend itself and the invented family of the contract.
@@ -53,11 +53,14 @@ const save = async (page) => {
   await bar(page).getByRole('button', { name: en.shell.save }).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
 };
-const seen = (locator) => locator.waitFor({ state: 'visible' });
+// What is read out stands in the page a second time.
+const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).waitFor({ state: 'visible' });
 const gone = (locator) => locator.waitFor({ state: 'hidden' });
 const isSaved = (page) => seen(page.locator('header').getByText(en.shell.saved));
 const sheet = (page) => page.getByRole('dialog');
 const readsOf = () => mirror.network.requests.map(({ url }) => new URL(url).host).filter((host) => host in HOSTS);
+const said = (page, text) => page.locator('p.sr-only[role=status]').filter({ hasText: text }).waitFor({ state: 'attached' });
+const focusIsAt = (page, name) => page.waitForFunction((text) => (document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent).startsWith(text), name);
 const askedFor = (method, path) => mirror.requests.filter((request) => request.method === method && request.path === path).length;
 const openAll = async (page) => {
   for (const more of await page.locator('summary').filter({ hasText: /^Not shown|^Nicht gezeigt/ }).all()) await more.click();
@@ -95,6 +98,15 @@ test('a calendar of a person without a person is an open question', () => {
   assert.equal(answers(writeRole(saved, saved, { id: SCHOOL }, { role: 'person', owners: [] }), SCHOOL).isOpen, true);
   assert.equal(answers(setAt(saved, '/household/members/member_3', undefined), SCHOOL).isOpen, true, 'its person is gone');
   assert.equal(answers(saved, 'calendar_new').isOpen, true);
+});
+
+test('what is about work stays so while its owner changes', () => {
+  const saved = familyTree();
+  const id = 'calendar_source_1';
+  const nobody = writeRole(saved, saved, { id }, { role: 'person', owners: [], work: true });
+  const { work, isOpen } = readRole(nobody, { id });
+  assert.deepEqual({ work, isOpen }, { work: true, isOpen: true });
+  assert.deepEqual(writeRole(nobody, saved, { id }, { role: 'person', owners: ['member_1'], work }), saved);
 });
 
 test('the first answer keeps what an older mirror left out of the brief', () => {
@@ -248,6 +260,26 @@ test('what a person is about stands in the row: school or work, the way there, a
   assert.equal(await stored('/household/members/member_3/places/school/label'), 'School');
 });
 
+test('what is removed and kept says so, and the keyboard stays at its row', async () => {
+  const page = await open({ address: 'people/member_3' });
+  for (const [name, back] of [['Mia', en.shell.keepIt('Mia')], ['Schule 3b', en.shell.keepIt('Schule 3b')]]) {
+    if (await row(page, name).getAttribute('aria-expanded') === 'false') await row(page, name).click();
+    await page.getByRole('button', { name: `${en.shell.remove}: ${name}` }).press('Enter');
+    await focusIsAt(page, back);
+    await said(page, en.shell.isRemoved(name));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((text) => document.activeElement.closest('h3')?.textContent.includes(text), name);
+    await said(page, en.shell.isBack(name));
+  }
+  // What was never saved is simply gone.
+  await add(page, t.settings.savedPlace);
+  await page.waitForFunction(() => document.activeElement.closest('[data-setting$="/name"]'));
+  await page.keyboard.type('Turnhalle');
+  await page.getByRole('button', { name: `${en.shell.remove}: Turnhalle` }).press('Enter');
+  await focusIsAt(page, `Add: ${t.settings.savedPlace}`);
+  await isSaved(page);
+});
+
 test('a place can be added, changed and removed', async () => {
   const page = await open();
   await add(page, t.settings.savedPlace);
@@ -284,6 +316,31 @@ test('with a finger: whose a calendar is and its colour', async () => {
   assert.equal(await stored(`/services/calendars/colors/${SCHOOL}`), '#3b82f6');
 });
 
+test('a calendar of work stays one when it gets another owner, and the keyboard stays at the people', async () => {
+  const page = await open({ address: 'people/calendar_source_1' });
+  const work = page.getByRole('switch', { name: t.settings.workCalendar });
+  assert.equal(await work.isChecked(), true);
+  await chip(page, 'calendar_source_1', 'Jonas').press('Enter');
+  await seen(row(page, 'Jonas Arbeit').getByText(t.settings.owner));
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'JJonas');
+  await chip(page, 'calendar_source_1', 'Lena').press('Enter');
+  assert.equal(await work.isChecked(), true);
+  await save(page);
+  assert.deepEqual(await stored('/household/calendarRoles/calendar_source_1'), { role: 'person', info: null, work: true });
+});
+
+test('a colour of ones own goes away with Discard', async () => {
+  const page = await open({ address: `people/${SCHOOL}` });
+  const color = input(page, `/services/calendars/colors/${SCHOOL}`);
+  const before = await color.locator('option:checked').textContent();
+  await color.selectOption({ label: en.shell.colors.other });
+  const own = field(page, `/services/calendars/colors/${SCHOOL}`).locator('input[type=color]');
+  await own.fill('#123456');
+  await bar(page).getByRole('button', { name: 'Discard' }).click();
+  await gone(own);
+  assert.equal(await color.locator('option:checked').textContent(), before);
+});
+
 test('a calendar that is information says what it tells, and "Not in the brief" is an answer too', async () => {
   const page = await open({ address: `people/${SCHOOL}` });
   await chip(page, SCHOOL, 'Information').click();
@@ -316,6 +373,62 @@ test('a new calendar is asked first, and gets its owner, a free colour and its o
   assert.equal(await stored(`/services/calendars/colors/${id}`), '#ef4444');
   assert.ok(!(await page.content()).includes('geheim-'), 'the page forgets the link');
   assert.deepEqual(page.problems, []);
+});
+
+test('a calendar is added once, also when the answer gets lost', async () => {
+  const page = await open();
+  await add(page, t.settings.calendar);
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill(LINK);
+  await sheet(page).getByRole('button', { name: 'Mia' }).click();
+  mirror.trouble.losesAnswers = 1;
+  const send = sheet(page).getByRole('button', { name: t.sheet.testAndAdd });
+  await send.click();
+  // Chrome asks again by itself. Any other browser says that no answer came, and a person asks again.
+  await Promise.race([gone(sheet(page)), seen(sheet(page).getByText(en.shell.problems.silent).first())]);
+  if (await sheet(page).count()) await send.click();
+  await gone(sheet(page));
+  assert.equal(askedFor('POST', '/calendars'), 2);
+  assert.deepEqual((await stored('/sources')).slice(5).map(({ name }) => name), ['Turnen Halle 2']);
+
+  await add(page, t.settings.calendar);
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill(LINK);
+  await sheet(page).getByRole('button', { name: 'Everybody' }).click();
+  await sheet(page).getByRole('button', { name: t.sheet.testAndAdd }).click();
+  await seen(sheet(page).getByText(t.sheet.codes.already_there));
+  assert.equal((await stored('/sources')).length, 6);
+});
+
+test('whose calendar it is comes as a question again when that person was removed on another device', async () => {
+  const page = await open();
+  await add(page, t.settings.calendar);
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill(LINK);
+  await sheet(page).getByRole('button', { name: 'Mia' }).click();
+  await mirror.edit((tree) => setAt(tree, '/household/members/member_3', undefined));
+  await sheet(page).getByRole('button', { name: t.sheet.testAndAdd }).click();
+  await seen(sheet(page).getByText(t.sheet.codes.person_gone));
+  await gone(sheet(page).getByRole('button', { name: 'Mia' }));
+  await sheet(page).getByRole('button', { name: 'Ben' }).click();
+  await sheet(page).getByRole('button', { name: t.sheet.testAndAdd }).click();
+  await seen(row(page, 'Turnen Halle 2').getByText('Ben'));
+});
+
+test('what goes wrong with a link is said in the language of the page', async () => {
+  const page = await open({ language: 'de' });
+  const { sheet: words, calendar: { why }, settings: labels } = TEXTS.de.people;
+  await page.locator(`section button[aria-label$=": ${labels.calendar}"]`).click();
+  const link = sheet(page).getByLabel(words.link, { exact: true });
+  await sheet(page).getByRole('button', { name: 'Alle', exact: true }).click();
+  const say = async (address, text) => {
+    await link.fill(address);
+    await sheet(page).getByRole('button', { name: words.testAndAdd }).click();
+    await seen(sheet(page).getByText(text));
+  };
+  mirror.services['club.example.org'] = () => ics('Turnen').slice(0, -20);
+  await say(LINK, words.notAdded(why.incomplete));
+  mirror.services['club.example.org'] = () => '<html>Willkommen</html>';
+  await say(LINK, words.notAdded(why.format));
+  await say('club.example.org/turnen.ics', `${words.notAdded(why.address)} ${words.linkStarts}`);
+  assert.equal((await stored('/sources')).length, 5);
 });
 
 test('a calendar can belong to a person who is not saved yet', async () => {
@@ -367,6 +480,36 @@ test('another link keeps the owner, the colour and the name', async () => {
   await seen(row(page, 'Schule 3b').getByText('Web link, club.example.org'));
   assert.deepEqual(await mirror.tree(), before);
   await isSaved(page);
+});
+
+test('a calendar without its link says so, and takes one', async () => {
+  // A backup without keys on a new mirror brings such calendars.
+  await mirror.ask('DELETE', `/api/secrets/calendar.${SCHOOL}`);
+  const page = await open({ address: `people/${SCHOOL}` });
+  await seen(row(page, 'Schule 3b').getByText(t.calendar.why.no_link));
+  const box = field(page, `/secrets/calendar.${SCHOOL}`);
+  await seen(box.getByText(t.calendar.linkMissing));
+  await box.getByRole('button', { name: t.calendar.enter }).click();
+  mirror.services['school.example.org'] = () => refusal(404);
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill('https://school.example.org/geheim-3b.ics');
+  await sheet(page).getByRole('button', { name: t.sheet.testAndSave }).click();
+  await seen(sheet(page).getByText(t.sheet.notStored(t.calendar.why.not_found)));
+  mirror.services['school.example.org'] = () => ics('Schule 3b');
+  await sheet(page).getByRole('button', { name: t.sheet.testAndSave }).click();
+  await gone(sheet(page));
+  await seen(row(page, 'Schule 3b').getByText('Web link, school.example.org'));
+});
+
+test('a calendar that was removed on another device says so when somebody tests it or gives it a link', async () => {
+  const page = await open({ address: `people/${SCHOOL}` });
+  await seen(row(page, 'Schule 3b'));
+  await mirror.edit((tree) => setAt(tree, `/sources/${SCHOOL}`, undefined));
+  await page.getByRole('button', { name: t.calendar.test }).click();
+  await seen(page.getByText(t.calendar.goneThere));
+  await field(page, `/secrets/calendar.${SCHOOL}`).getByRole('button', { name: t.calendar.replace }).click();
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill(LINK);
+  await sheet(page).getByRole('button', { name: t.sheet.testAndSave }).click();
+  await seen(sheet(page).getByText(t.sheet.codes.no_such_key));
 });
 
 test('a calendar with a wrong link says so in its row, and testing it says whether it works again', async () => {
@@ -422,6 +565,19 @@ test('a calendar of a Google account that is not connected stays in the list and
   assert.equal(await page.getByRole('link', { name: t.calendar.connect }).getAttribute('href'), '#/connections/googleCalendar');
 });
 
+test('Google is not called disconnected before the mirror has read anything, and a calendar that Google lost says so', async () => {
+  const { calendars, sources, ...list } = (await mirror.ask('GET', '/api/calendars')).json;
+  mirror.answers['GET /calendars'] = () => [200, { ...list, calendars: [], sources: [], lastSyncedAt: null }];
+  const page = await open();
+  await seen(row(page, FAMILY));
+  assert.equal(await page.getByText(t.calendar.why.not_connected).count(), 0);
+
+  const ready = sources.map((source) => (source.id === 'google' ? { id: 'google', type: 'google', status: 'ready' } : source));
+  mirror.answers['GET /calendars'] = () => [200, { ...list, calendars: calendars.filter(({ id }) => id !== FAMILY), sources: ready }];
+  await page.reload();
+  await seen(row(page, FAMILY).getByText(t.calendar.why.gone));
+});
+
 test('the calendars of an account that nobody has asked say that an answer is missing', async () => {
   const { calendars, sources, ...list } = (await mirror.ask('GET', '/api/calendars')).json;
   const fresh = { id: 'calendar_source_5:0a1b2c3d', summary: 'Jugend', sourceId: 'calendar_source_5', sourceType: 'caldav' };
@@ -472,6 +628,24 @@ test('on an iPad everything has its room', async () => {
   await seen(row(page, 'Schule 3b'));
   await openAll(page);
   await checkRules(page, 'iPad');
+});
+
+test('long names and big letters have room at every width', async () => {
+  const long = 'Maximiliane-Charlotte Freifrau von Hohenstein-Wittelsbach';
+  await mirror.edit((tree) => [
+    ['/household/members/member_1/name', long],
+    ['/household/members/member_3/name', 'Wolfeschlegelsteinhausenbergerdorffius'],
+    [`/household/members/member_1/calendarIds/${SCHOOL}`, SCHOOL],
+    [`/sources/${SCHOOL}/name`, 'Elternbeirat, Klassenfahrten, Schulfeste und andere wichtige Termine der Klasse 3b'],
+    ['/household/savedPlaces/place_1/name', 'Donaudampfschifffahrtsgesellschaftskapitänsmützenabteilung'],
+  ].reduce((next, [path, value]) => setAt(next, path, value), tree));
+  for (const [width, scale] of [[320, 100], [390, 100], [820, 100], [1024, 100], [1440, 100], [390, 200], [1280, 200], [1440, 200]]) {
+    const page = await open({ size: { width, height: 900 }, language: 'de', address: `people/${SCHOOL}` });
+    await seen(row(page, 'Elternbeirat'));
+    await page.addStyleTag({ content: `html { font-size: ${scale}% }` });
+    await checkWidth(page, `${width} px, ${scale} %`);
+    await page.context().close();
+  }
 });
 
 test('with the keyboard everything is reached and seen', async () => {

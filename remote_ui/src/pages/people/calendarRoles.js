@@ -45,7 +45,8 @@ const withOwners = (tree, saved, id, owners) => tree.household.members.reduce((n
   return getAt(saved, path) === undefined ? setAt(next, path, id) : bringBack(next, saved, path);
 }, tree);
 
-//   answer  { role, owners, info, work }. The calendar of a person without a person is an open question again
+//   answer  { role, owners, info, work }. The calendar of a person without a person is an open question again. Somebody who
+//           takes one person away and chooses another passes through it, and whether it is about work stays then
 //   ids     of all calendars that the mirror knows
 // -> a new tree. Setting it back gives exactly what is saved
 export const writeRole = (tree, saved, calendar, { role, owners = [], info = null, work = false }, ids = []) => {
@@ -58,7 +59,8 @@ export const writeRole = (tree, saved, calendar, { role, owners = [], info = nul
   const { isOpen, ...guess } = readRole(saved, calendar);
   const isGuessed = !before[id] && !isOpen && isSame(guess, { ...answer, owners });
   const { [id]: _, ...others } = now;
-  const next = isGuessed || (role === 'person' && !owners.length) ? others : { ...others, [id]: answer };
+  const isNothing = role === 'person' && !owners.length && !before[id] && answer.work === Boolean(calendar.looksLikeWork);
+  const next = isGuessed || isNothing ? others : { ...others, [id]: answer };
   return withOwners(setAt(tree, ROLES, isSame(next, before) ? stored : next), saved, id, owners);
 };
 

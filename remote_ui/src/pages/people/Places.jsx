@@ -1,15 +1,15 @@
 import { Home as House, MapPin, Plus, TrainFront } from 'lucide-react';
 import { goToSetting } from '../../app/route.js';
 import { settings, useSettings } from '../../settings/index.js';
-import { bringBack, getAt, newId, pathTo, rowsOf, setAt } from '../../settings/paths.js';
+import { getAt, newId, pathTo, rowsOf, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { Button } from '../../ui/Button.jsx';
 import { Card } from '../../ui/Card.jsx';
 import { IconTile } from '../../ui/Lead.jsx';
-import { List, RemovedRow, Row } from '../../ui/List.jsx';
+import { List, Row } from '../../ui/List.jsx';
 import { PlaceField } from '../../ui/PlaceField.jsx';
 import { ChoiceField, TextField, WordsField } from '../../ui/fields.jsx';
-import { RemoveButton } from './RemoveButton.jsx';
+import { RemoveButton, Removed } from './Removable.jsx';
 
 const PLACES = '/household/savedPlaces';
 const TRAVEL = '/services/travel';
@@ -46,7 +46,7 @@ const SavedPlace = ({ id }) => {
       <TextField path={`${path}/name`} />
       <PlaceField path={path} />
       <WordsField path={`${path}/tags`} help={people.place.namesHelp} />
-      <RemoveButton name={place.name || people.noName} onClick={() => settings.set(path, undefined)} />
+      <RemoveButton path={path} name={place.name || people.noName} />
     </Row>
   );
 };
@@ -76,7 +76,7 @@ export const Places = () => {
       <List label={people.place.title}>
         <Home />
         {rowsOf(saved.household.savedPlaces, draft.household.savedPlaces).map(({ id, value, isRemoved }) => (isRemoved
-          ? <li key={id}><RemovedRow name={value.name || people.noName} onKeep={() => settings.change((tree) => bringBack(tree, saved, `${PLACES}${pathTo(id)}`))} /></li>
+          ? <Removed key={id} id={id} path={`${PLACES}${pathTo(id)}`} name={value.name || people.noName} />
           : <SavedPlace key={id} id={id} />))}
         <Near />
       </List>

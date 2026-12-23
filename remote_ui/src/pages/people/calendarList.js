@@ -39,7 +39,10 @@ export const listCalendars = ({ saved, draft, secrets, names, answer }) => {
     const parts = isAccount
       ? own.map((calendar) => ({ ...about(calendar), kind: 'part', name: calendar.summary, account: value.name, color: colorOf(draft, calendar.id) ?? color }))
       : [];
-    const { host = '', user = '' } = secrets[secretOf(id)] ?? {};
+    // `false` says that there is none. What is not named at all is not known yet.
+    const secret = secrets[secretOf(id)];
+    const hasLink = secret !== false;
+    const { host = '', user = '' } = secret || {};
     const isOn = value.enabled;
     return {
       ...about({ id, looksLikeWork: own[0]?.looksLikeWork }),
@@ -47,8 +50,8 @@ export const listCalendars = ({ saved, draft, secrets, names, answer }) => {
       kind: isAccount ? 'account' : 'link',
       name: value.name || (!isAccount && own[0]?.summary) || host,
       parts: parts.sort((a, b) => a.rank - b.rank),
-      hasLink: secretOf(id) in secrets,
-      problem: isOn && !(secretOf(id) in secrets) ? 'no_link' : isOn && problemOf(statusOf(id)),
+      hasLink,
+      problem: isOn && (hasLink ? problemOf(statusOf(id)) : 'no_link'),
       wasOn: getAt(saved, pathTo('sources', id))?.enabled ?? true,
       host, user, color, isOn, isRemoved,
     };
@@ -58,15 +61,16 @@ export const listCalendars = ({ saved, draft, secrets, names, answer }) => {
   const [chosen, chosenNow] = [getAt(saved, SELECTED), getAt(draft, SELECTED)];
   // The mirror may not know them at the moment, for example when Google is not connected.
   const others = [...new Set([...chosen, ...chosenNow])].filter((id) => !ofGoogle.some((calendar) => calendar.id === id));
-  const problem = answer && !statusOf('google') ? 'not_connected' : problemOf(statusOf('google'));
-  const google = [...ofGoogle, ...others.map((id) => ({ id, summary: names[id] ?? id }))].map((calendar) => {
+  const account = statusOf('google');
+  const problem = answer?.lastSyncedAt && !account ? 'not_connected' : problemOf(account);
+  const google = [...ofGoogle, ...others.map((id) => ({ id, summary: names[id] ?? id, isGone: account?.status === 'ready' }))].map((calendar) => {
     const isOn = chosenNow.includes(calendar.id);
     return {
       ...about(calendar),
       kind: 'google',
       name: calendar.summary,
       parts: [],
-      problem: isOn && problem,
+      problem: isOn && (calendar.isGone ? 'gone' : problem),
       color: colorOf(draft, calendar.id) ?? calendar.backgroundColor,
       wasOn: chosen.includes(calendar.id),
       isOn,
