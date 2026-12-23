@@ -2,8 +2,11 @@
 
 const { dayKeyDiff } = require('../time/zone');
 
-const listWith = (and) => (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')}${and}${items.at(-1)}` : items.join());
-const LIST = { de: listWith(' und '), en: listWith(' and ') };
+// "Geschenk für Karl und Eva sowie Wein": a second "und" would make Wein one of the people.
+const listWith = (and, asWellAs) => (items) => (items.length > 1
+  ? `${items.slice(0, -1).join(', ')}${/ (?:und|and) /.test(items.at(-2)) ? asWellAs : and}${items.at(-1)}`
+  : items.join());
+const LIST = { de: listWith(' und ', ' sowie '), en: listWith(' and ', ' as well as ') };
 // "noten" begins a sentence. "iPad" stays as it is.
 const asBeginning = (text) => text.replace(/^\p{Ll}(?!\p{Lu})/u, (letter) => letter.toUpperCase());
 

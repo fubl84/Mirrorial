@@ -103,7 +103,8 @@ const readKind = (event, { calendar, journey, days }) => {
 
 // ---- things to take ----
 
-const BRING = /(?<!\b(?:nicht|nie|niemals|not|never|kein\S*)\s|n't\s)\b(?:mitbringen|mitnehmen|bring)\s*:\s*([^\n.<]{3,})/i;
+// Three things are shown, so nobody needs more of a line than its beginning. An invitation can hold a very long one.
+const BRING = /(?<!\b(?:nicht|nie|niemals|not|never|kein\S*)\s|n't\s)\b(?:mitbringen|mitnehmen|bring)\s*:\s*([^\n.<]{3,500})/i;
 const NOTHING = /^(?:bitte |please )?(nichts?|nix|nothing|none|no|not|kein\S*)\b/i;
 const isThing = (item) => /\p{L}/u.test(item) && item.length <= 60 && !/https?:|@|\d{5,}|\{\{/i.test(item);
 

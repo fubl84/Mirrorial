@@ -48,6 +48,29 @@ test('a list is taken apart as people write it', () => {
   assert.deepEqual(said('Snacks (Brot, Käse), Geld für Eis und Karussell, Jacke'), ['Snacks (Brot, Käse), Geld für Eis und Karussell, Jacke und Obst mitnehmen']);
 });
 
+test('"und" inside a thing is no end of it', () => {
+  const said = (bring, notes, locale) => detailOf([swimming(notes)], { answers: takes(bring), locale });
+  assert.deepEqual(said('Geschenk für Karl und Eva', ''), ['Geschenk für Karl und Eva mitnehmen']);
+  assert.deepEqual(said('Geschenk für Karl und Eva', 'Mitbringen: Wein'), ['Geschenk für Karl und Eva sowie Wein mitnehmen'], 'Eva is not brought along');
+  assert.deepEqual(said('present for Karl and Eva', 'Mitbringen: wine', 'en'), ['Bring present for Karl and Eva as well as wine']);
+  assert.deepEqual(said('Vor- und Nachspeise', 'Mitbringen: Wein'), ['Vor- und Nachspeise sowie Wein mitnehmen']);
+  assert.deepEqual(said('Badehose & Handtuch, Kamm und Creme', 'Mitbringen: Obst'), ['Badehose, Handtuch, Kamm, Creme und Obst mitnehmen']);
+});
+
+test('what one thing says already is not said by another one', () => {
+  const said = (bring, notes) => detailOf([swimming(`Mitbringen: ${notes}`)], { answers: takes(bring) });
+  assert.deepEqual(said('2 große Handtücher', 'Handtücher, Obst'), ['2 große Handtücher und Obst mitnehmen']);
+  assert.deepEqual(said('Snacks (Brot, Käse)', 'Snacks'), ['Snacks (Brot, Käse) mitnehmen']);
+  assert.deepEqual(said('Handtuch, Kuchen', 'Kuchen (ohne Nüsse)'), ['Handtuch und Kuchen (ohne Nüsse) mitnehmen']);
+  assert.deepEqual(said('Kuchen', 'Obst, Saft, Brot, Kuchen (ohne Nüsse)'), ['Kuchen, Obst, Saft und Brot mitnehmen'], 'what the family typed stays when the notes find no room');
+});
+
+test('an invitation with an endless list costs no time', () => {
+  const start = Date.now();
+  assert.deepEqual(detailOf([swimming(`Mitbringen: Obst, ${'a und '.repeat(20000)}`)]), ['Obst und a mitnehmen']);
+  assert.ok(Date.now() - start < 500);
+});
+
 test('the sentence begins with a capital letter, unless that is wrong', () => {
   const said = (bring, locale) => detailOf([swimming('')], { answers: takes(bring), locale })[0];
   assert.deepEqual(['noten', 'gelbes Heft', 'iPad', '2 Karten'].map((bring) => said(bring)), ['Noten mitnehmen', 'Gelbes Heft mitnehmen', 'iPad mitnehmen', '2 Karten mitnehmen']);
@@ -56,7 +79,7 @@ test('the sentence begins with a capital letter, unless that is wrong', () => {
 
 test('what the field asks for already is not said twice', () => {
   const said = (bring) => detailOf([swimming('')], { answers: takes(bring) });
-  ['Bitte Badesachen mitnehmen!', 'Mitnehmen: Badesachen', 'Badesachen nicht vergessen', 'Denk an Badesachen.', 'Badesachen bitte einpacken', 'bring Badesachen', "Don't forget Badesachen"].forEach((bring) => (
+  ['Bitte Badesachen mitnehmen!', 'Mitnehmen: Badesachen', 'Badesachen nicht vergessen', 'Denk an Badesachen.', 'Bitte denk dran: Badesachen', 'Badesachen bitte einpacken', 'bring Badesachen', "Don't forget Badesachen"].forEach((bring) => (
     assert.deepEqual(said(bring), ['Badesachen mitnehmen'], bring)));
 });
 
