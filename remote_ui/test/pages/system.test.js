@@ -1,0 +1,584 @@
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import { qrOf } from '../../src/pages/system/qr.js';
+import { getAt, setAt } from '../../src/settings/paths.js';
+import { TEXTS } from '../../src/texts/index.js';
+import { contract } from '../helpers/contract.js';
+import { startMirror } from '../helpers/mirror.js';
+import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
+import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+
+// The page System, with the backend itself and the invented family of the contract.
+
+const { en } = TEXTS;
+const t = en.system;
+const CODE = 'test-token-0123456789abcdef'; // of backend/test/helpers/server.js
+const ACCENT = '/theme/accentColor';
+
+let site;
+let browser;
+let mirror;
+let state; // what the mirror says about itself
+before(async () => {
+  site = await buildSite();
+  browser = await openBrowser();
+});
+after(async () => {
+  await browser?.close();
+  site?.remove();
+});
+beforeEach(async (context) => {
+  mirror = await startMirror({ folder: site.folder });
+  const now = new Date().toISOString();
+  state = { ...contract('state'), mirror: { ...contract('state').mirror, startedAt: now, lastSeenAt: now } };
+  mirror.answers['GET /state'] = () => [200, state];
+  // The computer of the tests is no mirror, so it would refuse.
+  mirror.answers['GET /system/capabilities'] = () => [200, { canReboot: true, canRestartDisplay: true, timeZone: 'Europe/Berlin' }];
+  for (const command of ['reboot', 'shutdown', 'restart-display']) mirror.answers[`POST /system/${command}`] = () => [200, { success: true }];
+  context.after(async () => {
+    await Promise.all(browser.contexts().map((each) => each.close()));
+    await mirror.close();
+  });
+});
+
+const open = (options) => openPage(browser, mirror, { address: 'system', ...options });
+const stored = async (path) => getAt(await mirror.tree(), path);
+const field = (page, path) => page.locator(`[data-setting="${path}"]`);
+const input = (page, path) => field(page, path).locator('input, select').first();
+const button = (where, name) => where.getByRole('button', { name, exact: true });
+const sheet = (page) => page.getByRole('dialog');
+const bar = (page) => page.getByRole('region', { name: en.shell.bar.label });
+// What is read out stands in the page a second time.
+const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).first().waitFor({ state: 'visible' });
+const gone = (locator) => locator.waitFor({ state: 'hidden' });
+const save = async (page) => {
+  await button(bar(page), en.shell.save).click();
+  await seen(bar(page).getByText(en.shell.bar.saved));
+};
+const posts = (path) => mirror.requests.filter((request) => request.method === 'POST' && request.path === path);
+const code = (page) => sheet(page).getByLabel(t.backup.token, { exact: true });
+
+describe('language and time', () => {
+  test('what is chosen goes to the mirror with the next save', async () => {
+    const page = await open();
+    await input(page, '/system/displayLocale').selectOption('en');
+    await field(page, '/system/timeFormat').getByRole('radio', { name: '12 h' }).click();
+    await input(page, '/system/timezone').selectOption({ label: 'Lisbon' });
+    await input(page, '/system/rotation').selectOption({ label: t.choices.rotation[270] });
+    assert.equal(await stored('/system/displayLocale'), 'de', 'nothing is stored before the save');
+    await save(page);
+    const { system } = await mirror.tree();
+    assert.deepEqual([system.displayLocale, system.timeFormat, system.timezone, system.rotation], ['en', '12h', 'Europe/Lisbon', 270]);
+  });
+
+  test('without a zone of its own the page says which one counts', async () => {
+    const page = await open();
+    await page.waitForFunction((words) => document.querySelector('[data-setting="/system/timezone"] option:checked')?.textContent === words, 'Automatic (Berlin)');
+  });
+
+  test('a zone that this browser does not know stays and is seen', async () => {
+    await mirror.edit((tree) => setAt(tree, '/system/timezone', 'Etc/UTC'));
+    const page = await open();
+    assert.equal(await input(page, '/system/timezone').evaluate((select) => select.selectedOptions[0].textContent), 'UTC');
+  });
+
+  test('the language of the page is one of this device: it counts at once, stays, and is no setting of the mirror', async () => {
+    const page = await open();
+    await page.getByLabel(t.time.ofPage).selectOption('de');
+    await seen(page.getByRole('heading', { name: TEXTS.de.system.time.title }));
+    await checkTitle(page, 'another language', { title: TEXTS.de.system.title, language: 'de' });
+    await page.reload();
+    await seen(page.getByRole('heading', { name: TEXTS.de.system.time.title }));
+    assert.ok(!mirror.requests.some(({ method }) => method === 'PUT'));
+    assert.equal(await bar(page).count(), 0);
+  });
+});
+
+describe('power', () => {
+  const EVENING = '/system/power/autoShutdownEnabled';
+  const TIME = '/system/power/autoShutdownTime';
+
+  test('the switch for the evening says that nothing switches it on again, and has its time', async () => {
+    const page = await open();
+    await seen(field(page, EVENING).getByText(t.power.eveningHelp));
+    assert.equal(await field(page, TIME).count(), 0);
+    await input(page, EVENING).check();
+    await input(page, TIME).fill('22:15');
+    await save(page);
+    assert.deepEqual([await stored(EVENING), await stored(TIME)], [true, '22:15']);
+  });
+
+  test('an empty time is refused at its field', async () => {
+    await mirror.edit((tree) => setAt(tree, EVENING, true));
+    const page = await open();
+    await input(page, TIME).fill('');
+    await button(bar(page), en.shell.save).click();
+    await seen(field(page, TIME).getByText(en.shell.codes.unreadable));
+    assert.equal(await stored(TIME), '23:00');
+  });
+
+  test('a restart asks once, says that it restarts, and goes on by itself', async () => {
+    const page = await open();
+    await seen(page.getByText(en.shell.mirror.on));
+    await button(page, t.power.mirror.title).click();
+    await button(sheet(page), en.shell.cancel).click();
+    await gone(sheet(page));
+    assert.equal(posts('/system/reboot').length, 0);
+
+    await button(page, t.power.mirror.title).click();
+    await button(sheet(page), t.power.mirror.button).click();
+    await gone(sheet(page));
+    mirror.trouble.isDown = true;
+    await seen(page.locator('main').getByText(en.shell.restarting.title));
+    assert.equal(posts('/system/reboot').length, 1);
+    mirror.trouble.isDown = false;
+    state.mirror.startedAt = new Date().toISOString();
+    await page.locator('main').getByText(en.shell.restarting.title).waitFor({ state: 'hidden', timeout: 12_000 });
+  });
+
+  test('a mirror that takes its answer with it has restarted all the same', async () => {
+    const page = await open();
+    mirror.trouble.losesAnswers = 1;
+    await button(page, t.power.mirror.title).click();
+    await button(sheet(page), t.power.mirror.button).click();
+    await seen(page.locator('main').getByText(en.shell.restarting.title));
+  });
+
+  test('a command that is refused stays a question, with the reason', async () => {
+    mirror.answers['POST /system/shutdown'] = () => [400, { code: 'not_here' }];
+    const page = await open();
+    await button(page, t.power.off.title).click();
+    await button(sheet(page), t.power.off.button).click();
+    await seen(sheet(page).getByText(t.power.codes.not_here));
+    mirror.answers['POST /system/shutdown'] = () => [200, { success: true }];
+    await button(sheet(page), t.power.off.button).click();
+    await seen(sheet(page).getByText(t.power.off.done));
+  });
+
+  test('the picture is back when it asks the mirror again, and not before', async () => {
+    state.mirror.lastSeenAt = new Date(Date.now() - 20_000).toISOString();
+    const page = await open();
+    await button(page, t.power.picture.title).click();
+    await button(sheet(page), t.power.picture.button).click();
+    await seen(sheet(page).getByText(t.power.picture.running));
+    await page.waitForTimeout(5500);
+    assert.equal(await sheet(page).getByText(t.power.picture.done).count(), 0);
+    state.mirror.lastSeenAt = new Date().toISOString();
+    await seen(sheet(page).getByText(t.power.picture.done));
+  });
+
+  test('a device that cannot restart has no buttons for it', async () => {
+    mirror.answers['GET /system/capabilities'] = () => [200, { canReboot: false, canRestartDisplay: false, timeZone: 'Europe/Berlin' }];
+    const page = await open();
+    await seen(page.locator('option', { hasText: 'Automatic (Berlin)' }).locator('xpath=..'));
+    for (const what of ['picture', 'mirror', 'off']) assert.equal(await button(page, t.power[what].title).count(), 0, what);
+  });
+});
+
+describe('earlier states', () => {
+  const list = (page) => page.getByRole('list', { name: t.earlier.title }).getByRole('listitem');
+
+  test('one goes back and forth, and every state says what it changed', async () => {
+    const page = await open();
+    await seen(list(page).nth(0).getByText('Weather: place'));
+    await seen(list(page).nth(0).getByText(t.earlier.now));
+    await seen(list(page).nth(1).getByText('Mia: school'));
+    await list(page).nth(1).getByRole('button').click();
+    await page.waitForFunction((count) => document.querySelectorAll('ul[aria-label="Earlier states"] li').length === count, 3);
+    await seen(bar(page).getByText(en.shell.bar.restored));
+    assert.equal(await stored('/modules/weather_1/config/location'), 'Delmenhorst, Deutschland');
+    await list(page).nth(1).getByRole('button').click();
+    await assert.doesNotReject(async () => {
+      for (let tries = 0; tries < 40 && await stored('/modules/weather_1/config/location') !== 'Bremen, Deutschland'; tries += 1) await page.waitForTimeout(100);
+      assert.equal(await stored('/modules/weather_1/config/location'), 'Bremen, Deutschland');
+    });
+  });
+
+  test('all of them are one press away, and what is not saved has to go first', async () => {
+    for (const color of ['#EF4444', '#22C55E', '#3B82F6']) await mirror.edit((tree) => setAt(tree, ACCENT, color));
+    const page = await open();
+    await button(page, t.earlier.all(6)).click();
+    assert.equal(await list(page).count(), 6);
+    await button(page, t.earlier.fewer).click();
+    assert.equal(await list(page).count(), 3);
+
+    await field(page, '/system/timeFormat').getByRole('radio', { name: '12 h' }).click();
+    await seen(page.getByText(t.earlier.saveFirst));
+    await list(page).nth(1).getByRole('button').click({ force: true });
+    assert.equal((await mirror.states()).length, 6);
+  });
+
+  test('somebody has saved in between: it is asked before that is lost', async () => {
+    const page = await open();
+    await seen(list(page).nth(1));
+    await mirror.edit((tree) => setAt(tree, '/household/members/member_1/name', 'Jonas Peter'));
+    await list(page).nth(1).getByRole('button').click();
+    await seen(sheet(page).getByText(en.shell.back.text));
+    await seen(sheet(page).getByText('Jonas Peter: name'));
+    await button(sheet(page), en.shell.cancel).click();
+    assert.equal(await stored('/household/members/member_1/name'), 'Jonas Peter');
+  });
+});
+
+// The file that the browser saves. -> { name, content }
+const download = async (page, press) => {
+  const waiting = page.waitForEvent('download');
+  await press();
+  const file = await waiting;
+  return { name: file.suggestedFilename(), content: readFileSync(await file.path(), 'utf8') };
+};
+const upload = async (page, content, name = 'mirrorial.json') => {
+  const waiting = page.waitForEvent('filechooser');
+  await button(page, t.backup.load).click();
+  await (await waiting).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(typeof content === 'string' ? content : JSON.stringify(content)) });
+};
+const backupOf = async (withKeys) => (await (withKeys ? mirror.ask('POST', '/api/backup/with-keys', { code: CODE }) : mirror.ask('GET', '/api/backup'))).json;
+const secretsOf = () => Object.values(mirror.inFile('secrets').secrets).flatMap(({ value, address }) => [value, address]).filter((text) => text.length > 6);
+
+describe('the backup file', () => {
+  test('is without keys when nobody asks for more, and brings everything back', async () => {
+    const page = await open();
+    await button(page, t.backup.download).click();
+    const { name, content } = await download(page, () => button(sheet(page), t.backup.download).click());
+    await seen(sheet(page).getByText(name));
+    assert.match(name, /^mirrorial-\d{4}-\d{2}-\d{2}\.json$/);
+    for (const secret of secretsOf()) assert.ok(!content.includes(secret), 'no key and no link is in it');
+    await button(sheet(page), en.shell.close).last().click();
+
+    const before = await mirror.tree();
+    await mirror.edit((tree) => ['/household/members/member_1/name', ACCENT].reduce((next, path) => setAt(next, path, path === ACCENT ? '#EF4444' : 'Falsch'), tree));
+    await page.reload();
+    await upload(page, content, name);
+    await seen(sheet(page).getByText(name));
+    await seen(sheet(page).getByText('Colour of what matters'));
+    await seen(sheet(page).getByText('Jonas: name'));
+    await seen(sheet(page).getByText(t.backup.open.keysStay));
+    assert.equal(await stored(ACCENT), '#EF4444', 'a look changes nothing');
+    await button(sheet(page), t.backup.open.load).click();
+    await seen(sheet(page).getByText(t.backup.open.done));
+    assert.deepEqual(await mirror.tree(), before);
+
+    await button(sheet(page), en.shell.close).last().click();
+    const states = page.getByRole('list', { name: t.earlier.title }).getByRole('listitem');
+    await seen(states.nth(0).getByText('Colour of what matters'));
+    await states.nth(1).getByRole('button').click();
+    await seen(bar(page).getByText(en.shell.bar.restored));
+    assert.equal(await stored(ACCENT), '#EF4444', 'loading a file can be undone');
+  });
+
+  test('with keys needs a clear warning and the access token of the mirror, for this very file', async () => {
+    const page = await open();
+    await button(page, t.backup.download).click();
+    await sheet(page).getByRole('radio', { name: t.backup.save.with }).click();
+    await seen(sheet(page).getByText(t.backup.save.warning));
+    await button(sheet(page), t.backup.download).click({ force: true });
+    assert.equal(posts('/backup/with-keys').length, 0, 'an empty field asks nobody');
+
+    await code(page).fill('wrong');
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(t.backup.codes.code_wrong));
+    await code(page).fill(CODE);
+    const { name, content } = await download(page, () => page.keyboard.press('Enter'));
+    assert.match(name, /-with-keys\.json$/);
+    for (const secret of secretsOf()) assert.ok(content.includes(JSON.stringify(secret).slice(1, -1)), 'every key is in it');
+    assert.ok(!content.includes(CODE), 'the access token is never in a file');
+    await seen(sheet(page).getByText(name));
+
+    // It is not kept: the next file asks again.
+    await button(sheet(page), en.shell.close).last().click();
+    const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.documentElement.outerHTML, window.location.href]));
+    assert.ok(!kept.includes(CODE));
+    await button(page, t.backup.download).click();
+    assert.ok(await sheet(page).getByRole('radio', { name: t.backup.save.without }).isChecked());
+    await sheet(page).getByRole('radio', { name: t.backup.save.with }).click();
+    assert.equal(await code(page).inputValue(), '');
+  });
+
+  test('after five wrong tries the page says 15 minutes, and the right one does not help either', async () => {
+    const page = await open();
+    await button(page, t.backup.download).click();
+    await sheet(page).getByRole('radio', { name: t.backup.save.with }).click();
+    for (let tries = 1; tries <= 5; tries += 1) {
+      await code(page).fill(`wrong ${tries}`);
+      await page.keyboard.press('Enter');
+      await seen(sheet(page).getByText(t.backup.codes.code_wrong));
+      await page.waitForFunction((count) => document.querySelector('dialog input[type=password]').value.endsWith(count), String(tries));
+      for (let waits = 0; waits < 50 && posts('/backup/with-keys').length < tries; waits += 1) await page.waitForTimeout(50);
+    }
+    await code(page).fill(CODE);
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(t.backup.codes.too_many_tries));
+    // The normal file needs no code.
+    await sheet(page).getByRole('radio', { name: t.backup.save.without }).click();
+    assert.match((await download(page, () => button(sheet(page), t.backup.download).click())).name, /\d\.json$/);
+  });
+
+  test('with keys brings each key back with its address, and says before what it replaces', async () => {
+    const file = await backupOf(true);
+    const before = mirror.inFile('secrets').secrets;
+    const other = { homeAssistant: { value: 'another-key-1234567', address: 'http://ha-other.example:8123', user: '' }, 'calendar.calendar_source_2': { ...before['calendar.calendar_source_2'], address: 'https://other.example.org/secret-path.ics' } };
+    await mirror.ask('DELETE', '/api/secrets/routes.google');
+    const page = await open();
+    await upload(page, { ...file, secrets: { ...file.secrets, ...other } });
+    await seen(sheet(page).getByText(t.backup.open.hasKeys));
+    assert.equal(await sheet(page).getByText(t.backup.open.replaces).count(), 0, 'nothing is said before the token is there');
+    await code(page).fill('wrong');
+    await page.keyboard.press('Enter');
+    await seen(sheet(page).getByText(t.backup.codes.code_wrong));
+    await code(page).fill(CODE);
+    await page.keyboard.press('Enter');
+
+    const row = (words) => sheet(page).getByRole('listitem').filter({ hasText: words });
+    await seen(row('the key for Home Assistant').getByText('http://ha-other.example:8123'));
+    await seen(row('the key for Home Assistant').getByText(t.backup.open.instead(before.homeAssistant.address)));
+    await seen(row('the link of Schule 3b').getByText('other.example.org', { exact: true }));
+    await seen(row('the key for Google Routes'));
+    await seen(sheet(page).getByText(/The replaced keys do not come back/));
+    assert.ok(!(await sheet(page).innerHTML()).includes('secret-path'), 'the link itself is a key');
+    assert.deepEqual(mirror.inFile('secrets').secrets.homeAssistant, before.homeAssistant);
+
+    await button(sheet(page), t.backup.open.load).click();
+    await seen(sheet(page).getByText(t.backup.open.done));
+    const now = mirror.inFile('secrets').secrets;
+    assert.deepEqual(now.homeAssistant, other.homeAssistant);
+    assert.deepEqual(now['routes.google'], before['routes.google']);
+    assert.equal(now['calendar.calendar_source_2'].address, 'https://other.example.org/secret-path.ics');
+  });
+
+  test('that holds what the mirror has already is not loaded', async () => {
+    const page = await open();
+    await upload(page, await backupOf(false));
+    await seen(sheet(page).getByText(t.backup.open.nothing));
+    assert.equal(await button(sheet(page), t.backup.open.load).count(), 0);
+  });
+
+  test('is looked at again when somebody has saved after the look', async () => {
+    const file = await backupOf(false);
+    await mirror.edit((tree) => setAt(tree, ACCENT, '#EF4444'));
+    const page = await open();
+    await upload(page, file);
+    await seen(sheet(page).getByText('Colour of what matters'));
+    await mirror.edit((tree) => setAt(tree, '/household/members/member_1/name', 'Jonas Peter'));
+    await button(sheet(page), t.backup.open.load).click();
+    await seen(sheet(page).getByText(t.backup.open.changed));
+    await seen(sheet(page).getByText(/: name$/));
+    assert.equal(await stored('/household/members/member_1/name'), 'Jonas Peter', 'nothing was loaded');
+    await button(sheet(page), t.backup.open.load).click();
+    await seen(sheet(page).getByText(t.backup.open.done));
+    assert.equal(await stored('/household/members/member_1/name'), 'Jonas');
+  });
+
+  test('whose answer got lost is not loaded twice', async () => {
+    const file = await backupOf(false);
+    await mirror.edit((tree) => setAt(tree, ACCENT, '#EF4444'));
+    const page = await open();
+    await upload(page, file);
+    await seen(sheet(page).getByText('Colour of what matters'));
+    mirror.trouble.losesAnswers = 1;
+    await button(sheet(page), t.backup.open.load).click();
+    // Chrome asks again by itself, WebKit does not.
+    const [nothing, silent] = [t.backup.open.nothing, en.shell.problems.silent].map((words) => sheet(page).getByText(words));
+    await seen(nothing.or(silent));
+    if (await silent.count()) await button(sheet(page), t.backup.open.load).click();
+    await seen(nothing);
+    assert.equal((await mirror.states()).length, 5);
+    assert.equal(await stored(ACCENT), file.sections.mirror.theme.accentColor);
+  });
+
+  test('that is none, is damaged, too large or too new is refused with the reason, and nothing changes', async () => {
+    const file = await backupOf(false);
+    const { people, ...others } = file.sections;
+    const before = await mirror.tree();
+    const page = await open();
+    for (const [content, reason] of [
+      ['this is no file', 'not_a_backup'], ['null', 'not_a_backup'], [{ hello: 'you' }, 'not_a_backup'], [{ ...file, version: 99 }, 'newer_version'],
+      [{ ...file, sections: others }, 'damaged'], [`"${'x'.repeat(2 * 1024 * 1024)}"`, 'too_large'],
+    ]) {
+      await upload(page, content);
+      await seen(sheet(page).getByText(t.backup.codes[reason]));
+      await button(sheet(page), en.shell.close).last().click();
+      await gone(sheet(page));
+    }
+    assert.deepEqual(await mirror.tree(), before);
+  });
+
+  test('waits while something is not saved', async () => {
+    const page = await open();
+    await field(page, '/system/timeFormat').getByRole('radio', { name: '12 h' }).click();
+    await seen(page.getByText(t.backup.saveFirst));
+    assert.equal(await button(page, t.backup.load).getAttribute('aria-disabled'), 'true');
+  });
+});
+
+// The mirror under a name, as a phone in the Wi-Fi sees it.
+const HOST = 'http://mirror.example:3000';
+const openByName = async (address, options) => {
+  const context = await browser.newContext({ viewport: SIZES.computer, locale: 'en-GB', ...options });
+  context.setDefaultTimeout(8000);
+  await context.route('**/*', async (route) => {
+    const url = route.request().url();
+    if (!url.startsWith(`${HOST}/`)) return route.abort();
+    return route.fulfill({ response: await route.fetch({ url: url.replace(`${HOST}/`, mirror.url) }) });
+  });
+  const page = await context.newPage();
+  page.problems = [];
+  await page.goto(`${HOST}/${address}`);
+  return page;
+};
+
+describe('a phone or tablet', () => {
+  test('scans a code and is in, and the token does not stay in the address', async () => {
+    mirror.token = CODE;
+    const page = await openByName(`#access=${CODE}`);
+    await seen(page.getByRole('heading', { level: 1, name: en.home.title }));
+    await page.goto(`${HOST}/#/system`);
+    await button(page, t.phone.button).click();
+    const squares = await sheet(page).getByRole('img', { name: t.phone.code }).evaluate((code) => {
+      const size = Number(code.getAttribute('viewBox').split(' ')[2]);
+      const dark = new Set(code.querySelector('path').getAttribute('d').match(/M\d+ \d+/g));
+      return Array.from({ length: size - 8 }, (_, y) => Array.from({ length: size - 8 }, (__, x) => dark.has(`M${x + 4} ${y + 4}`)));
+    });
+    const address = `${HOST}/#access=${CODE}`;
+    assert.deepEqual(squares, qrOf(address));
+
+    const phone = await openByName(address.slice(HOST.length + 1), { viewport: SIZES.phone });
+    await seen(phone.getByRole('heading', { level: 1, name: en.home.title }));
+    assert.equal(phone.url(), `${HOST}/#/home`);
+    await checkRules(page, 'the code');
+  });
+
+  test('can also type, and the address and the token can be copied', async () => {
+    mirror.token = CODE;
+    const page = await openByName(`#access=${CODE}`);
+    await seen(page.getByRole('heading', { level: 1, name: en.home.title }));
+    await page.goto(`${HOST}/#/system`);
+    await button(page, t.phone.button).click();
+    await sheet(page).getByText(t.phone.byHand).click();
+    assert.equal(await sheet(page).getByLabel(t.phone.address, { exact: true }).inputValue(), HOST);
+    assert.equal(await sheet(page).getByLabel(t.phone.token, { exact: true }).inputValue(), CODE);
+    await button(sheet(page), t.phone.copyIt(t.phone.token)).click();
+    await seen(button(sheet(page), t.phone.copied));
+    await checkRules(page, 'typing instead');
+  });
+
+  test('gets no code from the mirror itself, but the way to the token', async () => {
+    const page = await open();
+    await button(page, t.phone.button).click();
+    await seen(sheet(page).getByText('cat ~/.config/mirrorial/access-token'));
+    assert.equal(await sheet(page).getByRole('img').count(), 0);
+  });
+});
+
+describe('old copies', () => {
+  const DAMAGED = 'secrets.json.damaged-2026-03-17T18-20-00';
+  const makeCopies = () => {
+    const folder = mirror.dataFile('before-admin');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'config.json'), '{}');
+    writeFileSync(mirror.dataFile(DAMAGED), 'broken');
+    return { folder, damaged: mirror.dataFile(DAMAGED) };
+  };
+
+  test('are not there when there are none', async () => {
+    const page = await open();
+    await seen(page.getByText(en.system.version.together('2.0')));
+    if (!(await mirror.ask('GET', '/api/settings/old-copies')).json.oldCopies.length) assert.equal(await page.getByRole('heading', { name: t.copies.title }).count(), 0);
+  });
+
+  test('one is deleted for good after the page has said what goes with it', async () => {
+    const { folder, damaged } = makeCopies();
+    const page = await open({ address: 'system/copies' });
+    await seen(page.getByRole('heading', { name: t.copies.title }));
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), t.copies.title, 'a link to it leads there');
+    await page.getByRole('button', { name: new RegExp(`^${t.copies.delete}: ${t.copies.kinds.before}`) }).click();
+    await seen(sheet(page).getByText(t.copies.why.before));
+    await button(sheet(page), en.shell.cancel).click();
+    assert.ok(existsSync(folder));
+
+    await page.getByRole('button', { name: new RegExp(`^${t.copies.delete}: ${t.copies.kinds.damaged}`) }).click();
+    await seen(sheet(page).getByText(t.copies.why.damaged));
+    await button(sheet(page), t.copies.delete).click();
+    await gone(sheet(page));
+    await gone(page.getByText(t.copies.kinds.damaged));
+    assert.ok(!existsSync(damaged));
+    assert.ok(existsSync(folder), 'the other one stays');
+    await page.waitForFunction((title) => document.activeElement.textContent === title, t.copies.title);
+    await page.getByRole('button', { name: new RegExp(`^${t.copies.delete}:`) }).click();
+    await button(sheet(page), t.copies.delete).click();
+    await gone(page.getByRole('heading', { name: t.copies.title }));
+    await page.waitForFunction((title) => document.activeElement.textContent === title, t.title);
+  });
+});
+
+test('the page says when mirror, picture and page do not fit together', async () => {
+  state.versions = { name: '2.0', backend: 'aaaaaaa', admin: 'aaaaaaa', display: 'bbbbbbb' };
+  const page = await open();
+  await seen(page.getByText(t.version.apart('2.0')));
+});
+
+test('without an answer about the device everything else still works', async () => {
+  for (const path of ['GET /system/capabilities', 'GET /settings/old-copies', 'GET /state']) mirror.answers[path] = () => [404, { error: 'no' }];
+  const page = await open();
+  await input(page, '/system/rotation').selectOption({ label: t.choices.rotation[0] });
+  await save(page);
+  assert.equal(await stored('/system/rotation'), 0);
+});
+
+describe('the rules', () => {
+  // [what, how it is opened]
+  const SHEETS = [
+    ['the restart', (page, words) => button(page, words.system.power.mirror.title).click()],
+    ['the file with keys', async (page, words) => {
+      await button(page, words.system.backup.download).click();
+      await sheet(page).getByRole('radio', { name: words.system.backup.save.with }).click();
+    }],
+    ['the way to the token', (page, words) => button(page, words.system.phone.button).click()],
+    ['a copy', (page, words) => page.getByRole('button', { name: new RegExp(`^${words.system.copies.delete}:`) }).first().click()],
+  ];
+  const withAll = async () => {
+    mkdirSync(mirror.dataFile('before-admin'), { recursive: true });
+    await mirror.edit((tree) => setAt(tree, '/system/power/autoShutdownEnabled', true));
+  };
+
+  for (const [size, language] of [['computer', 'en'], ['computer', 'de'], ['phone', 'en'], ['phone', 'de'], [{ width: 820, height: 1180 }, 'de']]) {
+    test(`${size.width ?? size}, ${language}`, async () => {
+      await withAll();
+      const words = TEXTS[language];
+      const page = await open({ size, language, hasTouch: size !== 'computer' });
+      await seen(page.getByRole('heading', { name: words.system.copies.title }));
+      await checkTitle(page, 'System', { title: words.system.title, language });
+      await checkRules(page, `System, ${language}`);
+      await checkFocus(page, `System, ${language}`);
+      for (const [what, press] of SHEETS) {
+        await press(page, words);
+        await seen(sheet(page));
+        await checkRules(page, `${what}, ${language}`);
+        await page.keyboard.press('Escape');
+        await gone(sheet(page));
+      }
+    });
+  }
+
+  test('nothing is cut at any width, also with large text', async () => {
+    await withAll();
+    for (const [width, scale] of [[320, 100], [390, 100], [768, 100], [820, 100], [1024, 100], [1280, 100], [390, 200], [768, 200], [820, 200], [1280, 200], [1440, 200]]) {
+      const page = await open({ size: { width, height: 900 }, language: 'de' });
+      const words = TEXTS.de;
+      await seen(page.getByRole('heading', { name: words.system.copies.title }));
+      await page.addStyleTag({ content: `html { font-size: ${scale}% }` });
+      await checkWidth(page, `System, ${width} px, ${scale} %`);
+      await SHEETS[1][1](page, words);
+      await checkWidth(page, `the file with keys, ${width} px, ${scale} %`);
+      await page.context().close();
+    }
+  });
+
+  test('nothing moves for somebody who does not want it', async () => {
+    const page = await open({ reducedMotion: 'reduce' });
+    await seen(page.getByRole('heading', { name: t.power.title }));
+    await checkCalm(page, 'System');
+  });
+});
