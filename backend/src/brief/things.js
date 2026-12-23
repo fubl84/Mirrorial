@@ -25,13 +25,13 @@ const typedThings = (text) => splitThings(text)
 const keyOf = ({ name }) => words(name).join(' ').replace(/^(?:der|die|das|den|ein|eine|einen|the|a|an) /, '') || name;
 const once = (things) => things.filter((thing, index) => things.findIndex((other) => keyOf(other) === keyOf(thing)) === index);
 // "2 große Handtücher" says "Handtücher" as well.
-const isSaidIn = (things) => (thing) => things.some((other) => hasPhrase(other.name, keyOf(thing)));
+const isSaidIn = (things) => (thing) => things.some((other) => other !== thing && hasPhrase(other.name, keyOf(thing)));
 
 // What the family typed comes first and is never cut. Nothing is there twice: of "Kuchen" in the rule and "Kuchen (ohne
 // Nüsse)" in the notes the one that says more stays.
 const joinThings = (...lists) => {
   const [typed, noted] = ['user', 'notes'].map((evidence) => once(lists.flat().filter((thing) => thing.evidence === evidence)));
-  const more = noted.filter((thing) => !isSaidIn(typed)(thing)).slice(0, MOST_FROM_NOTES);
+  const more = noted.filter((thing) => !isSaidIn([...typed, ...noted])(thing)).slice(0, MOST_FROM_NOTES);
   return [...typed.filter((thing) => !isSaidIn(more)(thing)), ...more];
 };
 

@@ -61,6 +61,7 @@ test('what one thing says already is not said by another one', () => {
   const said = (bring, notes) => detailOf([swimming(`Mitbringen: ${notes}`)], { answers: takes(bring) });
   assert.deepEqual(said('2 große Handtücher', 'Handtücher, Obst'), ['2 große Handtücher und Obst mitnehmen']);
   assert.deepEqual(said('Snacks (Brot, Käse)', 'Snacks'), ['Snacks (Brot, Käse) mitnehmen']);
+  assert.deepEqual(detailOf([swimming('Mitbringen: Handtuch, Obst, großes Handtuch')]), ['Obst und großes Handtuch mitnehmen']);
   assert.deepEqual(said('Handtuch, Kuchen', 'Kuchen (ohne Nüsse)'), ['Handtuch und Kuchen (ohne Nüsse) mitnehmen']);
   assert.deepEqual(said('Kuchen', 'Obst, Saft, Brot, Kuchen (ohne Nüsse)'), ['Kuchen, Obst, Saft und Brot mitnehmen'], 'what the family typed stays when the notes find no room');
 });
