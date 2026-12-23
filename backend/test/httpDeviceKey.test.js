@@ -86,6 +86,12 @@ test('somebody with the key cannot try codes at the login without an end', async
   assert.equal((await mirror.request('GET', '/api/security/status', { token: TOKEN })).status, 429);
 });
 
+test('wrong tries of somebody else at the same address, as behind a proxy, do not lock a device out', async () => {
+  for (let time = 1; time <= 12; time += 1) await status(`guess-number-${time}`);
+  assert.equal((await mirror.request('GET', '/api/security/status', { token: 'one-more-guess' })).status, 429);
+  assert.equal((await asDevice('GET', '/api/settings')).status, 200);
+});
+
 test('with another access code every device is logged out, and the login brings another key', async () => {
   process.env.MIRRORIAL_ACCESS_TOKEN = ANOTHER_CODE;
   await mirror.restart();

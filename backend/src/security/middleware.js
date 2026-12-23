@@ -24,7 +24,11 @@ const createAuthMiddleware = ({
     const presented = extractBearerToken(req);
     req.auth = { authenticated: false, method: null };
 
-    if (presented) {
+    if (tokensMatch(presented, getDeviceKey())) {
+      // Wrong tries do not count here: behind a proxy everybody has the same address, and nobody guesses this key. Being right
+      // does not set them back either. Else somebody with this key could try access codes without an end.
+      req.auth = { authenticated: true, method: 'device' };
+    } else if (presented) {
       if (failureLimiter.isBlocked(clientKey)) {
         res.set('Retry-After', '300');
         return res.status(429).json({ error: 'Too many failed attempts. Try again later.', code: 'too_many_tries' });
@@ -32,9 +36,6 @@ const createAuthMiddleware = ({
       if (tokensMatch(presented, getToken())) {
         failureLimiter.reset(clientKey);
         req.auth = { authenticated: true, method: 'token' };
-      } else if (tokensMatch(presented, getDeviceKey())) {
-        // The count of wrong tries goes on. Else somebody with this key could try access codes without an end.
-        req.auth = { authenticated: true, method: 'device' };
       } else {
         failureLimiter.consume(clientKey);
         if (!publicSet.has(req.path)) {
