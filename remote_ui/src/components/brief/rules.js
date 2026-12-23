@@ -34,8 +34,8 @@ export const newRuleId = () => `rule_${Date.now()}_${Math.random().toString(36).
 // An entry is about people, or it takes nobody's time, or it is hidden. A new answer takes the place of the old one.
 export const answerWho = (says) => ({ people: undefined, nobody: undefined, hide: undefined, ...says });
 
-// Fields that do something on the mirror. A note alone does not.
-const EFFECTS = ['people', 'nobody', 'hide', 'skip', 'pin', 'tentative', 'placeId', 'place', 'bring', 'early', 'mode', 'outdoor', 'routine', 'journey'];
+// Fields that do something on the mirror. A note or a text from an earlier version alone does not.
+const EFFECTS = ['people', 'nobody', 'hide', 'skip', 'pin', 'tentative', 'placeId', 'place', 'bring', 'remind', 'early', 'mode', 'outdoor', 'routine', 'journey'];
 export const saysSomething = (rule) => EFFECTS.some((field) => rule[field] !== undefined);
 
 // The entry that a line of the card is about: its key is "single:<id of the entry>". A warning and a working day have none.

@@ -19,6 +19,12 @@ const Rule = ({ rule, family, busy, onSwitch, onEdit, onDelete, onOpenMember }) 
           <div className="break-words font-semibold text-white">{name}</div>
           <div className="mt-1 text-slate-200">{effects.length ? `${effects.join(', ')}.`.replace(/^./, (first) => first.toUpperCase()) : 'Does nothing.'}</div>
           {rule.note && <div className="mt-1 break-words text-slate-300">Note: {rule.note}</div>}
+          {rule.oldText && (
+            <div className="mt-2 break-words border-l-2 border-slate-700 pl-3 text-slate-300">
+              <div className="text-xs text-slate-400">Text from the earlier version. It is not on the mirror.</div>
+              <div className="whitespace-pre-line">{rule.oldText}</div>
+            </div>
+          )}
           <div className="mt-1 text-xs text-slate-400">{originText(rule, family)} · {rule.enabled ? hitsText(rule.hits) : 'switched off'}</div>
         </div>
         {!isProfile && (

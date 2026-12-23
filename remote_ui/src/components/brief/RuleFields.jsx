@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Field, Tick } from '../Field';
-import { BUTTON_CLASS, FIELD_CLASS, HELP_CLASS, LABEL_CLASS, chipClass } from '../styles';
+import { BUTTON_CLASS, FIELD_CLASS, HELP_CLASS, LABEL_CLASS, QUIET_BUTTON_CLASS, chipClass } from '../styles';
 import { problemOf, readWords } from './briefApi';
 import { answerWho, isHitBy } from './rules';
 import { TRAVEL_MODES, effectTexts, listText, nameOf } from './texts';
@@ -86,6 +86,25 @@ export const ScopeField = ({ scopes, scope, onScope, words, onWords, match, even
     </fieldset>
   );
 };
+
+const MAX_REMIND = 60; // as in backend/src/config/entryRule.js
+
+export const RemindField = ({ value = '', change }) => (
+  <Field label="Your sentence on the mirror" help={`The mirror shows it word for word on the line of the entry, every time. For things to pack use the field above. ${value.length} of ${MAX_REMIND} characters.`}>
+    {(control) => (
+      <input {...control} type="text" autoComplete="off" maxLength={MAX_REMIND} placeholder="Remember to book the taxi!" value={value} onChange={(event) => change({ remind: event.target.value || undefined })} />
+    )}
+  </Field>
+);
+
+export const OldText = ({ text, change }) => (
+  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 text-sm">
+    <div className={LABEL_CLASS}>Text from the earlier version</div>
+    <p className="whitespace-pre-line break-words text-slate-200">{text}</p>
+    <p className={HELP_CLASS}>It was written for the AI of the earlier version. The mirror neither shows nor follows it. Choose below what you still need, then you can remove it.</p>
+    <button type="button" onClick={() => change({ oldText: undefined })} className={`-ml-3 mt-1 ${QUIET_BUTTON_CLASS}`}>Remove this text</button>
+  </div>
+);
 
 export const OwnWordsField = ({ values, change, eventId, family }) => {
   const [reading, setReading] = useState(false);

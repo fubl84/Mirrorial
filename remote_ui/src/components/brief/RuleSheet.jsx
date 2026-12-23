@@ -3,7 +3,7 @@ import { Field } from '../Field';
 import { BUTTON_CLASS, PRIMARY_BUTTON_CLASS, QUIET_BUTTON_CLASS } from '../styles';
 import { Outcome } from './Outcome';
 import { PlaceField } from './PlaceField';
-import { KindField, MoreFields, OwnWordsField, ScopeField, WhoField } from './RuleFields';
+import { KindField, MoreFields, OldText, OwnWordsField, RemindField, ScopeField, WhoField } from './RuleFields';
 import { entryMatch, isHitBy, ruleFor, saysSomething, seriesMatch, wordsMatch, wordsOfTitle } from './rules';
 import { Sheet } from './Sheet';
 import { dayText, matchText, repeatText, ruleText, whenText } from './texts';
@@ -94,6 +94,8 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
       {rule && !event && scope !== 'words' && <p className="break-words text-sm font-semibold text-white">{matchText(rule.match)}</p>}
       {known && !rule && <p className="text-sm text-slate-300">There is a rule for this already, and you change it here. {ruleText(known, family)}</p>}
 
+      {values.oldText && <OldText text={values.oldText} change={change} />}
+
       {(kind === 'trip' || values.journey) && (
         <PlaceField
           label="Where does the trip go?"
@@ -124,6 +126,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
           <input {...control} type="text" autoComplete="off" placeholder="swimsuit, towel" value={values.bring || ''} onChange={(input) => change({ bring: input.target.value || undefined })} />
         )}
       </Field>
+      <RemindField value={values.remind} change={change} />
       <OwnWordsField values={values} change={change} eventId={event?.id} family={family} />
       <MoreFields values={values} change={change} isOpen={isMoreSet(known)} />
     </Sheet>

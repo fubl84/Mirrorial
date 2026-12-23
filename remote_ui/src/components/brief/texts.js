@@ -69,6 +69,7 @@ export const effectTexts = (rule, { members, savedPlaces }) => {
     rule.pin && 'always shown',
     place && `at ${place}`,
     rule.bring && `take along: ${rule.bring}`,
+    rule.remind && `the mirror says "${rule.remind}"`,
     rule.early !== undefined && `be there ${rule.early} minutes early`,
     rule.mode && TRAVEL_MODES[rule.mode].toLowerCase(),
     rule.outdoor && 'outside',
@@ -76,7 +77,7 @@ export const effectTexts = (rule, { members, savedPlaces }) => {
   ].filter(Boolean);
 };
 
-export const ruleText = (rule, family) => `${matchText(rule.match)}: ${effectTexts(rule, family).join(', ')}.`;
+export const ruleText = (rule, family) => `${matchText(rule.match)}: ${effectTexts(rule, family).join(', ') || 'does nothing'}.`;
 
 export const originText = (rule, { members }) => {
   const day = rule.createdAt && shortFormat.format(new Date(rule.createdAt));
@@ -110,6 +111,7 @@ export const evidenceText = ({ what, value, evidence, calendar, source, status, 
     case 'tentative': return evidence === 'user' ? 'Not fixed yet: you said so.' : 'Not fixed yet: it is marked so in the calendar.';
     case 'place': return `Place ${value}: ${byUserOrNotes(evidence)}.`;
     case 'bring': return `Things to take (${value}): ${byUserOrNotes(evidence)}.`;
+    case 'remind': return `"${value}": you wrote this sentence for it.`;
     case 'journey': return `Journey ${value}: ${JOURNEYS[evidence] ?? 'it stands in the entry'}.`;
     default: return `${LIVE_KINDS[value] || value}: ${SOURCES[source]?.name || source}, ${status === 'live' ? 'live' : 'as planned'}, read at ${clockText(observedAt)}.${
       approximate ? ' It does not know every delay or traffic jam.' : ''}`;
@@ -139,7 +141,7 @@ const WHY = {
   'switched off in the settings': 'Switched off under "What the mirror may show".',
 };
 const WHY_WITH_WORDS = [
-  [/^(.+): away$/, (names) => `${names.split(', ').length > 1 ? `${names} are` : `${names} is`} away.`],
+  [/^(.+): away$/, (names) => `${/ (?:und|and) /.test(names) ? `${names} are` : `${names} is`} away.`],
   [/^named in the line about "(.+)"$/, (title) => `The line about "${title}" names it already.`],
   [/^no room/, () => 'No room. The mirror shows what is more urgent first.'],
   [/^a broken text was left out/, () => 'A part of its text was broken and was left out. Please report this.'],
