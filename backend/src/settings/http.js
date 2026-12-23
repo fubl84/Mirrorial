@@ -42,9 +42,10 @@ const registerSettingsRoutes = (app, {
 
   // Everything is another state now. The page asks for the rules again right after this, so the brief has to know them first.
   const answerReplaced = async (res, { status, answer: body, changed, changedSecrets }) => {
-    if (changed.includes('rules')) await briefService.build('settings');
+    const isBriefDone = changed.includes('rules');
+    if (isBriefDone) await briefService.build('settings');
     res.status(status).json(body);
-    followUp({ sections: changed, secrets: changedSecrets });
+    followUp({ sections: changed.filter((name) => !isBriefDone || name === 'calendars'), secrets: changedSecrets });
   };
 
   // ---- settings ----

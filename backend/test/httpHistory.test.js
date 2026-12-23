@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { readPaths } = require('../src/runtime/paths');
+const { createSettings } = require('../src/settings/store');
 const { contract, startFamilyMirror } = require('./helpers/familyMirror');
 
 // The earlier states: GET /api/history and the way back.
@@ -160,4 +162,18 @@ test('when the file of the present state is broken, going back still works', asy
 test('no number, no body', async () => {
   for (const id of ['x', '../1', '1.5', '-1']) assert.ok([404, 409].includes((await mirror.ask('POST', `/api/history/${encodeURIComponent(id)}/restore`, { newest: 1 })).status), id);
   assert.equal((await mirror.ask('POST', '/api/history/1/restore')).status, 409);
+});
+
+test('"Show it now" of the festive days reaches the wall, and is no change: no state, no conflict, and the next save keeps it', async () => {
+  const before = await mirror.readSettings();
+  const { shown } = mirror.inFile('config');
+  const loadForDisplay = async () => (await import('../src/settings/forDisplay.mjs')).forDisplay;
+  const store = createSettings({ paths: readPaths(), ensureRuntimePaths: async () => {}, loadForDisplay });
+  const tryOut = { mode: 'christmas', look: 'paper', until: '2026-12-23T18:02:00.000Z' };
+  await store.showNow(tryOut);
+  assert.deepEqual([mirror.inFile('config').festive.tryOut, mirror.inFile('config').shown], [tryOut, shown]);
+  assert.deepEqual(await mirror.readSettings(), before);
+  assert.equal((await mirror.states()).newest, 1);
+  assert.equal((await setColor('#123456')).status, 200);
+  assert.deepEqual(mirror.inFile('config').festive.tryOut, tryOut);
 });
