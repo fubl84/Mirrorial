@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { MENU } from '../src/app/menu.js';
 import { HOMES, homeOf, rowsFor } from '../src/settings/homes.js';
@@ -9,9 +10,10 @@ import { contract } from './helpers/contract.js';
 
 // H1: every stored setting has a home. The settings come from the answer of a mirror. Every key is always in it, and
 // backend/test/contract.test.js holds it to the code. The rules of the brief have routes of their own, but they are in the
-// earlier states.
+// earlier states. The kinds of parts come from the mirror itself, so that a new one is missed here at once.
 
-const { sections, secrets, moduleTypes } = contract('settings');
+const { sections, secrets } = contract('settings');
+const { moduleTypes } = createRequire(import.meta.url)('../../backend/src/settings/moduleTypes.js');
 const { eventHintRules, rules } = contract('after').config.services.context;
 const stored = treeOf({ ...sections, rules: { value: { services: { context: { eventHintRules, rules } } } } });
 const tree = {

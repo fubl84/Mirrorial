@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mirrorial_display/services/config_service.dart';
+import 'package:mirrorial_display/widgets/modules/clock_module.dart';
 import 'package:mirrorial_display/widgets/modules/travel_time_module.dart';
 
 import 'support/display.dart';
@@ -102,6 +103,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16)); // the page begins to fade in
     expect(find.text('Schule'), findsOneWidget);
     expect(find.text('12m'), findsOneWidget);
+  });
+
+  testMirror('a part of any kind can take turns, and none becomes a clock', (tester) async {
+    await pumpMirror(tester, CountingBackend(), config: turning([way('Schule')], second: 'greeting'), size: size, clock: clockFrom(tester, morning));
+    await pass(tester, const Duration(seconds: 12));
+    expect(find.byType(ClockModule), findsNothing);
+    expect(find.text('Unknown Module: greeting'), findsOneWidget, reason: 'module_registry.dart decides what there is');
   });
 
   testMirror('a name that is being typed asks nothing, another address does', (tester) async {

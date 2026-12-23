@@ -2,17 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-const Set<String> _rotatorChildTypes = {
-  'clock',
-  'weather',
-  'home_assistant',
-  'calendar',
-  'daily_brief',
-  'travel_time',
-};
-
 Map<String, dynamic> _normalizeRotatorChildModule(Map<String, dynamic>? module, {int index = 0}) {
-  final type = _rotatorChildTypes.contains(module?['type']?.toString()) ? module!['type'].toString() : 'clock';
+  // Every kind can take turns, only not one that takes turns itself. What there is, is in module_registry.dart.
+  final type = switch (module?['type']?.toString()) {
+    null || '' || 'module_rotator' => 'clock',
+    final known => known,
+  };
   final align = switch (module?['align']?.toString()) {
     'start' => 'start',
     'center' => 'center',
