@@ -62,6 +62,10 @@ class ContextSnapshot {
 /// The clock of the mirror: for the time, the brief and the festive days. Tests set it.
 final briefClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
+/// The name of the settings that are on the glass, as `shown` in config.json. It is set when they are drawn. The backend passes
+/// it on to the page: so people there see that the wall is alive and up to date.
+final drawnSettingsProvider = StateProvider<String?>((ref) => null);
+
 class ContextService {
   static const _interval = Duration(minutes: 1);
 
@@ -77,7 +81,7 @@ class ContextService {
     final answer = await ref.read(backendClientProvider).getJsonIfChanged(
           resolveBackendBaseUrl(config),
           '/api/display/context',
-          query: {'locale': resolveDisplayLocale(config)},
+          query: {'locale': resolveDisplayLocale(config), if (ref.read(drawnSettingsProvider) case final shown?) 'shown': shown},
           etag: _etag,
         );
     final answeredAt = ref.read(briefClockProvider)();
@@ -110,6 +114,7 @@ final contextServiceProvider = Provider((ref) => ContextService(ref));
 
 final contextSnapshotProvider = StreamProvider.autoDispose<ContextSnapshot?>((ref) {
   final service = ref.watch(contextServiceProvider);
+  ref.watch(drawnSettingsProvider); // new settings on the glass are told at once, and not with the next question
   return service.watchSnapshot();
 });
 

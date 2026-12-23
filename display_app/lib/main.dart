@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -154,6 +155,18 @@ class _DisplayStatusReporterState extends ConsumerState<_DisplayStatusReporter> 
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) {
+      return const SizedBox.shrink(); // the live picture on the page is not the display
+    }
+    final shown = widget.config['shown'];
+    if (shown is String && shown != ref.read(drawnSettingsProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(drawnSettingsProvider.notifier).state = shown;
+        }
+      });
+    }
+
     final mediaQuery = MediaQuery.of(context);
     final size = mediaQuery.size;
     final signature = '${size.width.round()}x${size.height.round()}@${mediaQuery.devicePixelRatio.toStringAsFixed(2)}';
