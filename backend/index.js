@@ -57,6 +57,7 @@ const {
   resolveLlmTimeoutMs,
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
+  withStoredTileChoices,
 } = require('./src/config/normalize');
 const { normalizeHousehold, updateHousehold } = require('./src/config/household');
 const {
@@ -138,6 +139,13 @@ app.get('/api/security/status', (req, res) => {
   });
 });
 
+const whyNoStates = (status) => {
+  if (!status) return 'Home Assistant does not answer. Check the address, and that Home Assistant is running.';
+  if (status === 401 || status === 403) return 'Home Assistant refuses the token. Create a new one in your Home Assistant profile and enter it here.';
+  if (status >= 500) return 'Home Assistant is not ready. It may be starting, try again in a minute.';
+  return 'Something else than Home Assistant answers at this address. Check the address and the port.';
+};
+
 const fetchHomeAssistantEntities = async ({ url, token }) => {
   const normalizedUrl = sanitizeHomeAssistantUrl(url);
   const normalizedToken = typeof token === 'string' ? token.trim() : '';
@@ -152,13 +160,22 @@ const fetchHomeAssistantEntities = async ({ url, token }) => {
     throw new PublicError(error.message);
   }
 
-  const response = await axios.get(`${normalizedUrl}/api/states`, {
-    headers: { Authorization: `Bearer ${normalizedToken}` },
-    timeout: 10000,
-    maxRedirects: 0,
-  });
+  let states;
+  try {
+    ({ data: states } = await axios.get(`${normalizedUrl}/api/states`, {
+      headers: { Authorization: `Bearer ${normalizedToken}` },
+      timeout: 10000,
+      maxRedirects: 0,
+    }));
+  } catch (error) {
+    console.error('[home assistant]', error.message);
+    throw new PublicError(whyNoStates(error.response?.status), 503);
+  }
+  if (!Array.isArray(states)) {
+    throw new PublicError(whyNoStates(200), 503);
+  }
 
-  return response.data
+  return states
     .map((entity) => {
       const entityId = typeof entity.entity_id === 'string' ? entity.entity_id : '';
       const attributes = entity.attributes && typeof entity.attributes === 'object' ? entity.attributes : {};
@@ -1894,7 +1911,7 @@ app.get('/api/config', async (req, res) => {
 
 app.post('/api/config', async (req, res) => {
   try {
-    const publicConfig = await saveConfig((stored) => withStoredRules(req.body, stored));
+    const publicConfig = await saveConfig((stored) => withStoredTileChoices(withStoredRules(req.body, stored), stored));
     await briefService.build('settings');
     res.json({ success: true, config: publicConfig });
   } catch (error) {

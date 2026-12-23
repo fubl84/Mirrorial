@@ -50,6 +50,20 @@ const cases = {
       home_assistant: { url: 'http://ha.local:8123', entities: ['light.kitchen', { entityId: ' sensor.temp ', icon: 'thermo', displayType: 'large' }, '', 42, null] },
     },
   },
+  homeAssistantTiles: {
+    moduleSettings: {
+      home_assistant: {
+        url: 'http://ha.local:8123',
+        entityCards: [
+          { entityId: 'sensor.bedroom_temperature', icon: 'thermometer', displayType: 'medium', name: '  Bed\n room ', color: '#3B82F6' },
+          { entityId: 'light.hall', name: '', color: '' },
+          { entityId: 'light.hall', name: 'A second time' },
+          { entityId: 'switch.coffee', name: { de: 'Kaffee' }, color: 'blue' },
+          { entityId: 'lock.door', name: 7, color: ['#ffffff'] },
+        ],
+      },
+    },
+  },
   twoLayouts: {
     gridLayouts: {
       portrait: { columns: 4, rows: 8, modules: [{ id: 'a', type: 'calendar', x: 1, y: 1, w: 4, h: 3, config: { maxItems: 9 } }] },

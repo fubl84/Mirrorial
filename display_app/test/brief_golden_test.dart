@@ -1,18 +1,9 @@
-import 'dart:ffi' show Abi;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/display.dart';
 
 /// Pictures of the card with the font of the mirror. The texts are those that the backend tests expect.
-///
-/// Another Flutter version or another system draws letters a little differently. So the pictures are only compared where
-/// they were drawn, with the version that builds the display (scripts/build_display.sh). To draw them again:
-/// flutter test --update-goldens
-final drawsTheSame = FlutterVersion.version == '3.38.4' && Abi.current() == Abi.linuxX64;
-
 void main() {
   setUpAll(prepareDisplay);
 

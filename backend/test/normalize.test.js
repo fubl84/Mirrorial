@@ -57,6 +57,26 @@ test('normalizeConfig migrates legacy layout-only module config into moduleSetti
   assert.equal(normalized.gridLayout.modules[0].config.token, 'legacy-token');
 });
 
+const tilesOf = (entityCards) => normalizeConfig({ moduleSettings: { home_assistant: { entityCards } } }).moduleSettings.home_assistant.entityCards;
+
+test('a tile keeps its own name and its own colour, in the order of the list', () => {
+  const cards = [
+    { entityId: 'sensor.bedroom', icon: 'thermometer', displayType: 'medium', name: 'Bedroom', color: '#3b82f6' },
+    { entityId: 'light.hall', icon: 'auto', displayType: 'small', name: '', color: '' },
+    { entityId: 'light.attic', icon: 'auto', displayType: 'small', name: 'Attic', color: '' },
+  ];
+  assert.deepEqual(tilesOf(cards), cards);
+});
+
+test('a broken name or colour counts as none, the tile stays', () => {
+  const plain = { entityId: 'light.hall', icon: 'auto', displayType: 'medium', name: '', color: '' };
+  for (const broken of [{ name: '   ' }, { name: 5 }, { name: null }, { color: 'red' }, { color: '#12' }, { color: '#12345g' }, { color: 123456 }, { color: {} }]) {
+    assert.deepEqual(tilesOf([{ ...plain, ...broken }]), [plain], JSON.stringify(broken));
+  }
+  assert.equal(tilesOf([{ ...plain, name: '🛋️ '.repeat(100) }])[0].name.length < 200, true);
+  assert.equal(tilesOf([{ ...plain, name: 'x'.repeat(100) }])[0].name, 'x'.repeat(40));
+});
+
 test('normalizeConfig preserves separate portrait and landscape layouts', () => {
   const normalized = normalizeConfig({
     gridLayouts: {

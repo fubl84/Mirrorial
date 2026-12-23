@@ -1,8 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpClient, WebSocket;
+import 'dart:ui' show Color;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
-import '../services/config_service.dart';
+
 import '../layout/layout_helpers.dart';
+import '../models/ha_tile_colors.dart';
+import 'backend_client.dart';
+import 'config_service.dart';
+import 'polling.dart';
 
 class HAEntity {
   final String entityId;
@@ -10,201 +20,255 @@ class HAEntity {
   final String friendlyName;
   final Map attributes;
 
-  HAEntity(
-      {required this.entityId,
-      required this.state,
-      required this.friendlyName,
-      required this.attributes});
+  const HAEntity({required this.entityId, required this.state, required this.friendlyName, required this.attributes});
 
-  factory HAEntity.fromJson(Map json) {
-    return HAEntity(
-      entityId: json['entity_id'],
-      state: json['state'],
-      friendlyName: json['attributes']?['friendly_name'] ?? json['entity_id'],
-      attributes: json['attributes'] ?? {},
-    );
+  /// Null for something that is no state of Home Assistant.
+  static HAEntity? tryParse(dynamic json) {
+    if (json case {'entity_id': final String entityId, 'state': final String state}) {
+      final attributes = json['attributes'];
+      final name = attributes is Map ? attributes['friendly_name'] : null;
+      return HAEntity(
+        entityId: entityId,
+        state: state,
+        friendlyName: name is String && name.trim().isNotEmpty ? name.trim() : entityId,
+        attributes: attributes is Map ? attributes : const {},
+      );
+    }
+    return null;
   }
+
+  /// Home Assistant knows the thing, but the thing does not answer or has no value yet.
+  bool get isAvailable => state != 'unavailable' && state != 'unknown';
 }
 
 enum HATileDisplayType { small, medium, large }
 
+/// One tile as it stands in the settings.
 class HAConfiguredEntity {
   final String entityId;
   final String icon;
   final HATileDisplayType displayType;
 
+  /// The name that the family has given the tile. Null for the one from Home Assistant.
+  final String? name;
+
+  /// Null for the standard colours.
+  final Color? color;
+
   const HAConfiguredEntity({
     required this.entityId,
-    required this.icon,
-    required this.displayType,
+    this.icon = 'auto',
+    this.displayType = HATileDisplayType.medium,
+    this.name,
+    this.color,
   });
-}
 
-String _readConfiguredEntityId(dynamic entry) {
-  if (entry is String) {
-    return entry.trim();
-  }
-  if (entry is Map) {
-    final dynamic rawEntityId = entry['entityId'] ?? entry['id'];
-    if (rawEntityId is String) {
-      return rawEntityId.trim();
+  /// Null for an entry that names nothing. Everything else that is broken falls back to its standard.
+  static HAConfiguredEntity? tryParse(dynamic entry) {
+    if (entry is! Map) {
+      final entityId = _readText(entry);
+      return entityId == null ? null : HAConfiguredEntity(entityId: entityId);
     }
+    final entityId = _readText(entry['entityId'] ?? entry['id']);
+    if (entityId == null) {
+      return null;
+    }
+    return HAConfiguredEntity(
+      entityId: entityId,
+      icon: _readText(entry['icon']) ?? 'auto',
+      displayType: switch (_readText(entry['displayType'])?.toLowerCase()) {
+        'small' => HATileDisplayType.small,
+        'large' => HATileDisplayType.large,
+        _ => HATileDisplayType.medium,
+      },
+      name: _readText(entry['name']),
+      color: parseTileColor(entry['color']),
+    );
   }
-  return '';
 }
 
-HATileDisplayType _parseTileDisplayType(dynamic value) {
-  final normalized = value?.toString().trim().toLowerCase() ?? '';
-  switch (normalized) {
-    case 'small':
-      return HATileDisplayType.small;
-    case 'large':
-      return HATileDisplayType.large;
-    case 'medium':
-    default:
-      return HATileDisplayType.medium;
-  }
-}
+String? _readText(dynamic value) => value is String && value.trim().isNotEmpty ? value.trim() : null;
 
 List<HAConfiguredEntity> parseConfiguredHAEntities(Map? config) {
-  final rawEntityCards = config?['entityCards'];
-  final rawEntities = config?['entities'];
-  final source = rawEntityCards is List && rawEntityCards.isNotEmpty
-      ? rawEntityCards
-      : (rawEntities is List ? rawEntities : const []);
-
-  return source
-      .map((entry) {
-        final entityId = _readConfiguredEntityId(entry);
-        if (entityId.isEmpty) {
-          return null;
-        }
-
-        if (entry is Map) {
-          return HAConfiguredEntity(
-            entityId: entityId,
-            icon: (entry['icon']?.toString().trim().isNotEmpty ?? false)
-                ? entry['icon'].toString().trim()
-                : 'auto',
-            displayType: _parseTileDisplayType(entry['displayType']),
-          );
-        }
-
-        return HAConfiguredEntity(
-          entityId: entityId,
-          icon: 'auto',
-          displayType: HATileDisplayType.medium,
-        );
-      })
-      .whereType<HAConfiguredEntity>()
-      .toList();
+  final cards = config?['entityCards'];
+  final entities = config?['entities'];
+  final source = cards is List && cards.isNotEmpty ? cards : (entities is List ? entities : const []);
+  return source.map(HAConfiguredEntity.tryParse).nonNulls.toList();
 }
 
-class HANotifier extends StateNotifier<Map<String, HAEntity>> {
-  WebSocketChannel? _channel;
-  final Ref ref;
-  bool _authenticated = false;
+/// Where Home Assistant is, and which of its things the mirror shows.
+typedef HASettings = ({Uri socket, String token, Set<String> entityIds});
 
-  HANotifier(this.ref) : super({}) {
-    _init();
+/// Null when Home Assistant is switched off or not set up.
+HASettings? readHASettings(Map<String, dynamic> config) {
+  final modules = getAllModules(config).where((module) => module['type'] == 'home_assistant');
+  final settings = modules.isEmpty ? null : modules.first['config'] as Map?;
+  final token = _readText(settings?['token']);
+  final url = Uri.tryParse(_readText(settings?['url'])?.replaceFirst(RegExp(r'/+$'), '') ?? '');
+  if (settings?['enabled'] == false || token == null || url == null || !url.isScheme('http') && !url.isScheme('https') || url.host.isEmpty) {
+    return null;
   }
+  return (
+    socket: url.replace(scheme: url.isScheme('https') ? 'wss' : 'ws', path: '${url.path}/api/websocket'),
+    token: token,
+    entityIds: {for (final entity in parseConfiguredHAEntities(settings)) entity.entityId},
+  );
+}
 
-  void _init() {
-    final configAsync = ref.watch(configStreamProvider);
-    final config = configAsync.value;
-    if (config == null) return;
+enum HALink {
+  /// No answer yet, or the connection is lost and will be tried again.
+  waiting,
+  live,
 
-    // Find HA config
-    final modules = getAllModules(config);
-    Map<String, dynamic>? haModule;
-    for (final mod in modules) {
-      if (mod['type'] == 'home_assistant') {
-        haModule = mod;
-        break;
+  /// Home Assistant does not accept the token. Only new settings help.
+  refused,
+}
+
+class HAStates {
+  final Map<String, HAEntity> entities;
+  final HALink link;
+
+  /// Set while [entities] are from before the connection was lost.
+  final StaleInfo? stale;
+
+  const HAStates({this.entities = const {}, this.link = HALink.waiting, this.stale});
+}
+
+/// Keeps a connection to Home Assistant, and the last states of the things that the mirror shows. A lost connection is tried
+/// again after 2 seconds, then after 4, 8 and so on up to a minute. Meanwhile the old states stay, marked as old.
+class HANotifier extends StateNotifier<HAStates> {
+  /// Home Assistant is asked for a sign of life this often. A connection that stays silent until the next time is lost: a
+  /// machine without power or network does not say goodbye.
+  static const heartbeat = Duration(seconds: 30);
+
+  final WebSocketChannel Function(Uri) _open;
+  final DateTime Function() _now;
+  final _tries = PollTracker(staleAfter: Duration.zero, firstRetry: const Duration(seconds: 2), maxBackoff: const Duration(minutes: 1));
+
+  HASettings? _settings;
+  WebSocketChannel? _channel;
+  StreamSubscription? _messages;
+  Timer? _timer; // the next heartbeat, or the next try
+  bool _isSilent = false;
+  int _lastId = 0;
+
+  HANotifier({required WebSocketChannel Function(Uri) open, DateTime Function() now = DateTime.now})
+      : _open = open,
+        _now = now,
+        super(const HAStates());
+
+  void use(HASettings? settings) {
+    final before = _settings;
+    _settings = settings;
+    if (settings != null && settings.socket == before?.socket && settings.token == before?.token) {
+      if (state.link == HALink.live && !setEquals(settings.entityIds, before?.entityIds)) {
+        _ask('get_states');
       }
-    }
-    final haConfig = haModule?['config'] as Map?;
-
-    final enabled = haConfig?['enabled'] != false;
-    final url = haConfig?['url'];
-    final token = haConfig?['token'];
-    final entities = parseConfiguredHAEntities(haConfig)
-        .map((entity) => entity.entityId)
-        .toList();
-
-    if (!enabled || url == null || token == null || url.isEmpty || token.isEmpty) {
-      state = {};
       return;
     }
-
-    final wsUrl = url.replaceFirst('http', 'ws') + '/api/websocket';
-    _connect(wsUrl, token, entities);
+    _hangUp();
+    state = const HAStates();
+    if (settings != null) {
+      _connect(settings);
+    }
   }
 
-  void _connect(String wsUrl, String token, List entities) {
-    _channel?.sink.close();
-    _channel = WebSocketChannel.connect(Uri.parse(wsUrl));
-
-    _channel!.stream.listen((message) {
-      final data = jsonDecode(message);
-
-      if (data['type'] == 'auth_required') {
-        _channel!.sink.add(jsonEncode({
-          'type': 'auth',
-          'access_token': token,
-        }));
-      } else if (data['type'] == 'auth_ok') {
-        _authenticated = true;
-        _subscribeToEntities(entities);
-      } else if (data['type'] == 'event' &&
-          data['event']['event_type'] == 'state_changed') {
-        final newState = data['event']['data']['new_state'];
-        if (newState != null) {
-          final entity = HAEntity.fromJson(newState);
-          if (entities.contains(entity.entityId)) {
-            state = {...state, entity.entityId: entity};
-          }
-        }
-      } else if (data['type'] == 'result' &&
-          data['success'] == true &&
-          data['result'] is List) {
-        // Initial state fetch
-        final Map<String, HAEntity> initialStates = {};
-        for (var s in data['result']) {
-          if (entities.contains(s['entity_id'])) {
-            initialStates[s['entity_id']] = HAEntity.fromJson(s);
-          }
-        }
-        state = initialStates;
+  void _connect(HASettings settings) {
+    final channel = _open(settings.socket);
+    channel.ready.ignore(); // the stream ends with the same error
+    _channel = channel;
+    _messages = channel.stream.listen(_onMessage, onError: (_) => _onLost(), onDone: _onLost, cancelOnError: true);
+    _isSilent = true;
+    _timer = Timer.periodic(heartbeat, (_) {
+      if (_isSilent) {
+        _onLost();
+        return;
+      }
+      _isSilent = true;
+      if (state.link == HALink.live) {
+        _ask('ping');
       }
     });
   }
 
-  void _subscribeToEntities(List entities) {
-    if (!_authenticated) return;
+  void _hangUp() {
+    _timer?.cancel();
+    _messages?.cancel();
+    _channel?.sink.close();
+    _channel = null;
+  }
 
-    // 1. Get initial states
-    _channel!.sink.add(jsonEncode({
-      'id': 1,
-      'type': 'get_states',
-    }));
+  void _onLost() {
+    _hangUp();
+    _tries.recordFailure(_now());
+    state = HAStates(entities: state.entities, stale: state.entities.isEmpty ? null : _tries.staleInfo(_now()));
+    _timer = Timer(_tries.nextDelay(Duration.zero), () => _connect(_settings!));
+  }
 
-    // 2. Subscribe to all state changes
-    _channel!.sink.add(jsonEncode({
-      'id': 2,
-      'type': 'subscribe_events',
-      'event_type': 'state_changed',
-    }));
+  void _send(Map<String, dynamic> message) => _channel?.sink.add(jsonEncode(message));
+
+  void _ask(String type, [Map<String, dynamic> more = const {}]) => _send({'id': _lastId += 1, 'type': type, ...more});
+
+  void _onMessage(dynamic text) {
+    final settings = _settings!;
+    final Object? message;
+    try {
+      message = jsonDecode(text as String);
+    } catch (_) {
+      return;
+    }
+    _isSilent = false;
+    switch (message) {
+      case {'type': 'auth_required'}:
+        _send({'type': 'auth', 'access_token': settings.token});
+      case {'type': 'auth_invalid'}:
+        // Each further try would count as a failed login, and Home Assistant can lock the mirror out for those.
+        _hangUp();
+        state = const HAStates(link: HALink.refused);
+      case {'type': 'auth_ok'}:
+        _ask('subscribe_events', {'event_type': 'state_changed'});
+        _ask('get_states');
+      case {'type': 'result', 'result': final List states}:
+        final entities = states.map(HAEntity.tryParse).nonNulls.where((entity) => settings.entityIds.contains(entity.entityId));
+        state = HAStates(link: HALink.live, entities: {for (final entity in entities) entity.entityId: entity});
+      case {'type': 'event', 'event': {'data': {'entity_id': final String entityId, 'new_state': final newState}}}
+          when settings.entityIds.contains(entityId):
+        final entity = HAEntity.tryParse(newState);
+        final entities = {...state.entities};
+        entity == null ? entities.remove(entityId) : entities[entityId] = entity;
+        state = HAStates(link: state.link, entities: entities, stale: state.stale);
+    }
+    if (state.link == HALink.live) {
+      _tries.recordSuccess(_now());
+    }
   }
 
   @override
   void dispose() {
-    _channel?.sink.close();
+    _hangUp();
     super.dispose();
   }
 }
 
-final haProvider =
-    StateNotifierProvider<HANotifier, Map<String, HAEntity>>((ref) {
-  return HANotifier(ref);
+/// Opens a connection, and gives up when nobody has answered after [patience]. [WebSocketChannel.connect] never does: every
+/// try would leave an open socket behind while Home Assistant hangs, until the display has no more of them.
+WebSocketChannel openHASocket(Uri uri, {Duration patience = HANotifier.heartbeat}) {
+  final client = HttpClient();
+  return IOWebSocketChannel(
+    WebSocket.connect('$uri', customClient: client).timeout(patience).whenComplete(() => client.close(force: true)),
+  );
+}
+
+/// How the display opens a connection to Home Assistant. Tests set it.
+final haSocketProvider = Provider<WebSocketChannel Function(Uri)>((ref) => openHASocket);
+
+final haProvider = StateNotifierProvider<HANotifier, HAStates>((ref) {
+  final notifier = HANotifier(open: ref.watch(haSocketProvider));
+  // Listening and not watching: the connection stays when other settings of the mirror change.
+  ref.listen(configStreamProvider, (_, config) {
+    if (config.valueOrNull case final settings?) {
+      notifier.use(readHASettings(settings));
+    }
+  }, fireImmediately: true);
+  return notifier;
 });
