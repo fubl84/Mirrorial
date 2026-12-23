@@ -63,11 +63,7 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   };
   await listen();
-  // A browser that left in the middle of a large file keeps its connection open, and close() alone would wait for it.
-  const stop = () => new Promise((resolve) => {
-    server.close(resolve);
-    server.closeAllConnections();
-  });
+  const stop = () => new Promise((resolve) => server.close(resolve));
 
   // http.request instead of fetch: fetch does not let a test choose the Host header, which is exactly what the
   // DNS-rebinding checks need to vary.
