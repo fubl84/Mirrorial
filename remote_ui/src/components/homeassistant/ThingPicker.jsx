@@ -19,6 +19,7 @@ export const ThingPicker = ({ things, chosenIds, onAdd }) => {
   const search = (change) => {
     change();
     setLimit(AT_ONCE);
+    setSaid('');
   };
 
   return (
