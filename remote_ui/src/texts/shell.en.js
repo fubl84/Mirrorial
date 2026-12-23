@@ -191,7 +191,12 @@ export default {
       network: 'The service does not answer.',
       format: 'The service gave an answer that nobody understands. Is the address right?',
       not_found: 'There is nothing at this address.',
-      key_missing: 'A new address needs its key too.',
+      key_missing: 'The key is missing. A new address needs its key too.',
+      address: 'This is no address that the mirror can ask.',
+      too_large: 'The answer of the service is too big for the mirror.',
+      model_missing: 'Choose a model first.',
+      changed: 'Somebody else has just changed this key. Look at it again.',
+      no_such_key: 'There is no such key any more.',
     },
   },
   order: {

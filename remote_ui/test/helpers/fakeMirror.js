@@ -29,13 +29,7 @@ const nameAt = (tree, path) => {
   return things.map(({ name, label, entityId }) => (entityId ? name || entityId : name ?? label)).findLast((name) => typeof name === 'string') ?? '';
 };
 // What the tests need of the rules of the backend.
-const refusedIn = (tree) => [
-  ...tree.household.members.flatMap(({ id, name, birthdate }) => [
-    ...(name.trim() ? [] : [{ path: `/household/members/${id}/name`, code: 'missing' }]),
-    ...(birthdate === '' || /^\d{4}-\d{2}-\d{2}$/.test(birthdate) ? [] : [{ path: `/household/members/${id}/birthdate`, code: 'unreadable' }]),
-  ]),
-  ...(Number.isInteger(tree.theme.fontSizeBase) ? [] : [{ path: '/theme/fontSizeBase', code: 'wrong_type' }]),
-];
+const refusedIn = ({ theme }) => (Number.isInteger(theme.fontSizeBase) ? [] : [{ path: '/theme/fontSizeBase', code: 'wrong_type' }]);
 
 const PLACES = ['Bremen', 'Delmenhorst'].map((name, index) => ({
   label: `${name}, Deutschland`, address: `Lindenweg 4, ${name}`, name, admin1: '', country: 'Deutschland', ...[{ latitude: 53.0758, longitude: 8.8072 }, { latitude: 53.0508, longitude: 8.6316 }][index], timezone: 'Europe/Berlin', picked: true,

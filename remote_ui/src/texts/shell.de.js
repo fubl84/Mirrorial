@@ -190,7 +190,12 @@ export default {
       network: 'Der Dienst antwortet nicht.',
       format: 'Die Antwort des Dienstes ist nicht zu verstehen. Stimmt die Adresse?',
       not_found: 'Unter dieser Adresse ist nichts.',
-      key_missing: 'Eine neue Adresse braucht auch ihren Schlüssel.',
+      key_missing: 'Der Schlüssel fehlt. Auch eine neue Adresse braucht ihren Schlüssel.',
+      address: 'Diese Adresse kann der Spiegel nicht fragen.',
+      too_large: 'Die Antwort des Dienstes ist zu groß für den Spiegel.',
+      model_missing: 'Wähl zuerst ein Modell.',
+      changed: 'Jemand anderes hat diesen Schlüssel gerade geändert. Schau ihn dir nochmal an.',
+      no_such_key: 'Diesen Schlüssel gibt es nicht mehr.',
     },
   },
   order: {

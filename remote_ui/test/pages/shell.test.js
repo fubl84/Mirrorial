@@ -375,20 +375,21 @@ test('Discard empties the page and can be taken back', async () => {
 
 // ---- Rules ----
 test('A10: a refused value leads to its field and says why', async () => {
-  const page = await open({ address: 'people/member_4' });
-  await input(page, `${BEN}/name`).fill('');
-  await menuItem(page, 'mirror').click();
-  await input(page, '/theme/fontSizeBase').fill('20');
+  const page = await open({ address: 'mirror' });
+  await input(page, '/theme/fontSizeBase').fill('big');
+  await menuItem(page, 'people').click();
+  await row(page, 'Ben').click();
+  await input(page, `${BEN}/name`).fill('Benno');
   await save(page);
-  await page.waitForFunction((path) => document.activeElement.closest('[data-setting]')?.dataset.setting === path, `${BEN}/name`);
+  await page.waitForFunction((path) => document.activeElement.closest('[data-setting]')?.dataset.setting === path, '/theme/fontSizeBase');
   const told = await page.evaluate(() => {
     const { ariaInvalid } = document.activeElement;
     return { ariaInvalid, words: document.activeElement.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id).textContent).join(' ') };
   });
   assert.equal(told.ariaInvalid, 'true');
-  assert.match(told.words, new RegExp(en.shell.codes.missing));
+  assert.match(told.words, /Only whole numbers from 12 to 32/);
   await seen(bar(page).getByText(en.shell.bar.refused(1)));
-  assert.equal(stored('/theme/fontSizeBase'), 18, 'nothing is stored');
+  assert.equal(stored(`${BEN}/name`), 'Ben', 'nothing is stored');
   await checkRules(page, 'a refused value');
 });
 
@@ -486,7 +487,8 @@ test('A8: a screen reader hears how a save ended', async () => {
   await input(page, `${BEN}/name`).fill('Benno');
   await save(page);
   await says(page, en.shell.bar.saved);
-  await input(page, `${BEN}/name`).fill('');
+  await menuItem(page, 'mirror').click();
+  await input(page, '/theme/fontSizeBase').fill('big');
   await save(page);
   await says(page, en.shell.bar.refused(1));
   assert.equal(await live(page).count(), 1);

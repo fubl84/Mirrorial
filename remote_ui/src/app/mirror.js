@@ -54,7 +54,8 @@ const check = async () => {
     if (isBackFromRestart(answer)) answered();
     mirror.set({ answer, isPictureStill: isStill(answer, date) });
   } catch (error) {
-    if (!error.isSilent && !restart) answered();
+    // It answers, but not this question. After a restart that is enough.
+    if (!error.isSilent && (!restart || misses > 0)) answered();
   } finally {
     forget();
     isChecking = false;

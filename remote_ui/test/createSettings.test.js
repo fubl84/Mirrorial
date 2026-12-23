@@ -126,13 +126,13 @@ test('what is typed while a save is on its way stays', async () => {
 
 test('a refused value names its field and stores nothing', async () => {
   const page = await open();
-  page.set(NAME, '');
-  page.set(FONT, 24);
+  page.set(NAME, 'Benno');
+  page.set(FONT, 'big');
   await page.save();
   assert.equal(page.get().save.step, 'refused');
-  assert.deepEqual(page.get().errors, [{ path: NAME, code: 'missing' }]);
-  assert.equal(stored(FONT), 18);
-  page.set(NAME, 'Benno');
+  assert.deepEqual(page.get().errors, [{ path: FONT, code: 'wrong_type' }]);
+  assert.equal(stored(NAME), 'Ben');
+  page.set(FONT, 24);
   assert.deepEqual(page.get().errors, [], 'the reason goes when the field changes');
 });
 
