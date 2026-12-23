@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { MENU } from '../src/app/menu.js';
+import { HOMES, homeOf, rowsFor } from '../src/settings/homes.js';
+import { idOf, isListWithIds, isObject, pathTo } from '../src/settings/paths.js';
+import { treeOf } from '../src/settings/sections.js';
+import { TEXTS } from '../src/texts/index.js';
+import { contract } from './helpers/fakeMirror.js';
+
+// H1: every stored setting has a home. The settings come from the answer of a mirror. Every key is always in it, and
+// backend/test/contract.test.js holds it to the code. The rules of the brief have routes of their own, but they are in the
+// earlier states.
+
+const { sections, secrets, moduleTypes } = contract('settings');
+const { eventHintRules, rules } = contract('after').config.services.context;
+const stored = treeOf({ ...sections, rules: { value: { services: { context: { eventHintRules, rules } } } } });
+const tree = {
+  ...stored,
+  // A new part of every type has settings too.
+  modules: { ...stored.modules, ...Object.fromEntries(Object.entries(moduleTypes).map(([type, { config }]) => [`new_${type}`, { type, config }])) },
+};
+
+const typeOf = (path) => tree.modules[path.split('/')[2]]?.type;
+// -> every path. `isSetting` when it is no mere box around others. A list is one, because its order can change.
+const walk = (value, path = '') => {
+  const inside = isListWithIds(value) ? value.map((item) => [idOf(item), item]) : Object.entries(isObject(value) ? value : {});
+  return [{ path, isSetting: !isObject(value) }, ...inside.flatMap(([key, item]) => walk(item, `${path}${pathTo(key)}`))];
+};
+const paths = [...walk(tree), ...Object.keys(secrets).map((name) => ({ path: `/secrets/${name}`, isSetting: true }))];
+const rowsAt = (path) => rowsFor(path, path.startsWith('/modules/') ? typeOf(path) : '');
+
+test('H1: every setting that the mirror stores has exactly one home', () => {
+  const wrong = paths.filter(({ isSetting }) => isSetting).filter(({ path }) => rowsAt(path).length !== 1).map(({ path }) => `${rowsAt(path).length} homes: ${path}`);
+  assert.deepEqual(wrong, []);
+});
+
+test('H1: every home is one of a setting that exists', () => {
+  const used = new Set(paths.flatMap(({ path }) => rowsAt(path).map((row) => row.path)));
+  assert.deepEqual(HOMES.map(([path]) => path).filter((path) => !used.has(path)), []);
+});
+
+test('every home is on a page of the menu and has a name in both languages', () => {
+  for (const [path, address, label] of HOMES.filter(([, home]) => home !== null)) {
+    const page = address.split('/')[0];
+    assert.ok(MENU.some(({ id }) => id === page), path);
+    for (const language of ['en', 'de']) assert.ok(TEXTS[language][page].settings[label], `${path}: ${label} in ${page}.${language}.js`);
+  }
+});
+
+test('what is one setting for a person has one home', () => {
+  const keyOf = (path, type) => homeOf(path, type).key;
+  assert.equal(keyOf('/modules/weather_1/config/lat', 'weather'), keyOf('/modules/weather_1/config/location', 'weather'));
+  assert.equal(keyOf('/household/members/member_4/places/school/location'), keyOf('/household/members/member_4/places/school/address'));
+  assert.notEqual(keyOf('/household/members/member_4/name'), keyOf('/household/members/member_3/name'));
+  const { address, page, thing, label } = homeOf('/household/members/member_4/birthdate');
+  assert.deepEqual({ address, page, thing, label }, { address: 'people/member_4', page: 'people', thing: 'member_4', label: 'birthday' });
+  // An id can have a slash in it.
+  assert.equal(homeOf('/services/calendars/colors/a~1b').thing, 'a/b');
+});

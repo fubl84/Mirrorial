@@ -90,7 +90,7 @@ export const useSettings = (toDraft) => {
     try {
       for (const { form, path, read, body } of forms.filter(({ form: { isChanged: isFormChanged } }) => isFormChanged)) {
         const stored = read((await axios.get(`${API_BASE}${path}`)).data);
-        const answer = await axios.post(`${API_BASE}${path}`, body(mergeChanges(form.saved, form.draft, stored)));
+        const answer = await axios.post(`${API_BASE}${path}`, body(mergeChanges(form.saved, form.draft, stored).merged));
         form.adopt(read(answer.data), form.draft);
       }
       refreshBrief();

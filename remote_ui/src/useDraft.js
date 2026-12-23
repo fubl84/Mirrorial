@@ -14,7 +14,7 @@ export const useDraft = (initial) => {
   const adopt = useCallback((next, sent) => {
     setState((current) => {
       const stored = typeof next === 'function' ? next(current.saved) : next;
-      return { saved: stored, draft: mergeChanges(sent ?? current.saved, current.draft, stored) };
+      return { saved: stored, draft: mergeChanges(sent ?? current.saved, current.draft, stored).merged };
     });
   }, []);
 

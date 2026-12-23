@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { listChanges } from '../src/settings/changes.js';
+import { bringBack, getAt, rowsOf, setAt } from '../src/settings/paths.js';
+import { changedSections, treeOf } from '../src/settings/sections.js';
+import { changeTexts, namesFor } from '../src/settings/words.js';
+import { TEXTS } from '../src/texts/index.js';
+import { contract, revisionOf } from './helpers/fakeMirror.js';
+
+const { sections } = contract('settings');
+const tree = treeOf(sections);
+const BEN = '/household/members/member_4';
+const wordsOf = (draft, language = 'en') => changeTexts(listChanges(tree, draft), namesFor({ saved: tree, draft, names: {} }, TEXTS[language]), TEXTS[language]);
+
+test('the sections come out of the tree as they went in', () => {
+  assert.deepEqual(changedSections(sections, tree), {});
+  // Opening and saving changes nothing, not even the order of the names.
+  for (const { revision, value } of Object.values(sections)) assert.equal(revisionOf(value), revision);
+});
+
+test('only the section of a changed setting is sent, whole and with its revision', () => {
+  const sent = changedSections(sections, setAt(tree, '/services/travel/homeAirport', 'BRE'));
+  assert.deepEqual(Object.keys(sent), ['people']);
+  assert.equal(sent.people.revision, sections.people.revision);
+  assert.deepEqual(sent.people.value, setAt(sections.people.value, '/services/travel/homeAirport', 'BRE'));
+});
+
+test('something removed goes back to its old place', () => {
+  const without = setAt(tree, '/household/members/member_2', undefined);
+  assert.deepEqual(without.household.members.map(({ name }) => name), ['Jonas', 'Mia', 'Ben']);
+  assert.deepEqual(rowsOf(tree.household.members, without.household.members).map(({ id, isRemoved }) => [id, isRemoved]), [['member_1', false], ['member_2', true], ['member_3', false], ['member_4', false]]);
+  assert.deepEqual(bringBack(without, tree, '/household/members/member_2'), tree);
+});
+
+test('a path finds a tile by its entity and a name with a slash in it', () => {
+  assert.equal(getAt(tree, '/modules/ha_1/config/entityCards/light.flur_eg/name'), 'Flur');
+  const colored = setAt(tree, '/services/calendars/colors/a~1b', '#ef4444');
+  assert.equal(colored.services.calendars.colors['a/b'], '#ef4444');
+});
+
+test('changes are named as a person would name them', () => {
+  const two = setAt(setAt(tree, `${BEN}/birthdate`, '2021-05-05'), '/services/calendars/colors/calendar_source_2', '#ef4444');
+  assert.deepEqual(wordsOf(two), ['Ben: birthday', 'Schule 3b: colour']);
+  assert.deepEqual(wordsOf(two, 'de'), ['Ben: Geburtstag', 'Schule 3b: Farbe']);
+  assert.deepEqual(wordsOf(setAt(tree, '/theme/fontSizeBase', 20)), ['Text size']);
+  assert.deepEqual(wordsOf(setAt(tree, '/modules/weather_1/config/lat', 1)), ['Weather: place']);
+  assert.deepEqual(wordsOf(setAt(tree, '/services/travel/homeAirport', 'BRE')), ['Stops near us: airport']);
+  assert.deepEqual(wordsOf(setAt(tree, BEN, undefined)), ['Ben is removed']);
+});
+
+test('a new thing is one change, whatever is already set in it', () => {
+  const ben = getAt(tree, BEN);
+  assert.deepEqual(wordsOf(setAt(tree, '/household/members/member_9', { ...ben, id: 'member_9', name: 'Ida' })), ['Ida is new']);
+  const calendar = setAt(tree, '/sources/calendar_source_9', { id: 'calendar_source_9', type: 'ics', name: 'Chor', enabled: true, ownerEmails: [] });
+  assert.deepEqual(wordsOf(setAt(calendar, '/services/calendars/colors/calendar_source_9', '#ef4444')), ['Chor is new']);
+});
+
+test('a place and its spot on the map are one change', () => {
+  const moved = setAt(setAt(tree, '/household/home/address', 'Am Ufer 3'), '/household/home/location', null);
+  assert.equal(listChanges(tree, moved).length, 1);
+});
