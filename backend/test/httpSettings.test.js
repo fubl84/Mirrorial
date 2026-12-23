@@ -259,7 +259,7 @@ test('a calendar that is removed leaves its number nowhere', async () => {
 test('when the last calendar with a role goes, the old lists of the brief do not come back', async () => {
   // They leave out calendar_source_1. As long as somebody has said whose a calendar is, they do not count.
   const { sections: { people, calendars } } = await mirror.readSettings();
-  people.value.household.calendarRoles = { calendar_source_3: { role: 'info', info: 'bins', work: false } };
+  people.value.household.calendarRoles = { calendar_source_3: { role: 'info', info: 'bins', work: false, mayLeave: false } };
   calendars.value.sources[0].name = 'Büro';
   assert.equal((await mirror.ask('PUT', '/api/settings', { people, calendars })).status, 200);
   const modeOf = async () => (await mirror.readSettings()).sections.brief.value.services.context.briefCalendarMode;

@@ -1,25 +1,33 @@
-import { api } from '../../app/api.js';
-
-export { problemOf } from '../../app/problem.js';
+import { MirrorError, api } from '../../app/api.js';
+import { textsNow } from '../../texts/index.js';
 
 // The routes of the brief (backend/src/brief/routesHttp.js).
 
-const get = (path, params) => api.get(path, { params });
-const { post } = api;
+// useRun() and useLoaded() know the words that every page has. What only the brief refuses gets its words here.
+const inWords = async (answer) => {
+  try {
+    return await answer;
+  } catch (error) {
+    const details = textsNow().brief.codes[error.code];
+    throw details ? new MirrorError(400, { details }) : error;
+  }
+};
+// The page asks by itself, the card every minute. So a login that somebody has closed stays closed.
+const get = (path, params) => inWords(api.get(path, { params, isByItself: true }));
 
 export const fetchQuestions = async () => (await get('/brief/questions')).questions;
 export const fetchRules = async () => (await get('/brief/rules')).rules;
-export const fetchSources = async () => (await get('/brief/sources')).sources;
 // The entries of the calendars, for the title, the time and the series of what the brief talks about.
 export const fetchEvents = async () => (await get('/display/calendar/events')).events;
-// at: a Date, or null for now
-export const fetchCard = ({ at, locale }) => get('/brief/explain', { at: at?.toISOString(), locale });
-export const readWords = (text, eventId) => post('/brief/rules/parse', { text, eventId });
-export const testSource = (id) => post(`/brief/sources/${encodeURIComponent(id)}/test`);
-export const saveRule = (rule) => post('/brief/rules', { rule });
-export const deleteRule = (id) => api.delete(`/brief/rules/${encodeURIComponent(id)}`);
-// Only the words of one member. What is not mentioned stays as it is, but somebody who is not in the list is removed.
-export const saveWords = async (memberId, tags) => {
-  const { members } = await get('/household');
-  return (await post('/household', { members: members.map(({ id }) => (id === memberId ? { id, tags } : { id })) })).household;
+//   at  a Date, or null for now
+export const fetchCard = (at) => get('/brief/explain', { at: at?.toISOString() });
+export const readWords = (text, eventId) => inWords(api.post('/brief/rules/parse', { text, eventId }));
+export const saveRule = (rule) => inWords(api.post('/brief/rules', { rule }));
+// A rule that is gone already is no problem: somebody was faster, or the first try had arrived.
+export const deleteRule = async (id) => {
+  try {
+    await inWords(api.delete(`/brief/rules/${encodeURIComponent(id)}`));
+  } catch (error) {
+    if (error.code !== 'no_such_rule') throw error;
+  }
 };

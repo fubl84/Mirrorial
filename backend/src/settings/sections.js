@@ -130,7 +130,7 @@ const household = group({
   savedPlaces: list(group({
     id, name: text(), address: text(), category: filled('general'), indoor: flag(false), tags: texts, location: spot,
   })),
-  calendarRoles: table(group({ role: choice('ignore', ROLES), info: maybe(choice('other', INFO)), work: flag(false) }, {
+  calendarRoles: table(group({ role: choice('ignore', ROLES), info: maybe(choice('other', INFO)), work: flag(false), mayLeave: flag(false) }, {
     also: ({ role, info }, path) => ((role === 'info') === (info !== null) ? [] : [{ path: `${path}/info`, code: 'not_a_choice', value: info }]),
   })),
   travelMode: choice('', ['', ...TRAVEL_MODES]),

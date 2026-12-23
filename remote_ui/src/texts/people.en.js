@@ -18,6 +18,7 @@ export default {
     ageShown: 'Show the age on the birthday',
     owner: 'Whose is it?',
     workCalendar: 'Work calendar',
+    workForAi: 'The AI may read it',
     calendar: 'Calendar',
     onMirror: 'On the mirror',
     color: 'Colour',
@@ -72,7 +73,8 @@ export default {
     ofAll: 'For all calendars of this account that have no colour of their own.',
     onHelp: 'Off: the mirror does not read this calendar.',
     accountOnHelp: 'Off: the mirror reads none of the calendars of this account.',
-    workHelp: 'Plain meetings stay silent, and the AI never gets them.',
+    workHelp: 'Plain meetings stay silent.',
+    workForAiHelp: 'Off: nothing in it leaves the house. So the mirror also looks up no way and no delay for it.',
     more: 'Declined invitations',
     emailsHelp: 'Whose calendar this is, as an email address. What this person has declined is then not shown. Use commas between them.',
     // What is wrong with a calendar. In a row it stands alone, in a sheet another sentence follows.

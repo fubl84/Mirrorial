@@ -222,7 +222,7 @@ test('a calendar whose link was changed gets its owner and its colour back, unle
     },
   }));
   assert.deepEqual(household.members.map(({ calendarIds }) => calendarIds), [['schule'], ['muell']]);
-  assert.deepEqual(household.calendarRoles, { schule: role('person'), muell: role('shared') });
+  assert.deepEqual(household.calendarRoles, { schule: { ...role('person'), mayLeave: false }, muell: { ...role('shared'), mayLeave: false } });
   assert.deepEqual(config.services.calendars.colors, { schule: '#111111', verein: '#666666', muell: '#444444' });
   assert.deepEqual(config.services.context.briefExcludedCalendarIds, ['schule']);
 });

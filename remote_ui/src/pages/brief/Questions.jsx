@@ -1,124 +1,117 @@
-/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useState } from 'react';
-import { QUIET_BUTTON_CLASS, chipClass } from '../../ui/styles';
-import { Outcome } from './Outcome';
-import { ActionProblem, Panel, Problem } from '../../ui/Panel';
-import { PlacePicker } from '../../ui/PlaceField';
-import { answerWho, entryMatch, seriesMatch, wordsMatch, wordsOfTitle } from './rules';
-import { nameOf, repeatText, whenText } from './texts';
-import { useRun } from '../../ui/useRun';
+import { ChevronRight } from 'lucide-react';
+import { useTexts } from '../../texts/index.js';
+import { Button, IconButton } from '../../ui/Button.jsx';
+import { Card } from '../../ui/Card.jsx';
+import { Avatar } from '../../ui/Lead.jsx';
+import { ActionProblem, Problem } from '../../ui/Panel.jsx';
+import { PlacePicker } from '../../ui/PlaceField.jsx';
+import { chipClass } from '../../ui/styles.js';
+import { useRun } from '../../ui/useRun.js';
+import { Outcome } from './Outcome.jsx';
+import { answerWho } from './rules.js';
+import { useBrief } from './useBrief.js';
 
-const scopesOf = (event) => [
-  ...(event.isRecurring ? [{ id: 'series', label: 'the whole series', match: seriesMatch(event) }] : []),
-  { id: 'entry', label: 'only this one', match: entryMatch(event) },
-  { id: 'words', label: `every entry with "${wordsOfTitle(event.title)}" in the title`, match: wordsMatch(wordsOfTitle(event.title)) },
-];
+const Choice = ({ isBusy, onClick, children }) => (
+  <button type="button" aria-disabled={isBusy || undefined} onClick={isBusy ? undefined : onClick} className={`${chipClass(false)} max-w-full aria-disabled:opacity-40`}>{children}</button>
+);
 
-const Question = ({ question, event, family, busy, onAnswer, onMore }) => {
-  const [scope, setScope] = useState(question.match.scope);
-  const [isAskingWhere, setIsAskingWhere] = useState(false);
-  const scopes = scopesOf(event);
-  const { match } = scopes.find(({ id }) => id === scope);
-  const answer = (says) => onAnswer(question.id, match, says);
-  const people = [...family.members].sort((a, b) => question.suggested.includes(b.id) - question.suggested.includes(a.id));
-  const isTrip = question.kind === 'trip';
-  const isBusy = busy !== '';
-
+//   onAnswer  (what the rule says) -> void
+const Who = ({ question: { people, suggested, repeats }, child, about, isTaking, isBusy, onAnswer }) => {
+  const { brief: { questions: t } } = useTexts();
+  const { family: { members } } = useBrief();
+  const first = (id) => (suggested.includes(id) ? 0 : 1);
+  const placeOf = (id) => members.findIndex((member) => member.id === id);
+  const nameOf = (id) => members[placeOf(id)].name;
+  // Whoever takes a child is there together with it.
+  const goesWith = (id) => (isTaking ? [...about, id] : [id]);
   return (
-    <li className="space-y-4 rounded-2xl border border-[#ff9ab6]/40 bg-slate-950/70 p-4 sm:p-5">
-      <div>
-        <h4 className="text-sm font-semibold text-[#ffd7aa]">{isTrip ? 'Is this a trip away from home?' : 'Who is this about?'}</h4>
-        <div className="mt-1 text-lg font-semibold text-white">{question.title}</div>
-        <div className="mt-1 text-sm text-slate-400">
-          {[whenText(event), question.calendar && `calendar ${question.calendar}`, repeatText(event)].filter(Boolean).join(' · ')}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {isTrip ? (
-          <>
-            <button type="button" disabled={isBusy} aria-expanded={isAskingWhere} onClick={() => setIsAskingWhere(true)} className={chipClass(isAskingWhere)}>Yes</button>
-            <button type="button" disabled={isBusy} onClick={() => answer({ journey: false })} className={chipClass(false)}>No</button>
-          </>
-        ) : (
-          <>
-            {people.map((member) => (
-              <button key={member.id} type="button" disabled={isBusy} onClick={() => answer(answerWho({ people: [member.id] }))} className={chipClass(false)}>
-                {nameOf(member)}{question.suggested.includes(member.id) && <span className="ml-2 text-xs font-normal text-[#ffd7aa]">suggested</span>}
-              </button>
-            ))}
-            <button type="button" disabled={isBusy} onClick={() => onMore(scope)} className={chipClass(false)}>Several…</button>
-            <button type="button" disabled={isBusy} onClick={() => answer(answerWho({ nobody: true }))} className={chipClass(false)}>Nobody</button>
-          </>
-        )}
-      </div>
-
-      {isAskingWhere && (
-        <PlacePicker
-          label="Where does the trip go?"
-          help="The town. The mirror then says who is away, and when they are back."
-          value=""
-          canSearch={family.canSearch}
-          onPick={(hit) => answer({ journey: { to: hit.typed ?? hit.name, zone: hit.timezone ?? '' } })}
-        />
-      )}
-
-      <label className="flex flex-col gap-1 text-sm text-slate-300 sm:flex-row sm:items-center sm:gap-3">
-        <span className="shrink-0">The answer counts for</span>
-        <select value={scope} onChange={(change) => setScope(change.target.value)} disabled={isBusy} className="min-h-[44px] w-full min-w-0 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-[#ff8bbf] sm:w-auto">
-          {scopes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
-
-      <div className="-mx-3 flex flex-wrap items-center">
-        <button type="button" disabled={isBusy} onClick={() => answer(answerWho({ hide: true }))} className={QUIET_BUTTON_CLASS}>Always hide</button>
-        <button type="button" disabled={isBusy} onClick={() => answer({ skip: true })} className={QUIET_BUTTON_CLASS}>Don't ask again</button>
-        <button type="button" disabled={isBusy} onClick={() => onMore(scope)} className={QUIET_BUTTON_CLASS}>More choices</button>
-      </div>
-      <p role="status" className="text-sm text-slate-300 empty:hidden">{busy === question.id ? 'Saving, and drawing the card again…' : ''}</p>
-    </li>
+    <>
+      {people.filter((id) => placeOf(id) >= 0).sort((a, b) => first(a) - first(b)).map((id) => (
+        <Choice key={id} isBusy={isBusy} onClick={() => onAnswer(answerWho({ people: goesWith(id) }))}>
+          <Avatar name={nameOf(id)} place={placeOf(id)} isSmall />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{nameOf(id)}</span>
+          {suggested.includes(id) && <span className="text-tiny font-normal">{t.suggested}</span>}
+        </Choice>
+      ))}
+      {/* Without `skip` the mirror would ask again who is with the child. */}
+      {child
+        ? <Choice isBusy={isBusy} onClick={() => onAnswer(answerWho({ people: [child], skip: true }))}>{t.alone(nameOf(child))}</Choice>
+        : <Choice isBusy={isBusy} onClick={() => onAnswer(answerWho({ nobody: true }))}>{t.nobody}</Choice>}
+      <Choice isBusy={isBusy} onClick={() => onAnswer({ skip: true })}>{repeats ? t.differs : t.dontAsk}</Choice>
+    </>
   );
 };
 
-//   questions  from useLoaded()
-//   onMore     (what the sheet is about) -> void
-export const Questions = ({ questions: { data: questions, problem, loading, reload }, events, family, answers, onMore }) => {
-  const { busy, problem: answerProblem, outcome, run, close } = useRun();
-  // The entries come from another route and may be later than the question.
-  const eventOf = ({ eventId, title, start, calendar, repeats, match }) => events.find(({ id }) => id === eventId)
-    ?? { id: eventId, title, start: match.start ?? new Date(start).toISOString(), calendarSummary: calendar, isRecurring: repeats, recurringEventId: match.uid };
-
+const Trip = ({ isBusy, onAnswer }) => {
+  const { brief: { questions: t, sheet } } = useTexts();
+  const { family: { canSearch } } = useBrief();
+  const [isAskingWhere, setIsAskingWhere] = useState(false);
   return (
-    <Panel
-      id="brief-questions"
-      title="Questions for you"
-      help='The mirror asks only when an answer changes what it shows. "Nobody" is for something that takes nobody&apos;s time, like the cleaner. "Always hide" keeps it off the mirror.'
-    >
-      {outcome && <Outcome outcome={outcome} accent={family.accent} onUndone={close} onDone={close} />}
-      {answerProblem && <ActionProblem text={`Your answer is not saved. ${answerProblem}`} />}
-      {problem && <Problem text={problem} onRetry={reload} />}
-      {!questions && loading && <p className="text-sm text-slate-400">Reading the calendars…</p>}
-      {questions?.length === 0 && (
-        <p className="text-sm text-slate-300">There is nothing to ask at the moment.</p>
+    <>
+      <button type="button" aria-expanded={isAskingWhere} onClick={() => setIsAskingWhere(!isAskingWhere)} className={chipClass(isAskingWhere)}>{t.yes}</button>
+      <Choice isBusy={isBusy} onClick={() => onAnswer({ journey: false })}>{t.no}</Choice>
+      <Choice isBusy={isBusy} onClick={() => onAnswer({ skip: true })}>{t.dontAsk}</Choice>
+      {isAskingWhere && (
+        <div className="w-full">
+          <PlacePicker label={sheet.tripTo} help={sheet.tripHelp} value="" canSearch={canSearch} onPick={(hit) => onAnswer({ journey: { to: hit.typed ?? hit.name, zone: hit.timezone ?? '' } })} />
+        </div>
       )}
-      {questions?.length > 0 && (
-        <ul className="grid gap-4 2xl:grid-cols-2">
-          {questions.map((question) => {
-            const event = eventOf(question);
-            return (
-              <Question
-                key={question.id}
-                question={question}
-                event={event}
-                family={family}
-                busy={busy}
-                onAnswer={(id, match, says) => run(id, () => answers.save(match, says))}
-                onMore={(scope) => onMore({ kind: question.kind === 'trip' ? 'trip' : 'question', event, scope })}
-              />
-            );
-          })}
-        </ul>
-      )}
-    </Panel>
+    </>
+  );
+};
+
+const Question = ({ question, isBusy, onAnswer }) => {
+  const { brief: { questions: t }, format } = useTexts();
+  const { events, words, openSheet } = useBrief();
+  const { eventId, title, start, calendar, repeats, match, kind, about } = question;
+  // The entries come from another route and may be later than the question.
+  const event = events.find(({ id }) => id === eventId)
+    ?? { id: eventId, title, start: match.start ?? new Date(start).toISOString(), calendarSummary: calendar, isRecurring: repeats, recurringEventId: match.uid };
+  const { text, child, isTaking } = words.question(question, event, events);
+  const answer = (says) => onAnswer(match, says);
+  return (
+    <>
+      <h3 className="text-[1.0625rem] font-semibold leading-snug">{text}</h3>
+      <p className="mt-1 text-small text-soft">{[!event.isAllDay && !/^\d{4}-\d{2}-\d{2}$/.test(event.start) && format.clock(event.start), calendar].filter(Boolean).join(', ')}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {kind === 'trip' ? <Trip {...{ isBusy }} onAnswer={answer} /> : <Who {...{ question, child, about, isTaking, isBusy }} onAnswer={answer} />}
+      </div>
+      <Button kind="quiet" className="-ml-4 mt-1" isWaiting={isBusy} onClick={() => openSheet({ kind: kind === 'trip' ? 'trip' : 'who', event, question: question.id, about: isTaking ? about : [] })}>{t.more}</Button>
+    </>
+  );
+};
+
+// What only the family can know. One question at a time, and an answer counts at once.
+export const Questions = () => {
+  const { brief: { questions: t } } = useTexts();
+  const { questions: { data, problem, loading, reload }, answers, setAnswered } = useBrief();
+  const { busy, problem: answerProblem, outcome, run, close } = useRun();
+  const [turn, setTurn] = useState(0);
+  const place = data?.length ? turn % data.length : 0;
+  const question = data?.[place];
+  const save = (match, says) => run('save', async () => {
+    const saved = await answers.save(match, says);
+    setAnswered(question.id);
+    return saved;
+  });
+  const count = question && (
+    <div className="flex items-center gap-1 text-small text-soft">
+      {t.count(place + 1, data.length)}
+      {data.length > 1 && <IconButton icon={ChevronRight} label={t.next} isWaiting={busy !== ''} onClick={() => setTurn(place + 1)} className="-mr-3" />}
+    </div>
+  );
+  return (
+    <Card title={t.title} action={count} className={question ? '!border-pink/50' : ''}>
+      <div tabIndex={-1} className="grid grid-cols-1 gap-4">
+        {outcome && <Outcome outcome={outcome} onClose={close} />}
+        {answerProblem && <ActionProblem text={t.notSaved(answerProblem)} />}
+        {problem && <Problem text={problem} onRetry={reload} />}
+        {!data && loading && <p className="text-small text-soft">{t.reading}</p>}
+        {data?.length === 0 && !outcome && <p className="text-small text-soft">{t.none}</p>}
+        {question && <div><Question key={question.id} question={question} isBusy={busy !== ''} onAnswer={save} /></div>}
+        <p role="status" className="text-small text-soft empty:hidden">{busy && t.saving}</p>
+      </div>
+    </Card>
   );
 };

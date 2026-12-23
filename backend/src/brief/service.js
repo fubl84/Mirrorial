@@ -26,6 +26,7 @@ const { readEntries, wallTime } = require('./entries');
 const { applyRules, parseAnswer, removeKeyword, removeRule, upsertRule } = require('./entryRules');
 const { evidenceOf } = require('./evidence');
 const { buildQuestions } = require('./questions');
+const { splitByLeaving } = require('./leaving');
 const { ID: MODEL, createReader } = require('./reader');
 const { planLookups } = require('./routes');
 const { readSeen, updateJourneys, updateSeen } = require('./seen');
@@ -101,13 +102,13 @@ const createBriefService = ({
     await remember({ ...starts, moved: Object.fromEntries([...stillMoved, ...moved]), readAt: calendar.syncedAt });
   };
 
-  const spotInput = () => ({ entries: state.entries, household: state.household, privacyMode: state.settings.privacyMode, now: now() });
+  const spotInput = () => ({ entries: state.asked, household: state.household, privacyMode: state.settings.privacyMode, now: now() });
 
   // Everything that depends on known places.
   const plan = () => {
-    const { settings, entries } = state;
+    const { settings, silent } = state;
     state.household = withKnownHome(places, settings);
-    poller.setLookups(planLookups({ ...spotInput(), entries, places: knownSpots(places, spotInput()) }));
+    poller.setLookups(planLookups({ ...spotInput(), silent, places: knownSpots(places, spotInput()) }));
     cards.clear();
   };
 
@@ -118,7 +119,7 @@ const createBriefService = ({
   };
 
   const lookAround = createCoalescedRunner(async () => {
-    await askForSpots(places, spotInput(), complain('could not keep a place'));
+    await askForSpots(places, spotInput, complain('could not keep a place'));
     plan();
     await poll();
   }, { onError: complain('could not look around') });
@@ -142,7 +143,9 @@ const createBriefService = ({
     await noteReading(calendar, settings);
     const from = { config, settings, events, apiKey: secrets.llm?.apiKey ?? '', moved: new Map(Object.entries(seen.moved)) };
     from.readings = reader.known(events, forReader(from));
-    state = { ...from, entries: readAt(now(), from), calendarReadAt: readAtOf(calendar) };
+    const entries = readAt(now(), from);
+    const leaving = splitByLeaving({ entries, events, household: settings.household, read: (open) => readAt(now(), { ...from, events: open }) });
+    state = { ...from, entries, ...leaving, calendarReadAt: readAtOf(calendar) };
     builtAt = now();
     plan();
     lookAround.trigger();
@@ -154,7 +157,7 @@ const createBriefService = ({
 
   const ready = async () => {
     if (!state) await build('first request');
-    if (!state) throw new PublicError('The calendar or the settings could not be read. See the backend log.', 503);
+    if (!state) throw new PublicError('The calendar or the settings could not be read. See the backend log.', 503, 'brief_unread');
     return state;
   };
 
@@ -225,7 +228,13 @@ const createBriefService = ({
     const { household, rules, isOff, routineIsSingle, timeZone } = settings;
     const known = new Set(entries.flatMap(({ ids }) => ids));
     state.questions ??= buildQuestions({ events: events.filter(({ id }) => known.has(id)), household, rules, readings: read, isOff, routineIsSingle, now: now(), timeZone });
-    return state.questions;
+    // For the words of the page: whom it is about already, who can be the answer, and the title without the names around it.
+    const members = membersOf(household, now(), timeZone).filter((member) => !member.isPrivate);
+    return (await state.questions).map((question) => {
+      const { about, label } = entries.find(({ ids }) => ids.includes(question.eventId));
+      const people = members.filter((member) => !about.length || !member.child);
+      return { ...question, label, about: about.map(({ id }) => id), people: people.map(({ id }) => id) };
+    });
   };
 
   const eventsHitBy = (rule, { settings: { household }, events }) => {
@@ -253,10 +262,10 @@ const createBriefService = ({
     const before = await ready();
     const id = typeof raw?.id === 'string' && raw.id ? raw.id : randomUUID();
     const known = before.settings.rules.find((rule) => rule.id === id);
-    if (known?.origin === 'profile') throw new PublicError('This keyword belongs to a profile. Change it there.');
-    if (isTooLongToRemind(raw?.remind)) throw new PublicError(`The sentence for the mirror is too long. ${MAX_REMIND} characters are possible.`);
+    if (known?.origin === 'profile') throw new PublicError('This keyword belongs to a profile. Change it there.', 400, 'word_of_person');
+    if (isTooLongToRemind(raw?.remind)) throw new PublicError(`The sentence for the mirror is too long. ${MAX_REMIND} characters are possible.`, 400, 'sentence_too_long');
     const rule = normalizeEntryRule({ createdAt: new Date(now()).toISOString(), ...raw, id });
-    if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.');
+    if (!rule) throw new PublicError('Say which entries the rule is about: one entry, a series or words in the title.', 400, 'no_match');
     await changeConfig((config) => {
       // A word that still stands in the old lists becomes a rule of its own.
       const isStored = config.services.context.eventHintRules.some((own) => own.id === id);
@@ -270,7 +279,7 @@ const createBriefService = ({
   const deleteRule = async (id) => {
     const { settings } = await ready();
     const rule = settings.rules.find((each) => each.id === id);
-    if (!rule) throw new PublicError('There is no such rule.', 404);
+    if (!rule) throw new PublicError('There is no such rule.', 404, 'no_such_rule');
     const household = rule.origin === 'profile' ? await changeHousehold((old) => removeKeyword(old, id)) : null;
     if (!household) await changeConfig((config) => removeRule(config, id));
     await build('rule');

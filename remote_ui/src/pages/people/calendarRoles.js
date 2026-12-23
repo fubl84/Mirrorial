@@ -6,7 +6,7 @@ import { bringBack, getAt, pathTo, setAt } from '../../settings/paths.js';
 
 const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays']];
 const ROLES = '/household/calendarRoles';
-const LEFT_OUT = { role: 'ignore', info: null, work: false };
+const LEFT_OUT = { role: 'ignore', info: null, work: false, mayLeave: false };
 
 // Before there were roles, calendars were left out of the brief with a list. The first answer here ends it, so what it says
 // becomes answers too.
@@ -21,7 +21,7 @@ const kindOf = (id) => GOOGLE_INFO.find(([ending]) => id.endsWith(ending))?.[1];
 const ownerPath = (member, id) => pathTo('household', 'members', member, 'calendarIds', id);
 
 //   calendar  { id, looksLikeWork }
-// -> { role, owners: [member id], info, work, isOpen: nobody has said whose it is }
+// -> { role, owners: [member id], info, work, mayLeave, isOpen: nobody has said whose it is }
 export const readRole = (tree, { id, looksLikeWork = false }) => {
   const { household } = tree;
   const stored = household.calendarRoles[id] ?? (hasRoles(tree) ? undefined : rolesOfList(tree, [id])[id]);
@@ -33,6 +33,7 @@ export const readRole = (tree, { id, looksLikeWork = false }) => {
     owners: role === 'person' ? owners : [],
     info: role === 'info' ? stored?.info ?? kind ?? 'other' : null,
     work: stored?.work ?? looksLikeWork,
+    mayLeave: Boolean(stored?.work && stored.mayLeave),
     isOpen: role === 'person' ? !owners.length : role === 'shared' && !stored,
   };
 };
@@ -45,16 +46,16 @@ const withOwners = (tree, saved, id, owners) => tree.household.members.reduce((n
   return getAt(saved, path) === undefined ? setAt(next, path, id) : bringBack(next, saved, path);
 }, tree);
 
-//   answer  { role, owners, info, work }. The calendar of a person without a person is an open question again. Somebody who
+//   answer  { role, owners, info, work, mayLeave }. The calendar of a person without a person is an open question again. Somebody who
 //           takes one person away and chooses another passes through it, and whether it is about work stays then
 //   ids     of all calendars that the mirror knows
 // -> a new tree. Setting it back gives exactly what is saved
-export const writeRole = (tree, saved, calendar, { role, owners = [], info = null, work = false }, ids = []) => {
+export const writeRole = (tree, saved, calendar, { role, owners = [], info = null, work = false, mayLeave = false }, ids = []) => {
   const { id } = calendar;
   const stored = saved.household.calendarRoles;
   const before = hasRoles(saved) ? stored : rolesOfList(saved, ids);
   const now = hasRoles(saved) || hasRoles(tree) ? tree.household.calendarRoles : before;
-  const answer = { role, info: role === 'info' ? info ?? before[id]?.info ?? kindOf(id) ?? 'other' : null, work };
+  const answer = { role, info: role === 'info' ? info ?? before[id]?.info ?? kindOf(id) ?? 'other' : null, work, mayLeave: work && mayLeave };
   // What the mirror has guessed right needs no answer.
   const { isOpen, ...guess } = readRole(saved, calendar);
   const isGuessed = !before[id] && !isOpen && isSame(guess, { ...answer, owners });

@@ -1,7 +1,7 @@
 // What the reader model gets to see of an entry. Pure.
 //
-//   - Nothing of a calendar that is marked as work, whatever the settings say. So no pupil, patient or client is in a
-//     request, and no colleague.
+//   - Nothing of a calendar of work, unless the family lets it leave the house. So no pupil, patient or client is in a request,
+//     and no colleague.
 //   - Members are written as M1, M2 ... and people with a form of address in front of their name as P1, P2 ...
 //   - Links, mailboxes, phone numbers, codes and every number of five digits or more are cut out.
 //
@@ -10,7 +10,10 @@
 
 const { JOINING, fold, foldWithPlaces, isActivity, tokensOf, words } = require('./text');
 
-const isReadable = ({ role, work }) => !work && (role === 'person' || role === 'shared');
+// A calendar of work stays in the house until somebody says that it may leave: for the model, and for whoever is asked about
+// journeys and ways.
+const staysInHouse = ({ work, mayLeave }) => work === true && mayLeave !== true;
+const isReadable = (calendar) => !staysInHouse(calendar) && ['person', 'shared'].includes(calendar.role);
 
 // ---- the text itself ----
 
@@ -297,4 +300,4 @@ const createMask = (members, calendarTexts = []) => {
   };
 };
 
-module.exports = { createMask, isReadable };
+module.exports = { createMask, isReadable, staysInHouse };

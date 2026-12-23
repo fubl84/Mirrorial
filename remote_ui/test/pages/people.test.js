@@ -80,6 +80,7 @@ test('an answer that is set back gives exactly what is saved', () => {
   const steps = [
     [SCHOOL, { role: 'person', owners: ['member_4'] }, { role: 'person', owners: ['member_3'] }],
     [SCHOOL, { role: 'person', owners: [] }, { role: 'person', owners: ['member_3'] }],
+    [SCHOOL, { role: 'person', owners: ['member_3'], work: true, mayLeave: true }, { role: 'person', owners: ['member_3'] }],
     ['calendar_source_3', { role: 'person', owners: ['member_1'] }, { role: 'info' }],
     ['calendar_source_1', { role: 'ignore', work: true }, { role: 'person', owners: ['member_1'], work: true }],
     ['de.german#holiday@group.v.calendar.google.com', { role: 'shared' }, { role: 'info' }],
@@ -175,8 +176,9 @@ test('the calendars stand in the order of their people, and what is not shown is
 // ---- S1 and S2 on this page ----
 
 test('every setting of this page has a field', async () => {
-  // Whether it is about work only counts for a calendar of a person or of everybody.
-  await mirror.edit((tree) => ['calendar_source_3', 'calendar_source_5:a73025a9'].reduce((next, id) => setAt(next, `/household/calendarRoles/${id}`, { role: 'shared', info: null, work: false }), tree));
+  // Whether it is about work only counts for a calendar of a person or of everybody, and whether the AI may read it for one of work.
+  await mirror.edit((tree) => Object.entries(tree.household.calendarRoles).reduce((next, [id, role]) => (
+    setAt(next, `/household/calendarRoles/${id}`, { ...role, role: role.role === 'person' ? 'person' : 'shared', info: null, work: true })), tree));
   const page = await open();
   await seen(row(page, 'Schule 3b'));
   await openAll(page);
@@ -326,7 +328,32 @@ test('a calendar of work stays one when it gets another owner, and the keyboard 
   await chip(page, 'calendar_source_1', 'Lena').press('Enter');
   assert.equal(await work.isChecked(), true);
   await save(page);
-  assert.deepEqual(await stored('/household/calendarRoles/calendar_source_1'), { role: 'person', info: null, work: true });
+  assert.deepEqual(await stored('/household/calendarRoles/calendar_source_1'), { role: 'person', info: null, work: true, mayLeave: false });
+});
+
+test('the AI reads a calendar of work only when somebody says so, and never because of an answer from before', async () => {
+  const path = '/household/calendarRoles/calendar_source_1';
+  const page = await open({ address: 'people/calendar_source_1' });
+  const work = page.getByRole('switch', { name: t.settings.workCalendar });
+  const forAi = page.getByRole('switch', { name: t.settings.workForAi });
+  assert.equal(await forAi.isChecked(), false);
+  await seen(page.getByText(t.calendar.workForAiHelp));
+  await forAi.press('Space');
+  await seen(field(page, `${path}/mayLeave`).getByText(en.shell.notSaved));
+  await chip(page, 'calendar_source_1', 'Lena').click();
+  assert.equal(await forAi.isChecked(), true, 'another owner changes nothing about it');
+  await save(page);
+  assert.deepEqual(await stored(path), { role: 'person', info: null, work: true, mayLeave: true });
+
+  await work.uncheck();
+  await gone(forAi);
+  await work.check();
+  assert.equal(await forAi.isChecked(), true, 'set back, it is as saved');
+  await work.uncheck();
+  await save(page);
+  assert.deepEqual(await stored(path), { role: 'person', info: null, work: false, mayLeave: false });
+  await work.check();
+  assert.equal(await forAi.isChecked(), false);
 });
 
 test('a colour of ones own goes away with Discard', async () => {
@@ -347,7 +374,7 @@ test('a calendar that is information says what it tells, and "Not in the brief" 
   await page.getByLabel(t.calendar.kind).selectOption({ label: 'School holidays' });
   assert.equal(await field(page, `/household/calendarRoles/${SCHOOL}/work`).count(), 0, 'nobody goes to work there');
   await save(page);
-  assert.deepEqual(await stored(`/household/calendarRoles/${SCHOOL}`), { role: 'info', info: 'school_holidays', work: false });
+  assert.deepEqual(await stored(`/household/calendarRoles/${SCHOOL}`), { role: 'info', info: 'school_holidays', work: false, mayLeave: false });
   await chip(page, SCHOOL, 'Not in the brief').click();
   await save(page);
   assert.equal((await stored(`/household/calendarRoles/${SCHOOL}`)).role, 'ignore');

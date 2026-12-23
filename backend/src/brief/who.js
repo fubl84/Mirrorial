@@ -65,6 +65,7 @@ const calendarOf = (calendarId, household, name = '') => {
     owners,
     info: role === 'info' ? saved?.info || googleInfo || 'other' : null,
     work: saved?.work ?? looksLikeWork(name),
+    mayLeave: saved?.mayLeave === true,
   };
 };
 

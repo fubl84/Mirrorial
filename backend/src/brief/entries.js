@@ -5,6 +5,7 @@ const { addDaysToKey, dayKeyDiff, getLocalDateKey, zonedWallTimeToMs } = require
 const { readBirthday } = require('./birthdayTitle');
 const { applyRules, seriesIdOf } = require('./entryRules');
 const { departureAirport, isOnlyJourney, joinEntries, mergeCopies, readJourney } = require('./journeys');
+const { staysInHouse } = require('./privacy');
 const { JOINING, fold, hasPhrase, tokensOf, words } = require('./text');
 const { joinThings, splitThings, typedThings } = require('./things');
 const { calendarOf, membersOf, namedIn, namesOf, resolvePeople } = require('./who');
@@ -225,8 +226,8 @@ const createEntryReader = ({ events, household, rules, readings = new Map(), mov
   const daysBetween = rhythmOf(events, now);
 
   const readEvent = (event, calendar, rule) => {
-    // Notes of a work calendar are never sent to a model.
-    const reading = calendar.work ? undefined : readings.get(event.id);
+    // One appointment can have the same id in two calendars, and only one of them was read.
+    const reading = staysInHouse(calendar) ? undefined : readings.get(event.id);
     const journey = readJourney(event, { rule, names });
     const day = event.isAllDay ? event.start.slice(0, 10) : getLocalDateKey(Date.parse(event.start), timeZone);
     const days = event.isAllDay ? Math.max(1, dayKeyDiff(day, event.end.slice(0, 10))) : 1;

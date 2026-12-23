@@ -14,7 +14,7 @@ const FURTHEST_LOOK = 366 * 24 * 3600000;
 const readTime = (at) => {
   if (at === undefined) return undefined;
   const time = Date.parse(at);
-  if (!(Math.abs(time - Date.now()) <= FURTHEST_LOOK)) throw new PublicError('"at" has to be a date with a time, within a year from now.');
+  if (!(Math.abs(time - Date.now()) <= FURTHEST_LOOK)) throw new PublicError('"at" has to be a date with a time, within a year from now.', 400, 'time_out_of_reach');
   return time;
 };
 
@@ -51,7 +51,7 @@ const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => 
 
   app.post('/api/brief/sources/:id/test', limitExpensive, answer('Failed to test the source', async (req) => {
     const result = await service.testSource(req.params.id);
-    if (!result) throw new PublicError('There is no such source.', 404);
+    if (!result) throw new PublicError('There is no such source.', 404, 'no_such_source');
     return result;
   }));
 

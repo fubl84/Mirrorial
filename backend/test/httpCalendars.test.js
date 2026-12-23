@@ -121,7 +121,7 @@ test('the first calendar with an owner does not bring back what was left out of 
   await mirror.save('brief', (value) => { Object.assign(value.services.context, { briefCalendarMode: 'exclude_selected', briefExcludedCalendarIds: ['calendar_source_3'] }); });
   const { json } = await add({ address: LINK, people: ['member_3'], role: 'person' });
   const { calendarRoles } = json.sections.people.value.household;
-  assert.deepEqual(calendarRoles, { calendar_source_3: { role: 'ignore', info: null, work: false }, [json.id]: { role: 'person', info: null, work: false } });
+  assert.deepEqual(calendarRoles, { calendar_source_3: { role: 'ignore', info: null, work: false, mayLeave: false }, [json.id]: { role: 'person', info: null, work: false, mayLeave: false } });
 });
 
 test('a calendar with its name, colour and person is there after one request, and one undo takes it away', async () => {
@@ -137,7 +137,7 @@ test('a calendar with its name, colour and person is there after one request, an
   assert.deepEqual(sections.calendars.value.sources.at(-1), { id, type: 'ics', name: 'Turnen', enabled: true, ownerEmails: [] });
   assert.equal(sections.calendars.value.services.calendars.colors[id], '#ff8bbf');
   assert.deepEqual(sections.people.value.household.members[2].calendarIds, [...before.sections.people.value.household.members[2].calendarIds, id]);
-  assert.deepEqual(sections.people.value.household.calendarRoles[id], { role: 'person', info: null, work: false });
+  assert.deepEqual(sections.people.value.household.calendarRoles[id], { role: 'person', info: null, work: false, mayLeave: false });
   assert.equal(mirror.inFile('secrets').secrets[`calendar.${id}`].address, LINK);
   const present = await mirror.readSettings();
   assert.deepEqual([present.sections.people, present.sections.calendars], [sections.people, sections.calendars]);

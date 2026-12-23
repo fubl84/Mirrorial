@@ -4,6 +4,7 @@
 //   places   from live/places.js
 //   Spots    Map: text as it stands in an entry or in the household -> { lat, lon, ... }. What is not in it is unknown
 
+const { takesTime } = require('./entries');
 const { fold } = require('./text');
 
 const HOUR = 3600000;
@@ -30,8 +31,9 @@ const questionFor = ({ text, evidence }, household, privacyMode) => {
   };
 };
 
+// Only of what somebody goes to. A calendar that is not in the brief, bins and holidays have no way.
 const textsOf = ({ entries, now }) => entries
-  .filter((entry) => !entry.tentative && entry.start - now <= AHEAD && entry.end + STILL_ASKED > now)
+  .filter((entry) => takesTime(entry) && entry.start - now <= AHEAD && entry.end + STILL_ASKED > now)
   .map(({ place }) => place)
   .filter(({ value, evidence }) => value && evidence !== 'route') // an airport is in the table
   .map(({ value, evidence }) => ({ text: value, evidence }));
@@ -50,9 +52,14 @@ const knownSpots = (places, input) => new Map(questionsOf(input)
   .filter(([, spot]) => spot));
 
 // Asks for the places that nobody has looked up yet. What was found is known even when it could not be written to the disk.
-const askForSpots = async (places, input, onError) => {
-  for (const { query, options } of questionsOf(input)) {
-    await places.find(query, options).catch(onError);
+// Each time it looks again what may be asked: while the map takes its time, somebody can say that a calendar stays at home.
+//   inputNow  () -> input
+const askForSpots = async (places, inputNow, onError) => {
+  const asked = new Set();
+  const next = () => questionsOf(inputNow()).find(({ query }) => !asked.has(query));
+  for (let question = next(); question; question = next()) {
+    asked.add(question.query);
+    await places.find(question.query, question.options).catch(onError);
   }
 };
 

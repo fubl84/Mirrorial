@@ -183,7 +183,7 @@ test('S2: whose a calendar is and where the parts stand are one question each, i
   const STANDS = '/layouts/portrait/places/weather_1';
   const page = await open({ address: 'people/calendar_source_3' });
   await field(page, ROLE).getByRole('button', { name: 'Mia', exact: true }).click();
-  await mirror.edit((tree) => setAt(setAt(tree, ROLE, { role: 'shared', info: null, work: false }), `${STANDS}/x`, 0));
+  await mirror.edit((tree) => setAt(setAt(tree, ROLE, { role: 'shared', info: null, work: false, mayLeave: false }), `${STANDS}/x`, 0));
   await page.evaluate((path) => window.settings.set(path, 9), `${STANDS}/y`);
   await save(page);
   const sheet = page.getByRole('dialog', { name: en.shell.both.title });

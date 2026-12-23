@@ -59,10 +59,10 @@ test('the town of the weather and its coordinates are one question', () => {
 });
 
 test('whose a calendar is, is one question about the people and the kind', () => {
-  const owned = (id, role) => change({ [`${MEMBERS}/${id}/calendarIds`]: [...getAt(tree, `${MEMBERS}/${id}/calendarIds`), BINS], [ROLE]: { role, info: null, work: false } });
+  const owned = (id, role) => change({ [`${MEMBERS}/${id}/calendarIds`]: [...getAt(tree, `${MEMBERS}/${id}/calendarIds`), BINS], [ROLE]: { role, info: null, work: false, mayLeave: false } });
   const ownerIn = (now) => [getAt(now, ROLE), now.household.members.map(({ calendarIds }) => calendarIds.includes(BINS))];
   const [mine, theirs] = [owned('member_3', 'person'), owned('member_4', 'person')];
-  const everybody = change({ [ROLE]: { role: 'shared', info: null, work: false } });
+  const everybody = change({ [ROLE]: { role: 'shared', info: null, work: false, mayLeave: false } });
   for (const other of [theirs, everybody]) {
     const found = mergeSettings(tree, mine, other);
     assert.deepEqual(keysIn(found.both), [`people/${BINS} owner`]);

@@ -9,7 +9,7 @@ const { SECTIONS } = require('../settings/sections');
 const { testCalendar } = require('../settings/secretTests');
 
 const CHANGED_BY_ADDING = ['people', 'calendars'];
-const LEFT_OUT = { role: 'ignore', info: null, work: false };
+const LEFT_OUT = { role: 'ignore', info: null, work: false, mayLeave: false };
 const NUMBER = /^calendar_[0-9a-f]{8,16}$/;
 
 // Nobody asks the server. An account has a login, and its address does not end like a file.
@@ -99,14 +99,14 @@ const createCalendarSources = ({ settings }) => {
   };
 
   // Tests a calendar and stores it with everything that somebody said about it, as one state.
-  //   asked  { id, type, address, user, value, name, color, ownerEmails, people, role, info, work, untested }. Without `type`
+  //   asked  { id, type, address, user, value, name, color, ownerEmails, people, role, info, work, mayLeave, untested }. Without `type`
   //          the mirror finds it out. The same `id` again is the same calendar: when an answer gets lost, a browser asks again by
   //          itself, and so does a person
   //   known  the numbers of the calendars that are there
   //   -> { status, answer }
   const addCalendar = async (asked, known = []) => {
     const id = NUMBER.test(asked.id) ? asked.id : `calendar_${randomBytes(4).toString('hex')}`;
-    const { name = '', color = '', ownerEmails = [], people = [], role = null, info = null, work = false } = asked;
+    const { name = '', color = '', ownerEmails = [], people = [], role = null, info = null, work = false, mayLeave = false } = asked;
     const secret = nextSecret(nameOfCalendar(id), { value: '', ...asked });
     const found = await lookBehind(asked, { id, name }, secret);
     const stored = outlineOf(nameOfCalendar(id), secret);
@@ -128,7 +128,7 @@ const createCalendarSources = ({ settings }) => {
             members: household.members.map((member) => ({
               ...member, calendarIds: [...member.calendarIds.filter((number) => !found.calendars.includes(number)), ...(owners.includes(member.id) ? found.calendars : [])],
             })),
-            calendarRoles: { ...roles, ...(role && Object.fromEntries(found.calendars.map((number) => [number, { role, info, work }]))) },
+            calendarRoles: { ...roles, ...(role && Object.fromEntries(found.calendars.map((number) => [number, { role, info, work, mayLeave }]))) },
           },
         },
         calendars: {

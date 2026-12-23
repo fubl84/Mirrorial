@@ -95,11 +95,20 @@ const Whose = ({ calendar, ids }) => {
   );
 };
 
-const WorkSwitch = ({ calendar, ids }) => {
+const WorkSwitches = ({ calendar, ids }) => {
   const { people: t } = useTexts();
-  const { role, work, isOpen, write } = useRole(calendar, ids);
+  const { role, work, mayLeave, isOpen, write } = useRole(calendar, ids);
+  const { saved } = useSettings();
   if (isOpen || !['person', 'shared'].includes(role)) return null;
-  return <SwitchField path={`${rolePath(calendar.id)}/work`} help={t.calendar.workHelp} value={work} onChange={(isWork) => write({ work: isWork })} />;
+  const path = rolePath(calendar.id);
+  // A calendar that becomes one of work is private until somebody says something else.
+  const change = (isWork) => write({ work: isWork, mayLeave: isWork && readRole(saved, calendar).mayLeave });
+  return (
+    <>
+      <SwitchField path={`${path}/work`} help={t.calendar.workHelp} value={work} onChange={change} />
+      {work && <SwitchField path={`${path}/mayLeave`} help={t.calendar.workForAiHelp} value={mayLeave} onChange={(isAllowed) => write({ mayLeave: isAllowed })} />}
+    </>
+  );
 };
 
 // ---- A calendar by link, or an account ----
@@ -215,7 +224,7 @@ const Calendar = ({ calendar, ids, reload }) => {
       </FieldPair>
       {kind === 'link' && <LinkBox calendar={calendar} onSaved={reload} />}
       {wasOn !== false && onMirror}
-      <WorkSwitch calendar={calendar} ids={ids} />
+      <WorkSwitches calendar={calendar} ids={ids} />
       {kind === 'link' && <More label={t.more}><EmailsField path={`${sourcePath(id)}/ownerEmails`} help={t.emailsHelp} /></More>}
       {kind === 'link' && <SourceEnd calendar={calendar} reload={reload} />}
     </Row>

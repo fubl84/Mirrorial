@@ -1017,37 +1017,44 @@
       "familie-lindenweg@group.calendar.google.com": {
         "role": "shared",
         "info": null,
-        "work": false
+        "work": false,
+        "mayLeave": false
       },
       "lena@example.com": {
         "role": "person",
         "info": null,
-        "work": false
+        "work": false,
+        "mayLeave": false
       },
       "calendar_source_1": {
         "role": "person",
         "info": null,
-        "work": true
+        "work": true,
+        "mayLeave": false
       },
       "calendar_source_2": {
         "role": "person",
         "info": null,
-        "work": false
+        "work": false,
+        "mayLeave": false
       },
       "calendar_source_3": {
         "role": "info",
         "info": "bins",
-        "work": false
+        "work": false,
+        "mayLeave": false
       },
       "calendar_source_5:ba083477": {
         "role": "person",
         "info": null,
-        "work": false
+        "work": false,
+        "mayLeave": false
       },
       "calendar_source_5:a73025a9": {
         "role": "ignore",
         "info": null,
-        "work": false
+        "work": false,
+        "mayLeave": false
       }
     },
     "travelMode": "car"

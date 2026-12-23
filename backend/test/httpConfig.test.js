@@ -124,7 +124,7 @@ test('whose calendar is whose, the addresses of a member and the usual way to tr
   };
   assert.equal((await server.request('POST', '/api/household', { ...auth(), body: household })).status, 200);
   const { members, calendarRoles, travelMode } = (await server.request('GET', '/api/household', auth())).json;
-  assert.deepEqual({ emails: members[0].emails, calendarRoles, travelMode }, { emails: household.members[0].emails, calendarRoles: household.calendarRoles, travelMode: 'bike' });
+  assert.deepEqual({ emails: members[0].emails, calendarRoles, travelMode }, { emails: household.members[0].emails, calendarRoles: { jonas: { ...household.calendarRoles.jonas, mayLeave: false } }, travelMode: 'bike' });
 });
 
 test('a settings page from before the update does not wipe what it does not know, and what it empties is empty', async () => {

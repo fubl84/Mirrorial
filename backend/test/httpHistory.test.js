@@ -28,7 +28,7 @@ test('every save is one state that says what is different, with the name of the 
   const { sections: { mirror: wall, people } } = await mirror.readSettings();
   wall.value.modules.weather_1.config = { ...wall.value.modules.weather_1.config, location: 'Oldenburg', lat: 53.14, lon: 8.21 };
   people.value.household.members[2].places.school = { label: 'Schule', address: '', location: null };
-  people.value.household.calendarRoles['familie-lindenweg@group.calendar.google.com'] = { role: 'info', info: 'other', work: false };
+  people.value.household.calendarRoles['familie-lindenweg@group.calendar.google.com'] = { role: 'info', info: 'other', work: false, mayLeave: false };
   assert.equal((await mirror.ask('PUT', '/api/settings', { mirror: wall, people })).status, 200);
   const { newest, states: [state] } = await mirror.states();
   assert.equal(newest, 2);

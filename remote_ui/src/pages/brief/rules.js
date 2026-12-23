@@ -26,8 +26,9 @@ const SAME = {
 };
 const isSameMatch = (a, b) => a.scope === b.scope && SAME[a.scope](a, b);
 
-// A keyword of a profile is changed in the profile.
-export const ruleFor = (rules, match) => rules.find((rule) => rule.origin !== 'profile' && isSameMatch(rule.match, match));
+// The keyword of a person is no rule of this page. It stands under People and calendars.
+export const isOfPerson = ({ origin }) => origin === 'profile';
+export const ruleFor = (rules, match) => rules.find((rule) => !isOfPerson(rule) && isSameMatch(rule.match, match));
 
 export const newRuleId = () => `rule_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -38,5 +39,19 @@ export const answerWho = (says) => ({ people: undefined, nobody: undefined, hide
 const EFFECTS = ['people', 'nobody', 'hide', 'skip', 'pin', 'tentative', 'placeId', 'place', 'bring', 'remind', 'early', 'mode', 'outdoor', 'routine', 'journey'];
 export const saysSomething = (rule) => EFFECTS.some((field) => rule[field] !== undefined);
 
+// As in backend/src/config/entryRule.js
+export const MAX_REMIND = 50;
+const MAX_EARLY = 480;
+export const isEarlyFine = (early) => early === undefined || (Number.isInteger(early) && early >= 0 && early <= MAX_EARLY);
+
+// The next entry that a rule is about.
+export const nextOf = ({ match }, events) => events
+  .filter((event) => Date.parse(event.end || event.start) > Date.now() && isHitBy(match, event))
+  .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+
 // The entry that a line of the card is about: its key is "single:<id of the entry>". A warning and a working day have none.
 export const eventOfLine = (events, { key }) => events.find(({ id }) => id === key.slice(key.indexOf(':') + 1)) || null;
+
+// What the card leaves out because it is over is of less interest than what is still to come.
+const OVER = ['has started', 'has left', 'has arrived', 'the day is over', 'the collection is over'];
+export const isOver = ({ why }) => OVER.includes(why);
