@@ -7,6 +7,7 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const EVERY = 30 * SECOND;
 const EVERY_WHEN_SILENT = 5 * SECOND;
+const SOON = 2 * SECOND;
 const STANDS_STILL_AFTER = 5 * MINUTE;
 const RESTART_TAKES_AT_MOST = 5 * MINUTE;
 
@@ -16,7 +17,8 @@ const RESTART_TAKES_AT_MOST = 5 * MINUTE;
 //   isPictureStill  the picture on the wall has not asked for its card for five minutes
 export const mirror = createStore({ status: 'answers', since: Date.now(), answer: null, isPictureStill: false });
 
-let misses = 0;
+let misses = 0; // of this question, one after the other
+let wasSilent = false; // any answer got lost
 let timer = null;
 let isChecking = false;
 let restart = null; // { until, startedAt }
@@ -29,7 +31,8 @@ const isStill = ({ mirror: { lastSeenAt, startedAt } = {} }, date) => {
 };
 
 const answered = () => {
-  const wasAway = mirror.get().status !== 'answers';
+  const wasAway = wasSilent || mirror.get().status !== 'answers';
+  wasSilent = false;
   misses = 0;
   restart = null;
   mirror.set({ status: 'answers', since: Date.now() });
@@ -54,24 +57,26 @@ const check = async () => {
     if (isBackFromRestart(answer)) answered();
     mirror.set({ answer, isPictureStill: isStill(answer, date) });
   } catch (error) {
+    if (error.isSilent) missed();
     // It answers, but not this question. After a restart that is enough.
-    if (!error.isSilent && (!restart || misses > 0)) answered();
+    else if (!restart || misses > 0) answered();
   } finally {
     forget();
     isChecking = false;
-    timer = setTimeout(check, misses || restart ? EVERY_WHEN_SILENT : EVERY);
+    timer = setTimeout(check, (misses === 1 && !restart && SOON) || (misses || restart ? EVERY_WHEN_SILENT : EVERY));
   }
 };
 
 // Asks every 30 seconds while the page is in view.
-//   onBack  it answers again after it was silent
+//   onBack  it answers again after an answer got lost
 // -> ends it
 export const watchMirror = (onBack) => {
   whenBack = onBack;
   const forget = onAnswer((isSilent) => {
     if (!isSilent) return;
-    missed();
-    // Something was pressed and nothing came back. Whether it is really away, the next question says.
+    wasSilent = true;
+    // Something was pressed and nothing came back. Whether it is really away, the next question says: a phone that wakes up
+    // is not in the Wi-Fi yet.
     if (isChecking) return;
     clearTimeout(timer);
     timer = setTimeout(check, SECOND);

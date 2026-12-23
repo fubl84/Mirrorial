@@ -405,6 +405,22 @@ test('a restart on purpose is no problem, and the page goes on by itself', async
   await seen(page.getByText(en.shell.mirror.on));
 });
 
+test('one question without an answer is not said yet: a phone that wakes up is not in the Wi-Fi yet', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await seen(page.getByText(en.shell.mirror.on).first());
+  mirror.save((tree) => setAt(tree, `${BEN}/name`, 'Benjamin'));
+  mirror.trouble.isDown = true;
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.silent = 0;
+    new MutationObserver(() => { window.silent += document.body.textContent.includes('does not answer'); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await page.waitForTimeout(700);
+  mirror.trouble.isDown = false;
+  await page.waitForFunction((path) => document.querySelector(`[data-setting="${path}"] input`).value === 'Benjamin', `${BEN}/name`);
+  assert.equal(await page.evaluate(() => window.silent), 0);
+});
+
 test('without an answer at the start the page says so and can try again', async () => {
   const page = await open();
   await seen(page.locator('h1'));

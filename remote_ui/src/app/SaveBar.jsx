@@ -6,7 +6,7 @@ import { changeTexts } from '../settings/words.js';
 import { useTexts } from '../texts/index.js';
 import { announce } from '../ui/announce.js';
 import { Button } from '../ui/Button.jsx';
-import { checkMirror, mirror } from './mirror.js';
+import { mirror } from './mirror.js';
 import { problemOf } from './problem.js';
 import { goToSetting } from './route.js';
 import { useNames } from './useNames.js';
@@ -63,10 +63,6 @@ const Bar = ({ look }) => {
   }, [isDone, save, bar]);
 
   const { icon: Icon = CircleDot, title, more, isWaiting, again, error, undo } = look;
-  const saveNow = async () => {
-    await settings.save();
-    if (settings.get().save.step === 'unreached') checkMirror();
-  };
   return (
     <section
       ref={bar}
@@ -84,7 +80,7 @@ const Bar = ({ look }) => {
       {error && <Button kind="quiet" onClick={() => goToSetting(error.path, draft)}>{shell.bar.show}</Button>}
       {changes.length > 0 && <Button kind="quiet" isWaiting={isWaiting} className={error || again ? 'max-md:hidden' : 'max-md:px-2.5'} onClick={settings.discard}>{shell.bar.discard}</Button>}
       {changes.length > 0 && (
-        <Button kind="main" isWaiting={isWaiting} onClick={saveNow}>
+        <Button kind="main" isWaiting={isWaiting} onClick={settings.save}>
           {!again && <Check size={18} aria-hidden className="max-md:hidden" />}
           {again ? shell.tryAgain : shell.save}
         </Button>
