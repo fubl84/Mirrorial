@@ -4,17 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../layout/layout_helpers.dart';
+import '../../services/display_preferences.dart';
 import '../../services/ha_service.dart';
+import '../stale_badge.dart';
 
 class HomeAssistantModule extends ConsumerWidget {
   final Map config;
   final ModuleLayoutData? layoutData;
+  final Map<String, dynamic>? rootConfig;
 
-  const HomeAssistantModule({super.key, required this.config, this.layoutData});
+  const HomeAssistantModule({super.key, required this.config, this.layoutData, this.rootConfig});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entityStates = ref.watch(haProvider);
+    final home = ref.watch(haProvider);
+    final entityStates = home.entities;
     final isEnabled = config['enabled'] != false;
     final configuredEntities = parseConfiguredHAEntities(config);
     final density = layoutData?.density ?? ModuleVisualDensity.medium;
@@ -35,7 +39,7 @@ class HomeAssistantModule extends ConsumerWidget {
               style: TextStyle(color: Colors.grey)));
     }
 
-    return LayoutBuilder(
+    final tiles = LayoutBuilder(
       builder: (context, constraints) {
         final spacing = density == ModuleVisualDensity.compact ? 10.0 : 12.0;
         final showHeader =
@@ -108,6 +112,13 @@ class HomeAssistantModule extends ConsumerWidget {
           ],
         );
       },
+    );
+
+    return StaleBadge(
+      stale: home.stale,
+      locale: resolveDisplayLocale(rootConfig),
+      use24HourFormat: resolveUse24HourFormat(null, rootConfig),
+      child: tiles,
     );
   }
 }

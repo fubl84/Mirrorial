@@ -23,7 +23,7 @@ Widget buildModuleFromRegistry(
     case 'weather':
       return WeatherModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'home_assistant':
-      return HomeAssistantModule(config: config, layoutData: layoutData);
+      return HomeAssistantModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'calendar':
       return CalendarModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'daily_brief':
