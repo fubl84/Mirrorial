@@ -599,7 +599,9 @@ class CakeOnATable extends Decoration {
       for (final (i, light) in lights.indexed) {
         middle += flames[i] * (light / sum);
       }
-      props.put('glow', _floor + middle * scale, scale: 0.97 + 0.02 * flicker(0), alpha: sum / lights.length * (0.90 + 0.05 * flicker(1) + 0.05 * flicker(2)));
+      // Around one flame it is small.
+      final all = sum / lights.length;
+      props.put('glow', _floor + middle * scale, scale: mix(0.42, 0.97, all) + 0.02 * flicker(0), alpha: math.min(1, sum) * mix(0.6, 0.9, all) + 0.05 * all * (flicker(1) + flicker(2)));
     }
     for (final (i, wick) in wicks.indexed) {
       final flame = burns(_candles[i].foot), at = _floor + wick * scale;
