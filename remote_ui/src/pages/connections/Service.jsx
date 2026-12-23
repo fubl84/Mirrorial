@@ -9,7 +9,7 @@ import { Row } from '../../ui/List.jsx';
 import { Secret } from '../../ui/Secret.jsx';
 import { State } from '../../ui/State.jsx';
 import { useRun } from '../../ui/useRun.js';
-import { learn, useConnection } from './useConnection.js';
+import { learn, switchOn, useConnection } from './useConnection.js';
 
 // What every service on this page has: its row, its key and its test.
 
@@ -30,21 +30,24 @@ export const Service = ({ id, icon, title, sub, words = {}, isOther = false, chi
   );
 };
 
-// A key with its label. When it comes for the first time, `onFirst` can switch the service on in the draft.
+// A key with its label.
 //   name     on the mirror, for example "routes.google"
 //   service  whose key it is, in words
-export const Key = ({ name, service, label, connection, onFirst, ...rest }) => {
+//   use      [path, value], the setting that puts the service to use. The first key does it
+export const Key = ({ name, service, label, connection, use, ...rest }) => {
   const { connections: t } = useTexts();
   const isStored = Boolean(useSettings().secrets[name]);
+  const connect = t.key.connect[name]; // a key with an address
   return (
     <div>
-      <p className="mb-1.5 text-label font-semibold">{label ?? t.settings.key}</p>
+      <p className="mb-1.5 text-label font-semibold">{label ?? (connect ? t.key.withAddress : t.settings.key)}</p>
       <Secret
         {...{ name, service }}
-        title={(isStored ? t.key.replace : t.key.enter)(service)}
+        title={isStored ? t.key.replaceTitle[name] ?? t.key.replace(service) : connect ?? t.key.enter(service)}
+        enter={connect && t.connect}
         where={t.key.where[name]}
         isRefused={connection?.code === 'auth'}
-        onSaved={() => { if (!isStored) onFirst?.(); }}
+        onSaved={() => { if (!isStored && use) switchOn(...use); }}
         {...rest}
       />
     </div>
@@ -84,11 +87,15 @@ export const TestNow = ({ id, name, why = {} }) => {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Button icon={Play} aria-label={`${text}: ${name}`} isWaiting={Boolean(busy) || isChanged} onClick={test}>{text}</Button>
       <p className="min-w-0 flex-1 basis-44 text-small">
-        {isChanged && <span className="block text-soft">{t.saveFirst}</span>}
-        {problem && <span className="block font-semibold text-red">{problem}</span>}
-        {works && <span className="block font-semibold text-green">{t.itWorks}</span>}
-        {code && <span className="block font-semibold text-amber">{sentence(code)}</span>}
-        {lastAnswer && <span className="block text-soft">{lastAnswer}</span>}
+        {/* What the mirror knows can be about another service than the one that is chosen now. */}
+        {isChanged ? <span className="block text-soft">{t.saveFirst}</span> : (
+          <>
+            {problem && <span className="block font-semibold text-red">{problem}</span>}
+            {works && <span className="block font-semibold text-green">{t.itWorks}</span>}
+            {code && <span className="block font-semibold text-amber">{sentence(code)}</span>}
+            {lastAnswer && <span className="block text-soft">{lastAnswer}</span>}
+          </>
+        )}
       </p>
     </div>
   );

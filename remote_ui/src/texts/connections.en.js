@@ -1,3 +1,5 @@
+const minutes = (count) => (count % 60 === 0 ? `${count / 60} ${count === 60 ? 'hour' : 'hours'}` : `${count} ${count === 1 ? 'minute' : 'minutes'}`);
+
 export default {
   title: 'Connections',
   sub: 'The services your mirror gets its information from.',
@@ -15,6 +17,7 @@ export default {
   short: { use: 'in use or not', waysEvery: 'how often the ways are asked for', longestWait: 'how long it waits' },
   choices: {
     provider: { 'open-meteo': 'Open-Meteo', openweathermap: 'OpenWeatherMap', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', custom: 'Your own server' },
+    waysEvery: Object.fromEntries([10, 15, 20, 30, 60, 120, 180].map((count) => [count, minutes(count)])),
   },
   names: { googleRoutes: 'Google Routes', openRouteService: 'OpenRouteService', transitous: 'Transitous', aviationStack: 'Aviationstack', googleCalendar: 'Google Calendar', homeAssistant: 'Home Assistant', weather: 'Weather', ai: 'AI', brightSky: 'Bright Sky', openHolidays: 'OpenHolidays' },
   // What a key is for, by its name on the mirror. `calendar` is for all links of calendars.
@@ -46,8 +49,10 @@ export default {
     brightSky: 'Weather warnings',
     openHolidays: 'School and public holidays',
   },
+  useIt: (name) => `Use ${name}`,
   states: { works: 'Works', not_asked: 'Ready', key_unused: 'Key saved, not used', no_key: 'No key', off: 'Not needed now' },
   notConnected: 'Not connected',
+  connect: 'Connect',
   aiOff: 'Not used',
   // What is wrong, in two or three words, and what to do about it.
   problems: {
@@ -83,6 +88,11 @@ export default {
     others: 'Keys of other services',
     othersHelp: 'They are saved, and nobody uses them now.',
     clientSecret: 'Client secret',
+    withAddress: 'Address and key',
+    // The titles where the name of the service does not fit into the usual ones.
+    connect: { homeAssistant: 'Connect Home Assistant', 'ai.custom': 'Connect your own server' },
+    replaceTitle: { 'ai.custom': 'Replace the key for your own server' },
+    ownServer: 'your own server',
     where: {
       'routes.google': 'You find it in the Google Cloud console under "Credentials".',
       'routes.openrouteservice': 'You find it in your account on openrouteservice.org. Leave the address empty, unless you have a server of your own.',
@@ -99,9 +109,9 @@ export default {
 
   googleRoutes: {
     allWaysHelp: 'Without this only for car, bus and train.',
-    minutes: (count) => (count % 60 === 0 ? `${count / 60} ${count === 60 ? 'hour' : 'hours'}` : `${count} minutes`),
+    minutes,
     // `questions` and `dollars` are texts, or '' for dollars when it is free.
-    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'One way' : `${ways} ways`} on the mirror: about ${questions} questions to Google in a month. ${dollars ? `That costs about ${dollars} dollars.` : 'That is free.'}`,
+    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'One way' : `${ways} ways`} on the mirror: about ${questions} questions to Google in a month. ${dollars ? `That costs about ${dollars} dollars.` : 'Google gives that many for free.'}`,
     noWays: 'No way on the mirror asks Google at the moment.',
     pricesTitle: 'What Google charges',
     prices: 'In a month Google answers 5,000 questions about ways by car for free, and 10,000 about all others. After that 1,000 more cost 10 and 5 dollars (as of December 2026). The daily brief asks up to 100 times a day on top of it.',

@@ -72,14 +72,10 @@ const isHere = (address) => {
   try { return new URL(address).hostname !== 'localhost' || window.location.hostname === 'localhost'; } catch { return true; }
 };
 
-const Account = ({ status, connection, reload }) => {
+const Account = ({ status, connection, onDone }) => {
   const { connections: { google: t, names, why, whyGoogle, saveFirst }, format } = useTexts();
   const [isLeaving, setIsLeaving] = useState(false);
   const isChanged = useIsChangedAt('connections/googleCalendar');
-  const onDone = useCallback(() => {
-    reload();
-    checkMirror();
-  }, [reload]);
   const { isBusy, problem, signIn } = useSignIn(onDone);
   const { email, clientConfigured, redirectUri, tokenStatus } = status;
   const isConnected = connection.state !== 'no_key';
@@ -112,18 +108,22 @@ const GoogleCalendar = () => {
   const connection = useConnection('googleCalendar');
   const clientSecret = secrets['google.clientSecret'];
   const { data: status, problem, reload } = useLoaded(askForStatus, `${savedTimes} ${Boolean(clientSecret)} ${connection?.state}`);
+  const lookAgain = useCallback(() => {
+    reload();
+    checkMirror();
+  }, [reload]);
   // A sign-in in another window, when the browser has not let it speak to this page.
   useEffect(() => {
-    window.addEventListener('focus', reload);
-    return () => window.removeEventListener('focus', reload);
-  }, [reload]);
+    window.addEventListener('focus', lookAgain);
+    return () => window.removeEventListener('focus', lookAgain);
+  }, [lookAgain]);
   const isConnected = connection && connection.state !== 'no_key';
   return (
     <Service id="googleCalendar" icon={CalendarDays} sub={isConnected && status?.email ? status.email : undefined} words={{ no_key: t.notConnected }}>
       {problem && <p className="font-semibold text-red">{problem}</p>}
       {status && connection && (
         <>
-          <Account {...{ status, connection, reload }} />
+          <Account {...{ status, connection }} onDone={lookAgain} />
           {status.clientConfigured ? <More label={t.google.client}><Client status={status} /></More> : <Client status={status} />}
         </>
       )}

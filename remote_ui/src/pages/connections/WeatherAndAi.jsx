@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarHeart, CloudSun, Sparkles, TriangleAlert } from 'lucide-react';
 import { api } from '../../app/api.js';
 import { OpenLink } from '../../modules/Beside.jsx';
@@ -20,12 +20,26 @@ const OtherKeys = ({ names }) => {
   const { connections: t } = useTexts();
   const { secrets } = useSettings();
   const stored = names.filter((name) => secrets[name]);
+  const box = useRef(null);
+  const before = useRef({ count: 0, head: null });
+  // A key that is removed goes away with its buttons. The keyboard goes on at the head of the row.
+  useEffect(() => {
+    const { count, head } = before.current;
+    if (stored.length < count && document.activeElement === document.body) head.focus();
+    before.current = { count: stored.length, head: box.current?.closest('li').querySelector('h3 > button') ?? head };
+  }, [stored.length]);
   if (!stored.length) return null;
   return (
-    <More label={t.key.others}>
-      <p className="text-small text-soft">{t.key.othersHelp}</p>
-      {stored.map((name) => <Key key={name} name={name} service={t.choices.provider[name.split('.')[1]]} label={t.choices.provider[name.split('.')[1]]} fields={name === 'ai.custom' ? ['address'] : []} canBeEmpty={name === 'ai.custom'} />)}
-    </More>
+    <div ref={box}>
+      <More label={t.key.others}>
+        <p className="text-small text-soft">{t.key.othersHelp}</p>
+        {stored.map((name) => {
+          const isOwn = name === 'ai.custom';
+          const service = t.choices.provider[name.split('.')[1]];
+          return <Key key={name} name={name} service={isOwn ? t.key.ownServer : service} label={service} fields={isOwn ? ['address'] : []} canBeEmpty={isOwn} />;
+        })}
+      </More>
+    </div>
   );
 };
 
@@ -114,13 +128,13 @@ const Ai = () => {
     return setAt(setAt(tree, `${LLM}/provider`, id), `${LLM}/model`, next);
   });
   return (
-    <Service id="ai" icon={Sparkles} title={name} isOther={isOther} words={{ off: t.aiOff }}>
+    <Service id="ai" icon={Sparkles} title={name} isOther={isOther} words={{ off: t.aiOff, ...(isOwn ? { no_key: t.notConnected } : {}) }}>
       <ModelNotice />
       <SelectField path={`${LLM}/provider`} options={PROVIDERS.map((id) => [id, t.choices.provider[id]])} value={provider} onChange={choose} />
       {isOwn && <Model suggestions={suggestions} />}
       {isTooEarly
         ? <p className="text-small text-soft">{t.ai.modelFirst}</p>
-        : <Key name={`ai.${provider}`} service={name} connection={isOther ? null : connection} fields={isOwn ? ['address'] : []} canBeEmpty={isOwn} />}
+        : <Key name={`ai.${provider}`} service={isOwn ? t.key.ownServer : name} connection={isOther ? null : connection} fields={isOwn ? ['address'] : []} canBeEmpty={isOwn} />}
       {!isOwn && <Model key={provider} suggestions={suggestions} />}
       <NumberField path={`${LLM}/timeoutSeconds`} min={10} max={180} unit={t.ai.seconds} />
       <TestNow id="ai" name={name} />

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import process from 'node:process';
 import { after, before, beforeEach, test } from 'node:test';
-import { INTERVALS, costOf } from '../../src/pages/connections/cost.js';
+import { costOf } from '../../src/pages/connections/cost.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { treeOf } from '../../src/settings/sections.js';
 import { TEXTS } from '../../src/texts/index.js';
@@ -70,6 +70,12 @@ const typeKey = async (page, key, address) => {
   await sheet(page).locator('input[type=password]').fill(key);
   await sheet(page).getByRole('button', { name: secret.testAndSave }).click();
 };
+const until = async (isSo) => {
+  for (let tries = 0; !await isSo(); tries += 1) {
+    if (tries > 100) assert.fail('It never happened.');
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
+};
 const askedFor = (method, path) => mirror.requests.filter((request) => request.method === method && request.path === path).length;
 const openAll = async (page) => {
   const closed = page.locator('h3 > button[aria-expanded=false]');
@@ -93,6 +99,15 @@ test('what the ways cost: free up to the limit of Google, and only for the ways 
   assert.deepEqual(costAt(1), costAt(5), 'the mirror asks no sooner than every 5 minutes');
   assert.deepEqual(costAt(20, true), { ways: 2, questions: 4460, dollars: 0 });
   assert.deepEqual(costAt(5, true), { ways: 2, questions: 17860, dollars: 40 }, 'the bike has its own 10,000 for free');
+});
+
+test('ways that do not hang on the mirror cost nothing, also when they do on the other side', () => {
+  const tree = familyTree();
+  const [id] = Object.entries(tree.modules).find(([, { type }]) => type === 'travel_time');
+  const { places } = tree.layouts.portrait;
+  const turning = setAt(setAt(tree, '/layouts/portrait/places', places.filter((place) => place.id !== id)), '/modules/rotator_1/config/pages', [{ id, align: 'center' }]);
+  const reported = { width: 1920, height: 1080 };
+  assert.deepEqual([tree, turning, setAt(turning, '/system/rotation', 0)].map((each) => costOf(each, reported).ways), [1, 0, 1]);
 });
 
 test('a way that is switched off costs nothing', () => {
@@ -226,18 +241,34 @@ test('the number in the menu goes away when the last problem is gone', async () 
 
 // ---- Keys ----
 
-test('the first key switches the service on, and the draft is saved like everything else', async () => {
+test('the first key puts the service to use at once, and leaves alone what is not saved yet', async () => {
   mirror.services['api.aviationstack.com'] = () => ({ data: [] });
   const page = await open('aviationStack');
   assert.equal(await testOf(page, 'aviationStack').count(), 0, 'without a key there is nothing to test');
+  await head(page, 'weather').click();
+  await field(page, '/services/weather/provider').locator('select').selectOption('openweathermap');
   await page.getByRole('button', { name: `${secret.enter}: ${TITLES.aviationStack}` }).click();
   await typeKey(page, 'geheim-flug');
   await seen(field(page, '/secrets/flights.aviationstack').getByText(secret.saved));
-  assert.equal(await field(page, `${TRAVEL}/transportProvider`).getByRole('switch').isChecked(), true);
-  await save(page);
-  assert.equal(await stored(`${TRAVEL}/transportProvider`), 'aviationstack');
   await says(page, 'aviationStack', t.states.works); // the test of the key was an answer
+  assert.equal(await field(page, `${TRAVEL}/transportProvider`).getByRole('switch').isChecked(), true);
+  assert.equal(await stored(`${TRAVEL}/transportProvider`), 'aviationstack');
   assert.equal(mirror.inFile('secrets').secrets['flights.aviationstack'].value, 'geheim-flug');
+  assert.ok(await isAt(page.getByRole('button', { name: `${secret.replace}: ${TITLES.aviationStack}` })), 'the keyboard goes on where the button was');
+  assert.equal(await stored('/services/weather/provider'), 'open-meteo');
+  await seen(bar(page).getByText(/^OpenWeatherMap|^Weather: service/));
+});
+
+test('the first key is stored, but its use cannot be: then that is a change like every other one', async () => {
+  mirror.services['api.aviationstack.com'] = () => ({ data: [] });
+  mirror.answers['PUT /settings'] = () => [500, { error: 'failed', code: 'failed' }];
+  const page = await open('aviationStack');
+  await page.getByRole('button', { name: `${secret.enter}: ${TITLES.aviationStack}` }).click();
+  await typeKey(page, 'geheim-flug');
+  await seen(bar(page).getByText(new RegExp(TITLES.aviationStack)));
+  delete mirror.answers['PUT /settings'];
+  await save(page);
+  await says(page, 'aviationStack', t.states.works);
 });
 
 test('a key is replaced only when the service takes the new one', async () => {
@@ -309,6 +340,18 @@ test('a key is removed after a question', async () => {
   await says(page, 'googleRoutes', t.states.no_key);
   assert.equal(mirror.inFile('secrets').secrets['routes.google'], undefined);
   assert.ok(await isAt(page.getByRole('button', { name: `${secret.enter}: ${TITLES.googleRoutes}` })), 'the keyboard goes on where the button was');
+  assert.equal(await row(page, 'googleRoutes').getByText(/questions to Google/).count(), 0, 'without a key nobody asks');
+});
+
+test('the key of a service that is not chosen is removed, and the keyboard goes on at its row', async () => {
+  await putKey('ai.openai', { value: 'geheim-openai' });
+  const page = await open('ai');
+  await row(page, 'ai').locator('summary').click();
+  await page.getByRole('button', { name: `${en.shell.remove}: OpenAI` }).click();
+  await sheet(page).getByRole('button', { name: en.shell.remove, exact: true }).click();
+  await sheet(page).waitFor({ state: 'hidden' });
+  assert.equal(await row(page, 'ai').getByText(t.key.others).count(), 0);
+  assert.ok(await isAt(head(page, 'ai')));
 });
 
 test('Home Assistant: the address and the key go together', async () => {
@@ -337,8 +380,8 @@ test('how often the ways are asked for stands with what it costs, before it is s
   const every = field(page, `${TRAVEL}/refreshMinutes`);
   const select = every.locator('select');
   const minutes = (count) => t.googleRoutes.minutes(count);
-  await seen(row(page, 'googleRoutes').getByText('One way on the mirror: about 2,230 questions to Google in a month. That is free.'));
-  assert.deepEqual(await select.locator('option').allTextContents(), INTERVALS.map(minutes));
+  await seen(row(page, 'googleRoutes').getByText('One way on the mirror: about 2,230 questions to Google in a month. Google gives that many for free.'));
+  assert.deepEqual(await select.locator('option').allTextContents(), [10, 15, 20, 30, 60, 120, 180].map(minutes));
   await select.selectOption({ label: minutes(10) });
   await seen(row(page, 'googleRoutes').getByText(/about 4,460 questions/));
   await save(page);
@@ -389,6 +432,21 @@ test('signing in at Google: the window goes there and back, and the row knows th
   await seen(row(page, 'googleCalendar').getByText(t.google.signedInAs('jonas@example.com')));
   await said(page, t.google.isConnected);
   if (!popup.isClosed()) await popup.waitForEvent('close'); // it closes itself
+});
+
+test('Google cuts its window off from the page: the row knows the account when somebody comes back', async (context) => {
+  await google(context);
+  await mirror.edit((tree) => setAt(tree, '/services/google/selectedCalendarIds', []));
+  mirror.isGoogleApart = true;
+  const page = await open('googleCalendar');
+  const popup = await signIn(page);
+  await inGoogle(page, t.google.signIn).waitFor(); // for the page it looks closed, and somebody is still at it
+  const asked = new URL(popup.url()).searchParams;
+  await popup.goto(`${asked.get('redirect_uri')}?code=one-time&state=${asked.get('state')}`).catch(() => {}); // it closes itself
+  await until(async () => (await mirror.ask('GET', '/api/auth/google/status')).json.connected);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await says(page, 'googleCalendar', t.states.works);
+  await seen(row(page, 'googleCalendar').getByText(t.google.signedInAs('jonas@example.com')));
 });
 
 test('a sign-in that is stopped at Google says so, and can be tried again', async (context) => {
@@ -496,6 +554,16 @@ test('another weather service needs its key, and the old one says that it is not
   await seen(row(page, 'weather').getByText(secret.saved));
 });
 
+test('what the old AI service said is not said of the new one', async () => {
+  mirror.services['api.anthropic.com'] = () => refusal(401);
+  const page = await open('ai');
+  await testOf(page, 'ai').click();
+  await seen(row(page, 'ai').getByText(t.why.auth));
+  await field(page, `${LLM}/provider`).locator('select').selectOption('openai');
+  await seen(row(page, 'ai', 'OpenAI').getByText(t.saveFirst));
+  assert.equal(await row(page, 'ai', 'OpenAI').getByText(t.why.auth).count(), 0);
+});
+
 test('another AI service gets its own model, and back again the one that was saved', async () => {
   const page = await open('ai');
   const provider = field(page, `${LLM}/provider`).locator('select');
@@ -523,7 +591,10 @@ test('a server at home needs an address and no key', async () => {
   await seen(row(page, 'ai', t.choices.provider.custom).getByText(t.ai.modelFirst));
   await row(page, 'ai', t.choices.provider.custom).locator(`[data-setting="${LLM}/model"] input`).fill('lokal');
   await save(page);
-  await page.getByRole('button', { name: `${secret.enter}: ${t.choices.provider.custom}` }).click();
+  await says(page, 'ai', t.notConnected, t.choices.provider.custom); // without its address there is nothing to test
+  await testOf(page, 'ai', t.choices.provider.custom).waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: `${t.connect}: ${t.key.ownServer}` }).click();
+  await seen(sheet(page).getByRole('heading', { name: t.key.connect['ai.custom'] }));
   await sheet(page).getByLabel(secret.address, { exact: true }).fill('http://ki.example:11434/v1');
   await sheet(page).getByRole('button', { name: secret.testAndSave }).click();
   await seen(sheet(page).getByText(new RegExp(secret.didNotWork)));
@@ -556,6 +627,15 @@ test('another device saves at the same time: only what this page changed is in q
   await bar(page).getByRole('button', { name: en.shell.save }).click();
   await seen(bar(page).getByText(en.shell.bar.saved));
   assert.deepEqual([await stored(`${TRAVEL}/refreshMinutes`), await stored(`${TRAVEL}/googleRoutesForAllModes`)], [60, true]);
+});
+
+test('two devices choose another interval: the question has words and no bare numbers', async () => {
+  const page = await open('googleRoutes');
+  await field(page, `${TRAVEL}/refreshMinutes`).locator('select').selectOption({ label: t.googleRoutes.minutes(10) });
+  await mirror.edit((tree) => setAt(tree, `${TRAVEL}/refreshMinutes`, 60));
+  await bar(page).getByRole('button', { name: en.shell.save }).click();
+  await seen(sheet(page).getByText('10 minutes', { exact: true }));
+  await seen(sheet(page).getByText('1 hour', { exact: true }));
 });
 
 test('without an answer the rows stay and say nothing', async () => {

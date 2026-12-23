@@ -141,6 +141,9 @@ const isPlaceOf = (id) => (module) => module.id === id || (module.config.modules
 // The part on the mirror that shows the module `id`: the module itself, or the part that takes turns and has it as a page.
 export const findPart = (display, size, id) => layoutFor(display, size).modules.find(isPlaceOf(id)) || null;
 
+// All parts that the mirror shows, also the pages of the ones that take turns.
+export const partsOnWall = (display, reported) => layoutFor(display, uprightSize(reported, display.system.rotation)).modules.flatMap((module) => [module, ...(module.config.modules ?? [])]);
+
 // A part that takes turns stays at the page `id`. Everything else is as it was.
 export const withPageHeld = (display, id) => {
   const holdPage = (module) => (module.id !== id && isPlaceOf(id)(module)

@@ -53,6 +53,7 @@ const SERVICES = {
 //   answers      { 'GET /calendars': () => [status, body] }, given in the place of the backend
 //   pretend      see below
 //   atGoogle     what a person does in the window of Google: { code } or { error } to go back with, null = the window stays open
+//   isGoogleApart  the window of Google has nothing to do with the page that opened it any more, as real sign-in pages can ask for
 //   services     { host: (params, body) => answer or refusal(401) }, the services out in the internet. Any other one is silent
 //   trouble      { losesAnswers: count, dropsSaves, isDown, holds: (method, path) -> Promise of [status, body] or of nothing }
 //   tree()       the settings as the mirror has them, `edit(change)` saves like another device: (tree) -> tree
@@ -91,6 +92,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     },
     answers: {},
     atGoogle: null,
+    isGoogleApart: false,
   };
   // The display is on, and has just asked for its card.
   await family.ask('POST', '/api/display/status', { width: 1920, height: 1080, devicePixelRatio: 1 });
@@ -118,7 +120,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
   };
   const showGoogle = (response, params) => {
     const back = mirror.atGoogle && `${params.get('redirect_uri')}?${new URLSearchParams({ ...mirror.atGoogle, state: params.get('state') })}`;
-    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.writeHead(200, { 'Content-Type': 'text/html', ...(mirror.isGoogleApart ? { 'Cross-Origin-Opener-Policy': 'same-origin' } : {}) });
     response.end(`<title>Google</title>${back ? `<script>location.replace(${JSON.stringify(back)})</script>` : ''}`);
   };
   const isLoggedIn = (request) => !mirror.token || extractBearerToken(request) === mirror.token;

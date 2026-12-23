@@ -1,3 +1,5 @@
+const minutes = (count) => (count % 60 === 0 ? `${count / 60} ${count === 60 ? 'Stunde' : 'Stunden'}` : `${count} ${count === 1 ? 'Minute' : 'Minuten'}`);
+
 export default {
   title: 'Verbindungen',
   sub: 'Die Dienste, von denen dein Spiegel seine Daten hat.',
@@ -15,6 +17,7 @@ export default {
   short: { use: 'genutzt oder nicht', allWays: 'auch für Rad und zu Fuß', waysEvery: 'wie oft die Wege abgefragt werden', longestWait: 'Wartezeit' },
   choices: {
     provider: { 'open-meteo': 'Open-Meteo', openweathermap: 'OpenWeatherMap', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', custom: 'Eigener Server' },
+    waysEvery: Object.fromEntries([10, 15, 20, 30, 60, 120, 180].map((count) => [count, minutes(count)])),
   },
   names: { googleRoutes: 'Google Routes', openRouteService: 'OpenRouteService', transitous: 'Transitous', aviationStack: 'Aviationstack', googleCalendar: 'Google Kalender', homeAssistant: 'Home Assistant', weather: 'Wetter', ai: 'KI', brightSky: 'Bright Sky', openHolidays: 'OpenHolidays' },
   secrets: {
@@ -44,8 +47,10 @@ export default {
     brightSky: 'Wetterwarnungen',
     openHolidays: 'Ferien und Feiertage',
   },
+  useIt: (name) => `${name} nutzen`,
   states: { works: 'Läuft', not_asked: 'Bereit', key_unused: 'Schlüssel da, nicht genutzt', no_key: 'Kein Schlüssel', off: 'Gerade nicht gebraucht' },
   notConnected: 'Nicht verbunden',
+  connect: 'Verbinden',
   aiOff: 'Nicht genutzt',
   problems: {
     auth: 'Lehnt den Schlüssel ab', limit: 'Zu oft gefragt', network: 'Antwortet nicht', format: 'Antwort ergibt keinen Sinn', not_found: 'Kennt das Modell nicht', signed_out: 'Neu anmelden', other: 'Läuft nicht',
@@ -80,6 +85,10 @@ export default {
     others: 'Schlüssel anderer Dienste',
     othersHelp: 'Sie sind gespeichert, und gerade nutzt sie niemand.',
     clientSecret: 'Clientschlüssel',
+    withAddress: 'Adresse und Schlüssel',
+    connect: { homeAssistant: 'Home Assistant verbinden', 'ai.custom': 'Eigenen Server verbinden' },
+    replaceTitle: { 'ai.custom': 'Schlüssel für eigenen Server ersetzen' },
+    ownServer: 'eigenen Server',
     where: {
       'routes.google': 'Du findest ihn in der Google Cloud Konsole unter "Anmeldedaten".',
       'routes.openrouteservice': 'Du findest ihn in deinem Konto auf openrouteservice.org. Lass die Adresse leer, wenn du keinen eigenen Server hast.',
@@ -96,8 +105,8 @@ export default {
 
   googleRoutes: {
     allWaysHelp: 'Sonst nur für Auto, Bus und Bahn.',
-    minutes: (count) => (count % 60 === 0 ? `${count / 60} ${count === 60 ? 'Stunde' : 'Stunden'}` : `${count} Minuten`),
-    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'Ein Weg' : `${ways} Wege`} auf dem Spiegel: etwa ${questions} Fragen an Google im Monat. ${dollars ? `Das kostet etwa ${dollars} Dollar.` : 'Das ist kostenlos.'}`,
+    minutes,
+    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'Ein Weg' : `${ways} Wege`} auf dem Spiegel: etwa ${questions} Fragen an Google im Monat. ${dollars ? `Das kostet etwa ${dollars} Dollar.` : 'So viele sind bei Google kostenlos.'}`,
     noWays: 'Kein Weg auf dem Spiegel fragt gerade bei Google.',
     pricesTitle: 'Was Google berechnet',
     prices: 'Google beantwortet im Monat 5.000 Fragen zu Autofahrten kostenlos und 10.000 zu allen anderen Wegen. Danach kosten 1.000 weitere 10 und 5 Dollar (Stand Dezember 2026). Der Überblick fragt zusätzlich bis zu 100 Mal am Tag.',
