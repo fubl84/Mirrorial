@@ -239,6 +239,19 @@ test('a refused value names its field and stores nothing', async () => {
   assert.deepEqual(page.get().errors, [], 'the reason goes when the field changes');
 });
 
+test('a calendar that comes back when somebody goes back has its link again', async () => {
+  const page = await open();
+  const LINK = 'calendar.calendar_source_2';
+  const before = page.get().secrets[LINK];
+  assert.ok(before.host);
+  await mirror.edit((tree) => setAt(tree, '/sources/calendar_source_2', undefined));
+  await page.load();
+  assert.equal(page.get().secrets[LINK], undefined);
+  const { newest, states: [, { id }] } = await page.loadHistory();
+  await page.goBack(id, newest);
+  assert.deepEqual([page.get().save.step, page.get().secrets[LINK]], ['restored', before]);
+});
+
 test('undo goes back before the last save, and asks when somebody saved after it', async () => {
   const page = await open();
   page.set(NAME, 'Benjamin');

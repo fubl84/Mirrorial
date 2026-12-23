@@ -110,13 +110,12 @@ export const createSettings = ({ api, storage }) => {
     save: ['saved', 'restored', 'discarded', 'failed', 'refused'].includes(save.step) ? IDLE : save,
   }));
 
-  // Somebody has saved in the meantime. Everything is asked for: the answer to a save only has the sections that were sent, and
-  // the mirror takes a calendar that is gone out of the other ones too.
+  // Somebody has saved in the meantime. Everything is asked for: the answer to a save only has the sections that were sent.
   // -> what went wrong
   const catchUp = async () => {
     try {
-      const { sections } = await api.get('/settings');
-      adopt(sections);
+      const { sections, secrets, moduleTypes } = await api.get('/settings');
+      adopt(sections, { secrets, moduleTypes });
       unanswered = [];
       return null;
     } catch (error) {
@@ -184,7 +183,8 @@ export const createSettings = ({ api, storage }) => {
       const answer = await api.post(`/history/${id}/restore`, { newest });
       turn += 1;
       adopt(answer.sections, { back: null, save: { step: 'restored' }, savedTimes: store.get().savedTimes + 1 });
-      await loadHistory().catch(() => {});
+      // A calendar that is back has a link again, and the answer does not speak of links and keys.
+      await Promise.all([loadHistory().catch(() => {}), load({ isByItself: true })]);
     } catch (error) {
       if (error.status === 409) {
         put({ history: error.body, back: { step: 'asking', id, newest: error.body.newest, lost: error.body.states.filter((state) => state.id > newest) } });
