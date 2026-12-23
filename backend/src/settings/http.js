@@ -22,9 +22,10 @@ const BACKUP_LIMIT = { windowMs: 60000, max: 20 };
 const FOR_BRIEF = ['brief', 'rules', 'people', 'connections', 'system'];
 const FOR_BRIEF_KEY = /^(ai|routes|flights)\./;
 
-const registerSettingsRoutes = (app, {
-  briefService, checkAccessCode, limitExpensive, oldCopies, settings, syncCalendarData,
-}) => {
+const registerSettingsRoutes = (app, things) => {
+  const {
+    briefService, checkAccessCode, limitExpensive, oldCopies, settings, syncCalendarData,
+  } = things;
   const answer = (failure, handler) => async (req, res) => {
     try {
       await handler(req, res);
@@ -87,8 +88,11 @@ const registerSettingsRoutes = (app, {
     const asked = isObject(req.body) ? req.body : {};
     const { values, stored } = await knownSecret(name);
     const secret = nextSecret(name, asked, stored);
-    if (asked.untested !== true) await testSecret(name, secret, values);
-    res.json({ secrets: await storeSecret(name, stored, secret) });
+    const isTested = asked.untested !== true;
+    if (isTested) await testSecret(name, secret, values);
+    const secrets = await storeSecret(name, stored, secret);
+    if (isTested) things.noteTakenKey(name, secret);
+    res.json({ secrets });
     followUp({ secrets: [name] });
   }));
 

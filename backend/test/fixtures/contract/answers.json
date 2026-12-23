@@ -677,5 +677,41 @@
       "error": "There is no such address.",
       "code": "no_such_address"
     }
+  },
+  {
+    "name": "a service is tested and works",
+    "request": {
+      "method": "POST",
+      "path": "/api/connections/googleRoutes/test"
+    },
+    "status": 200,
+    "answer": {
+      "works": true,
+      "code": null,
+      "connection": {
+        "id": "googleRoutes",
+        "state": "works",
+        "code": null,
+        "lastAnswerAt": "2026-03-18T06:02:00.000Z"
+      }
+    }
+  },
+  {
+    "name": "a service is tested and refuses the key",
+    "request": {
+      "method": "POST",
+      "path": "/api/connections/googleRoutes/test"
+    },
+    "status": 200,
+    "answer": {
+      "works": false,
+      "code": "auth",
+      "connection": {
+        "id": "googleRoutes",
+        "state": "problem",
+        "code": "auth",
+        "lastAnswerAt": "2026-03-18T06:02:00.000Z"
+      }
+    }
   }
 ]

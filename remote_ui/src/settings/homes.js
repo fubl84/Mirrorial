@@ -143,7 +143,7 @@ export const HOMES = [
   ['/services/travel/googleRoutesForAllModes', 'connections/googleRoutes', 'allWays'],
   ['/services/travel/routingProvider', 'connections/openRouteService', 'use'],
   ['/services/travel/transportProvider', 'connections/aviationStack', 'use'],
-  ['/services/travel/refreshMinutes', null],
+  ['/services/travel/refreshMinutes', 'connections/googleRoutes', 'waysEvery'],
   ['/services/google/clientId', 'connections/googleCalendar', 'clientId'],
   ['/services/google/redirectUri', 'connections/googleCalendar', 'redirectUri'],
   ['/services/weather/provider', 'connections/weather', 'provider'],
