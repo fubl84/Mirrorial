@@ -30,7 +30,8 @@ const AI_ADVICE = {
   network: 'Check the internet connection of the mirror, and the address of the server under "AI and privacy" if you typed one.',
 };
 const adviceFor = (id) => (id === 'model' ? AI_ADVICE : ADVICE);
-const unitOf = (id) => (id === 'model' ? 'entries' : 'requests');
+// Transitous also says where an address is, and those searches are not counted.
+const unitOf = (id) => ({ model: 'entries', transitous: 'requests for trains and ways' }[id] ?? 'requests');
 
 const isBad = ({ key, state }) => key !== 'missing' && ['daily_limit', 'key_refused'].includes(state);
 
@@ -38,7 +39,7 @@ const stateText = ({ id, key, state, lastAnswerAt, nextPollAt, error, dailyCap }
   if (key === 'missing') return 'Not in use. It needs a key.';
   switch (state) {
     case 'works': return `Works. Last answer: ${timeText(lastAnswerAt)}.`;
-    case 'not_asked': return 'Ready. There was nothing to ask yet.';
+    case 'not_asked': return 'Ready. No entry needed it yet.';
     case 'daily_limit': return `The ${dailyCap} ${unitOf(id)} of today are used up. It goes on tomorrow.`;
     case 'key_refused': return `The key was refused: ${timeText(error.at)}. ${adviceFor(id).auth}`;
     default: return `${PROBLEMS[error?.kind] ?? 'It waits.'}${nextPollAt ? ` Next try: ${timeText(nextPollAt)}.` : ''}`;
