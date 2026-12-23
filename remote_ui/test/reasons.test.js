@@ -99,6 +99,7 @@ describe('Google', () => {
   test('that does not answer is a reason after a day, and a quiet line before', () => {
     const silent = (lastSuccessAt) => look({ ...withSource('google', { code: 'network', lastSuccessAt }), ...withConnection('googleCalendar', { code: 'network' }) });
     assert.deepEqual(silent('2026-03-18T04:50:00.000Z'), { reasons: [], silent: ['Google Calendar'] });
+    assert.deepEqual(look({ ...withSource('google', { code: 'auth', lastSuccessAt: '2026-03-18T04:50:00.000Z' }), ...withConnection('googleCalendar', { code: 'auth' }) }), { reasons: [], silent: ['Google Calendar'] }, 'nobody is asked for a key that Google does not have');
     const { reasons: [{ id }], silent: names } = silent('2026-03-16T04:50:00.000Z');
     assert.deepEqual([id, names], ['googleSilent', []]);
   });

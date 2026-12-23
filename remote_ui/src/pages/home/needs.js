@@ -20,7 +20,8 @@ export const needOf = ({ id, state, code, lastAnswerAt }, { tree, secrets, now }
   if (state !== 'problem') return '';
   const isSilentFor = (time) => !lastAnswerAt || now - Date.parse(lastAnswerAt) > time;
   const secret = secrets[secretOf(id, tree)];
-  if (code === 'signed_out') return 'signedOut';
+  // Nobody has a key for it, and what else can go wrong is said with its calendars.
+  if (id === 'googleCalendar') return code === 'signed_out' ? 'signedOut' : '';
   if (code === 'auth') return 'refused';
   if (secret?.host) {
     if (code === 'format' || code === 'not_found') return 'wrongAddress';
