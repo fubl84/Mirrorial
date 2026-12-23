@@ -4,7 +4,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { once } = require('node:events');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -43,10 +45,10 @@ const createMirror = async ({ leaveOut = [] } = {}) => {
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'systemctl'), `#!/bin/bash\n[[ $1 == cat ]] || echo "$@" >> "${told}"\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'sudo'), '#!/bin/bash\n"$@"\n', { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, MIRRORIAL_CONFIG_PATH: at('config.json'), MIRRORIAL_DATA_DIR: data };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, MIRRORIAL_CONFIG_PATH: at('config.json'), MIRRORIAL_DATA_DIR: data, PORT: '1' };
   return {
     dir, data, at, read, old, start, bin,
-    goBack: (args = ['--yes'], input = '') => spawnSync(SCRIPT, args, { encoding: 'utf8', env, input }),
+    goBack: (args = ['--yes'], input = '', more = {}) => spawnSync(SCRIPT, args, { encoding: 'utf8', env: { ...env, ...more }, input }),
     told: () => (fs.existsSync(told) ? fs.readFileSync(told, 'utf8').trim().split('\n') : []),
     folders: () => fs.readdirSync(data).filter((name) => name.includes('-admin')).sort(),
   };
@@ -72,6 +74,24 @@ test('the script says what is lost, asks, stops the backend and puts every file 
   assert.equal(again.status, 1);
   assert.match(again.stderr, /There are no settings from before/);
   assert.deepEqual(mirror.read(), mirror.old);
+});
+
+test('the script changes nothing while a backend still runs, or when it does not find the settings', async () => {
+  const mirror = await createMirror();
+  const after = mirror.read();
+  const server = net.createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const running = mirror.goBack(['--yes'], '', { PORT: `${server.address().port}` });
+  server.close();
+  assert.equal(running.status, 1);
+  assert.match(running.stderr, /A backend still runs here on port \d+/);
+
+  // config.json lies somewhere else, and nobody has said so.
+  const elsewhere = path.join(mirror.dir, 'nowhere/config.json');
+  const lost = mirror.goBack(['--yes'], '', { MIRRORIAL_CONFIG_PATH: elsewhere });
+  assert.equal(lost.status, 1);
+  assert.match(lost.stderr, /There is no .*nowhere\/config\.json/);
+  assert.deepEqual([mirror.read(), mirror.folders()], [after, ['before-admin']]);
 });
 
 test('a way back that is cut off at any file can be ended, or the new version starts as after the update', async () => {

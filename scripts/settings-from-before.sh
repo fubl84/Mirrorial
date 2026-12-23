@@ -22,6 +22,10 @@ if [[ ! -f "$BEFORE/config.json" ]]; then
   echo "There are no settings from before in $BEFORE. Nothing was changed." >&2
   exit 1
 fi
+if [[ ! -f "$CONFIG" ]]; then
+  echo "There is no $CONFIG. Say with MIRRORIAL_CONFIG_PATH where the settings are. Nothing was changed." >&2
+  exit 1
+fi
 
 echo "This puts back the settings as they were on $(date -r "$BEFORE/config.json" '+%Y-%m-%d %H:%M')."
 echo "Everything that was changed since then is lost: settings, keys, calendars and answers to the brief."
@@ -36,8 +40,10 @@ fi
 # A backend that runs would write its settings over the old ones.
 if systemctl cat "$SERVICE" > /dev/null 2>&1; then
   sudo systemctl stop "$SERVICE"
-else
-  echo "$SERVICE is not registered here. A backend that you started yourself has to be stopped by you."
+fi
+if (exec 3<> "/dev/tcp/127.0.0.1/${PORT:-3000}") 2> /dev/null; then
+  echo "A backend still runs here on port ${PORT:-3000}. Stop it and run this again. The settings were not changed." >&2
+  exit 1
 fi
 
 # All copies first, so that the change itself only takes a moment.
