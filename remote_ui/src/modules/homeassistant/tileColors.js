@@ -56,15 +56,3 @@ export const ownColors = (color, tone) => {
   };
   return Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, write(value)]));
 };
-
-// Differ clearly from each other on the mirror.
-export const GOOD_COLORS = [
-  { id: '#ef4444', label: 'Red' },
-  { id: '#f97316', label: 'Orange' },
-  { id: '#facc15', label: 'Yellow' },
-  { id: '#22c55e', label: 'Green' },
-  { id: '#14b8a6', label: 'Turquoise' },
-  { id: '#3b82f6', label: 'Blue' },
-  { id: '#a855f7', label: 'Purple' },
-  { id: '#ec4899', label: 'Pink' },
-];

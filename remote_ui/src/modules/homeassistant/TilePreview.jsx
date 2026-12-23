@@ -42,7 +42,7 @@ const Small = ({ name, content, colors, path }) => {
       {isValue && <Value text={content.value} size={14} room={54} color={colors.ink} />}
       <Name text={name} size={10} room={54} rows={isValue ? 1 : 2} align="center" color={colors.ink} />
       {content && !isValue && (
-        <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full" style={{ border: `1.5px solid ${colors.accent}`, background: content.tone === 'on' ? colors.accent : undefined }} />
+        <span className="absolute right-[6px] top-[6px] h-[8px] w-[8px] rounded-full" style={{ border: `1.5px solid ${colors.accent}`, background: content.tone === 'on' ? colors.accent : undefined }} />
       )}
     </>
   );
@@ -72,24 +72,30 @@ const Large = ({ name, content, colors, path, missing }) => (
 );
 
 const SHAPES = {
-  small: { Content: Small, box: 'h-[68px] w-[68px] flex-col items-center justify-between rounded-2xl p-1.5' },
-  medium: { Content: Medium, box: 'h-[68px] w-[148px] items-center gap-2 rounded-2xl p-2' },
-  large: { Content: Large, box: 'h-[148px] w-[148px] flex-col items-start rounded-[22px] p-3.5' },
+  small: { Content: Small, box: 'h-[68px] w-[68px] flex-col items-center justify-between rounded-[16px] p-[6px]' },
+  medium: { Content: Medium, box: 'h-[68px] w-[148px] items-center gap-[8px] rounded-[16px] p-[8px]' },
+  large: { Content: Large, box: 'h-[148px] w-[148px] flex-col items-start rounded-[22px] p-[14px]' },
 };
 
-// One tile as it hangs on the wall, only smaller.
+// One tile as it hangs on the wall, only smaller. It is a picture: larger text in the browser does not change it, and a long
+// name is cut where the mirror cuts it.
 //   thing    what Home Assistant says about it, or nothing
+//   origin   its name in Home Assistant, when it is known
 //   missing  why there is no value
-export const TilePreview = ({ tile, thing, missing }) => {
+export const TilePreview = ({ tile, thing, origin, missing }) => {
   const content = contentOf(tile, thing, ICON_IDS);
   const colors = content?.colors ?? QUIET_COLORS;
   const { Content, box } = SHAPES[tile.displayType] ?? SHAPES.medium;
+  const name = nameOf(tile, origin);
   return (
     <span
+      role="img"
+      aria-label={[name, content?.value ?? missing].join(', ')}
+      data-may-cut
       className={`relative flex shrink-0 overflow-hidden ${box}`}
-      style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'var(--mirror-font), "Segoe UI", sans-serif', lineHeight: 1.15 }}
+      style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'var(--mirror-font), Manrope, sans-serif', lineHeight: 1.15 }}
     >
-      <Content name={nameOf(tile, thing)} content={content} colors={colors} path={content ? TILE_ICONS[content.icon].path : NO_VALUE_ICON.path} missing={missing} />
+      <Content name={name} content={content} colors={colors} path={content ? TILE_ICONS[content.icon] : NO_VALUE_ICON} missing={missing} />
     </span>
   );
 };

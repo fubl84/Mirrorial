@@ -1,391 +1,164 @@
-// The ways of the travel module, each with its time or the reason why there is none.
+// The ways of the travel module, each with its time, or with the reason why there is none.
+//
+//   { id, label, originLabel, destinationLabel, mode, status, code, service, durationMinutes, distanceKm, fetchedAt, severity,
+//     trafficSeverity, trafficDelayMinutes, lineDetails, lineDetailsDetailed }
+//     service  who was asked: google_routes, openrouteservice or ''
+//     status   live | estimated | missing_location | unsupported_provider. The display reads it
+//     code     '' or what is wrong:
+//                no_from, no_to             nobody has entered the place yet
+//                unknown_from, unknown_to   nobody finds it on the map
+//                search_off                 it would have to be looked up, and nothing may leave the house
+//                no_transit                 bus and train need Google Routes
+//                auth, limit, network, format, not_found   what the service said. If there are minutes, they are an estimate.
+//                                           Without a service `network` is about the map
 
-const { readRuntimeJsonIfExists } = require('../runtime/files');
-const { geocodeAddressDetailed, resolveStoredPlace } = require('./geocode');
+const { createHttp } = require('../live');
+const { ProviderError } = require('../live/errors');
+const { searchPlaces } = require('../live/placeSearch');
+const { createMemory } = require('./memory');
 const {
-  getRouteEstimate, hasResolvedLocation, normalizeTravelMode, resolveRoutingProviderForMode,
+  estimateRouteFallback, findWithOpenRouteService, normalizeTravelMode, serviceFor,
 } = require('./routes');
 
-const resolveTravelAnchorPlace = async ({ referenceType, referenceId, label, address, household, config, geocodeCache, routingConfig, routingSecrets }) => {
-  const resolveOptions = {
-    preferRoutingGeocoder: true,
-    routingConfig,
-    routingSecrets,
-  };
+const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
+const SHORTEST_REFRESH = 5 * MIN; // as in the display
+const AFTER_SILENCE = 5 * MIN; // nobody has paid for it, and the network is often back soon
 
-  const withDebug = async (place) => {
-    const resolvedPlace = await resolveStoredPlace(place || {}, geocodeCache, resolveOptions);
-    const geocodeDebug = await geocodeAddressDetailed(resolvedPlace.address || '', geocodeCache, resolveOptions);
-    return {
-      place: resolvedPlace,
-      debug: {
-        provider: geocodeDebug.provider,
-        error: geocodeDebug.error,
-        fromCache: geocodeDebug.fromCache,
-        attempts: geocodeDebug.attempts,
-      },
-    };
-  };
-
-  if (referenceType === 'home' && household?.home) {
-    return withDebug(household.home);
-  }
-
-  if (referenceType === 'member_work') {
-    const member = (household?.members || []).find((entry) => entry.id === referenceId);
-    return withDebug(member?.places?.work || null);
-  }
-
-  if (referenceType === 'member_school') {
-    const member = (household?.members || []).find((entry) => entry.id === referenceId);
-    return withDebug(member?.places?.school || null);
-  }
-
-  if (referenceType === 'saved_place') {
-    return withDebug((household?.savedPlaces || []).find((entry) => entry.id === referenceId) || null);
-  }
-
-  if (referenceType === 'home_airport') {
-    return withDebug({ label: config.services?.travel?.homeAirport || 'Home airport', address: config.services?.travel?.homeAirport || '' });
-  }
-
-  if (referenceType === 'closest_train_station') {
-    return withDebug({ label: config.services?.travel?.closestTrainStation || 'Train station', address: config.services?.travel?.closestTrainStation || '' });
-  }
-
-  if (referenceType === 'closest_bus_station') {
-    return withDebug({ label: config.services?.travel?.closestBusStation || 'Bus station', address: config.services?.travel?.closestBusStation || '' });
-  }
-
-  if (referenceType === 'closest_tube_station') {
-    return withDebug({ label: config.services?.travel?.closestTubeStation || 'Tube station', address: config.services?.travel?.closestTubeStation || '' });
-  }
-
-  if (referenceType === 'custom') {
-    return withDebug({ label: label || '', address: address || '' });
-  }
-
-  return { place: null, debug: null };
+const NEAR_US = {
+  home_airport: 'homeAirport', closest_train_station: 'closestTrainStation', closest_bus_station: 'closestBusStation', closest_tube_station: 'closestTubeStation',
 };
 
-const buildTravelTimeSeverity = ({ minutes, mode }) => {
-  const normalizedMode = normalizeTravelMode(mode);
-  const greenMax = normalizedMode === 'walk' ? 20 : 30;
-  const orangeMax = normalizedMode === 'walk' ? 40 : 60;
-  if (minutes <= greenMax) return 'green';
-  if (minutes <= orangeMax) return 'orange';
-  return 'red';
+// What nobody has named is stored with the English word (config/household.js). The wall says it in the language of the mirror.
+const NAMELESS = { Home: 'Zuhause', Work: 'Arbeit', School: 'Schule' };
+const inLanguage = (label, locale) => (locale.startsWith('de') && NAMELESS[label]) || label;
+
+// -> { label, address, location }, the last one only for a place of the household
+const placeOf = ({ type, id, label, address }, { household, travel, locale }) => {
+  if (NEAR_US[type]) return { address: travel[NEAR_US[type]] };
+  if (type === 'custom') return { label, address };
+  const saved = household.savedPlaces.find((one) => one.id === id);
+  if (type === 'saved_place') return saved ? { ...saved, label: saved.name } : {};
+  const places = household.members.find((one) => one.id === id)?.places;
+  const place = { home: household.home, member_work: places?.work, member_school: places?.school }[type];
+  return place ? { ...place, label: inLanguage(place.label, locale) } : {};
 };
 
-const buildTravelLineDetails = (route, mode) => {
-  if (normalizeTravelMode(mode) !== 'public_transport') {
-    return [];
-  }
-  return Array.isArray(route?.lineDetails) ? route.lineDetails : [];
-};
-
-const buildTravelLineDetailsDetailed = (route, mode) => {
-  if (normalizeTravelMode(mode) !== 'public_transport') {
-    return [];
-  }
-  return Array.isArray(route?.lineDetailsDetailed)
-    ? route.lineDetailsDetailed
-        .map((entry) => ({
-          vehicleType: entry?.vehicleType?.toString() || '',
-          label: entry?.label?.toString() || '',
-        }))
-        .filter((entry) => entry.vehicleType || entry.label)
-    : [];
-};
-
-const supportsTransitRouting = (routingConfig = {}, routingSecrets = {}) => (
-  routingConfig.googleRoutesEnabled === true && Boolean(routingSecrets.googleRoutesApiKey)
-);
-
-const supportsTrafficAwareDriving = (routingConfig = {}, routingSecrets = {}) => (
-  routingConfig.googleRoutesEnabled === true && Boolean(routingSecrets.googleRoutesApiKey)
-);
-
-const describeTravelAnchorRequirement = (referenceType, config) => {
-  switch (referenceType) {
-    case 'home':
-      return 'Set a household home address with a resolved location.';
-    case 'home_airport':
-      return 'Fill Home Airport in the Travel integration.';
-    case 'closest_train_station':
-      return 'Fill Closest Train Station in the Travel integration.';
-    case 'closest_bus_station':
-      return 'Fill Closest Bus Station in the Travel integration.';
-    case 'closest_tube_station':
-      return 'Fill Closest Tube Station in the Travel integration.';
-    case 'member_work':
-      return 'Set the household member work place with a valid address.';
-    case 'member_school':
-      return 'Set the household member school place with a valid address.';
-    case 'saved_place':
-      return 'Choose a saved place that has a valid address.';
-    case 'custom':
-      return 'Enter a destination or origin address that can be geocoded.';
-    default:
-      return config === 'origin'
-        ? 'Complete the route origin settings.'
-        : 'Complete the route destination settings.';
-  }
-};
-
-const buildTravelLocationIssueSummary = ({ item, origin, destination, config }) => {
-  const missingParts = [];
-
-  if (!hasResolvedLocation(origin)) {
-    missingParts.push(`Origin missing. ${describeTravelAnchorRequirement(item.originType || 'home', config)}`);
-  }
-
-  if (!hasResolvedLocation(destination)) {
-    missingParts.push(`Destination missing. ${describeTravelAnchorRequirement(item.destinationType || 'custom', config)}`);
-  }
-
-  return missingParts.join(' ');
-};
-
-const summarizePlaceForDebug = (place) => ({
-  label: place?.label || '',
-  address: place?.address || '',
-  hasLocation: hasResolvedLocation(place),
-  location: hasResolvedLocation(place)
-    ? {
-      latitude: place.location.latitude,
-      longitude: place.location.longitude,
-      timezone: place.location.timezone || '',
-      resolvedLabel: place.location.label || '',
-    }
-    : null,
+const endsOf = (item) => ({
+  from: { type: item.originType || 'home', id: item.originReferenceId, label: item.originLabel, address: item.originAddress },
+  to: { type: item.destinationType || 'custom', id: item.destinationReferenceId, label: item.destinationLabel, address: item.destinationAddress },
 });
 
-const createTravelTimes = ({ paths, writeJsonAtomic, readConfig, readHousehold, readSecrets, readGeocodeCache, writeGeocodeCache }) => {
-  const readRoutingCache = async () => {
-    const cache = await readRuntimeJsonIfExists(paths.routingCache, { entries: {} });
-    return {
-      entries: cache.entries && typeof cache.entries === 'object' ? cache.entries : {},
+const storedSpot = ({ address, location }) => (location && (location.address ?? address) === address ? location : null);
+const nameOf = ({ label, address, location }) => label || location?.label || address || '';
+
+const severityOf = (minutes, mode) => {
+  const [green, orange] = mode === 'walk' ? [20, 40] : [30, 60];
+  if (minutes === null) return 'orange';
+  if (minutes <= green) return 'green';
+  return minutes <= orange ? 'orange' : 'red';
+};
+
+const WITHOUT_ROUTE = {
+  service: '', durationMinutes: null, distanceKm: null, trafficSeverity: 'neutral', trafficDelayMinutes: null, lineDetails: [], lineDetailsDetailed: [],
+};
+
+const kindOf = (error) => (error instanceof ProviderError ? error.kind : 'format');
+
+const createTravelTimes = ({ readConfig, readHousehold, readSecrets, now = Date.now }) => {
+  const http = createHttp();
+  const remember = createMemory(now);
+
+  // An address that has no spot in the settings. What the page offers for the same text has the same label. OpenRouteService
+  // gets the way anyway. Everybody else is only asked when an address may leave the house, as in the search of the page.
+  const findSpot = (address, { routing, secrets, locale, mayLeave }) => {
+    const key = routing.enabled && routing.provider === 'openrouteservice' ? secrets.apiKey : '';
+    return remember(['spot', key, routing.baseUrl, mayLeave, address].join('\n'), async () => {
+      try {
+        const own = key ? await findWithOpenRouteService(address, { http, routing, key }).catch(() => null) : null;
+        if (!own && !mayLeave) return { spot: null, code: 'search_off' };
+        const hits = own ? [own] : await searchPlaces(address, { http, locale });
+        return { spot: hits.find(({ label }) => label === address) ?? hits[0] ?? null };
+      } catch (error) {
+        return { spot: null, code: 'network' };
+      }
+    }, ({ code }) => (code ? AFTER_SILENCE : DAY));
+  };
+
+  const askFor = async (service, { from, to, mode }, { routing, refreshMs }) => {
+    const spotOrText = ({ spot, address }) => (spot ? `${spot.latitude},${spot.longitude}` : address);
+    return remember(['way', service.id, service.key, routing.baseUrl, mode, spotOrText(from), spotOrText(to)].join('\n'), async () => {
+      try {
+        const route = await service.ask({ from, to, mode }, { http, routing, key: service.key });
+        return { route: { ...route, fetchedAt: new Date(now()).toISOString() }, code: '' };
+      } catch (error) {
+        console.error(`[ways] ${service.id}: ${kindOf(error)}, ${error.message}`);
+        return { route: null, code: kindOf(error), retryAfterMs: error.retryAfterMs ?? 0 };
+      }
+    }, ({ code, retryAfterMs = 0 }) => (code === 'network' ? AFTER_SILENCE : Math.max(refreshMs, retryAfterMs)));
+  };
+
+  const workOut = async (item, mode, ends, context) => {
+    const { routing, secrets } = context;
+    if (!ends.from.address?.trim()) return { status: 'missing_location', code: 'no_from' };
+    if (!ends.to.address?.trim()) return { status: 'missing_location', code: 'no_to' };
+    const service = serviceFor(routing, secrets, mode);
+    if (!service && mode === 'public_transport') return { status: 'unsupported_provider', code: 'no_transit' };
+
+    const withSpot = async (end) => {
+      const spot = storedSpot(end);
+      return { ...end, ...(spot || service?.id === 'google_routes' ? { spot } : await findSpot(end.address, context)) };
     };
-  };
-
-  const writeRoutingCache = async (cache) => {
-    await writeJsonAtomic(paths.routingCache, cache, { spaces: 2 });
-  };
-
-  const readTravelTimeDebug = async () => readRuntimeJsonIfExists(paths.travelTimeDebug, {
-    updatedAt: null,
-    items: [],
-    config: {},
-  });
-
-  const writeTravelTimeDebug = async (payload) => {
-    await writeJsonAtomic(paths.travelTimeDebug, payload, { spaces: 2 });
-  };
-
-  const computeTravelTimeItems = async ({ items = [] }) => {
-    const [config, secrets, household, geocodeCache, routingCache] = await Promise.all([
-      readConfig(),
-      readSecrets(),
-      readHousehold(),
-      readGeocodeCache(),
-      readRoutingCache(),
-    ]);
-    const routingConfig = config.services.routing || {};
-    const routingSecrets = secrets.routing || {};
-
-    const results = [];
-    const debugItems = [];
-    let latestRouteFetchedAt = null;
-    for (const item of items) {
-      if (!item || item.enabled === false) {
-        continue;
-      }
-
-      const debugItem = {
-        id: item.id || `travel_item_${results.length + 1}`,
-        label: item.label || item.destinationLabel || 'Route',
-        input: {
-          originType: item.originType || 'home',
-          originReferenceId: item.originReferenceId || '',
-          originLabel: item.originLabel || '',
-          originAddress: item.originAddress || '',
-          destinationType: item.destinationType || 'custom',
-          destinationReferenceId: item.destinationReferenceId || '',
-          destinationLabel: item.destinationLabel || '',
-          destinationAddress: item.destinationAddress || '',
-          mode: normalizeTravelMode(item.mode),
-        },
-        origin: null,
-        destination: null,
-        status: 'pending',
-        summary: '',
-        route: null,
-      };
-
-      const origin = await resolveTravelAnchorPlace({
-        referenceType: item.originType || 'home',
-        referenceId: item.originReferenceId || '',
-        label: item.originLabel || '',
-        address: item.originAddress || '',
-        household,
-        config,
-        geocodeCache,
-        routingConfig,
-        routingSecrets,
-      });
-      const resolvedOrigin = origin?.place || null;
-      debugItem.origin = {
-        ...summarizePlaceForDebug(resolvedOrigin),
-        geocode: origin?.debug || null,
-      };
-      const destination = await resolveTravelAnchorPlace({
-        referenceType: item.destinationType || 'custom',
-        referenceId: item.destinationReferenceId || '',
-        label: item.destinationLabel || '',
-        address: item.destinationAddress || '',
-        household,
-        config,
-        geocodeCache,
-        routingConfig,
-        routingSecrets,
-      });
-      const resolvedDestination = destination?.place || null;
-      debugItem.destination = {
-        ...summarizePlaceForDebug(resolvedDestination),
-        geocode: destination?.debug || null,
-      };
-
-      const mode = normalizeTravelMode(item.mode);
-      const effectiveProvider = resolveRoutingProviderForMode(routingConfig, routingSecrets, mode);
-      const providerCanRouteFromAddress = effectiveProvider === 'google_routes';
-      const hasUsableOrigin = hasResolvedLocation(resolvedOrigin) || (providerCanRouteFromAddress && Boolean(resolvedOrigin?.address));
-      const hasUsableDestination = hasResolvedLocation(resolvedDestination) || (providerCanRouteFromAddress && Boolean(resolvedDestination?.address));
-
-      if (!hasUsableOrigin || !hasUsableDestination) {
-        const summary = buildTravelLocationIssueSummary({ item, origin: resolvedOrigin, destination: resolvedDestination, config });
-        results.push({
-          id: item.id || `travel_item_${results.length + 1}`,
-          label: item.label || item.destinationLabel || 'Route',
-          mode: normalizeTravelMode(item.mode),
-          status: 'missing_location',
-          summary,
-          severity: 'orange',
-          trafficSeverity: 'neutral',
-          trafficDelayMinutes: null,
-          lineDetails: [],
-          lineDetailsDetailed: [],
-        });
-        debugItems.push({
-          ...debugItem,
-          status: 'missing_location',
-          summary,
-        });
-        continue;
-      }
-
-      if (mode === 'public_transport' && !supportsTransitRouting(routingConfig, routingSecrets)) {
-        const summary = 'Public transport routing is not supported with the current provider. Use a transit-capable provider such as Google Routes.';
-        results.push({
-          id: item.id || `travel_item_${results.length + 1}`,
-          label: item.label || resolvedDestination.label || resolvedDestination.location?.label || 'Route',
-          originLabel: resolvedOrigin.label || resolvedOrigin.location?.label || 'Origin',
-          destinationLabel: resolvedDestination.label || resolvedDestination.location?.label || 'Destination',
-          mode,
-          status: 'unsupported_provider',
-          summary,
-          durationMinutes: null,
-          distanceKm: null,
-          severity: 'orange',
-          trafficSeverity: 'neutral',
-          trafficDelayMinutes: null,
-          lineDetails: [],
-          lineDetailsDetailed: [],
-        });
-        debugItems.push({
-          ...debugItem,
-          status: 'unsupported_provider',
-          summary,
-          route: null,
-        });
-        continue;
-      }
-
-      const route = await getRouteEstimate({
-        origin: hasResolvedLocation(resolvedOrigin) ? resolvedOrigin.location : null,
-        destination: hasResolvedLocation(resolvedDestination) ? resolvedDestination.location : null,
-        originPlace: resolvedOrigin,
-        destinationPlace: resolvedDestination,
-        routingConfig,
-        routingSecrets,
-        routingCache,
-        mode,
-      });
-      const minutes = Number(route?.durationMinutes) || 0;
-      const summary = route?.summary || 'No travel estimate available.';
-      if (route?.fetchedAt && (!latestRouteFetchedAt || new Date(route.fetchedAt).getTime() > new Date(latestRouteFetchedAt).getTime())) {
-        latestRouteFetchedAt = route.fetchedAt;
-      }
-      results.push({
-        id: item.id || `travel_item_${results.length + 1}`,
-        label: item.label || resolvedDestination.label || resolvedDestination.location?.label || 'Route',
-        originLabel: resolvedOrigin.label || resolvedOrigin.location?.label || 'Origin',
-        destinationLabel: resolvedDestination.label || resolvedDestination.location?.label || 'Destination',
-        mode,
-        status: route?.source === 'estimated' ? 'estimated' : 'live',
-        summary,
-        durationMinutes: minutes,
-        distanceKm: route?.distanceKm || null,
-        severity: buildTravelTimeSeverity({ minutes, mode }),
-        trafficSeverity: route?.trafficSeverity || 'neutral',
-        trafficDelayMinutes: route?.trafficDelayMinutes ?? null,
-        lineDetails: buildTravelLineDetails(route, mode),
-        lineDetailsDetailed: buildTravelLineDetailsDetailed(route, mode),
-        fetchedAt: route?.fetchedAt || null,
-      });
-      debugItems.push({
-        ...debugItem,
-        status: route?.source === 'estimated' ? 'estimated' : 'live',
-        summary,
-          route: route
-            ? {
-              source: route.source || '',
-              profile: route.profile || '',
-              durationMinutes: route.durationMinutes || null,
-              distanceKm: route.distanceKm || null,
-              trafficSeverity: route.trafficSeverity || 'neutral',
-              trafficDelayMinutes: route.trafficDelayMinutes ?? null,
-              lineDetails: Array.isArray(route.lineDetails) ? route.lineDetails : [],
-              lineDetailsDetailed: Array.isArray(route.lineDetailsDetailed) ? route.lineDetailsDetailed : [],
-              fetchedAt: route.fetchedAt || null,
-            }
-            : null,
-      });
+    const [from, to] = await Promise.all([withSpot(ends.from), withSpot(ends.to)]);
+    if (service?.id !== 'google_routes') {
+      if (!from.spot) return { status: 'missing_location', code: from.code ?? 'unknown_from' };
+      if (!to.spot) return { status: 'missing_location', code: to.code ?? 'unknown_to' };
     }
 
-    await writeGeocodeCache(geocodeCache);
-    await writeRoutingCache(routingCache);
-    await writeTravelTimeDebug({
-      updatedAt: new Date().toISOString(),
-      config: {
-        travelEnabled: config.services?.travel?.enabled !== false,
-        routingProvider: routingConfig.provider || 'none',
-        routingBaseUrl: routingConfig.baseUrl || 'https://api.openrouteservice.org',
-        routingProfile: routingConfig.profile || 'driving-car',
-        routingApiKeyConfigured: Boolean(routingSecrets.apiKey),
-        googleRoutesEnabled: routingConfig.googleRoutesEnabled === true,
-        googleRoutesForAllModes: routingConfig.googleRoutesForAllModes === true,
-        googleRoutesApiKeyConfigured: Boolean(routingSecrets.googleRoutesApiKey),
-        supportsTransitRouting: supportsTransitRouting(routingConfig, routingSecrets),
-        supportsTrafficAwareDriving: supportsTrafficAwareDriving(routingConfig, routingSecrets),
-      },
-      items: debugItems,
-    });
-    return {
-      updatedAt: latestRouteFetchedAt,
-      items: results,
-    };
+    const { route, code } = service ? await askFor(service, { from, to, mode }, context) : { route: null, code: '' };
+    const asked = { code, service: service?.id ?? '' };
+    if (route) return { status: 'live', ...asked, ...route };
+    const estimate = mode === 'public_transport' ? null : estimateRouteFallback(from.spot, to.spot, mode);
+    // Without any time the display says "check the way".
+    return estimate ? { status: 'estimated', ...asked, ...estimate } : { status: 'missing_location', ...asked };
   };
+
+  let last = { updatedAt: null, items: [], config: {} };
+
+  const computeTravelTimeItems = async ({ items = [] }) => {
+    const [config, secrets, household] = await Promise.all([readConfig(), readSecrets(), readHousehold()]);
+    const { llm, routing, travel } = config.services;
+    const context = {
+      household,
+      travel,
+      routing,
+      secrets: secrets.routing ?? {},
+      locale: config.system.displayLocale,
+      mayLeave: llm.privacyMode !== 'local-only',
+      refreshMs: Math.max(SHORTEST_REFRESH, routing.refreshMinutes * MIN),
+    };
+    const answers = await Promise.all(items.filter((item) => item && item.enabled !== false).map(async (item, index) => {
+      const mode = normalizeTravelMode(item.mode);
+      const { from, to } = endsOf(item);
+      const ends = { from: placeOf(from, context), to: placeOf(to, context) };
+      const { source, profile, ...answer } = { ...WITHOUT_ROUTE, ...await workOut(item, mode, ends, context) };
+      return {
+        id: item.id || `travel_item_${index + 1}`,
+        label: item.label || nameOf(ends.to) || 'Route',
+        originLabel: nameOf(ends.from),
+        destinationLabel: nameOf(ends.to),
+        mode,
+        severity: severityOf(answer.durationMinutes, mode),
+        ...answer,
+      };
+    }));
+    const updatedAt = answers.map(({ fetchedAt }) => fetchedAt).filter(Boolean).sort().at(-1) ?? null;
+    last = { ...last, updatedAt: new Date(now()).toISOString(), items: answers };
+    return { updatedAt, items: answers };
+  };
+
+  // For the old page.
+  const readTravelTimeDebug = async () => last;
 
   return { computeTravelTimeItems, readTravelTimeDebug };
 };

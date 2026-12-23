@@ -1,0 +1,612 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, test } from 'node:test';
+import { endFrom, nameOfWay, newWay, placesIn } from '../../src/modules/ways/ways.js';
+import { homeOf } from '../../src/settings/homes.js';
+import { getAt, setAt } from '../../src/settings/paths.js';
+import { TEXTS } from '../../src/texts/index.js';
+import { refusal, startMirror } from '../helpers/mirror.js';
+import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
+import { openBrowser, openPage } from '../helpers/site.js';
+import { buildModules } from '../modules/buildModules.js';
+import { addGoogle, addHouse } from '../modules/house.js';
+
+// The settings of every part in a real browser, with the real backend behind them. Home Assistant and Google are invented
+// (test/modules/house.js), and the page around the forms is test/modules/ModulePage.jsx.
+
+const { en } = TEXTS;
+const { tiles: TILE, ways: WAY, turns: TURN } = en.modules;
+const TILES = '/modules/ha_1/config/entityCards';
+const BEDROOM = 'sensor.sonde_schlafzimmer_temperatur';
+const BATH = 'sensor.sonde_bad_temperatur';
+const WAYS = '/modules/travel_1/config/items';
+const PAGES = '/modules/rotator_1/config/pages';
+
+let site;
+let browser;
+let mirror;
+let house;
+let google;
+before(async () => {
+  site = await buildModules();
+  browser = await openBrowser();
+});
+after(async () => {
+  await browser?.close();
+  site?.remove();
+});
+beforeEach(async (t) => {
+  mirror = await startMirror({ folder: site.folder });
+  house = addHouse(mirror);
+  google = addGoogle(mirror);
+  t.after(async () => {
+    await Promise.all(browser.contexts().map((context) => context.close()));
+    await mirror.close();
+  });
+});
+
+const seen = (locator) => locator.waitFor({ state: 'visible', timeout: 6000 });
+const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 6000 });
+const removed = (page, name) => page.locator('p:not([role=status])').filter({ hasText: en.shell.isRemoved(name) }); // the same words are read out
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const field = (page, path) => page.locator(`[data-setting="${path}"]`);
+const input = (page, path) => field(page, path).locator('input, select').first();
+const bar = (page) => page.getByRole('region', { name: en.shell.bar.label });
+const focused = (page) => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+const stored = async (path) => getAt(await mirror.tree(), path);
+const idsOf = (list) => list.map(({ id, entityId }) => id ?? entityId);
+const save = async (page) => {
+  await bar(page).getByRole('button', { name: en.shell.save }).click();
+  await seen(bar(page).getByText(en.shell.bar.saved, { exact: true }));
+};
+const openAll = async (page) => {
+  const closed = page.locator('h3 > button[aria-expanded=false]');
+  while (await closed.count()) await closed.first().click();
+};
+// The live picture beside the tiles is a second app and has tests of its own (picture.test.js). Here a box stands for it.
+const withoutPicture = {
+  newContext: async (options) => {
+    const context = await browser.newContext(options);
+    await context.route('**/preview/**', (route) => route.fulfill({ status: 404 }));
+    return context;
+  },
+};
+const open = async (address, options) => {
+  const page = await openPage(withoutPicture, mirror, { address, ...options });
+  await seen(page.locator('h1'));
+  return page;
+};
+const openTiles = async (options) => {
+  const page = await open('mirror/ha_1', options);
+  await seen(page.getByText('18.5°C').first());
+  return page;
+};
+const names = (page) => page.locator('h3 > button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.querySelector('.font-semibold').textContent));
+
+// ---- every field ----
+
+const fill = (value) => (page, path) => input(page, path).fill(value);
+const press = (name) => (page, path) => field(page, path).getByRole('radio', { name, exact: true }).click();
+const choose = (value) => (page, path) => input(page, path).selectOption(value);
+const switchIt = (page, path) => input(page, path).click();
+const pickTown = (text, label) => async (page, path) => {
+  await input(page, path).fill(text);
+  await field(page, path).getByRole('button', { name: en.shell.place.search }).click();
+  await field(page, path).getByRole('button', { name: label }).click();
+};
+// [address, path, change it, what the mirror stores then, set it back]
+const FIELDS = [
+  ['mirror/clock_1', '/modules/clock_1/config/showSeconds', switchIt, true, switchIt],
+  ['mirror/weather_1', '/modules/weather_1/config/location', pickTown('Delmen', 'Delmenhorst, Deutschland'), 'Delmenhorst, Deutschland', pickTown('Bremen', 'Bremen, Deutschland')],
+  ['mirror/weather_1', '/modules/weather_1/config/displayName', fill('Bei uns'), 'Bei uns', fill('Bremen')],
+  ['mirror/calendar_1', '/modules/calendar_1/config/viewMode', press('List'), 'list', press('One card for each day')],
+  ['mirror/calendar_1', '/modules/calendar_1/config/maxItems', fill('9'), 9, fill('6')],
+  ['mirror/calendar_1', '/modules/calendar_1/config/daysToShow', fill('7'), 7, fill('4')],
+  [`mirror/ha_1/${BEDROOM}`, `${TILES}/${BEDROOM}/name`, fill('Oben'), 'Oben', fill('Schlafzimmer')],
+  [`mirror/ha_1/${BATH}`, `${TILES}/${BATH}/color`, press('Blue'), '#3b82f6', press('Standard')],
+  [`mirror/ha_1/${BATH}`, `${TILES}/${BATH}/displayType`, press('Large'), 'large', press('Medium')],
+  [`mirror/ha_1/${BATH}`, `${TILES}/${BATH}/icon`, press('Home'), 'home', press('Automatic')],
+  ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/originType`, choose('saved_place place_1'), 'saved_place', choose('home')],
+  ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/destinationType`, choose('home_airport'), 'home_airport', choose('member_work member_1')],
+  ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/mode`, press('Bus and train'), 'public_transport', press('Car')],
+  ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/label`, fill('Arbeit'), 'Arbeit', fill('Büro')],
+  ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/enabled`, switchIt, false, switchIt],
+  ['mirror/rotator_1', '/modules/rotator_1/config/rotationSeconds', fill('30'), 30, fill('15')],
+  ['mirror/rotator_1', '/modules/rotator_1/config/animation', press('Rise'), 'lift', press('Fade')],
+];
+
+test('every field says that it is not saved, can be set back by hand, and is stored', async () => {
+  const start = await mirror.tree();
+  for (const [address, path, change, value, setBack] of FIELDS) {
+    const page = await open(address);
+    const isMarked = field(page, path).getByText(en.shell.notSaved);
+    await change(page, path);
+    await seen(isMarked);
+    assert.equal(await page.locator('[data-setting]').getByText(en.shell.notSaved).count(), 1, `only this one is marked: ${path}`);
+    await setBack(page, path);
+    await gone(isMarked);
+    await gone(bar(page));
+    await change(page, path);
+    await save(page);
+    assert.equal(await stored(path), value, path);
+    await page.context().close();
+    await mirror.edit(() => start);
+  }
+});
+
+test('every setting of a part stands once on its own page, and nowhere else', async () => {
+  const { modules } = await mirror.tree();
+  const page = await open('mirror');
+  const found = [];
+  for (const id of Object.keys(modules)) {
+    await page.evaluate((address) => { window.location.hash = `#/${address}`; }, `mirror/${id}`);
+    await page.waitForFunction((wanted) => document.title.startsWith(wanted), en.modules.types[modules[id].type]);
+    await openAll(page);
+    found.push(...await page.locator('[data-setting]').evaluateAll((all) => all.map((each) => each.dataset.setting)));
+  }
+  const keyOf = (path) => homeOf(path, modules[path.split('/')[2]].type).key;
+  const keys = found.map(keyOf);
+  assert.deepEqual(keys.filter((key, at) => keys.indexOf(key) !== at), []);
+  // What a tile, a way or a page is, is its row. How the text of a page stands is beside the picture.
+  const values = Object.entries(modules).flatMap(([id, { config }]) => Object.entries(config).flatMap(([name, value]) => [
+    `/modules/${id}/config/${name}`,
+    ...(Array.isArray(value) && name !== 'pages' ? value.flatMap((item) => Object.keys(item).filter((key) => !['id', 'entityId'].includes(key)).map((key) => `/modules/${id}/config/${name}/${item.id ?? item.entityId}/${key}`)) : []),
+  ]));
+  assert.deepEqual(values.filter((path) => !keys.includes(keyOf(path))), []);
+});
+
+test('two weather parts keep two places', async () => {
+  const other = await stored('/modules/rotator_weather_1/config');
+  const page = await open('mirror/weather_1');
+  await pickTown('Delmen', 'Delmenhorst, Deutschland')(page, '/modules/weather_1/config/location');
+  await save(page);
+  const { location, lat, lon } = await stored('/modules/weather_1/config');
+  assert.deepEqual([location, lat, lon], ['Delmenhorst, Deutschland', 53.0508, 8.6316]);
+  assert.deepEqual(await stored('/modules/rotator_weather_1/config'), other);
+});
+
+test('the weather says that a street is not looked up', async () => {
+  const page = await open('mirror/weather_1');
+  await seen(page.getByText(en.modules.weather.onlyTowns));
+  await input(page, '/modules/weather_1/config/location').fill('Lindenweg 4');
+  await button(page, en.shell.place.search).click();
+  await seen(page.getByText(en.shell.place.howTown));
+  await gone(bar(page));
+});
+
+// ---- tiles ----
+
+test('a tile shows its name, its value and the name in Home Assistant, and only the tiles are asked for', async () => {
+  const page = await openTiles();
+  assert.deepEqual(await names(page), ['Change Schlafzimmer', 'Change Bad', 'Change Flur', 'Change Fenster Küche']);
+  await seen(page.getByText(TILE.origin('Sonde Schlafzimmer Temperatur')));
+  await seen(page.getByText(TILE.isConnected));
+  assert.deepEqual([...new Set(house.asked)].sort(), (await stored(TILES)).map(({ entityId }) => `/api/states/${entityId}`).sort());
+});
+
+test('an empty name is the one from Home Assistant, and blanks nobody sees are not stored', async () => {
+  const page = await openTiles();
+  await button(page, TILE.changeIt('Bad')).click();
+  await input(page, `${TILES}/${BATH}/name`).fill('');
+  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+  await input(page, `${TILES}/${BATH}/name`).fill('  Bad   oben ');
+  await input(page, `${TILES}/${BATH}/name`).blur();
+  await save(page);
+  assert.equal(await stored(`${TILES}/${BATH}/name`), 'Bad oben');
+
+  // A phone can save while the field still has the focus, and a page can be loaded again in the middle of a word.
+  await input(page, `${TILES}/${BATH}/name`).fill('Bad ');
+  assert.equal(await input(page, `${TILES}/${BATH}/name`).inputValue(), 'Bad ', 'the next word can follow');
+  await page.reload();
+  await save(page);
+  assert.equal(await stored(`${TILES}/${BATH}/name`), 'Bad');
+});
+
+test('the name of a tile can be read beside it, and a screen reader hears its value', async () => {
+  const page = await openTiles({ size: 'phone' });
+  const row = page.getByRole('listitem').filter({ has: button(page, TILE.changeIt('Bad')) });
+  await seen(row.getByRole('paragraph').filter({ hasText: /^Bad$/ }));
+  await seen(row.getByRole('img', { name: 'Bad, 21.4°C' }));
+  await seen(page.getByRole('img', { name: 'Flur, ON' }));
+  await seen(page.getByText(TILE.isOrigin), 'the window has no name of its own');
+});
+
+test('a colour is on the preview at once, for on and for off', async () => {
+  const page = await openTiles();
+  await button(page, TILE.changeIt('Flur')).click();
+  await seen(page.getByText(TILE.when.on));
+  const colors = () => page.locator('figure > span').evaluateAll((all) => all.map((each) => each.style.background));
+  const before = await colors();
+  await field(page, `${TILES}/light.flur_eg/color`).getByRole('radio', { name: 'Purple' }).click();
+  const now = await colors();
+  assert.equal(now.length, 2);
+  assert.ok(now.every((each, at) => each !== before[at]) && now[0] !== now[1]);
+  assert.match(now[0], /rgb\(168, 85, 247\)/);
+});
+
+const orderOf = async (page) => (await names(page)).map((name) => name.replace('Change ', ''));
+const grip = (page, name) => page.getByRole('button', { name: new RegExp(`^Move ${name}, number`) });
+
+test('the order of the tiles can be changed with the mouse, the keyboard and the buttons', async () => {
+  const page = await openTiles();
+  const [from, to] = [await grip(page, 'Schlafzimmer').boundingBox(), await grip(page, 'Bad').boundingBox()];
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, to.y + 40, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector('h3 > button').getAttribute('aria-label') === 'Change Bad');
+  assert.deepEqual(await orderOf(page), ['Bad', 'Schlafzimmer', 'Flur', 'Fenster Küche']);
+  await seen(field(page, TILES).getByText(en.shell.notSaved));
+
+  await grip(page, 'Flur').focus();
+  await page.keyboard.press('ArrowUp');
+  assert.deepEqual(await orderOf(page), ['Bad', 'Flur', 'Schlafzimmer', 'Fenster Küche']);
+  assert.match(await focused(page), /^Move Flur, number 2/);
+
+  await button(page, TILE.changeIt('Bad')).click();
+  await button(page, en.shell.order.down).click();
+  assert.deepEqual(await orderOf(page), ['Flur', 'Bad', 'Schlafzimmer', 'Fenster Küche']);
+  await save(page);
+  assert.deepEqual(idsOf(await stored(TILES)), ['light.flur_eg', BATH, BEDROOM, 'binary_sensor.fenster_kueche']);
+});
+
+test('a removed tile stays in its place until somebody saves, and can be kept', async () => {
+  const before = await stored(TILES);
+  const page = await openTiles();
+  await button(page, TILE.removeIt('Bad')).click();
+  await seen(removed(page, 'Bad'));
+  assert.equal(await focused(page), en.shell.keepIt('Bad'));
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await orderOf(page), ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']);
+  assert.equal(await focused(page), TILE.changeIt('Bad'));
+  await gone(bar(page));
+
+  // Also the first and all of them.
+  for (const name of ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']) await button(page, TILE.removeIt(name)).click();
+  await seen(page.getByText(TILE.none));
+  const rows = await page.locator('p').filter({ hasText: /is removed when you save$/ }).allTextContents();
+  assert.deepEqual(rows, ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche'].map(en.shell.isRemoved));
+  for (const name of ['Flur', 'Schlafzimmer', 'Fenster Küche']) await button(page, en.shell.keepIt(name)).click();
+  await save(page);
+  assert.deepEqual(await stored(TILES), before.filter(({ entityId }) => entityId !== BATH));
+  await gone(removed(page, 'Bad'));
+});
+
+test('a new tile is found by its name or its kind, and stands at the end', async () => {
+  const page = await openTiles();
+  await button(page, TILE.add).click();
+  const sheet = page.getByRole('dialog');
+  await seen(sheet.getByText(TILE.search.found(21)));
+  await button(sheet, TILE.search.more).click();
+  assert.equal(await sheet.getByRole('listitem').count(), 21);
+  await sheet.getByLabel(TILE.search.kind).selectOption('lock');
+  await seen(sheet.getByText(TILE.search.found(1)));
+  await sheet.getByLabel(TILE.search.kind).selectOption('');
+  await sheet.getByLabel(TILE.search.label).fill('haustur');
+  await button(sheet, TILE.search.addIt('Haustür')).click();
+  assert.equal(await focused(page), TILE.search.isAdded('Haustür'), 'somebody with a keyboard goes on from here');
+  await button(sheet, TILE.search.done).click();
+  assert.deepEqual((await orderOf(page)).at(-1), 'Haustür');
+  // A new one that nobody has saved is gone at once.
+  await button(page, TILE.removeIt('Haustür')).click();
+  await gone(bar(page));
+  assert.equal(await focused(page), TILE.add);
+  await button(page, TILE.add).click();
+  await button(sheet, TILE.search.addIt('Haustür')).click();
+  await button(sheet, TILE.search.done).click();
+  await save(page);
+  assert.deepEqual((await stored(TILES)).at(-1), { entityId: 'lock.haustuer', icon: 'auto', displayType: 'small', name: '', color: '' });
+});
+
+test('a tile without a value says why', async () => {
+  house.things = house.things.filter(({ entity_id: id }) => id !== BATH).map((thing) => (thing.entity_id === 'light.flur_eg' ? { ...thing, state: 'unavailable' } : thing));
+  const page = await openTiles();
+  await seen(page.getByText(TILE.gone).first());
+  await seen(page.getByRole('paragraph').filter({ hasText: TILE.noValue }), 'a small tile has no room for it');
+  await page.context().close();
+
+  house.refuses = true;
+  const refused = await open('mirror/ha_1');
+  await seen(refused.getByText(TILE.problems.auth));
+  await seen(refused.getByText(TILE.isNotConnected));
+  assert.equal(await refused.getByText(TILE.noConnection, { exact: true }).count(), 2, 'on the tiles that have room for it');
+  house.refuses = false;
+  await button(refused, en.shell.tryAgain).click();
+  await seen(refused.getByText('18.5°C'));
+  await gone(refused.getByText(TILE.problems.auth));
+});
+
+test('a tile keeps its name when Home Assistant goes silent, and the page goes on with the answer that a sheet got', async () => {
+  await mirror.edit((tree) => setAt(tree, `${TILES}/${BATH}/name`, ''));
+  const page = await openTiles();
+  await page.clock.install();
+  await page.reload();
+  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+  const all = house.things;
+  house.things = null;
+  await page.clock.runFor(31_000);
+  await seen(page.getByText(TILE.problems.network));
+  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+
+  await button(page, TILE.add).click();
+  const sheet = page.getByRole('dialog');
+  await seen(sheet.getByText(TILE.problems.network));
+  house.things = all;
+  await button(sheet, en.shell.tryAgain).click();
+  await seen(sheet.getByText(TILE.search.found(21)));
+  await button(sheet, TILE.search.done).click();
+  await seen(page.getByText('18.5°C').first());
+  await gone(page.getByText(TILE.problems.network));
+});
+
+// ---- ways ----
+
+const wayRow = (page, name) => page.locator('h3 > button').filter({ hasText: name });
+// The time stands beside the way or below it, by the width of the page.
+const says = (page, name, text) => wayRow(page, name).getByText(text).filter({ visible: true });
+
+test('a way has its time beside it, and a question for each is enough', async () => {
+  const page = await open('mirror/travel_1');
+  await seen(says(page, 'Büro', '24 min'));
+  await seen(says(page, 'Schule', /^about \d+ min$/));
+  assert.equal(google.asked.length, 1, 'the way by bike is estimated');
+  await wayRow(page, 'Schule').click();
+  await seen(page.getByText(WAY.googleLeftOut));
+  await wayRow(page, 'Schule').click();
+  // A name leads to no question, and neither does the order.
+  await wayRow(page, 'Büro').click();
+  await input(page, `${WAYS}/travel_route_1/label`).fill('Arbeit');
+  await button(page, en.shell.order.down).click();
+  await page.waitForTimeout(1500);
+  assert.equal(mirror.requests.filter(({ path }) => path === '/display/travel-time').length, 2, 'only the new order was asked for');
+  assert.equal(google.asked.length, 1);
+});
+
+test('a way without a name is called the same on the page and on the wall', async () => {
+  const tree = await mirror.tree();
+  const words = TEXTS[tree.system.displayLocale];
+  const places = placesIn(tree, words);
+  const ways = places.filter(({ address }) => address).map(({ key }, at) => newWay(`way_${at}`, { from: { type: 'home' }, to: endFrom(key), mode: 'bike' }));
+  assert.ok(ways.length >= 7);
+  const { json: { items } } = await mirror.ask('POST', '/api/display/travel-time', { items: ways });
+  assert.deepEqual(ways.map((way) => nameOfWay(way, places, words)), items.map(({ label }) => label));
+});
+
+test('a new way goes to a place that the mirror knows, as this person usually travels', async () => {
+  const page = await open('mirror/travel_1');
+  await button(page, WAY.add).click();
+  const sheet = page.getByRole('dialog');
+  const add = button(sheet, WAY.addIt);
+  assert.equal(await add.getAttribute('aria-disabled'), 'true');
+  await sheet.getByLabel(WAY.where).selectOption({ label: 'Schwimmbad' });
+  await add.click();
+  await gone(sheet);
+  await seen(says(page, 'Schwimmbad', '24 min'));
+  await save(page);
+  const { id, ...way } = (await stored(WAYS)).at(-1);
+  assert.match(id, /^travel_route_/);
+  assert.deepEqual(way, {
+    label: '', enabled: true, mode: 'car',
+    originType: 'home', originReferenceId: '', originLabel: '', originAddress: '',
+    destinationType: 'saved_place', destinationReferenceId: 'place_1', destinationLabel: '', destinationAddress: '',
+  });
+});
+
+test('a way to another address is worked out after it was chosen, not while somebody types', async () => {
+  const page = await open('mirror/travel_1');
+  await seen(says(page, 'Büro', '24 min'));
+  await wayRow(page, 'Büro').click();
+  const asked = google.asked.length;
+  await input(page, `${WAYS}/travel_route_1/destinationType`).selectOption({ label: WAY.other });
+  const address = page.getByLabel(WAY.addressOf.to);
+  await seen(says(page, 'Büro', WAY.problems.no_to()));
+  await address.pressSequentially('Lindenweg 4, Bremen', { delay: 10 });
+  await page.waitForTimeout(1300);
+  assert.equal(google.asked.length, asked);
+  await button(page, en.shell.place.search).click();
+  await page.getByRole('button', { name: /^Lindenweg 4/ }).click();
+  await seen(says(page, 'Büro', '24 min'));
+  assert.equal(google.asked.length, asked + 1);
+  await save(page);
+  const way = await stored(`${WAYS}/travel_route_1`);
+  assert.deepEqual([way.destinationType, way.destinationReferenceId], ['custom', '']);
+  assert.match(way.destinationAddress, /^Lindenweg 4/);
+});
+
+test('when nothing may leave the house, an address is taken as it is, and the way says why it has no time', async () => {
+  await mirror.edit((tree) => setAt(tree, '/services', { ...tree.services, llm: { ...tree.services.llm, privacyMode: 'local-only' }, travel: { ...tree.services.travel, googleRoutesEnabled: false } }));
+  const page = await open('mirror/travel_1/travel_route_1');
+  await input(page, `${WAYS}/travel_route_1/destinationType`).selectOption({ label: WAY.other });
+  await page.getByLabel(WAY.addressOf.to).fill('Lindenallee 3, Bremen');
+  const asItIs = en.shell.place.asItIs;
+  await seen(page.getByText(WAY.takeAsItIs(asItIs)));
+  await gone(page.getByText(en.shell.place.notChosen));
+  await button(page, asItIs).click();
+  await seen(page.getByText(WAY.problems.search_off()).last());
+  assert.equal(await page.getByRole('link', { name: en.modules.brief.open }).getAttribute('href'), '#/brief');
+  await save(page);
+  assert.equal(await stored(`${WAYS}/travel_route_1/destinationAddress`), 'Lindenallee 3, Bremen');
+});
+
+test('a way that cannot be worked out says why in its row, and leads to where it can be put right', async () => {
+  google.minutes = refusal(403);
+  const page = await open('mirror/travel_1');
+  await seen(says(page, 'Büro', /^Google Routes refuses the key\./));
+  await wayRow(page, 'Büro').click();
+  assert.equal(await page.getByRole('link', { name: WAY.toService('Google Routes') }).getAttribute('href'), '#/connections/googleRoutes');
+  await page.context().close();
+
+  await mirror.edit((tree) => ({ ...tree, services: { ...tree.services, travel: { ...tree.services.travel, homeAirport: '' } } }));
+  const next = await open('mirror/travel_1/travel_route_1');
+  await seen(input(next, `${WAYS}/travel_route_1/destinationType`));
+  assert.ok(!(await input(next, `${WAYS}/travel_route_1/destinationType`).locator('option').allTextContents()).includes('Airport'), 'a place without an address is not offered');
+});
+
+test('a way to a place that another device took away says so', async () => {
+  const page = await open('mirror/travel_1');
+  await seen(says(page, 'Büro', '24 min'));
+  // Another device takes the school away. This page learns it with the answer.
+  await mirror.edit((tree) => setAt(tree, '/household/members/member_3', undefined));
+  await wayRow(page, 'Büro').click();
+  await field(page, `${WAYS}/travel_route_1/mode`).getByRole('radio', { name: 'Bus and train' }).click();
+  await seen(says(page, 'Schule', WAY.problems.no_to()));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await seen(says(page, 'Schule', WAY.problems.gone()));
+});
+
+test('a way can be removed and kept, and one that is not shown is not asked for', async () => {
+  const page = await open('mirror/travel_1/travel_route_2');
+  await button(page, en.shell.remove).click();
+  await seen(removed(page, 'Schule'));
+  await button(page, en.shell.keepIt('Schule')).click();
+  await gone(bar(page));
+  await wayRow(page, 'Büro').click();
+  await input(page, `${WAYS}/travel_route_1/enabled`).click();
+  await seen(says(page, 'Büro', WAY.hidden));
+  await page.waitForTimeout(1300);
+  assert.deepEqual(mirror.requests.filter(({ path }) => path === '/display/travel-time').at(-1).body.items.map(({ id }) => id), ['travel_route_2']);
+});
+
+// ---- parts that take turns ----
+
+test('at most three parts take turns, and none of them takes turns itself', async () => {
+  const page = await open('mirror/rotator_1');
+  await button(page, TURN.add).click();
+  const sheet = page.getByRole('dialog');
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Smart Home', 'Ways']);
+  await button(sheet, 'Clock').click();
+  await gone(sheet);
+  await seen(page.getByText(TURN.most(3)));
+  assert.equal(await button(page, TURN.add).count(), 0);
+  await save(page);
+  const added = (await stored(PAGES)).at(-1);
+  assert.equal(added.align, 'stretch');
+  assert.deepEqual(await stored(`/modules/${added.id}`), { type: 'clock', config: { showSeconds: false } });
+});
+
+test('two devices can add one part each, and the page says that one of them has to go', async () => {
+  const [page, other] = [await open('mirror/rotator_1'), await open('mirror/rotator_1')];
+  for (const [each, name] of [[page, 'Clock'], [other, 'Calendar']]) {
+    await button(each, TURN.add).click();
+    await each.getByRole('dialog').getByRole('button', { name }).click();
+  }
+  await save(other);
+  await bar(page).getByRole('button', { name: en.shell.save }).click();
+  await seen(field(page, PAGES).getByText(TURN.tooMany(4, 3)));
+  await wayRow(page, 'Clock').click();
+  await button(page, en.shell.remove).click();
+  await gone(page.getByText(TURN.tooMany(4, 3)));
+  assert.equal((await stored(PAGES)).length, 3);
+  await gone(bar(page));
+});
+
+test('a part that was taken out keeps its settings and can come back later', async () => {
+  const before = await stored('/modules/rotator_weather_1');
+  const page = await open('mirror/rotator_1');
+  await page.locator('h3 > button').first().click();
+  assert.equal(await page.getByRole('link', { name: TURN.settings }).getAttribute('href'), '#/mirror/rotator_weather_1');
+  await button(page, en.shell.remove).click();
+  await seen(removed(page, 'Weather'));
+  await button(page, en.shell.keepIt('Weather')).click();
+  await gone(bar(page));
+  await page.locator('h3 > button').first().click();
+  await button(page, en.shell.remove).click();
+  await save(page);
+  assert.deepEqual(idsOf(await stored(PAGES)), ['rotator_home_assistant_1']);
+  assert.deepEqual(await stored('/modules/rotator_weather_1'), before);
+  await button(page, TURN.add).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Weather Oma' }).click();
+  await save(page);
+  assert.deepEqual(idsOf(await stored(PAGES)), ['rotator_home_assistant_1', 'rotator_weather_1']);
+});
+
+// ---- the rules of every page ----
+
+const PARTS = ['clock_1', 'weather_1', 'calendar_1', 'brief_1', 'ha_1', 'travel_1', 'rotator_1'];
+
+for (const size of ['computer', 'phone']) {
+  for (const language of ['en', 'de']) {
+    test(`A1 to A13: every part, on a ${size}, ${language}`, async () => {
+      const { modules: texts } = TEXTS[language];
+      const { modules } = await mirror.tree();
+      for (const id of PARTS) {
+        const where = `${id} ${size} ${language}`;
+        const page = await open(`mirror/${id}`, { size, language });
+        await page.waitForTimeout(400);
+        await openAll(page);
+        await checkRules(page, where);
+        await checkTitle(page, where, { title: texts.types[modules[id].type], language });
+        for (const add of [texts.tiles.add, texts.ways.add, texts.turns.add]) {
+          if (!await button(page, add).count()) continue;
+          await button(page, add).click();
+          await seen(page.getByRole('dialog'));
+          await page.waitForTimeout(400);
+          await checkRules(page, `${where}, sheet`);
+          await page.keyboard.press('Escape');
+          await gone(page.getByRole('dialog'));
+        }
+        await page.context().close();
+      }
+    });
+  }
+}
+
+test('A3: nothing is lost at 320 px and with text twice as large', async () => {
+  for (const id of PARTS) {
+    const page = await open(`mirror/${id}`, { size: { width: 320, height: 640 }, language: 'de' });
+    await openAll(page);
+    await checkWidth(page, `${id} at 320 px`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    await page.waitForTimeout(100);
+    await checkWidth(page, `${id} with text of 200 %`);
+    await page.context().close();
+  }
+});
+
+test('A5: the focus is seen everywhere, also above the bar', async () => {
+  for (const [id, path] of [['ha_1', `${TILES}/${BEDROOM}/name`], ['travel_1', `${WAYS}/travel_route_1/label`]]) {
+    const page = await open(`mirror/${id}`, { size: 'phone' });
+    await openAll(page);
+    await input(page, path).fill('Neu');
+    await seen(bar(page));
+    await checkFocus(page, id);
+    await page.context().close();
+  }
+});
+
+test('A12: nothing moves for somebody who does not want it', async () => {
+  const page = await openTiles({ reducedMotion: 'reduce' });
+  await openAll(page);
+  await checkCalm(page, 'tiles');
+});
+
+const realFinger = async (page, x, y, down) => {
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, top) => session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: top }] });
+  await touch('touchStart', y);
+  for (let step = 1; step <= 10; step += 1) await touch('touchMove', y + (down * step) / 10);
+  await touch('touchEnd');
+};
+// WebKit has no way to touch and move from outside. Its page cannot hold on to a finger that does not exist.
+const inventedFinger = (page, x, y, down) => page.evaluate(async ([left, top, way]) => {
+  const grip = document.elementFromPoint(left, top).closest('button');
+  grip.setPointerCapture = () => {};
+  const fire = (type, clientY) => grip.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: left, clientY }));
+  fire('pointerdown', top);
+  for (let step = 1; step <= 10; step += 1) {
+    await new Promise((resolve) => { requestAnimationFrame(resolve); });
+    fire('pointermove', top + (way * step) / 10);
+  }
+  await new Promise((resolve) => { requestAnimationFrame(resolve); });
+  fire('pointerup', top + way);
+}, [x, y, down]);
+
+test('a finger moves a tile, and the page does not scroll with it', async () => {
+  const page = await openTiles({ size: 'phone' });
+  await checkTargets(page, 'tiles');
+  const [from, to] = [await grip(page, 'Schlafzimmer').boundingBox(), await grip(page, 'Bad').boundingBox()];
+  const [x, y, down] = [from.x + 20, from.y + 20, to.y - from.y + 30];
+  await (browser.browserType().name() === 'chromium' ? realFinger : inventedFinger)(page, x, y, down);
+  await page.waitForFunction(() => document.querySelector('h3 > button').getAttribute('aria-label') === 'Change Bad');
+  assert.equal(await grip(page, 'Bad').evaluate((element) => getComputedStyle(element).touchAction), 'none');
+});

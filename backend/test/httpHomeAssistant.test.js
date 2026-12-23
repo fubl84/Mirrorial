@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
 
+const { startFamilyMirror } = require('./helpers/familyMirror');
 const { startServer } = require('./helpers/server');
 
 // The list of things from Home Assistant, asked of a fake one on this machine.
@@ -9,12 +10,15 @@ const { startServer } = require('./helpers/server');
 let server;
 let home;
 let answer;
+let asked;
+let answerToPath;
 const urlOf = ({ port }) => `http://127.0.0.1:${port}`;
 
 test.before(async () => {
   server = await startServer();
   home = http.createServer((req, res) => {
-    const { status = 200, body } = req.headers.authorization === 'Bearer good-token' ? answer : { status: 401, body: {} };
+    asked.push(req.url);
+    const { status = 200, body } = req.headers.authorization === 'Bearer good-token' ? answerToPath?.(req.url) ?? answer : { status: 401, body: {} };
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   });
@@ -24,7 +28,11 @@ test.after(async () => {
   await server.close();
   await new Promise((resolve) => { home.close(resolve); });
 });
-test.beforeEach(() => { answer = { body: [] }; });
+test.beforeEach(() => {
+  answer = { body: [] };
+  asked = [];
+  answerToPath = null;
+});
 
 const discover = (body) => server.request('POST', '/api/ha/entities/discover', { body: { url: urlOf(home.address()), token: 'good-token', ...body } });
 
@@ -61,4 +69,78 @@ test('without an answer the page learns why, and is never logged out', async () 
   const url = urlOf(closed.address());
   await new Promise((resolve) => { closed.close(resolve); });
   assert.match((await discover({ url })).json.details, /does not answer/);
+});
+
+const HOUSE = {
+  'sensor.bath': { entity_id: 'sensor.bath', state: '21.4', attributes: { friendly_name: 'Climate Bath' } },
+  'light.hall': { entity_id: 'light.hall', state: 'on', attributes: { friendly_name: 'Hall' } },
+  'light.attic': { entity_id: 'light.attic', state: 'off', attributes: {} },
+};
+const ofHouse = (url) => {
+  const [, , , id] = url.split('/');
+  if (!id) return { body: Object.values(HOUSE) };
+  return HOUSE[id] ? { body: HOUSE[id] } : { status: 404, body: { message: 'Entity not found.' } };
+};
+const startFamily = (secret) => startFamilyMirror((files) => {
+  if (secret) Object.assign(files.secrets.secrets.homeAssistant, secret);
+  else delete files.secrets.secrets.homeAssistant;
+  return files;
+});
+
+test('the tiles of a page ask only for themselves, and the search asks for the whole house', async () => {
+  answerToPath = ofHouse;
+  const family = await startFamily({ address: urlOf(home.address()), value: 'good-token' });
+  try {
+    const tiles = await family.ask('GET', '/api/ha/entities?ids=sensor.bath%2Clight.hall%2Clight.hall%2Csensor.gone');
+    assert.equal(tiles.status, 200);
+    assert.deepEqual(tiles.json.entities.map(({ id, state }) => [id, state]), [['sensor.bath', '21.4'], ['light.hall', 'on']], 'one that is gone is left out');
+    assert.deepEqual(asked.sort(), ['/api/states/light.hall', '/api/states/sensor.bath', '/api/states/sensor.gone']);
+
+    asked = [];
+    const odd = await family.ask('GET', '/api/ha/entities?ids=..%2F..%2Fconfig%2C');
+    assert.deepEqual([odd.status, odd.json, asked], [200, { entities: [] }, []], 'only a name of a thing gets into the address');
+
+    const all = await family.ask('GET', '/api/ha/entities');
+    assert.equal(all.json.entities.length, 3);
+    assert.deepEqual(asked, ['/api/states']);
+  } finally {
+    await family.close();
+  }
+});
+
+test('tiles without an answer say why with a code, and a refused token is tried once', async () => {
+  const family = await startFamily({ address: urlOf(home.address()), value: 'old-token' });
+  const why = async () => {
+    const { status, json } = await family.ask('GET', '/api/ha/entities?ids=sensor.bath,light.hall,light.attic');
+    return [status, json.code];
+  };
+  try {
+    assert.deepEqual(await why(), [503, 'auth']);
+    assert.equal(asked.length, 1, 'Home Assistant counts each one as an attempt to break in');
+  } finally {
+    await family.close();
+  }
+
+  const other = await startFamily({ address: urlOf(home.address()), value: 'good-token' });
+  try {
+    const codeOf = async () => (await other.ask('GET', '/api/ha/entities?ids=sensor.bath')).json.code;
+    answer = { status: 404, body: { message: 'Not here' } };
+    assert.equal(await codeOf(), 'format', 'something else than Home Assistant');
+    answer = { body: { message: 'a page of something else' } };
+    assert.equal(await codeOf(), 'format');
+    answer = { status: 502, body: {} };
+    assert.equal(await codeOf(), 'network');
+  } finally {
+    await other.close();
+  }
+});
+
+test('without Home Assistant the page learns that it is not connected', async () => {
+  const family = await startFamily(null);
+  try {
+    const { status, json } = await family.ask('GET', '/api/ha/entities?ids=light.hall');
+    assert.deepEqual([status, json.code], [400, 'not_connected']);
+  } finally {
+    await family.close();
+  }
 });
