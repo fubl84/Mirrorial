@@ -147,6 +147,16 @@ test('a broken file of one state does not take the others away', async () => {
   assert.equal((await goBack(1, 3)).status, 200);
 });
 
+test('when the file of the present state is broken, going back still works', async () => {
+  const before = await mirror.readSettings();
+  await setColor('#123456');
+  fs.writeFileSync(mirror.dataFile('history/2.json'), '');
+  const { newest, states } = await mirror.states();
+  assert.deepEqual([newest, states.map(({ id }) => id)], [2, [2, 1]]);
+  assert.equal((await goBack(1, newest)).status, 200);
+  assert.deepEqual(await mirror.readSettings(), before);
+});
+
 test('no number, no body', async () => {
   for (const id of ['x', '../1', '1.5', '-1']) assert.ok([404, 409].includes((await mirror.ask('POST', `/api/history/${encodeURIComponent(id)}/restore`, { newest: 1 })).status), id);
   assert.equal((await mirror.ask('POST', '/api/history/1/restore')).status, 409);

@@ -10,12 +10,13 @@
 // config.json also holds what the display reads (settings/forDisplay.mjs). That part is only written, never read back.
 
 const fs = require('fs-extra');
+const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { normalizeContextRules } = require('../brief/rules');
 const { normalizeHousehold } = require('../config/household');
 const { normalizeCalendarSource } = require('../config/secrets');
 const { writeFileAtomic, writeFilesTogether } = require('../runtime/atomicWrite');
-const { readJson, readJsonIfExists } = require('../runtime/files');
+const { parseFile, readJson, readJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { createQueue } = require('../runtime/queue');
 const { PublicError } = require('../security/errors');
@@ -126,7 +127,7 @@ const createSettings = ({
   const readConfigFile = async () => {
     if (!await fs.pathExists(paths.config)) await writeFileAtomic(paths.config, await fs.readFile(paths.configExample), { mode: MODE });
     const config = await readJson(paths.config);
-    if (config?.version >= VERSION) return config;
+    if (config?.version === VERSION) return config;
     await carryOver();
     return readJson(paths.config);
   };
@@ -317,8 +318,47 @@ const createSettings = ({
     await write({ ...stored, tree: { ...stored.tree, festive: { ...stored.tree.festive, tryOut } } }, stored);
   });
 
+  // After a power cut or on a worn memory card a file can be there and say nothing. One of them must not keep the whole mirror
+  // dark: it becomes again what the newest state says, and the damaged one stays beside it.
+  const repair = async () => {
+    const files = [paths.config, paths.secrets, paths.household, paths.calendarSources];
+    const texts = new Map(await Promise.all(files.map(async (file) => [file, await readText(file)])));
+    const contentOf = (file) => {
+      try { return parseFile(texts.get(file) ?? '', file); } catch (error) { return null; }
+    };
+    const damaged = files.filter((file) => texts.get(file) !== null && !isObject(contentOf(file)));
+    if (!damaged.length) return;
+    // The files of an older version are not for the states of this one. Carrying them over says what is wrong with them.
+    const sound = [paths.config, paths.secrets].find((file) => texts.get(file) !== null && !damaged.includes(file));
+    if (sound && contentOf(sound).version !== VERSION) return;
+
+    const state = await history.newest();
+    const { household, sources, ...config } = state ? pasteAll({}, valuesOf(state.values)) : {};
+    const secrets = readSecretsFile(contentOf(paths.secrets));
+    const contents = {
+      [paths.secrets]: { version: VERSION, secrets },
+      ...(state && {
+        [paths.config]: await withDisplay(config, secrets), [paths.household]: household, [paths.calendarSources]: { sources },
+      }),
+    };
+    const lost = damaged.find((file) => !contents[file]);
+    if (lost) throw new Error(`${path.basename(lost)} is damaged and cannot be read, and there is no earlier state of it.`);
+    const day = new Date(now()).toISOString().slice(0, 19).replaceAll(':', '-');
+    for (const file of damaged) {
+      await writeFileAtomic(`${file}.damaged-${day}`, texts.get(file), { mode: MODE });
+      console.error(`[settings] ${path.basename(file)} was damaged and is kept as ${path.basename(file)}.damaged-${day}. ${file === paths.secrets ? 'The keys and links have to be entered again.' : 'The mirror goes on with the last saved state of it.'}`);
+    }
+    await writeTogether(damaged.map((file) => [file, contents[file]]));
+  };
+
+  // Once, before anybody asks for the settings. Later a damaged file can be one that somebody is just writing.
+  const start = () => inTurn(async () => {
+    await repair();
+    await history.forgetUnfinished((await read()).values);
+  });
+
   return {
-    commit, compare, listStates, load, outline, read: () => inTurn(read), readNewest, restore, save, showNow,
+    commit, compare, listStates, load, outline, read: () => inTurn(read), readNewest, restore, save, showNow, start,
   };
 };
 

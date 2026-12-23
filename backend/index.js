@@ -170,8 +170,8 @@ app.use((error, req, res, next) => {
 const start = async () => {
   await files.ensureRuntimePaths();
   await removeOldCacheFiles(paths.cache);
-  // The first read carries the settings of an older version over. Before that nobody may ask for them.
-  await settings.read();
+  // Carries the settings of an older version over, and puts a damaged file right. Before that nobody may ask for them.
+  await settings.start();
   app.listen(PORT, () => {
     // Create (and log, on first run) the remote access token at startup so the owner can find it.
     getAccessToken();

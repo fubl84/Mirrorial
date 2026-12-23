@@ -52,6 +52,15 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     };
   };
 
+  // The newest one that can be read, or null.
+  const newest = async () => {
+    for (const id of await ids()) {
+      const state = await read(id);
+      if (state) return state;
+    }
+    return null;
+  };
+
   // One after the other: a Pi has little memory.
   const readAll = async (pick) => {
     const all = [];
@@ -62,11 +71,11 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     return all;
   };
 
-  // The newest first -> [{ id, at, changes, secrets }]
+  // The present one first, also when its file is not there or broken -> [{ id, at, changes, secrets }]
   const list = async () => {
     const outline = ({ id, at, changes, secrets }) => ({ id, at, changes, secrets });
-    const states = await readAll(outline);
-    return states.length ? states : [outline(await present())];
+    const [now, states] = [outline(await present()), await readAll(outline)];
+    return [now, ...states.filter(({ id }) => id !== now.id)];
   };
 
   // Is called before the settings are written. When the power fails in between, the state before is complete here.
@@ -93,6 +102,15 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     };
   };
 
+  // The power failed after a state was written and before the settings were. The mirror never had it, and the page sends its
+  // save again.
+  //   values  the settings as they are
+  const forgetUnfinished = async (values) => {
+    const [last, before] = await ids();
+    const says = async (id) => isDeepStrictEqual((await read(id))?.values, values);
+    if (before !== undefined && !await says(last) && await says(before)) await remove(last);
+  };
+
   // Keys were replaced or removed while this state was the present one.
   const noteSecrets = async (id, names, values) => {
     const state = await read(id) ?? { ...await present(), id };
@@ -100,7 +118,7 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
   };
 
   return {
-    add, list, noteSecrets, present, read, readAll,
+    add, forgetUnfinished, list, newest, noteSecrets, present, read, readAll,
   };
 };
 
