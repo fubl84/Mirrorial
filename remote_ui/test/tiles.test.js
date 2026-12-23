@@ -9,6 +9,7 @@ import {
 } from '../src/components/homeassistant/tiles.js';
 
 const icons = Object.keys(TILE_ICONS);
+const tileOf = (tile) => ({ name: '', color: '', ...tile });
 const { contents } = JSON.parse(fs.readFileSync(new URL('../../display_app/test/ha_tiles.json', import.meta.url), 'utf8'));
 // As GET /api/states of Home Assistant arrives here through backend/index.js.
 const thingOf = (id, { state, attributes }) => ({
@@ -17,7 +18,7 @@ const thingOf = (id, { state, attributes }) => ({
 
 for (const { what, tile, state, says } of contents) {
   test(`the preview says the same as the mirror: ${what}`, () => {
-    const content = contentOf(tile, thingOf(tile.entityId, state), icons);
+    const content = contentOf(tileOf(tile), thingOf(tile.entityId, state), icons);
     if (!says) {
       assert.equal(content, null);
       return;
@@ -29,17 +30,18 @@ for (const { what, tile, state, says } of contents) {
 
 test('a colour of its own goes over the standard, a broken one does not', () => {
   const light = { id: 'light.hall', name: 'Hall', state: 'on', domain: 'light' };
-  assert.deepEqual(contentOf({ entityId: 'light.hall', color: '#3b82f6' }, light, icons).colors, ownColors('#3b82f6', 'on'));
-  assert.deepEqual(contentOf({ entityId: 'light.hall', color: 'blue' }, light, icons).colors, STANDARD_COLORS.on);
+  assert.deepEqual(contentOf(tileOf({ entityId: 'light.hall', color: '#3b82f6' }), light, icons).colors, ownColors('#3b82f6', 'on'));
+  assert.deepEqual(contentOf(tileOf({ entityId: 'light.hall', color: 'blue' }), light, icons).colors, STANDARD_COLORS.on);
 });
 
 test('a tile without an answer from Home Assistant still has a name', () => {
-  assert.equal(contentOf({ entityId: 'light.hall' }, undefined, icons), null);
-  assert.equal(nameOf({ entityId: 'light.hall' }), 'light.hall');
-  assert.equal(nameOf({ entityId: 'light.hall', name: 'Hall' }), 'Hall');
+  assert.equal(contentOf(tileOf({ entityId: 'light.hall' }), undefined, icons), null);
+  assert.equal(nameOf(tileOf({ entityId: 'light.hall' })), 'light.hall');
+  assert.equal(nameOf(tileOf({ entityId: 'light.hall', name: 'Hall' })), 'Hall');
+  assert.equal(nameOf(tileOf({ entityId: 'light.hall', name: '  ' }), { name: 'Hall ceiling light' }), 'Hall ceiling light', 'blanks are no name');
 });
 
-const tiles = ['a.1', 'b.2', 'c.3'].map((entityId) => ({ entityId, icon: 'auto', displayType: 'small' }));
+const tiles = ['a.1', 'b.2', 'c.3'].map((entityId) => tileOf({ entityId, icon: 'auto', displayType: 'small' }));
 const order = (list) => list.map(({ entityId }) => entityId).join(' ');
 
 test('moving a tile keeps all others in their order', () => {
@@ -70,7 +72,7 @@ test('an empty name and an empty colour lead back to the standard', () => {
 
 test('a new tile stands at the end, in a size that fits what it shows', () => {
   const added = (id, domain) => addTile(tiles, { id, domain }).at(-1);
-  assert.deepEqual(added('light.hall', 'light'), { entityId: 'light.hall', icon: 'auto', displayType: 'small' });
+  assert.deepEqual(added('light.hall', 'light'), tileOf({ entityId: 'light.hall', icon: 'auto', displayType: 'small' }));
   assert.equal(added('sensor.power', 'sensor').displayType, 'medium');
   assert.equal(added('climate.bath', 'climate').displayType, 'large');
   assert.equal(addTile(tiles, { id: 'a.1', domain: 'a' }), tiles, 'nothing is there twice');

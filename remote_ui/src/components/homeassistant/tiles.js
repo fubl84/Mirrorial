@@ -1,7 +1,7 @@
 import { STANDARD_COLORS, isColor, ownColors } from './tileColors.js';
 
 // The tiles of Home Assistant on the mirror. A tile is one entry of moduleSettings.home_assistant.entityCards:
-//   { entityId, icon, displayType, name?, color? }
+//   { entityId, icon, displayType, name, color }   name and color are '' for those from Home Assistant and the standard ones
 // A thing is what Home Assistant says about it: { id, name, state, domain, unit, deviceClass }
 
 export const MAX_NAME = 40; // as in backend/src/config/normalize.js
@@ -39,7 +39,7 @@ const colorsFor = (tile, thing, tone) => (
   isColor(tile.color) ? ownColors(tile.color, tone) : STANDARD_COLORS[tone === 'value' ? kindOf(thing) : tone]
 );
 
-export const nameOf = (tile, thing) => tile.name || thing?.name || tile.entityId;
+export const nameOf = (tile, thing) => tile.name.trim() || thing?.name || tile.entityId;
 
 export const hasValue = (thing) => Boolean(thing) && !['unavailable', 'unknown'].includes(thing.state);
 
@@ -69,7 +69,7 @@ const sizeFor = (thing) => {
 // Everything below takes the list of tiles and gives a new one.
 
 export const addTile = (tiles, thing) => (
-  tiles.some(({ entityId }) => entityId === thing.id) ? tiles : [...tiles, { entityId: thing.id, icon: 'auto', displayType: sizeFor(thing) }]
+  tiles.some(({ entityId }) => entityId === thing.id) ? tiles : [...tiles, { entityId: thing.id, icon: 'auto', displayType: sizeFor(thing), name: '', color: '' }]
 );
 
 export const removeTile = (tiles, entityId) => tiles.filter((tile) => tile.entityId !== entityId);
@@ -86,9 +86,6 @@ export const moveTile = (tiles, entityId, to) => {
   return tile ? insert(removeTile(tiles, entityId), Math.max(0, to), tile) : tiles;
 };
 
-// An empty name or colour goes away, and with it the choice of the family.
-export const changeTile = (tiles, entityId, changes) => tiles.map((tile) => (
-  tile.entityId === entityId ? Object.fromEntries(Object.entries({ ...tile, ...changes }).filter(([, value]) => value !== '')) : tile
-));
+export const changeTile = (tiles, entityId, changes) => tiles.map((tile) => (tile.entityId === entityId ? { ...tile, ...changes } : tile));
 
 export const withTiles = (settings, entityCards) => ({ ...settings, entityCards, entities: entityCards.map(({ entityId }) => entityId) });

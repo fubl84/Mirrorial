@@ -37,10 +37,10 @@ export const TileSettings = ({ tile, thing, index, count, onChange, onMove }) =>
       help={thing && thing.name !== tile.entityId ? `Leave it empty for “${thing.name}”, the name from Home Assistant.` : 'Leave it empty for the name from Home Assistant.'}
     >
       {(control) => (
-        <input {...control} type="text" autoComplete="off" maxLength={MAX_NAME} placeholder={thing?.name ?? ''} value={tile.name ?? ''} onChange={(event) => onChange({ name: event.target.value })} />
+        <input {...control} type="text" autoComplete="off" maxLength={MAX_NAME} placeholder={thing?.name ?? ''} value={tile.name} onChange={(event) => onChange({ name: event.target.value })} />
       )}
     </Field>
-    <Choices legend="Colour" options={COLORS} value={tile.color ?? ''} onChange={(color) => onChange({ color })}>
+    <Choices legend="Colour" options={COLORS} value={tile.color} onChange={(color) => onChange({ color })}>
       <OwnColor color={tile.color} onChange={(color) => onChange({ color })} />
     </Choices>
     {isOnOff(tile.entityId) && (

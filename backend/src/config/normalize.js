@@ -255,16 +255,12 @@ const MAX_TILE_NAME = 40;
 
 const TILE_COLOR = /^#[0-9a-f]{6}$/;
 
-// What the family has chosen for one tile: { name?, color? }. Without a name the tile has the one from Home Assistant,
-// without a colour it has the standard colours.
+// What the family has chosen for one tile. '' stands for the name from Home Assistant, and for the standard colours.
 const normalizeTileChoices = ({ name, color }) => {
-  const ownName = typeof name === 'string'
-    ? [...name.replace(/\s+/g, ' ').trim()].slice(0, MAX_TILE_NAME).join('').trim()
-    : '';
   const ownColor = typeof color === 'string' ? color.trim().toLowerCase() : '';
   return {
-    ...(ownName && { name: ownName }),
-    ...(TILE_COLOR.test(ownColor) && { color: ownColor }),
+    name: typeof name === 'string' ? [...name.replace(/\s+/g, ' ').trim()].slice(0, MAX_TILE_NAME).join('').trim() : '',
+    color: TILE_COLOR.test(ownColor) ? ownColor : '',
   };
 };
 
@@ -278,6 +274,7 @@ const normalizeHaEntityCard = (entry) => {
       entityId,
       icon: 'auto',
       displayType: 'medium',
+      ...normalizeTileChoices({}),
     };
   }
 
@@ -320,6 +317,20 @@ const normalizeHomeAssistantModuleConfig = (config = {}) => {
     entities: normalizedCards.map((card) => card.entityId),
     entityCards: normalizedCards,
   };
+};
+
+// What a settings page sends, with the choices for the tiles that it does not mention. A page that was opened before an update
+// does not know names and colours, and would take them away from all tiles with whatever it saves.
+const withStoredTileChoices = (config, stored) => {
+  const settings = config?.moduleSettings?.home_assistant;
+  if (!Array.isArray(settings?.entityCards)) {
+    return config;
+  }
+  const known = new Map(stored.moduleSettings.home_assistant.entityCards.map(({ entityId, name, color }) => [entityId, { name, color }]));
+  const entityCards = settings.entityCards.map((card) => (
+    card && typeof card === 'object' ? { ...known.get(card.entityId), ...card } : card
+  ));
+  return { ...config, moduleSettings: { ...config.moduleSettings, home_assistant: { ...settings, entityCards } } };
 };
 
 const normalizeSharedModuleConfig = (type, config = {}) => {
@@ -715,4 +726,5 @@ module.exports = {
   resolveLlmTimeoutMs,
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
+  withStoredTileChoices,
 };

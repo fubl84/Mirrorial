@@ -139,3 +139,21 @@ test('a settings page from before the update does not wipe what it does not know
   const emptied = await save({ ...saved, members: [{ ...saved.members[0], emails: [] }], calendarRoles: {}, travelMode: '' });
   assert.deepEqual([emptied.members.map(({ name, emails }) => [name, emails]), emptied.calendarRoles, emptied.travelMode], [[['Lena', []]], {}, '']);
 });
+
+test('a settings page from before the update does not take the names and colours from the tiles, a newer one can', async () => {
+  const save = async (entityCards) => {
+    const config = await getConfig();
+    config.moduleSettings.home_assistant.entityCards = entityCards;
+    return (await saveConfig(config)).json.config.moduleSettings.home_assistant.entityCards;
+  };
+  const hall = { entityId: 'light.hall', icon: 'auto', displayType: 'small', name: 'Hall', color: '#3b82f6' };
+  const bath = { entityId: 'sensor.bath', icon: 'auto', displayType: 'medium', name: '', color: '' };
+  assert.deepEqual(await save([hall, bath]), [hall, bath]);
+
+  const old = ({ entityId, icon }) => ({ entityId, icon, displayType: 'large' });
+  assert.deepEqual(await save([old(bath), old(hall), 'light.attic']), [
+    { ...bath, displayType: 'large' }, { ...hall, displayType: 'large' }, { entityId: 'light.attic', icon: 'auto', displayType: 'medium', name: '', color: '' },
+  ]);
+  assert.deepEqual(await save([{ ...hall, name: '' }]), [{ ...hall, name: '' }]);
+  assert.deepEqual(await save([{ ...hall, name: '', color: '' }]), [{ ...hall, name: '', color: '' }]);
+});

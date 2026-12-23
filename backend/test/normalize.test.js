@@ -62,14 +62,14 @@ const tilesOf = (entityCards) => normalizeConfig({ moduleSettings: { home_assist
 test('a tile keeps its own name and its own colour, in the order of the list', () => {
   const cards = [
     { entityId: 'sensor.bedroom', icon: 'thermometer', displayType: 'medium', name: 'Bedroom', color: '#3b82f6' },
-    { entityId: 'light.hall', icon: 'auto', displayType: 'small' },
-    { entityId: 'light.attic', icon: 'auto', displayType: 'small', name: 'Attic' },
+    { entityId: 'light.hall', icon: 'auto', displayType: 'small', name: '', color: '' },
+    { entityId: 'light.attic', icon: 'auto', displayType: 'small', name: 'Attic', color: '' },
   ];
   assert.deepEqual(tilesOf(cards), cards);
 });
 
-test('a broken name or colour is left out, the tile stays', () => {
-  const plain = { entityId: 'light.hall', icon: 'auto', displayType: 'medium' };
+test('a broken name or colour counts as none, the tile stays', () => {
+  const plain = { entityId: 'light.hall', icon: 'auto', displayType: 'medium', name: '', color: '' };
   for (const broken of [{ name: '   ' }, { name: 5 }, { name: null }, { color: 'red' }, { color: '#12' }, { color: '#12345g' }, { color: 123456 }, { color: {} }]) {
     assert.deepEqual(tilesOf([{ ...plain, ...broken }]), [plain], JSON.stringify(broken));
   }

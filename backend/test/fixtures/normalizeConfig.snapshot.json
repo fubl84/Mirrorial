@@ -334,12 +334,16 @@
         {
          "entityId": "sensor.temperature",
          "icon": "thermometer",
-         "displayType": "medium"
+         "displayType": "medium",
+         "name": "",
+         "color": ""
         },
         {
          "entityId": "light.living_room",
          "icon": "lightbulb",
-         "displayType": "small"
+         "displayType": "small",
+         "name": "",
+         "color": ""
         }
        ]
       }
@@ -431,12 +435,16 @@
          {
           "entityId": "sensor.temperature",
           "icon": "thermometer",
-          "displayType": "medium"
+          "displayType": "medium",
+          "name": "",
+          "color": ""
          },
          {
           "entityId": "light.living_room",
           "icon": "lightbulb",
-          "displayType": "small"
+          "displayType": "small",
+          "name": "",
+          "color": ""
          }
         ]
        }
@@ -476,12 +484,16 @@
       {
        "entityId": "sensor.temperature",
        "icon": "thermometer",
-       "displayType": "medium"
+       "displayType": "medium",
+       "name": "",
+       "color": ""
       },
       {
        "entityId": "light.living_room",
        "icon": "lightbulb",
-       "displayType": "small"
+       "displayType": "small",
+       "name": "",
+       "color": ""
       }
      ]
     },
@@ -1777,12 +1789,16 @@
       {
        "entityId": "light.kitchen",
        "icon": "auto",
-       "displayType": "medium"
+       "displayType": "medium",
+       "name": "",
+       "color": ""
       },
       {
        "entityId": "sensor.temp",
        "icon": "thermo",
-       "displayType": "large"
+       "displayType": "large",
+       "name": "",
+       "color": ""
       }
      ]
     },
@@ -1948,17 +1964,23 @@
       {
        "entityId": "light.hall",
        "icon": "auto",
-       "displayType": "medium"
+       "displayType": "medium",
+       "name": "",
+       "color": ""
       },
       {
        "entityId": "switch.coffee",
        "icon": "auto",
-       "displayType": "medium"
+       "displayType": "medium",
+       "name": "",
+       "color": ""
       },
       {
        "entityId": "lock.door",
        "icon": "auto",
-       "displayType": "medium"
+       "displayType": "medium",
+       "name": "",
+       "color": ""
       }
      ],
      "enabled": true,

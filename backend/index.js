@@ -57,6 +57,7 @@ const {
   resolveLlmTimeoutMs,
   sanitizeHomeAssistantUrl,
   validateConfigForSave,
+  withStoredTileChoices,
 } = require('./src/config/normalize');
 const { normalizeHousehold, updateHousehold } = require('./src/config/household');
 const {
@@ -1910,7 +1911,7 @@ app.get('/api/config', async (req, res) => {
 
 app.post('/api/config', async (req, res) => {
   try {
-    const publicConfig = await saveConfig((stored) => withStoredRules(req.body, stored));
+    const publicConfig = await saveConfig((stored) => withStoredTileChoices(withStoredRules(req.body, stored), stored));
     await briefService.build('settings');
     res.json({ success: true, config: publicConfig });
   } catch (error) {
