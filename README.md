@@ -73,7 +73,7 @@ From the repository root:
 This starts:
 
 - the backend on `http://localhost:3000`
-- the remote UI on `http://localhost:5173`
+- the remote UI on `http://localhost:5173`, which passes its questions on to the backend
 - the Flutter macOS display app
 
 ## Manual component commands
@@ -253,6 +253,15 @@ Recommended usage:
 
 For public repositories, standard GitHub-hosted runners are free to use, and `workflow_dispatch` runs can only be started by users with write access. See GitHub's billing docs for current details: [GitHub Actions billing](https://docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions), [GitHub-hosted runners reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
+### Going back to the version without the new settings page
+
+The first start of the version with the new settings page carries the settings over. The files from before stay in `before-admin/` in the data folder, `~/.config/mirrorial`. To go back:
+
+1. Run `scripts/settings-from-before.sh` while the new version is still there. It says from which day the old settings are and asks. Everything that was changed since then is lost: settings, keys, calendars and answers to the brief.
+2. Put the old version back and start it. A new version that starts in between carries the settings over again.
+
+The script stops the service `mirror-backend` itself. A backend that somebody started by hand has to be stopped first. The script finds it on port 3000, or on `PORT`, and then changes nothing. When `before-admin/` is deleted, there is nothing to go back to.
+
 ## Testing and verification
 
 ### Backend tests
@@ -265,13 +274,16 @@ npm test
 Includes HTTP-level tests that start the real app on a random port. They use their own temporary data directory and config
 file (`MIRRORIAL_DATA_DIR`, `MIRRORIAL_CONFIG_PATH`), so they never touch your `config.json` or `~/.config/mirrorial`.
 
-### Remote UI lint and production build
+### Remote UI
 
 ```bash
 cd remote_ui
 npm run lint    # errors fail, warnings are listed
 npm run build
+npm test
 ```
+
+The page tests open the page in Chrome or Chromium. They start the real backend with an invented family, so `npm ci` has to run in `backend/` first. The live picture is only tested after `npm run build` and `scripts/build_preview.sh`. `remote_ui/test/helpers/browser.js` says how the same tests run in WebKit, the engine of every browser on iPhone and iPad.
 
 ### Flutter validation
 
