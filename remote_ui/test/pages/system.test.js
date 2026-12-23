@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { qrOf } from '../../src/pages/system/qr.js';
@@ -228,7 +228,9 @@ const download = async (page, press) => {
   const waiting = page.waitForEvent('download');
   await press();
   const file = await waiting;
-  return { name: file.suggestedFilename(), content: readFileSync(await file.path(), 'utf8') };
+  const chunks = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk);
+  return { name: file.suggestedFilename(), content: Buffer.concat(chunks).toString() };
 };
 const upload = async (page, content, name = 'mirrorial.json') => {
   const waiting = page.waitForEvent('filechooser');
@@ -355,6 +357,7 @@ describe('the backup file', () => {
     await upload(page, file);
     await seen(sheet(page).getByText(t.backup.open.taken));
     await seen(sheet(page).getByText(t.backup.open.takes('Fußball', 'Schule 3b')));
+    await page.waitForFunction(() => [...document.querySelectorAll('dialog button')].every((each) => getComputedStyle(each).opacity === '1')); // it fades in
     await checkRules(page, 'a file from another mirror');
     await button(sheet(page), en.shell.cancel).click();
     // With its own link in the file it is no question.
@@ -547,15 +550,16 @@ test('without an answer about the device everything else still works', async () 
 });
 
 describe('the rules', () => {
-  // [what, how it is opened]
+  // [what, how it is opened], `press` is 'click' with a mouse and 'tap' with a finger
   const SHEETS = [
-    ['the restart', (page, words) => button(page, words.system.power.mirror.title).click()],
-    ['the file with keys', async (page, words) => {
-      await button(page, words.system.backup.download).click();
-      await sheet(page).getByRole('radio', { name: words.system.backup.save.with }).click();
+    ['the restart', (page, words, press) => button(page, words.system.power.mirror.title)[press]()],
+    ['the file with keys', async (page, words, press) => {
+      await button(page, words.system.backup.download)[press]();
+      await sheet(page).getByRole('radio', { name: words.system.backup.save.with })[press]();
+      await seen(sheet(page).getByText(words.system.backup.save.warning));
     }],
-    ['the way to the token', (page, words) => button(page, words.system.phone.button).click()],
-    ['a copy', (page, words) => page.getByRole('button', { name: new RegExp(`^${words.system.copies.delete}:`) }).first().click()],
+    ['the way to the token', (page, words, press) => button(page, words.system.phone.button)[press]()],
+    ['a copy', (page, words, press) => page.getByRole('button', { name: new RegExp(`^${words.system.copies.delete}:`) }).first()[press]()],
   ];
   const withAll = async () => {
     mkdirSync(mirror.dataFile('before-admin'), { recursive: true });
@@ -571,8 +575,8 @@ describe('the rules', () => {
       await checkTitle(page, 'System', { title: words.system.title, language });
       await checkRules(page, `System, ${language}`);
       await checkFocus(page, `System, ${language}`);
-      for (const [what, press] of SHEETS) {
-        await press(page, words);
+      for (const [what, openIt] of SHEETS) {
+        await openIt(page, words, size === 'computer' ? 'click' : 'tap');
         await seen(sheet(page));
         await checkRules(page, `${what}, ${language}`);
         await page.keyboard.press('Escape');
@@ -580,6 +584,23 @@ describe('the rules', () => {
       }
     });
   }
+
+  test('with the keyboard alone: a file with keys, and the focus comes back to where it was', async () => {
+    const page = await open();
+    await button(page, t.backup.download).focus();
+    await page.keyboard.press('Enter');
+    await seen(sheet(page));
+    await page.keyboard.press('ArrowDown');
+    await seen(sheet(page).getByText(t.backup.save.warning));
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(CODE);
+    const { name } = await download(page, () => page.keyboard.press('Enter'));
+    assert.match(name, /-with-keys\.json$/);
+    await seen(sheet(page).getByText(t.backup.save.done));
+    await page.keyboard.press('Escape');
+    await gone(sheet(page));
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), t.backup.download);
+  });
 
   test('nothing is cut at any width, also with large text', async () => {
     await withAll();
@@ -589,7 +610,7 @@ describe('the rules', () => {
       await seen(page.getByRole('heading', { name: words.system.copies.title }));
       await page.addStyleTag({ content: `html { font-size: ${scale}% }` });
       await checkWidth(page, `System, ${width} px, ${scale} %`);
-      await SHEETS[1][1](page, words);
+      await SHEETS[1][1](page, words, 'click');
       await checkWidth(page, `the file with keys, ${width} px, ${scale} %`);
       await page.context().close();
     }
