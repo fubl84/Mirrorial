@@ -460,6 +460,15 @@ test('Last changes leads to a field that is not saved, and takes the last save b
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Ben');
 });
 
+test('Last changes says who is new and who is gone', async () => {
+  await mirror.edit((tree) => setAt(tree, '/household/members/member_3', undefined));
+  await mirror.edit((tree) => ({ ...tree, household: { ...tree.household, savedPlaces: [...tree.household.savedPlaces, { ...tree.household.savedPlaces[0], id: 'place_new', name: 'Schwimmbad' }] } }));
+  const page = await open({ address: 'people' });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await seen(page.getByText('Schwimmbad is new', { exact: true }));
+  await seen(page.getByText('Mia is removed', { exact: true }));
+});
+
 test('Undo right after a save asks when somebody else has saved after it', async () => {
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');

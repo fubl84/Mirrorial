@@ -19,8 +19,8 @@ export const namesFor = ({ saved, draft, names }, texts) => ({
 const nameOf = ({ page, thing, name, module }, names, texts) => name || names[thing] || texts.modules.types[module] || texts[page]?.names?.[thing] || '';
 
 const thingText = (change, name, texts) => {
-  const { added, removed, addedOrRemoved } = texts.shell.changes;
-  return ({ added, removed }[change.kind] ?? addedOrRemoved)(name || labelOf(change, texts));
+  const what = name || labelOf(change, texts);
+  return texts.shell.changes[change.kind]?.(what) ?? what;
 };
 // One change alone, for a link to its field.
 export const changeText = (change, names, texts) => {

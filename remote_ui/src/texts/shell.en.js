@@ -59,7 +59,7 @@ export default {
   more: 'More',
 
   otherSetting: 'Another setting',
-  changes: { added: (name) => `${name} is new`, removed: (name) => `${name} is removed`, addedOrRemoved: (name) => `${name}: added or removed` },
+  changes: { added: (name) => `${name} is new`, removed: (name) => `${name} is removed` },
   last: {
     title: 'Last changes',
     unsaved: 'Not saved yet',

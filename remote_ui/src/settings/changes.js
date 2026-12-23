@@ -24,7 +24,7 @@ export const differences = (before, now, path = '') => {
 export const typeAt = (tree, path) => (path.startsWith('/modules/') ? tree?.modules?.[path.split('/')[2]]?.type : undefined);
 
 // Puts together what belongs to one setting.
-//   changes  [{ path, kind?, module? }], from here or from the states that the mirror keeps
+//   changes  [{ path, kind, module?, name? }], from here or from the states that the mirror keeps
 //   -> [{ ...homeOf(path), path, kind, name, module, isThing }]
 export const groupChanges = (changes) => {
   const groups = new Map();
