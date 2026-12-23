@@ -1,5 +1,7 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useState } from 'react';
-import { Field, Tick } from '../../ui/Field';
+import { Field } from '../../ui/Field';
+import { Tick } from '../../ui/old';
 import { BUTTON_CLASS, FIELD_CLASS, HELP_CLASS, LABEL_CLASS, QUIET_BUTTON_CLASS, chipClass } from '../../ui/styles';
 import { problemOf, readWords } from './briefApi';
 import { answerWho, isHitBy } from './rules';

@@ -1,5 +1,7 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { Plus, Trash2, Users } from 'lucide-react';
-import { Field, WordsField } from '../../ui/Field';
+import { Field } from '../../ui/Field';
+import { WordsField } from '../../ui/old';
 import { HouseholdMember } from './HouseholdMember';
 import { BUTTON_CLASS } from '../../ui/styles';
 

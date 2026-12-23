@@ -1,3 +1,4 @@
+/* eslint-disable react/jsx-no-literals -- words from before the new admin */
 // The card as the display draws it: the time on the left, what it is about and what to do on the right, the note below.
 //   below  (line) -> what this page puts under a line
 export const MirrorCard = ({ card: { lines, note }, accent, isSmall = false, below }) => {

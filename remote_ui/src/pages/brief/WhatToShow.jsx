@@ -1,4 +1,6 @@
-import { Field, Tick } from '../../ui/Field';
+/* eslint-disable no-restricted-syntax -- words from before the new admin */
+import { Field } from '../../ui/Field';
+import { Tick } from '../../ui/old';
 import { Panel } from '../../ui/Panel';
 
 // The names of the switches in services.context.signals, and what they switch (backend/src/brief/card.js, note.js).

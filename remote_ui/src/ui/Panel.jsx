@@ -1,41 +1,30 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { BUTTON_CLASS } from './styles';
+import { useTexts } from '../texts/index.js';
+import { Button } from './Button.jsx';
+import { Card } from './Card.jsx';
 
-// One part of the page. With `summary` it is folded, and the summary says how things are without opening it.
+// One part of a page. With `summary` it is folded, and the summary says how things are without opening it.
 export const Panel = ({ id, title, help, summary, startsOpen, children }) => {
-  const titleId = useId();
-  const heading = <h3 id={titleId} className="text-lg font-semibold text-white">{title}</h3>;
-  const box = 'rounded-[28px] border border-slate-800 bg-slate-900/50 p-4 outline-none sm:p-6';
-  if (summary) {
-    return (
-      <details id={id} open={startsOpen} className={`group ${box}`}>
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#ff8bbf] [&::-webkit-details-marker]:hidden">
-          <span>
-            {heading}
-            <span className="mt-1 block text-sm text-slate-400">{summary}</span>
-          </span>
-          <ChevronDown size={20} aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180" />
-        </summary>
-        <div className="mt-5 space-y-5">
-          {help && <p className="text-sm text-slate-400">{help}</p>}
-          {children}
-        </div>
-      </details>
-    );
-  }
+  if (!summary) return <Card id={id} title={title} help={help}><div className="grid gap-5">{children}</div></Card>;
   return (
-    <section id={id} tabIndex={-1} aria-labelledby={titleId} className={`space-y-5 ${box}`}>
-      <div>
-        {heading}
-        {help && <p className="mt-1 max-w-3xl text-sm text-slate-400">{help}</p>}
+    <details id={id} open={startsOpen} className="group rounded-card border border-line bg-card p-4 md:px-[22px]">
+      <summary className="flex cursor-pointer items-center justify-between gap-4 rounded-lg">
+        <span>
+          <h2 className="text-title font-bold leading-snug">{title}</h2>
+          <span className="mt-0.5 block text-small text-soft">{summary}</span>
+        </span>
+        <ChevronDown size={20} aria-hidden className="shrink-0 text-soft transition group-open:rotate-180" />
+      </summary>
+      <div className="mt-5 grid gap-5">
+        {help && <p className="text-small text-soft">{help}</p>}
+        {children}
       </div>
-      {children}
-    </section>
+    </details>
   );
 };
 
-const PROBLEM_CLASS = 'rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100';
+const PROBLEM_CLASS = 'rounded-control border border-amber/50 bg-amber/10 p-4 text-small text-ink';
 
 // Something that was pressed did not work. The button may be far below, so this comes into view.
 export const ActionProblem = ({ text }) => {
@@ -45,9 +34,12 @@ export const ActionProblem = ({ text }) => {
 };
 
 // Something could not be loaded.
-export const Problem = ({ text, onRetry }) => (
-  <div role="alert" className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${PROBLEM_CLASS}`}>
-    <span>{text}</span>
-    <button type="button" onClick={onRetry} className={`shrink-0 ${BUTTON_CLASS}`}>Try again</button>
-  </div>
-);
+export const Problem = ({ text, onRetry }) => {
+  const { shell } = useTexts();
+  return (
+    <div role="alert" className={`flex flex-wrap items-center justify-between gap-3 ${PROBLEM_CLASS}`}>
+      <span className="min-w-0 flex-1 basis-56">{text}</span>
+      <Button onClick={onRetry}>{shell.tryAgain}</Button>
+    </div>
+  );
+};

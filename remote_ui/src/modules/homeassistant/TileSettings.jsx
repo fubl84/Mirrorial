@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Field } from '../../ui/Field';
 import { BUTTON_CLASS } from '../../ui/styles';

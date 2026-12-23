@@ -1,8 +1,9 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useState } from 'react';
 import { QUIET_BUTTON_CLASS, chipClass } from '../../ui/styles';
 import { Outcome } from './Outcome';
 import { ActionProblem, Panel, Problem } from '../../ui/Panel';
-import { PlaceField } from '../../ui/PlaceField';
+import { PlacePicker } from '../../ui/PlaceField';
 import { answerWho, entryMatch, seriesMatch, wordsMatch, wordsOfTitle } from './rules';
 import { nameOf, repeatText, whenText } from './texts';
 import { useRun } from '../../ui/useRun';
@@ -53,7 +54,7 @@ const Question = ({ question, event, family, busy, onAnswer, onMore }) => {
       </div>
 
       {isAskingWhere && (
-        <PlaceField
+        <PlacePicker
           label="Where does the trip go?"
           help="The town. The mirror then says who is away, and when they are back."
           value=""

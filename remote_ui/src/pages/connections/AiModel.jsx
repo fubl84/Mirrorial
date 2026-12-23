@@ -1,4 +1,6 @@
-import { Field, Tick } from '../../ui/Field';
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
+import { Field } from '../../ui/Field';
+import { Tick } from '../../ui/old';
 import { LlmConnectionTest, LlmTimeoutField } from './LlmConnectionTest';
 import { LlmProviderFields } from './LlmProviderFields';
 import { ModelNotice } from './ModelNotice';

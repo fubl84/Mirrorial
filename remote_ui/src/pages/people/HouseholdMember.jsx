@@ -1,6 +1,8 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { Trash2 } from 'lucide-react';
 import { nameOf } from '../brief/texts';
-import { Field, Tick, WordsField } from '../../ui/Field';
+import { Field } from '../../ui/Field';
+import { Tick, WordsField } from '../../ui/old';
 import { QUIET_BUTTON_CLASS } from '../../ui/styles';
 
 const USUAL_WAYS = [['auto', 'Like the family'], ['car', 'By car'], ['train', 'By bus and train'], ['bike', 'By bike'], ['walk', 'On foot']];

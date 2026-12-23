@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- words from before the new admin */
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../../api';

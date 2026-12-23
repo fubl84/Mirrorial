@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { isSame } from '../../settings/merge';

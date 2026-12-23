@@ -1,11 +1,20 @@
-export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-[#ff8bbf]';
+// The look of what can be pressed and filled in. Pages take the parts of ui/ and not these.
 
-export const FIELD_CLASS = 'w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm';
-export const LABEL_CLASS = 'block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2';
-export const HELP_CLASS = 'mt-2 text-xs text-slate-400';
-export const BUTTON_CLASS = `min-h-[44px] rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-50 ${FOCUS}`;
-export const QUIET_BUTTON_CLASS = `min-h-[44px] rounded-xl px-3 py-2 text-sm font-semibold text-slate-300 underline decoration-slate-600 underline-offset-4 transition hover:text-white disabled:opacity-50 ${FOCUS}`;
-export const PRIMARY_BUTTON_CLASS = `min-h-[44px] rounded-xl bg-gradient-to-r from-[#ff86d3] via-[#ff8ea8] to-[#ffb28f] px-5 py-2 text-sm font-semibold text-slate-950 transition hover:brightness-105 disabled:opacity-60 ${FOCUS}`;
-export const chipClass = (isOn) => `min-h-[44px] rounded-full border px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${FOCUS} ${
-  isOn ? 'border-[#ff8bbf] bg-[#ff8bbf]/20 text-white' : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-500 hover:text-white'}`;
-export const ICON_BUTTON_CLASS = `flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-40 ${FOCUS}`;
+const PRESSED = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 py-2 text-label font-semibold leading-tight transition disabled:opacity-40 aria-disabled:opacity-40';
+
+export const BUTTON_CLASS = `${PRESSED} border border-control text-ink hover:bg-raised`;
+export const PRIMARY_BUTTON_CLASS = `${PRESSED} border border-pink bg-pink text-onpink hover:brightness-110`;
+export const QUIET_BUTTON_CLASS = `${PRESSED} border border-transparent text-soft hover:bg-raised hover:text-ink`;
+export const DANGER_BUTTON_CLASS = `${PRESSED} border border-red/50 text-red hover:bg-red/10`;
+export const ICON_BUTTON_CLASS = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-soft transition hover:bg-raised hover:text-ink disabled:opacity-40';
+
+// An iPhone zooms into a field with a smaller text than 1rem.
+export const fieldClass = ({ isChanged, isWrong } = {}) => `block min-h-[46px] w-full rounded-xl border bg-input px-3.5 py-2 text-ink max-md:text-[1rem] ${(isWrong && 'border-red') || (isChanged ? 'border-amber' : 'border-control')}`;
+export const FIELD_CLASS = fieldClass();
+export const LABEL_CLASS = 'block text-label font-semibold text-ink';
+export const HELP_CLASS = 'mt-1.5 text-small text-soft';
+
+const CHIP = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full border px-4 py-1.5 text-label font-semibold leading-tight transition';
+const CHOSEN = 'border-pink bg-pink/10 text-ink';
+const NOT_CHOSEN = 'border-control text-soft hover:text-ink';
+export const chipClass = (isOn) => `${CHIP} ${isOn ? CHOSEN : NOT_CHOSEN}`;

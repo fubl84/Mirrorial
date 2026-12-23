@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { Plus } from 'lucide-react';
 import { BUTTON_CLASS, QUIET_BUTTON_CLASS } from '../../ui/styles';
 import { Outcome } from './Outcome';

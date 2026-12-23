@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useState } from 'react';
 import { Field } from '../../ui/Field';
 import { QUIET_BUTTON_CLASS, chipClass } from '../../ui/styles';

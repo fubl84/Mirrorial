@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, GripVertical, Trash2 } from 'lucide-react';
 import { BUTTON_CLASS, ICON_BUTTON_CLASS } from '../../ui/styles';

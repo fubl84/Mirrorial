@@ -1,55 +1,54 @@
-import { useId, useState } from 'react';
-import { FIELD_CLASS, HELP_CLASS, LABEL_CLASS } from './styles';
+import { TriangleAlert } from 'lucide-react';
+import { useTexts } from '../texts/index.js';
+import { fieldClass } from './styles.js';
+import { useField } from './useField.js';
 
-// A label, its control and a line of help. children: (props of the control) => the control
-export const Field = ({ label, help, children }) => {
-  const id = useId();
+export const NotSaved = ({ id }) => (
+  <span id={id} className="inline-flex items-center gap-1.5 text-small font-semibold text-amber">
+    <span aria-hidden className="h-2 w-2 rounded-full bg-amber" />
+    {useTexts().shell.notSaved}
+  </span>
+);
+
+const Label = ({ field: { id, label, isChanged }, isGroup }) => {
+  const Tag = isGroup ? 'span' : 'label';
   return (
-    <div>
-      <label htmlFor={id} className={LABEL_CLASS}>{label}</label>
-      {children({ id, className: FIELD_CLASS, 'aria-describedby': help ? `${id}-help` : undefined })}
-      {help && <div id={`${id}-help`} className={HELP_CLASS}>{help}</div>}
+    <span className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
+      <Tag {...(isGroup ? { id: `${id}-label` } : { htmlFor: id })} className="text-label font-semibold">{label}</Tag>
+      {isChanged && <NotSaved id={`${id}-changed`} />}
+    </span>
+  );
+};
+export const Notes = ({ field: { id, help, error } }) => (
+  <>
+    {error && <p id={`${id}-error`} className="mt-1.5 flex gap-1.5 text-small font-semibold text-red"><TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />{error}</p>}
+    {help && <p id={`${id}-help`} className="mt-1.5 text-small text-soft">{help}</p>}
+  </>
+);
+
+// Label, control, what is wrong and a line of help.
+//   children  (control, { value, set }) -> the input
+export const Field = ({ children, ...props }) => {
+  const field = useField(props);
+  const { frame, control, value, set, isChanged, error } = field;
+  return (
+    <div {...frame} className="min-w-0">
+      <Label field={field} />
+      {children({ ...control, className: fieldClass({ isChanged, isWrong: Boolean(error) }) }, { value, set })}
+      <Notes field={field} />
     </div>
   );
 };
 
-const wordsIn = (text) => text.split(',').map((word) => word.trim()).filter(Boolean);
-
-const WordsInput = ({ words, onChange, ...control }) => {
-  const [text, setText] = useState(words.join(', '));
-  // The text stays as it was typed, because a comma at its end is no word yet. It only goes when somebody else changed the words.
-  const isMine = wordsIn(text).join() === words.join();
+// The same around several buttons that belong together.
+//   role  'group' or 'radiogroup'
+export const FieldGroup = ({ field, role = 'group', children }) => {
+  const { id, frame, control } = field;
   return (
-    <input
-      {...control}
-      type="text"
-      autoComplete="off"
-      value={isMine ? text : words.join(', ')}
-      onChange={(event) => {
-        setText(event.target.value);
-        onChange(wordsIn(event.target.value));
-      }}
-    />
+    <div {...frame} role={role} aria-labelledby={`${id}-label`} aria-describedby={control['aria-describedby']} tabIndex={-1} className="min-w-0">
+      <Label field={field} isGroup />
+      {children}
+      <Notes field={field} />
+    </div>
   );
 };
-
-// A list of words in one field, with commas between them.
-export const WordsField = ({ label, help, ...input }) => (
-  <Field label={label} help={help}>{(control) => <WordsInput {...control} {...input} />}</Field>
-);
-
-export const Tick = ({ label, help, checked, onChange, disabled }) => (
-  <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-    <input
-      type="checkbox"
-      className="mt-0.5 h-5 w-5 shrink-0 accent-[#ff8bbf]"
-      checked={checked}
-      disabled={disabled}
-      onChange={(event) => onChange(event.target.checked)}
-    />
-    <span>
-      <span className="block text-sm font-medium text-white">{label}</span>
-      {help && <span className="mt-1 block text-xs text-slate-400">{help}</span>}
-    </span>
-  </label>
-);

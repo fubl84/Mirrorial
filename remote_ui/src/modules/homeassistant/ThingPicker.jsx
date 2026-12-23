@@ -1,13 +1,14 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Check, Plus } from 'lucide-react';
 import { Field } from '../../ui/Field';
-import { BUTTON_CLASS, FOCUS, chipClass } from '../../ui/styles';
+import { BUTTON_CLASS, chipClass } from '../../ui/styles';
 import { findThings, kindsOf } from './things.js';
 import { hasValue } from './tiles.js';
 
 const AT_ONCE = 12;
-const ADDED_CLASS = `min-h-[44px] cursor-default rounded-xl px-3 text-sm text-emerald-300 ${FOCUS}`;
+const ADDED_CLASS = 'min-h-[44px] cursor-default rounded-xl px-3 text-sm text-emerald-300';
 
 // Everything that Home Assistant knows, to find something and put it on the mirror.
 //   chosenIds  the ids of the tiles

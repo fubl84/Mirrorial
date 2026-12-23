@@ -1,0 +1,84 @@
+import { useEffect } from 'react';
+import { useStore } from '../settings/createStore.js';
+import { settings, useSettings } from '../settings/index.js';
+import { useTexts } from '../texts/index.js';
+import { Announce } from '../ui/Announce.jsx';
+import { announce } from '../ui/announce.js';
+import { Button } from '../ui/Button.jsx';
+import { access } from './access.js';
+import { watchAttention } from './attention.js';
+import { ConflictSheet } from './ConflictSheet.jsx';
+import { GoBackSheet } from './GoBackSheet.jsx';
+import { LoginPage, LoginWhenNeeded } from './Login.jsx';
+import { BottomMenu, SideMenu } from './Menu.jsx';
+import { mirror, watchMirror } from './mirror.js';
+import { PAGES } from './pages.js';
+import { problemOf } from './problem.js';
+import { route } from './route.js';
+import { SaveBar } from './SaveBar.jsx';
+
+// Until the settings are here.
+const Start = ({ problem }) => {
+  const { shell } = useTexts();
+  return (
+    <main className="grid min-h-dvh place-items-center p-6 text-center">
+      {problem
+        ? <div className="grid max-w-[460px] justify-items-center gap-4"><h1 className="text-heading font-bold">{shell.start.failed}</h1><p className="text-soft">{problemOf(problem)}</p><Button kind="main" onClick={settings.load}>{shell.tryAgain}</Button></div>
+        : <p className="text-soft">{shell.start.loading}</p>}
+    </main>
+  );
+};
+
+// What goes on while somebody works on the page.
+const useWatch = (isReady, hasChanges) => {
+  const { shell } = useTexts();
+  const { status } = useStore(mirror);
+
+  useEffect(() => {
+    if (!isReady) return undefined;
+    const ends = [watchMirror(settings.resume), watchAttention()];
+    // Another device may have changed something while this one was not looked at.
+    const look = () => { if (document.visibilityState === 'visible') settings.load(); };
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      ends.forEach((end) => end());
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [isReady]);
+  useEffect(() => {
+    if (!hasChanges) return undefined;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = ''; // for older versions of Chrome
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasChanges]);
+  // After a save the bar says it.
+  useEffect(() => { if (status === 'silent' && settings.get().save.step !== 'unreached') announce(shell.problems.silent); }, [status, shell]);
+};
+
+export const App = () => {
+  const { shell } = useTexts();
+  const { step, problem, changes } = useSettings();
+  const { isAsking, isOut } = useStore(access);
+  const { page } = useStore(route);
+  useEffect(() => { settings.load(); }, []);
+  useWatch(step === 'ready', changes.length > 0);
+
+  if (step !== 'ready') return isAsking || isOut ? <LoginPage /> : <Start problem={problem} />;
+  const Page = PAGES[page];
+  return (
+    <div className="[--menu:min(14.75rem,32vw)] [--side:28px] md:grid md:grid-cols-[var(--menu)_minmax(0,1fr)] lg:[--menu:min(17.25rem,30vw)] lg:[--side:40px]">
+      <button type="button" onClick={() => document.querySelector('h1').focus()} className="fixed left-3 top-3 z-40 min-h-[44px] -translate-y-24 rounded-control bg-pink px-4 font-semibold text-onpink focus:translate-y-0">{shell.skip}</button>
+      <SideMenu />
+      <main className="mx-auto w-full max-w-[1360px] px-3.5 pb-[var(--below)] md:px-[var(--side)]"><Page /></main>
+      <BottomMenu />
+      <SaveBar />
+      <LoginWhenNeeded />
+      <ConflictSheet />
+      <GoBackSheet />
+      <Announce />
+    </div>
+  );
+};

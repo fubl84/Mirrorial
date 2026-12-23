@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useCallback, useEffect, useState } from 'react';
 import { FIELD_CLASS, QUIET_BUTTON_CLASS, chipClass } from '../../ui/styles';
 import { fetchCard } from './briefApi';

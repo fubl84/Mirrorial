@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useCallback, useState } from 'react';
 import axios from 'axios';
 import { RefreshCcw } from 'lucide-react';

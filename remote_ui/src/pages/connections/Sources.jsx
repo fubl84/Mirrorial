@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useState } from 'react';
 import { BUTTON_CLASS } from '../../ui/styles';
 import { problemOf, testSource } from '../brief/briefApi';

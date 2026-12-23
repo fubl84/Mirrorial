@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { problemOf } from '../pages/brief/briefApi';
+import { problemOf } from '../app/problem.js';
 
 const IDLE = { busy: '', problem: '', outcome: null };
 

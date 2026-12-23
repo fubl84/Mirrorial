@@ -1,8 +1,9 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useState } from 'react';
 import { Field } from '../../ui/Field';
 import { BUTTON_CLASS, PRIMARY_BUTTON_CLASS, QUIET_BUTTON_CLASS } from '../../ui/styles';
 import { Outcome } from './Outcome';
-import { PlaceField } from '../../ui/PlaceField';
+import { PlacePicker } from '../../ui/PlaceField';
 import { KindField, MoreFields, OldText, OwnWordsField, RemindField, ScopeField, WhoField } from './RuleFields';
 import { entryMatch, isHitBy, ruleFor, saysSomething, seriesMatch, wordsMatch, wordsOfTitle } from './rules';
 import { Sheet } from '../../ui/Sheet';
@@ -97,7 +98,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
       {values.oldText && <OldText text={values.oldText} change={change} />}
 
       {(kind === 'trip' || values.journey) && (
-        <PlaceField
+        <PlacePicker
           label="Where does the trip go?"
           help="The town. The mirror then says who is away, and when they are back."
           value={values.journey ? values.journey.to : ''}
@@ -110,7 +111,7 @@ export const RuleSheet = ({ about, family, rules, events, onSave, onDelete, onCl
       <WhoField label={kind === 'add' || kind === 'edit' ? 'Who are the entries about?' : 'Who is it about?'} values={values} change={change} members={family.members} canSkip={kind === 'question' || kind === 'trip'} />
       <KindField values={values} change={change} isShort={isShort} />
       <ScopeField scopes={scopes} scope={scope} onScope={touch(setScope)} words={words} onWords={touch(setWords)} match={match} events={events} />
-      <PlaceField
+      <PlacePicker
         label={placeLabel}
         help="With the street and the house number the mirror can say when to leave."
         value={family.savedPlaces.find(({ id }) => id === values.placeId)?.name || values.place || ''}

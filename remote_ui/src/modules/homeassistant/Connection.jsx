@@ -1,7 +1,9 @@
+/* eslint-disable no-restricted-syntax, react/jsx-no-literals -- words from before the new admin */
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Check } from 'lucide-react';
-import { Field, Tick } from '../../ui/Field';
+import { Field } from '../../ui/Field';
+import { Tick } from '../../ui/old';
 import { BUTTON_CLASS, LABEL_CLASS, QUIET_BUTTON_CLASS } from '../../ui/styles';
 import { tokenState } from './things.js';
 

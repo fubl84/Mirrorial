@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { problemOf } from '../pages/brief/briefApi';
+import { problemOf } from '../app/problem.js';
 
 // Loads something from the mirror, and again when `revision` changes. Until the new answer is there the old one stays.
 //   load  has to stay the same function as long as it asks for the same thing
