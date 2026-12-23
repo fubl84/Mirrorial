@@ -27,9 +27,12 @@ const fsyncPath = async (filePath, flags) => {
   }
 };
 
-const writeFileAtomic = async (targetPath, data, { mode } = {}) => {
+// The first half: the new file lies complete on the disk, beside the old one.
+//   -> { put(), drop() }: it takes the place of the old one, or goes away again
+const prepareFile = async (targetPath, data, { mode } = {}) => {
   await fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
   const tempPath = tempNameFor(targetPath);
+  const drop = () => fs.promises.unlink(tempPath).catch(() => {});
   let handle;
   try {
     handle = await fs.promises.open(tempPath, 'w', mode);
@@ -40,14 +43,30 @@ const writeFileAtomic = async (targetPath, data, { mode } = {}) => {
     if (mode !== undefined) {
       await fs.promises.chmod(tempPath, mode).catch(() => {});
     }
-    await fs.promises.rename(tempPath, targetPath);
   } catch (error) {
     await handle?.close().catch(() => {});
-    await fs.promises.unlink(tempPath).catch(() => {});
+    await drop();
     throw error;
   }
-  await fsyncPath(path.dirname(targetPath), 'r');
+  return { put: () => fs.promises.rename(tempPath, targetPath), drop };
 };
+
+// Files that belong together. All of them are complete on the disk before the first one takes its place: a full disk changes
+// none of them, and a power cut would have to hit the moment between two renames.
+//   files  [[path, data]], in the order in which they take their places
+const writeFilesTogether = async (files, options) => {
+  const ready = [];
+  try {
+    for (const [targetPath, data] of files) ready.push(await prepareFile(targetPath, data, options));
+    for (const { put } of ready) await put();
+  } catch (error) {
+    await Promise.all(ready.map(({ drop }) => drop()));
+    throw error;
+  }
+  for (const folder of new Set(files.map(([targetPath]) => path.dirname(targetPath)))) await fsyncPath(folder, 'r');
+};
+
+const writeFileAtomic = (targetPath, data, options) => writeFilesTogether([[targetPath, data]], options);
 
 // async on purpose: a payload that cannot be serialised must reject the returned promise like every other
 // failure, not throw synchronously past a caller's .catch().
@@ -58,5 +77,6 @@ const writeJsonFileAtomic = async (targetPath, payload, { spaces = 2, mode } = {
 
 module.exports = {
   writeFileAtomic,
+  writeFilesTogether,
   writeJsonFileAtomic,
 };

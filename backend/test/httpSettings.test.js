@@ -89,7 +89,7 @@ test('the same save twice, because the first answer got lost: 409 with the same 
   assert.equal((await mirror.states()).states.length, 2);
 });
 
-test('when one of the files cannot be written, the ones before it are put back and no state appears', async () => {
+test('when one of the files cannot be written, none of them is another one and no state appears', async () => {
   const before = allFiles();
   const { sections: { people, calendars } } = await mirror.readSettings();
   people.value.household.members[0].name = 'Jonas B.';
@@ -102,10 +102,36 @@ test('when one of the files cannot be written, the ones before it are put back a
   fs.chmodSync(mirror.dir, 0o700);
   assert.equal(failed.status, 500);
   assert.equal(failed.json.code, 'failed');
-  assert.notEqual(fs.statSync(mirror.dataFile('household.json')).ino, inode, 'it was written and put back');
+  assert.equal(fs.statSync(mirror.dataFile('household.json')).ino, inode, 'it was not even touched');
+  assert.deepEqual(fs.readdirSync(mirror.dir, { recursive: true }).filter((name) => name.endsWith('.tmp')), []);
   assert.deepEqual(allFiles(), before);
   assert.deepEqual((await mirror.states()).states.map(({ id }) => id), [1]);
   assert.equal((await mirror.ask('PUT', '/api/settings', { people, calendars })).status, 200, 'the page can simply send it again');
+});
+
+test('nobody sees half of a save that is just being written', async () => {
+  let isSaving = true;
+  const seen = [];
+  const look = async () => {
+    while (isSaving) {
+      const { sections: { people, calendars, mirror: wall } } = await mirror.readSettings();
+      seen.push(new Set([people.value.household.members[0].name, calendars.value.sources[0].name, wall.value.theme.fontFamily]));
+    }
+  };
+  const saveAll = async (name) => {
+    const { sections: { people, calendars, mirror: wall } } = await mirror.readSettings();
+    people.value.household.members[0].name = name;
+    calendars.value.sources[0].name = name;
+    wall.value.theme.fontFamily = name;
+    assert.equal((await mirror.ask('PUT', '/api/settings', { people, calendars, mirror: wall })).status, 200);
+  };
+  await saveAll('start');
+  const looking = [look(), look()];
+  for (let count = 1; count <= 15; count += 1) await saveAll(`save ${count}`);
+  isSaving = false;
+  await Promise.all(looking);
+  assert.ok(seen.length > 15, `${seen.length} looks`);
+  assert.deepEqual(seen.filter((names) => names.size > 1), []);
 });
 
 test('a value that cannot be is refused with its place, and everything that came with it stays out', async () => {

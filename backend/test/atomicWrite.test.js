@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { writeFileAtomic, writeJsonFileAtomic } = require('../src/runtime/atomicWrite');
+const { writeFileAtomic, writeFilesTogether, writeJsonFileAtomic } = require('../src/runtime/atomicWrite');
 
 const makeDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-atomic-'));
 
@@ -97,5 +97,21 @@ test('concurrent writers never corrupt the file', async () => {
   const parsed = JSON.parse(fs.readFileSync(target, 'utf8'));
   assert.ok(parsed.writer >= 0 && parsed.writer < 30);
   assert.deepEqual(fs.readdirSync(dir), ['context.json']);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('files that belong together: when the last one cannot be written, the first one is not touched', async () => {
+  const dir = makeDir();
+  const first = path.join(dir, 'household.json');
+  const locked = path.join(dir, 'locked');
+  await writeFileAtomic(first, 'old');
+  fs.mkdirSync(locked, { mode: 0o500 });
+  await assert.rejects(writeFilesTogether([[first, 'new'], [path.join(locked, 'config.json'), 'new']]), { code: 'EACCES' });
+  assert.equal(fs.readFileSync(first, 'utf8'), 'old');
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['household.json', 'locked']);
+  fs.chmodSync(locked, 0o700);
+  await writeFilesTogether([[first, 'new'], [path.join(locked, 'config.json'), 'new']], { mode: 0o600 });
+  assert.deepEqual([first, path.join(locked, 'config.json')].map((file) => fs.readFileSync(file, 'utf8')), ['new', 'new']);
+  assert.equal(fs.statSync(first).mode & 0o777, 0o600);
   fs.rmSync(dir, { recursive: true });
 });

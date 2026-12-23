@@ -70,7 +70,7 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
   };
 
   // Is called before the settings are written. When the power fails in between, the state before is complete here.
-  //   -> undo(), for a save that fails
+  //   -> { undo(), finish() }, for a save that failed and for one that is stored
   const add = async ({ before, after, changes, isAnswer = false }) => {
     const last = await present();
     const age = now() - Date.parse(last.at);
@@ -78,21 +78,19 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     const next = { id: last.id + 1, at: new Date(now()).toISOString(), changes, secrets: [], isAnswer, values: after };
     if (isTogether) {
       const paths = new Set(last.changes.map((change) => change.path));
-      await write({ ...next, at: last.at, changes: [...last.changes, ...changes.filter((change) => !paths.has(change.path))], secrets: last.secrets });
-      await remove(last.id);
-      return async () => {
-        await write(last);
-        await remove(next.id);
-      };
+      Object.assign(next, { at: last.at, changes: [...last.changes, ...changes.filter((change) => !paths.has(change.path))], secrets: last.secrets });
+    } else if (!isDeepStrictEqual(last.values, before)) {
+      // An edit by hand, or something that the mirror chose by itself, belongs to the state in which it happened.
+      await write({ ...last, values: before });
     }
-    // An edit by hand, or something that the mirror chose by itself, belongs to the state in which it happened.
-    if (!isDeepStrictEqual(last.values, before)) await write({ ...last, values: before });
     await write(next);
-    return () => remove(next.id);
-  };
-
-  const forgetOldest = async () => {
-    for (const id of (await ids()).slice(MOST_STATES)) await remove(id);
+    return {
+      undo: () => remove(next.id),
+      finish: async () => {
+        if (isTogether) await remove(last.id);
+        for (const id of (await ids()).slice(MOST_STATES)) await remove(id);
+      },
+    };
   };
 
   // Keys were replaced or removed while this state was the present one.
@@ -101,7 +99,9 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     await write({ ...state, values: state.values ?? values, secrets: [...new Set([...state.secrets, ...names])] });
   };
 
-  return { add, forgetOldest, list, noteSecrets, present, read, readAll };
+  return {
+    add, list, noteSecrets, present, read, readAll,
+  };
 };
 
 module.exports = { MOST_STATES, createHistory };

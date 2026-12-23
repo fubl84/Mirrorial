@@ -14,7 +14,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { normalizeContextRules } = require('../brief/rules');
 const { normalizeHousehold } = require('../config/household');
 const { normalizeCalendarSource } = require('../config/secrets');
-const { writeFileAtomic } = require('../runtime/atomicWrite');
+const { writeFileAtomic, writeFilesTogether } = require('../runtime/atomicWrite');
 const { readJson, readJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { createQueue } = require('../runtime/queue');
@@ -45,25 +45,13 @@ const holds = (text, content) => {
   }
 };
 
-// One file after the other. When one fails, the ones before it are put back. A file that would say the same is not
-// touched, or the wall would load its layout again for nothing.
+// All of them or none. A file that would say the same is not touched, or the wall would load its layout again for nothing.
 const writeTogether = async (files) => {
-  const written = [];
-  try {
-    for (const [file, content] of files) {
-      const before = await readText(file);
-      if (before === null || !holds(before, content)) {
-        await writeFileAtomic(file, `${JSON.stringify(content, null, 2)}\n`, { mode: MODE });
-        written.push([file, before]);
-      }
-    }
-  } catch (error) {
-    for (const [file, before] of written.reverse()) {
-      await (before === null ? fs.remove(file) : writeFileAtomic(file, before, { mode: MODE }))
-        .catch((failure) => console.error(`[settings] ${file} could not be put back: ${failure.message}`));
-    }
-    throw error;
+  const others = [];
+  for (const [file, content] of files) {
+    if (!holds(await readText(file), content)) others.push([file, `${JSON.stringify(content, null, 2)}\n`]);
   }
+  await writeFilesTogether(others, { mode: MODE });
 };
 
 // The household, the calendars and the rules have readers of their own, which repair more than the table of the sections.
@@ -135,21 +123,15 @@ const createSettings = ({
 
   // A new mirror starts with the example, and the files of an older version are carried over. Also while the backend runs:
   // somebody can put back an old file by hand.
-  const prepare = async () => {
-    if (!await fs.pathExists(paths.config)) await writeFileAtomic(paths.config, await fs.readFile(paths.configExample), { mode: MODE });
-    await carryOver();
-  };
-
-  // Many can ask at the same moment, and it happens once.
-  let preparing = null;
   const readConfigFile = async () => {
-    const config = await readJsonIfExists(paths.config, null);
+    if (!await fs.pathExists(paths.config)) await writeFileAtomic(paths.config, await fs.readFile(paths.configExample), { mode: MODE });
+    const config = await readJson(paths.config);
     if (config?.version >= VERSION) return config;
-    preparing ??= prepare().finally(() => { preparing = null; });
-    await preparing;
+    await carryOver();
     return readJson(paths.config);
   };
 
+  // Only for work that has its turn: in the middle of a save the files do not fit together.
   const read = async () => {
     const config = await readConfigFile();
     const [household, list, secrets] = await Promise.all([
@@ -159,16 +141,20 @@ const createSettings = ({
     return { tree, values: cutAll(tree), secrets: readSecretsFile(secrets) };
   };
 
+  const withDisplay = async (config, { homeAssistant }) => {
+    const { gridLayouts, gridLayout, shown } = (await loadForDisplay())(config, { homeAssistant });
+    return { ...config, version: VERSION, gridLayouts, gridLayout, shown };
+  };
+
   const write = async (stored, { values, secrets }) => {
     const { household, sources, ...config } = pasteAll(stored.tree, values);
-    const { gridLayouts, gridLayout, shown } = (await loadForDisplay())(config, { homeAssistant: secrets.homeAssistant });
     const isOther = (part) => !isDeepStrictEqual(values[part], stored.values[part]);
     await ensureRuntimePaths();
     await writeTogether([
       ...(isOther('people') ? [[paths.household, household]] : []),
       ...(isOther('calendars') ? [[paths.calendarSources, { sources }]] : []),
       ...(isDeepStrictEqual(secrets, stored.secrets) ? [] : [[paths.secrets, { version: VERSION, secrets }]]),
-      [paths.config, { ...config, version: VERSION, gridLayouts, gridLayout, shown }], // last: the display looks at it
+      [paths.config, await withDisplay(config, secrets)], // last: the display looks at it
     ]);
   };
 
@@ -213,19 +199,24 @@ const createSettings = ({
     const isState = changed.length > 0 && !isQuiet;
 
     const { id: before } = await history.present();
-    const undo = isState
+    const state = isState
       ? await history.add({ before: stored.values, after: values, changes: await listChanges(stored.values, values), isAnswer })
       : null;
     try {
       await write(stored, { values, secrets });
     } catch (error) {
-      await undo?.();
+      await state?.undo();
       throw error;
     }
-    if (lost.length) await history.noteSecrets(before, lost, stored.values);
-    if (isState) {
-      await history.forgetOldest();
-      await forgetOldCalendars();
+    // It is stored. What is left to do must not make it look like a save that failed.
+    try {
+      if (lost.length) await history.noteSecrets(before, lost, stored.values);
+      if (isState) {
+        await state.finish();
+        await forgetOldCalendars();
+      }
+    } catch (error) {
+      console.error(`[settings] The earlier states could not be tidied up: ${error.message}`);
     }
     return { changed, values, secrets, newest: (await history.present()).id };
   });
@@ -247,7 +238,7 @@ const createSettings = ({
     };
 
     // The map is asked before it is this save's turn: that can take a while, and nobody else should wait for it.
-    const stored = await read();
+    const stored = await inTurn(read);
     const refused = await refusal(stored);
     if (refused) return refused;
     const values = Object.fromEntries(names.map((name) => [name, sent[name].value]));
@@ -307,7 +298,7 @@ const createSettings = ({
   };
 
   //   -> { newest, changes, secrets: { [name]: 'new' | 'replaced' | 'same' } }
-  const compare = async ({ sections, secrets }) => {
+  const compare = ({ sections, secrets }) => inTurn(async () => {
     const stored = await read();
     const fateOf = ([name, secret]) => {
       if (!stored.secrets[name]) return [name, 'new'];
@@ -318,7 +309,7 @@ const createSettings = ({
       changes: await listChanges(stored.values, valuesOf(sections)),
       secrets: Object.fromEntries(Object.entries(secrets ?? {}).map(fateOf)),
     };
-  };
+  });
 
   // "Show it now" of the festive days. It ends by itself, so it is no setting.
   const showNow = (tryOut) => inTurn(async () => {
@@ -327,7 +318,7 @@ const createSettings = ({
   });
 
   return {
-    commit, compare, listStates, load, outline, read, readNewest, restore, save, showNow,
+    commit, compare, listStates, load, outline, read: () => inTurn(read), readNewest, restore, save, showNow,
   };
 };
 
