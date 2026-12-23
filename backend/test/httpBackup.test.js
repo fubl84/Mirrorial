@@ -186,6 +186,20 @@ test('an odd value in the file stops nothing, and what the file does not know ye
   assert.equal(sections.people.value.household.members[0].commute.mode, 'auto');
 });
 
+test('a value that a save refuses today does not make a whole file useless', async () => {
+  const file = await download();
+  const { people, calendars } = file.sections;
+  people.household.members[0].places.work.label = '';
+  people.household.members[0].tags = [''];
+  calendars.sources[0].ownerEmails = ['jonas@example.org', 'jonas@example.org'];
+  const { newest } = await mirror.states();
+  assert.equal((await load({ file, newest })).status, 200);
+  const { sections } = await mirror.readSettings();
+  const [member] = sections.people.value.household.members;
+  assert.deepEqual([member.places.work.label, member.tags, sections.calendars.value.sources[0].ownerEmails], ['Work', [], ['jonas@example.org']]);
+  assert.equal((await mirror.ask('PUT', '/api/settings', { people: sections.people, calendars: sections.calendars })).status, 200, 'and the page can save what came of it');
+});
+
 test('a file without keys keeps the keys that are stored', async () => {
   const file = await download();
   const { secrets } = mirror.inFile('secrets');
