@@ -180,18 +180,15 @@ test('no key and no link is in any answer, any log line or any file but the two 
   await mirror.ask('PUT', '/api/secrets/calendar.calendar_source_1', { value: '', address: 'https://calendar.example.com/geheim-neu.ics' });
   await mirror.ask('POST', '/api/calendars', { address: 'https://calendar.example.com/geheim-neu.ics' });
   const answers = await Promise.all([
-    '/api/config', '/api/calendar-sources', '/api/settings', '/api/history', '/api/backup', '/api/household', '/api/calendars', '/api/display/calendar/events', '/api/display/context',
-    '/api/display/status', '/api/brief/explain', '/api/brief/questions', '/api/brief/rules', '/api/brief/sources', '/api/auth/google/status',
-    '/api/llm/providers', '/api/llm/notice', '/api/ha/entities', '/api/debug/travel-time', '/api/system/capabilities', '/api/security/status', '/api/state',
+    '/api/settings', '/api/settings/old-copies', '/api/history', '/api/backup', '/api/calendars', '/api/display/calendar/events', '/api/display/context',
+    '/api/display/status', '/api/brief/explain', '/api/brief/questions', '/api/brief/rules', '/api/auth/google/status',
+    '/api/llm/providers', '/api/llm/notice', '/api/ha/entities', '/api/system/capabilities', '/api/security/status', '/api/state',
   ].map(async (url) => {
     const { status, text } = await mirror.ask('GET', url);
     return [url, status, text];
   }));
   assert.deepEqual(answers.filter(([, status]) => status !== 200).map(([url, status]) => `${url} ${status}`), ['/api/ha/entities 503'], 'Home Assistant is not there');
-  const leaks = answers.filter(([, , text]) => /geheim/.test(text) || text.includes(TOKEN)).map(([url]) => url);
-  // The old page changes a link in the list it gets. The route goes away with that page.
-  assert.deepEqual(leaks, ['/api/calendar-sources']);
-  assert.doesNotMatch(answers.find(([url]) => url === '/api/calendar-sources')[2], /geheim-kalender-verein/, 'a password is not even there');
+  assert.deepEqual(answers.filter(([, , text]) => /geheim/.test(text) || text.includes(TOKEN)).map(([url]) => url), []);
   assert.doesNotMatch(lines.join('\n'), /geheim/);
   assert.ok(lines.length > 0);
 

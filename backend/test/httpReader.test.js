@@ -35,20 +35,19 @@ const readsJudo = (body) => {
     })),
   }));
 };
-const useModel = async (llm) => {
-  const config = await mirror.get('/api/config');
-  await mirror.post('/api/config', { ...config, services: { ...config.services, llm: { ...config.services.llm, enabled: true, provider: 'anthropic', model: 'claude-haiku-5-5', apiKey: 'sk-secret-0123456789', ...llm } } });
+const useModel = async ({ privacyMode }) => {
+  await mirror.save('connections', ({ services }) => { Object.assign(services.llm, { provider: 'anthropic', model: 'claude-haiku-5-5' }); });
+  await mirror.save('brief', ({ services }) => { services.llm = { enabled: true, privacyMode }; });
 };
 
 test.before(async () => {
   mirror = await startWeekMirror();
   const feeds = mirror.calendars.feeds();
   mirror.calendars.set({ feeds: { ...feeds, roster: { name: 'Dienstplan', events: ROSTER }, ...Object.fromEntries(Object.entries(NOTED).map(([name, events]) => [name, { ...feeds[name], events: [...feeds[name].events, ...events] }])) } });
-  const { sources } = await mirror.get('/api/calendar-sources');
-  await mirror.post('/api/calendar-sources', { sources: [...sources, { id: 'roster', type: 'ics', url: mirror.calendars.urlOf('roster') }] });
-  const household = await mirror.get('/api/household');
-  const [jonas, ...others] = household.members;
-  await mirror.post('/api/household', { ...household, members: [{ ...jonas, name: 'Jonas Bergmann', nickname: 'Papa, Jürgen' }, ...others] });
+  const { sources } = (await mirror.readSettings()).sections.calendars.value;
+  await mirror.setCalendars([...sources.map(({ id }) => id), 'roster'].map((id) => ({ id, url: mirror.calendars.urlOf(id) })));
+  await mirror.save('people', ({ household: { members: [jonas] } }) => { Object.assign(jonas, { name: 'Jonas Bergmann', nickname: 'Papa, Jürgen' }); });
+  await mirror.request('PUT', '/api/secrets/ai.anthropic', { token: mirror.token, body: { value: 'sk-secret-0123456789', untested: true } });
 });
 test.after(async () => { await mirror.close(); });
 
@@ -82,22 +81,16 @@ test('what it finds is on the card of the display, and the admin sees how it is 
   await mirror.sync();
   await eventually(async () => assert.match((await mirror.cardText()).join('\n'), /17:00 MIAs Judo-Prüfung \/ Treffen um 16:45 · Judoanzug und Trinkflasche mitnehmen/));
 
-  const rowOf = async () => (await mirror.get('/api/brief/sources')).sources.find(({ id }) => id === 'model');
-  const row = await rowOf();
-  assert.deepEqual([row.kinds, row.attribution, row.key, row.state, row.error, row.dailyCap], [['readings'], { text: 'claude-haiku-5-5 (Anthropic)', url: 'https://www.anthropic.com' }, 'set', 'works', null, 400]);
-  assert.ok(row.callsToday > 0 && row.lastAnswerAt > 0);
-  assert.deepEqual(Object.keys(row).sort(), Object.keys((await mirror.get('/api/brief/sources')).sources[0]).sort(), 'the shape of every other row');
-
-  const works = await mirror.post('/api/brief/sources/model/test');
-  assert.deepEqual([works.works, works.error], [true, null]);
+  const stateOf = async () => (await mirror.get('/api/state')).connections.find(({ id }) => id === 'ai');
+  const { state, code, lastAnswerAt } = await stateOf();
+  assert.deepEqual([state, code, lastAnswerAt], ['works', null, '2026-03-17T09:00:00.000Z'], 'everything was read at ten already');
+  assert.equal((await mirror.post('/api/connections/ai/test')).works, true);
   assert.doesNotMatch(bodies().at(-1), PRIVATE);
 
   mirror.network.answer = () => null;
-  assert.deepEqual(await mirror.post('/api/brief/sources/model/test'), { works: false, error: 'network', answer: null });
-  assert.equal((await rowOf()).state, 'waiting');
-  assert.doesNotMatch(JSON.stringify([await rowOf(), works]), /sk-secret/);
+  const failed = await mirror.post('/api/connections/ai/test');
+  assert.deepEqual([failed.works, failed.code, failed.connection.state], [false, 'network', 'problem']);
 
   await useModel({ privacyMode: 'off' });
-  assert.equal(await rowOf(), undefined);
-  assert.equal((await mirror.request('POST', '/api/brief/sources/model/test', { token: mirror.token })).status, 404);
+  await eventually(async () => assert.equal((await stateOf()).state, 'key_unused'));
 });

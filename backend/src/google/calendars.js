@@ -5,10 +5,6 @@ const { titleOf } = require('../calendar/title');
 const { windowFor } = require('../calendar/window');
 const { formatGoogleAuthError } = require('./account');
 
-const withSelectedCalendars = (config, selectedCalendarIds) => ({
-  ...config, services: { ...config.services, google: { ...config.services.google, selectedCalendarIds } },
-});
-
 const googleRequest = async (client, url, params = {}) => {
   const response = await client.request({ url, params });
   return response.data;
@@ -93,7 +89,7 @@ const buildGoogleCalendarErrorSource = (error) => {
   };
 };
 
-const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => {
+const createGoogleCalendars = ({ readConfig, settings, withGoogleClient }) => {
   //   previous  what the last read of all calendars has brought
   const fetchGoogleCalendarBundle = async ({ calendars: known = [] } = {}) => {
     const [clientInfo, config] = await Promise.all([withGoogleClient(), readConfig()]);
@@ -110,9 +106,12 @@ const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => 
     const isKnown = ({ id }) => selectedCalendarIds.includes(id) || known.some((calendar) => calendar.id === id);
     const main = calendars.find((calendar) => calendar.primary) || calendars[0];
     if (main && !calendars.some(isKnown)) {
-      // Somebody can have chosen one while Google was asked.
-      const withMain = (stored) => withSelectedCalendars(stored, [...new Set([...stored.services.google.selectedCalendarIds, main.id])]);
-      ({ selectedCalendarIds } = (await saveConfig(withMain, { isQuiet: true })).services.google);
+      const { values } = await settings.commit(({ values: { calendars: { services, ...section } } }) => {
+        // Somebody can have chosen one while Google was asked.
+        const google = { ...services.google, selectedCalendarIds: [...new Set([...services.google.selectedCalendarIds, main.id])] };
+        return { values: { calendars: { ...section, services: { ...services, google } } } };
+      }, { isQuiet: true });
+      ({ selectedCalendarIds } = values.calendars.services.google);
     }
 
     const { timeMin, timeMax } = windowFor(config.services.context);
@@ -141,4 +140,4 @@ const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => 
   return { fetchGoogleCalendarBundle };
 };
 
-module.exports = { buildGoogleCalendarErrorSource, createGoogleCalendars, withSelectedCalendars };
+module.exports = { buildGoogleCalendarErrorSource, createGoogleCalendars };

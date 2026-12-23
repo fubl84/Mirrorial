@@ -2,7 +2,7 @@
 
 const { answerWithError } = require('../security');
 
-const registerTravelRoutes = (app, { computeTravelTimeItems, limitExpensive, readTravelTimeDebug }) => {
+const registerTravelRoutes = (app, { computeTravelTimeItems, limitExpensive }) => {
   app.post('/api/display/travel-time', limitExpensive, async (req, res) => {
     try {
       const items = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -13,15 +13,6 @@ const registerTravelRoutes = (app, { computeTravelTimeItems, limitExpensive, rea
       });
     } catch (error) {
       answerWithError(res, 'Failed to build travel time items', error);
-    }
-  });
-
-  app.get('/api/debug/travel-time', async (req, res) => {
-    try {
-      const debug = await readTravelTimeDebug();
-      res.json(debug);
-    } catch (error) {
-      answerWithError(res, 'Failed to read Travel Time debug log', error);
     }
   });
 };

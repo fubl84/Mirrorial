@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -11,7 +12,9 @@ const axios = require('axios');
 // file (node --test runs every file in its own process) and before anything requires index.js.
 //
 //   const server = await startServer({ trustLocal: false });
-//   const res = await server.request('GET', '/api/config', { token: server.token });
+//   const res = await server.request('GET', '/api/settings', { headers });   -> as a stranger, or with { token: server.token }
+//   const res = await server.ask('GET', '/api/settings');                    -> with the access token
+//   await server.save('system', ({ system }) => { system.rotation = 90; });  -> one section, as the page saves it
 //   await server.close();
 //
 // No test reaches the internet. What the app asks another host is answered by server.network:
@@ -96,6 +99,27 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
     req.end();
   });
 
+  const ask = (method, urlPath, body) => request(method, urlPath, { token: TOKEN, body });
+  const readSettings = async () => (await ask('GET', '/api/settings')).json;
+  // Saves one section. `edit` changes its value in place, or gives a new one.
+  const save = async (section, edit) => {
+    const { [section]: { revision, value } } = (await readSettings()).sections;
+    return ask('PUT', '/api/settings', { [section]: { revision, value: edit(value) ?? value } });
+  };
+  // The calendars by link that this mirror has from now on, each { id, url, type, user, password, enabled }. The page lets the
+  // mirror choose the number, a test chooses one that it can read.
+  const setCalendars = async (list) => {
+    const saved = await save('calendars', (calendars) => ({
+      ...calendars, sources: list.map(({ id, type = 'ics', enabled = true }) => ({ id, type, name: '', enabled, ownerEmails: [] })),
+    }));
+    assert.equal(saved.status, 200, saved.text);
+    for (const { id, url, user = '', password = '' } of list) {
+      const stored = await ask('PUT', `/api/secrets/calendar.${id}`, { address: url, user, value: password, untested: true });
+      assert.equal(stored.status, 200, stored.text);
+    }
+    return ask('POST', '/api/calendars/read');
+  };
+
   const close = async () => {
     await stop();
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -114,6 +138,10 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
     dir,
     network,
     request,
+    ask,
+    readSettings,
+    save,
+    setCalendars,
     restart,
     close,
     readFile: (relative) => fs.readFileSync(path.join(dir, relative), 'utf8'),

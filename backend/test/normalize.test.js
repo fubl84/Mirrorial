@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { normalizeContextRules } = require('../src/brief/rules');
-const { normalizeConfig, validateConfigForSave } = require('../src/settings/version1');
+const { normalizeConfig } = require('../src/settings/version1');
 
 test('normalizeConfig preserves module settings after a layout module is removed', () => {
   const normalized = normalizeConfig({
@@ -249,35 +249,6 @@ test('normalizeConfig migrates legacy google_routes provider into the new travel
   assert.equal(normalized.services.travel.googleRoutesForAllModes, true);
   assert.equal(normalized.services.routing.provider, 'none');
   assert.equal(normalized.services.routing.googleRoutesEnabled, true);
-});
-
-test('validateConfigForSave rejects an invalid LLM base URL', () => {
-  assert.throws(
-    () => validateConfigForSave(normalizeConfig({
-      services: {
-        llm: {
-          baseUrl: 'jonas@example.org',
-        },
-      },
-    })),
-    /LLM Base URL must be a full http:\/\/ or https:\/\/ URL, or empty\./,
-  );
-});
-
-test('validateConfigForSave allows empty and valid service base URLs', () => {
-  const normalized = validateConfigForSave(normalizeConfig({
-    services: {
-      llm: {
-        baseUrl: 'http://127.0.0.1:11434/v1',
-      },
-      travel: {
-        routingBaseUrl: '',
-      },
-    },
-  }));
-
-  assert.equal(normalized.services.llm.baseUrl, 'http://127.0.0.1:11434/v1');
-  assert.equal(normalized.services.travel.routingBaseUrl, '');
 });
 
 test('normalizeContextRules accepts arrays and newline/comma strings, trims and de-duplicates', () => {

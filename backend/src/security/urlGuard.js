@@ -91,15 +91,9 @@ const isLocalBaseUrl = (baseUrl = '') => {
   }
 };
 
-const sameUrlOrigin = (left, right) => {
-  const leftOrigin = getUrlOrigin(left);
-  return Boolean(leftOrigin) && leftOrigin === getUrlOrigin(right);
-};
-
 module.exports = {
   assertSafeOutboundUrl,
   getUrlOrigin,
   isLocalBaseUrl,
   isSafeOutboundUrl,
-  sameUrlOrigin,
 };

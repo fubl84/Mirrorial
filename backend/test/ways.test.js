@@ -202,7 +202,6 @@ test('over HTTP: the ways of the family, and nothing is written to the memory ca
     assert.equal(status, 200);
     assert.deepEqual(json.items.map(({ label, durationMinutes, code }) => [label, durationMinutes, code]), [['Büro', 24, ''], ['Schule', 5, '']]);
     assert.deepEqual(cache(), before);
-    assert.equal((await family.ask('GET', '/api/debug/travel-time')).json.items.length, 2, 'the old page still shows them');
   } finally {
     await family.close();
   }

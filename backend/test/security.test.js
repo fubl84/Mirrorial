@@ -13,7 +13,8 @@ const {
 } = require('../src/security/access');
 const { createExpiringStore, createRateLimiter } = require('../src/security/limits');
 const { createAuthMiddleware, buildCorsOptions } = require('../src/security/middleware');
-const { assertSafeOutboundUrl, sameUrlOrigin } = require('../src/security/urlGuard');
+const { PublicError, safeDetails, GENERIC_DETAILS } = require('../src/security/errors');
+const { assertSafeOutboundUrl } = require('../src/security/urlGuard');
 
 const makeReq = ({ remote = '127.0.0.1', host = '127.0.0.1:3000', headers = {}, path: reqPath = '/config' } = {}) => ({
   socket: { remoteAddress: remote },
@@ -172,9 +173,13 @@ test('assertSafeOutboundUrl accepts LAN services and rejects dangerous targets',
   assert.throws(() => assertSafeOutboundUrl('not a url'), /full http/);
 });
 
-test('sameUrlOrigin ignores paths but not hosts', () => {
-  assert.equal(sameUrlOrigin('https://api.openai.com/v1', 'https://api.openai.com/v1/'), true);
-  assert.equal(sameUrlOrigin('https://api.openai.com/v1', 'https://evil.example.com/v1'), false);
-  assert.equal(sameUrlOrigin('', ''), false);
-});
+test('safeDetails exposes PublicError messages only', () => {
+  const logged = [];
+  const log = (...args) => logged.push(args.join(' '));
+  assert.equal(safeDetails(new PublicError('URL is invalid'), { log }), 'URL is invalid');
+  assert.equal(logged.length, 0);
 
+  const upstream = new Error('connect ECONNREFUSED 10.0.0.5:8123 with key sk-secret');
+  assert.equal(safeDetails(upstream, { log }), GENERIC_DETAILS);
+  assert.equal(logged.length, 1, 'the real error is logged server-side');
+});

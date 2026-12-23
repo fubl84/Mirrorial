@@ -172,31 +172,20 @@ test('the connection test says which model answered when it is not the one in th
 
 test('GET /api/llm/notice compares the saved model with the one in use and leaves config.json alone', async (t) => {
   const server = await startServer({ trustLocal: false });
-  try {
-    const auth = { token: server.token };
-    const notice = async () => (await server.request('GET', '/api/llm/notice', auth)).json;
-    assert.deepEqual(await notice(), { model: 'gpt-6-luna', used: 'gpt-6-luna', state: 'ok', lastDay: null, replacement: null }, 'a new installation');
+  t.after(() => server.close());
+  const notice = async () => (await server.ask('GET', '/api/llm/notice')).json;
+  const choose = async (model) => assert.equal((await server.save('connections', ({ services }) => { services.llm.model = model; })).status, 200);
+  assert.deepEqual(await notice(), { model: 'gpt-6-luna', used: 'gpt-6-luna', state: 'ok', lastDay: null, replacement: null }, 'a new installation');
 
-    const config = (await server.request('GET', '/api/config', auth)).json;
-    config.services.llm.model = 'gpt-5-mini';
-    assert.equal((await server.request('POST', '/api/config', { ...auth, body: config })).status, 200);
-    assert.deepEqual(await notice(), { model: 'gpt-5-mini', used: 'gpt-6-luna', state: 'retired', lastDay: '2026-12-11', replacement: 'gpt-6-luna' });
-    assert.equal(JSON.parse(server.readFile('config.json')).services.llm.model, 'gpt-5-mini');
+  await choose('gpt-5-mini');
+  assert.deepEqual(await notice(), { model: 'gpt-5-mini', used: 'gpt-6-luna', state: 'retired', lastDay: '2026-12-11', replacement: 'gpt-6-luna' });
+  assert.equal(JSON.parse(server.readFile('config.json')).services.llm.model, 'gpt-5-mini');
 
-    const saveWithKey = async (apiKey) => {
-      config.services.llm = { ...config.services.llm, model: 'gpt-surprise', apiKey };
-      assert.equal((await server.request('POST', '/api/config', { ...auth, body: config })).status, 200);
-    };
-    const { post } = fakeHttp([missingModel(), openAiAnswer('{"ok": true}')]);
-    t.mock.method(axios, 'post', post);
-    await saveWithKey('first-key');
-    await server.request('POST', '/api/llm/test', { ...auth, body: { llm: { provider: 'openai', model: 'gpt-surprise' } } });
-    assert.deepEqual(await notice(), { model: 'gpt-surprise', used: 'gpt-6-luna', state: 'not_found', lastDay: null, replacement: 'gpt-6-luna' });
-    await saveWithKey('second-key');
-    assert.equal((await notice()).state, 'ok', 'nothing is known about the new key yet');
-
-    assert.equal((await server.request('GET', '/api/llm/notice')).status, 401);
-  } finally {
-    await server.close();
-  }
+  await choose('gpt-surprise');
+  const { post } = fakeHttp([missingModel(), openAiAnswer('{"ok": true}')]);
+  t.mock.method(axios, 'post', post);
+  assert.equal((await server.ask('PUT', '/api/secrets/ai.openai', { value: 'first-key' })).status, 200, 'the key is tried with the model');
+  assert.deepEqual(await notice(), { model: 'gpt-surprise', used: 'gpt-6-luna', state: 'not_found', lastDay: null, replacement: 'gpt-6-luna' });
+  await server.ask('PUT', '/api/secrets/ai.openai', { value: 'second-key', untested: true });
+  assert.equal((await notice()).state, 'ok', 'nothing is known about the new key yet');
 });

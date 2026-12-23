@@ -247,7 +247,6 @@ const createBriefService = ({
     const from = await ready();
     return from.settings.rules.map((rule) => ({ ...rule, hits: eventsHitBy(rule, from).length }));
   };
-  const savedRules = () => state.config.services.context.eventHintRules;
 
   // The first moment at which a rule changes the card: now, or the evening before and the morning of an entry it is about.
   const showChange = (before, after, rule) => {
@@ -273,17 +272,17 @@ const createBriefService = ({
       return { ...rest, services: { ...services, context: { ...services.context, eventHintRules: upsertRule(services.context.eventHintRules, rule) } } };
     });
     await build('rule');
-    return { rules: await rules(), eventHintRules: savedRules(), newest: await readNewest(), ...showChange(before, state, rule) };
+    return { rules: await rules(), newest: await readNewest(), ...showChange(before, state, rule) };
   };
 
   const deleteRule = async (id) => {
     const { settings } = await ready();
     const rule = settings.rules.find((each) => each.id === id);
     if (!rule) throw new PublicError('There is no such rule.', 404, 'no_such_rule');
-    const household = rule.origin === 'profile' ? await changeHousehold((old) => removeKeyword(old, id)) : null;
-    if (!household) await changeConfig((config) => removeRule(config, id));
+    if (rule.origin === 'profile') await changeHousehold((household) => removeKeyword(household, id));
+    else await changeConfig((config) => removeRule(config, id));
     await build('rule');
-    return { rules: await rules(), eventHintRules: savedRules(), newest: await readNewest(), ...(household && { household }) };
+    return { rules: await rules(), newest: await readNewest() };
   };
 
   const parse = async (text, eventId) => {

@@ -1,4 +1,4 @@
-// Signing in to Google, and the choice of its calendars.
+// Signing in to Google.
 
 const {
   answerWithError, createExpiringStore, getUrlOrigin,
@@ -12,7 +12,6 @@ const {
   inferGoogleEmailFromTokens,
   onDevice,
 } = require('./account');
-const { withSelectedCalendars } = require('./calendars');
 
 const escapeHtml = (value) => `${value ?? ''}`
   .replace(/&/g, '&amp;')
@@ -99,7 +98,7 @@ const resolveRequestOrigin = (req) => {
 };
 
 const registerGoogleRoutes = (app, {
-  deleteGoogleAccount, getGoogleSettings, getStoredGoogleAccount, loadCalendarCache, saveConfig, syncCalendarData, writeGoogleAccount,
+  deleteGoogleAccount, getGoogleSettings, getStoredGoogleAccount, loadCalendarCache, syncCalendarData, writeGoogleAccount,
 }) => {
   const GOOGLE_AUTH_STATES = createExpiringStore({ ttlMs: 10 * 60000 });
   const GOOGLE_AUTH_TICKETS = createExpiringStore({ ttlMs: 60000 });
@@ -192,50 +191,6 @@ const registerGoogleRoutes = (app, {
       res.json({ success: true });
     } catch (error) {
       answerWithError(res, 'Failed to disconnect Google account', error);
-    }
-  });
-
-  // As they were read the last time. The mirror reads them by itself every few minutes and after the sign-in.
-  app.get('/api/google/calendars', async (req, res) => {
-    try {
-      const [account, cache] = await Promise.all([getStoredGoogleAccount(), loadCalendarCache()]);
-      if (!account) {
-        return res.status(404).json({ error: 'Google account is not connected.' });
-      }
-      const googleSource = (cache.sources || []).find((source) => source?.id === 'google');
-      if (googleSource?.status === 'error') {
-        return res.status(401).json({
-          error: 'Google Calendar sync failed',
-          details: googleSource.error,
-          reconnectRequired: googleSource.reconnectRequired === true,
-        });
-      }
-      return res.json({
-        calendars: (cache.calendars || []).filter((calendar) => !calendar.sourceId),
-        selectedCalendarIds: cache.selectedCalendarIds,
-        lastSyncedAt: cache.syncedAt,
-      });
-    } catch (error) {
-      return answerWithError(res, 'Failed to fetch calendars', error);
-    }
-  });
-
-  app.post('/api/google/calendars/select', async (req, res) => {
-    try {
-      const { selectedCalendarIds } = req.body;
-      if (!Array.isArray(selectedCalendarIds)) {
-        return res.status(400).json({ error: 'selectedCalendarIds must be an array.' });
-      }
-
-      await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds.filter(Boolean)));
-      const cache = await syncCalendarData();
-      return res.json({
-        success: true,
-        calendars: cache?.calendars || [],
-        selectedCalendarIds: cache?.selectedCalendarIds || [],
-      });
-    } catch (error) {
-      return answerWithError(res, 'Failed to save calendar selection', error);
     }
   });
 };

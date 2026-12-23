@@ -20,6 +20,14 @@ const goTo = async (time) => {
   mirror.goTo(TUESDAY, time);
   await mirror.sync();
 };
+// What an older version has left among the rules. The brief sees it when the calendars were read.
+const leaveInRules = async (edit) => {
+  const config = JSON.parse(mirror.readFile('config.json'));
+  edit(config.services.context);
+  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(config));
+  await mirror.sync();
+};
+const membersOf = async () => (await mirror.readSettings()).sections.people.value.household.members;
 
 test('what the display gets', async () => {
   await goTo('07:00');
@@ -61,7 +69,7 @@ test('the language is the one that was asked for, or that of the mirror', async 
 test('nothing of it is for strangers', async () => {
   const routes = [
     ['GET', '/api/display/context'], ['GET', '/api/brief/explain'], ['GET', '/api/brief/questions'], ['GET', '/api/brief/rules'], ['POST', '/api/brief/rules'], ['POST', '/api/brief/rules/parse'],
-    ['DELETE', '/api/brief/rules/x'], ['GET', '/api/brief/sources'], ['POST', '/api/brief/sources/transitous/test'], ['GET', '/api/brief/places?q=Kiel'],
+    ['DELETE', '/api/brief/rules/x'], ['GET', '/api/brief/places?q=Kiel'],
   ];
   for (const [method, path] of routes) {
     assert.equal((await mirror.request(method, path)).status, 401, `${method} ${path}`);
@@ -93,10 +101,9 @@ test('explain: what each line rests on, and why the rest is not there', async ()
   }
 });
 
-test('an answer to a question changes the next card, survives an old settings page, and can be taken back', async () => {
+test('an answer to a question changes the next card, survives a save of the page, and can be taken back', async () => {
   await goTo('19:00');
   await mirror.shows(EVENING);
-  const settings = await mirror.get('/api/config');
   const [question] = (await mirror.get('/api/brief/questions')).questions;
   assert.equal(question.title, 'Elternabend 3b');
   assert.deepEqual((await mirror.post('/api/brief/rules/parse', { text: 'Jonas', eventId: question.eventId })).people, ['m1']);
@@ -106,23 +113,22 @@ test('an answer to a question changes the next card, survives an old settings pa
   assert.deepEqual(await mirror.cardText(), WITH_JONAS);
   const [{ id, hits, people, createdAt }] = answer.rules;
   assert.deepEqual([answer.rules.length, hits, people, createdAt], [1, 1, ['m1'], '2026-03-17T18:00:00.000Z']);
-  assert.deepEqual(answer.eventHintRules.map((rule) => rule.id), [id]);
   assert.deepEqual((await mirror.get('/api/brief/questions')).questions.filter(({ title }) => title === question.title), []);
 
-  await mirror.post('/api/config', settings);
-  assert.deepEqual(await mirror.cardText(), WITH_JONAS);
+  await mirror.save('brief', ({ services }) => { services.context.maxLines = 2; });
+  await mirror.save('brief', ({ services }) => { services.context.maxLines = 3; });
+  await eventually(async () => assert.deepEqual(await mirror.cardText(), WITH_JONAS));
 
-  const undone = await mirror.remove(`/api/brief/rules/${id}`);
-  assert.deepEqual([undone.rules, undone.eventHintRules, undone.household], [[], [], undefined]);
+  assert.deepEqual((await mirror.remove(`/api/brief/rules/${id}`)).rules, []);
   assert.deepEqual(await mirror.cardText(), EVENING);
 });
 
 test('one answer says who goes and that it is not fixed yet', async () => {
   await goTo('19:00');
   const rule = { id: 'plan', origin: 'answer', match: { scope: 'words', words: ['Elternabend'] }, people: ['m1'], tentative: true };
-  const { after, eventHintRules } = await mirror.post('/api/brief/rules', { rule });
+  const { after, rules } = await mirror.post('/api/brief/rules', { rule });
   assert.deepEqual(textOf(after), [...EVENING.slice(0, 1), 'Morgen 19:00 Jonas: Elternabend 3b (noch nicht fest)'], 'and it clashes with nothing');
-  assert.deepEqual(eventHintRules.map(({ people, tentative }) => [people, tentative]), [[['m1'], true]]);
+  assert.deepEqual(rules.map(({ people, tentative }) => [people, tentative]), [[['m1'], true]]);
   const { tentative, ...fixed } = rule;
   assert.deepEqual(textOf((await mirror.post('/api/brief/rules', { rule: fixed })).after), WITH_JONAS);
   await mirror.remove('/api/brief/rules/plan');
@@ -151,29 +157,27 @@ test('an answer that changes nothing yet shows the first card that it will chang
 
 test('an old rule with a letter to the AI shows only its reminder, and keeps the letter when it is saved, switched off or brought back', async () => {
   await goTo('07:00');
-  const settings = await mirror.get('/api/config');
   const letter = 'Weise am Abend vorher darauf hin, dass ein Taxi bestellt werden muss. Warne bei Regen und halte den Text kurz und freundlich.';
   const reminder = 'Denk dran: Taxi vorbestellen!';
   const line = `15:00 Kinderarzt Ben U8 / Los gegen 14:30 · ${reminder}`;
-  settings.services.context.eventHintRules = [{
-    id: 'clinic', keywords: ['Kinderarzt'], prepNotes: letter, additionalInfo: letter, alternativeTransportOptions: [{ id: 'a', label: 'Taxi', showPolicy: 'always', reminderText: reminder }],
-  }];
-  const stored = JSON.parse(mirror.readFile('config.json'));
-  stored.services.context.eventHintRules = settings.services.context.eventHintRules;
-  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
-  await mirror.post('/api/config', settings);
+  await leaveInRules((context) => {
+    context.eventHintRules = [{
+      id: 'clinic', keywords: ['Kinderarzt'], prepNotes: letter, additionalInfo: letter, alternativeTransportOptions: [{ id: 'a', label: 'Taxi', showPolicy: 'always', reminderText: reminder }],
+    }];
+  });
 
   const texts = (rules) => rules.map(({ bring, remind, oldText }) => [bring, remind, oldText]);
   const kept = [[undefined, reminder, letter]];
   assert.equal((await mirror.cardText())[1], line);
   assert.deepEqual(texts((await mirror.get('/api/brief/rules')).rules), kept);
-  await mirror.post('/api/config', await mirror.get('/api/config'));
+  await mirror.save('mirror', ({ theme }) => { theme.accentColor = '#123456'; });
+  await mirror.sync();
   const [{ hits, ...rule }] = (await mirror.get('/api/brief/rules')).rules;
   assert.deepEqual(texts([rule]), kept);
 
   assert.deepEqual(texts((await mirror.post('/api/brief/rules', { rule: { ...rule, enabled: false } })).rules), kept);
   assert.deepEqual(texts((await mirror.post('/api/brief/rules', { rule })).rules), kept);
-  await mirror.post('/api/config', await mirror.get('/api/config'));
+  await mirror.sync();
   assert.equal((await mirror.cardText())[1], line);
   await mirror.remove('/api/brief/rules/clinic');
   assert.deepEqual(texts((await mirror.post('/api/brief/rules', { rule })).rules), kept);
@@ -181,12 +185,8 @@ test('an old rule with a letter to the AI shows only its reminder, and keeps the
 });
 
 test('a word of the old lists is a rule as well: changed or deleted, it leaves the list', async () => {
-  const settings = await mirror.get('/api/config');
   const lists = () => JSON.parse(mirror.readFile('config.json')).services.context.rules;
-  const stored = JSON.parse(mirror.readFile('config.json'));
-  stored.services.context.rules.neverShow = ['Kino', 'Friseur'];
-  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
-  await mirror.post('/api/config', settings);
+  await leaveInRules((context) => { context.rules.neverShow = ['Kino', 'Friseur']; });
 
   const [cinema, hairdresser] = (await mirror.get('/api/brief/rules')).rules;
   assert.deepEqual([cinema, hairdresser].map(({ match, hide, hits }) => [match.words, hide, hits]), [[['Kino'], true, 1], [['Friseur'], true, 1]]);
@@ -200,11 +200,7 @@ test('a word of the old lists is a rule as well: changed or deleted, it leaves t
 
 test('an old word for what is routine never silences a single entry, also after it was switched off or deleted and came back', async () => {
   await goTo('19:00');
-  const settings = await mirror.get('/api/config');
-  const stored = JSON.parse(mirror.readFile('config.json'));
-  stored.services.context.rules.routineHints = ['Elternabend'];
-  fs.writeFileSync(`${mirror.dir}/config.json`, JSON.stringify(stored));
-  await mirror.post('/api/config', settings);
+  await leaveInRules((context) => { context.rules.routineHints = ['Elternabend']; });
   await mirror.shows(EVENING);
 
   const save = (rule) => mirror.post('/api/brief/rules', { rule });
@@ -226,53 +222,44 @@ test('an old word for what is routine never silences a single entry, also after 
 });
 
 test('a keyword of a profile is deleted in the profile', async () => {
-  const household = await mirror.get('/api/household');
-  household.members[1].tags = ['Elternabend'];
-  await mirror.post('/api/household', household);
+  await mirror.save('people', ({ household }) => { household.members[1].tags = ['Elternabend']; });
   await goTo('19:00');
   await mirror.shows([EVENING[0], 'Morgen 19:00 Lena: Elternabend 3b']);
   const [{ id }] = (await mirror.get('/api/brief/rules')).rules;
   const change = await mirror.request('POST', '/api/brief/rules', { token: mirror.token, body: { rule: { id, match: { scope: 'words', words: ['x'] }, hide: true } } });
   assert.equal(change.status, 400);
-  const { rules, household: after } = await mirror.remove(`/api/brief/rules/${encodeURIComponent(id)}`);
-  assert.deepEqual([rules, after.members[1].tags], [[], []]);
-  assert.deepEqual((await mirror.get('/api/household')).members[1].tags, []);
+  assert.deepEqual((await mirror.remove(`/api/brief/rules/${encodeURIComponent(id)}`)).rules, []);
+  assert.deepEqual((await membersOf())[1].tags, []);
   assert.deepEqual(await mirror.cardText(), EVENING);
 });
 
-test('a birthday that is saved in the household reaches the display, also when the brief says nothing about birthdays', async () => {
-  const [household, settings] = [await mirror.get('/api/household'), await mirror.get('/api/config')];
+test('a birthday that somebody enters reaches the display, also when the brief says nothing about birthdays', async () => {
   await goTo('19:00');
-  Object.assign(household.members[0], { birthdate: '1984-03-20', allowAgeReveal: true });
-  await mirror.post('/api/household', household);
-  const next = async () => (await mirror.context()).birthdays[0];
-  const birthday = { name: household.members[0].name, day: '2026-03-20', turning: 42 };
-  assert.deepEqual(await next(), birthday);
+  const [{ name }] = await membersOf();
+  const showsNext = (birthday) => eventually(async () => assert.deepEqual((await mirror.context()).birthdays[0], birthday));
+  const birthday = { name, day: '2026-03-20', turning: 42 };
+  await mirror.save('people', ({ household: { members: [first] } }) => { Object.assign(first, { birthdate: '1984-03-20', allowAgeReveal: true }); });
+  await showsNext(birthday);
 
-  settings.services.context.signals.birthdays = false;
-  await mirror.post('/api/config', settings);
-  assert.deepEqual(await next(), birthday);
-  settings.services.context.signals.birthdays = true;
-  await mirror.post('/api/config', settings);
-  household.members[0].birthdate = '';
-  await mirror.post('/api/household', household);
-  assert.equal((await next()).name, 'Mia');
+  await mirror.save('brief', ({ services }) => { services.context.signals.birthdays = false; });
+  await mirror.sync();
+  await showsNext(birthday);
+  await mirror.save('brief', ({ services }) => { services.context.signals.birthdays = true; });
+  await mirror.save('people', ({ household: { members: [first] } }) => { Object.assign(first, { birthdate: '', allowAgeReveal: false }); });
+  await showsNext({ name: 'Mia', day: '2026-09-01', turning: null });
 });
 
 test('keywords that are deleted at the same moment are all gone', async () => {
-  const household = await mirror.get('/api/household');
-  household.members[0].tags = ['Volleyball', 'Werkstatt', 'Skat', 'Chor'];
-  await mirror.post('/api/household', household);
+  await mirror.save('people', ({ household: { members: [first] } }) => { first.tags = ['Volleyball', 'Werkstatt', 'Skat', 'Chor']; });
+  await mirror.sync();
   const { rules } = await mirror.get('/api/brief/rules');
   assert.equal(rules.length, 4);
   await Promise.all(rules.map(({ id }) => mirror.remove(`/api/brief/rules/${encodeURIComponent(id)}`)));
-  assert.deepEqual((await mirror.get('/api/household')).members[0].tags, []);
+  assert.deepEqual((await membersOf())[0].tags, []);
 });
 
 test('a rule that nobody can read is refused, and the key of the model stays where it is', async () => {
-  const settings = await mirror.get('/api/config');
-  settings.services.llm.apiKey = 'sk-KEEP-ME-123456';
-  await mirror.post('/api/config', settings);
+  await mirror.request('PUT', '/api/secrets/ai.openai', { token: mirror.token, body: { value: 'sk-KEEP-ME-123456', untested: true } });
   const before = mirror.readFile('config.json');
   for (const rule of [undefined, null, 'Kino', {}, { match: null }, { match: { scope: 'words', words: [] } }, { match: { scope: 'all' }, hide: true }]) {
     const { status } = await mirror.request('POST', '/api/brief/rules', { token: mirror.token, body: { rule } });
@@ -285,15 +272,6 @@ test('a rule that nobody can read is refused, and the key of the model stays whe
   assert.doesNotMatch(JSON.stringify(saved) + mirror.readFile('config.json'), /KEEP-ME/);
   assert.match(mirror.readFile('data/secrets.json'), /KEEP-ME-123456/);
   await mirror.remove('/api/brief/rules/r');
-});
-
-test('the live sources: how each one is doing, and a test on request', async () => {
-  const { sources } = await mirror.get('/api/brief/sources');
-  const byId = Object.fromEntries(sources.map((source) => [source.id, source]));
-  assert.deepEqual([byId.transitous.state, byId.transitous.key, byId.googleRoutes.key], ['works', 'none', 'missing']);
-  assert.ok(byId.transitous.callsToday > 0);
-  assert.equal((await mirror.post('/api/brief/sources/openMeteo/test')).works, true);
-  assert.equal((await mirror.request('POST', '/api/brief/sources/nobody/test', { token: mirror.token })).status, 404);
 });
 
 test('places: a town, or an address to the door, and the picked one is kept as it is', async () => {
@@ -310,12 +288,14 @@ test('places: a town, or an address to the door, and the picked one is kept as i
   assert.deepEqual((await mirror.get(`/api/brief/places?q=${encodeURIComponent('Osterstraße 20, Hamburg')}&for=weather`)).places, [], 'the weather needs no door');
   mirror.network.answer = mirror.answerAsPlanned;
 
-  const household = await mirror.get('/api/household');
-  household.savedPlaces = [{ id: 'p1', name: 'Kinderarzt', address: address.address, location: address }];
-  assert.deepEqual((await mirror.post('/api/household', household)).household.savedPlaces[0].location, address);
-  household.savedPlaces[0].address = 'Kieler Straße 1, Hamburg';
-  assert.equal((await mirror.post('/api/household', household)).household.savedPlaces[0].location, null, 'another address is another place');
-  await mirror.post('/api/household', { ...household, savedPlaces: [] });
+  const place = { id: 'p1', name: 'Kinderarzt', category: 'general', indoor: false, tags: [] };
+  const save = async (typed, location) => {
+    const { sections } = await mirror.save('people', ({ household }) => { household.savedPlaces = [{ ...place, address: typed, location }]; });
+    return sections.people.value.household.savedPlaces[0].location;
+  };
+  assert.deepEqual(await save(address.address, address), address);
+  assert.equal(await save('Kieler Straße 1, Hamburg', address), null, 'another address is another place');
+  await mirror.save('people', ({ household }) => { household.savedPlaces = []; });
 });
 
 test('who flew three weeks ago is still away, and the calendar on the display starts yesterday as ever', async () => {

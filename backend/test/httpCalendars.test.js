@@ -221,24 +221,3 @@ test('two calendars at the same moment are both there', async () => {
   assert.deepEqual(answers.map(({ status }) => status), [200, 200]);
   assert.deepEqual((await mirror.readSettings()).sections.calendars.value.sources.slice(-2).map(({ name }) => name).sort(), ['Chor', 'Turnen']);
 });
-
-test('the old list of links still works on the new store: colours, a new link, a kept password', async () => {
-  const { json: list } = await mirror.ask('GET', '/api/calendar-sources');
-  const club = list.sources.find(({ id }) => id === 'calendar_source_5');
-  assert.deepEqual([club.url, club.username], ['https://cloud.example.net/remote.php/dav/calendars/jonas/', 'jonas']);
-  const before = mirror.inFile('secrets');
-  assert.equal((await mirror.ask('POST', '/api/calendar-sources', list)).status, 200);
-  assert.deepEqual(mirror.inFile('secrets'), before);
-  assert.equal((await mirror.states()).newest, 1, 'nothing has changed');
-
-  club.color = '#112233';
-  club.url = 'https://cloud.example.net/remote.php/dav/calendars/jonas/verein/';
-  assert.equal((await mirror.ask('POST', '/api/calendar-sources', list)).status, 200);
-  const { secrets } = mirror.inFile('secrets');
-  assert.deepEqual(secrets['calendar.calendar_source_5'], { value: 'geheim-kalender-verein', address: club.url, user: 'jonas' });
-  assert.equal(mirror.inFile('config').services.calendars.colors.calendar_source_5, '#112233');
-
-  club.url = 'https://evil.example.org/';
-  await mirror.ask('POST', '/api/calendar-sources', list);
-  assert.equal(mirror.inFile('secrets').secrets['calendar.calendar_source_5'].value, '', 'the password does not go to another server');
-});

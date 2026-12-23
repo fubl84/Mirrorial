@@ -4,9 +4,10 @@ const fs = require('fs-extra');
 const os = require('os');
 const path = require('path');
 
-const {
-  buildGoogleCalendarErrorSource, buildGoogleTokenStatus, estimateRouteFallback, readRuntimeJsonIfExists,
-} = require('../index');
+const { buildGoogleTokenStatus } = require('../src/google/account');
+const { buildGoogleCalendarErrorSource } = require('../src/google/calendars');
+const { readRuntimeJsonIfExists } = require('../src/runtime/files');
+const { estimateRouteFallback } = require('../src/travel/routes');
 
 test('estimateRouteFallback returns duration and distance for a local commute', () => {
   const route = estimateRouteFallback(

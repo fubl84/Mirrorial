@@ -162,8 +162,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "example": {
   "normalized": {
@@ -532,8 +531,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "legacyRefreshHours": {
   "normalized": {
@@ -698,8 +696,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "legacyLayoutOnlyModule": {
   "normalized": {
@@ -893,8 +890,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "rotatorWithChildren": {
   "normalized": {
@@ -1135,8 +1131,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "llmOddValues": {
   "normalized": {
@@ -1301,8 +1296,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "llmLegacyPipeline": {
   "normalized": {
@@ -1467,8 +1461,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "contextRules": {
   "normalized": {
@@ -1723,8 +1716,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "homeAssistantEntities": {
   "normalized": {
@@ -1907,8 +1899,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "homeAssistantTiles": {
   "normalized": {
@@ -2107,8 +2098,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "twoLayouts": {
   "normalized": {
@@ -2316,8 +2306,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "garbageSystem": {
   "normalized": {
@@ -2482,8 +2471,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "garbageServicesNull": {
   "normalized": {
@@ -2648,8 +2636,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "garbageModuleSettings": {
   "normalized": {
@@ -2814,8 +2801,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "garbageGridLayout": {
   "normalized": {
@@ -2980,8 +2966,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "garbageGridLayouts": {
   "normalized": {
@@ -3146,8 +3131,7 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  },
  "garbageTheme": {
   "normalized": {
@@ -3312,7 +3296,6 @@
     }
    }
   },
-  "idempotent": true,
-  "validate": "ok"
+  "idempotent": true
  }
 }

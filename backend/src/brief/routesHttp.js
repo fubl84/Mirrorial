@@ -47,14 +47,6 @@ const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => 
 
   app.delete('/api/brief/rules/:id', answer('Failed to delete the rule', (req) => service.deleteRule(req.params.id)));
 
-  app.get('/api/brief/sources', answer('Failed to read the sources', async () => ({ sources: await service.sources() })));
-
-  app.post('/api/brief/sources/:id/test', limitExpensive, answer('Failed to test the source', async (req) => {
-    const result = await service.testSource(req.params.id);
-    if (!result) throw new PublicError('There is no such source.', 404, 'no_such_source');
-    return result;
-  }));
-
   app.get('/api/brief/places', limitExpensive, answer('Failed to search for the place', async (req) => {
     const text = textOf(req.query.q);
     return { places: text.length < MIN_SEARCH ? [] : await service.findPlaces(text, { isForWeather: req.query.for === 'weather' }) };

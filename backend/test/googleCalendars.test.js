@@ -9,19 +9,23 @@ const LINK = { id: 'calendar_1', summary: 'Schule 3b', sourceId: 'calendar_1' };
 
 //   chosenMeanwhile  what somebody chooses while Google is asked
 const read = async ({ selected, known, chosenMeanwhile = selected }) => {
-  let config = { services: { context: {}, google: { selectedCalendarIds: selected } } };
+  const calendarsWith = (selectedCalendarIds) => ({ services: { google: { selectedCalendarIds } } });
+  let chosen = selected;
   const saves = [];
   const { fetchGoogleCalendarBundle } = createGoogleCalendars({
-    readConfig: async () => config,
-    saveConfig: async (change, options) => {
-      config = change({ services: { ...config.services, google: { selectedCalendarIds: chosenMeanwhile } } });
-      saves.push(options);
-      return config;
+    readConfig: async () => ({ services: { context: {}, google: { selectedCalendarIds: selected } } }),
+    settings: {
+      commit: async (change, options) => {
+        const { values } = change({ values: { calendars: calendarsWith(chosenMeanwhile) } });
+        chosen = values.calendars.services.google.selectedCalendarIds;
+        saves.push(options);
+        return { values };
+      },
     },
     withGoogleClient: async () => ({ account: { email: '' }, client: { request: async ({ url }) => ({ data: { items: url.endsWith('/calendarList') ? ACCOUNT : [] } }) } }),
   });
   const { selectedCalendarIds } = await fetchGoogleCalendarBundle({ calendars: known });
-  assert.deepEqual(config.services.google.selectedCalendarIds, selectedCalendarIds);
+  assert.deepEqual(chosen, selectedCalendarIds);
   return { selectedCalendarIds, saves };
 };
 
