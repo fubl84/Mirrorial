@@ -80,18 +80,22 @@ const SHAPES = {
 // One tile as it hangs on the wall, only smaller. It is a picture: larger text in the browser does not change it, and a long
 // name is cut where the mirror cuts it.
 //   thing    what Home Assistant says about it, or nothing
+//   origin   its name in Home Assistant, when it is known
 //   missing  why there is no value
-export const TilePreview = ({ tile, thing, missing }) => {
+export const TilePreview = ({ tile, thing, origin, missing }) => {
   const content = contentOf(tile, thing, ICON_IDS);
   const colors = content?.colors ?? QUIET_COLORS;
   const { Content, box } = SHAPES[tile.displayType] ?? SHAPES.medium;
+  const name = nameOf(tile, origin);
   return (
     <span
+      role="img"
+      aria-label={[name, content?.value ?? missing].join(', ')}
       data-may-cut
       className={`relative flex shrink-0 overflow-hidden ${box}`}
-      style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'var(--mirror-font), "Segoe UI", sans-serif', lineHeight: 1.15 }}
+      style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'var(--mirror-font), Manrope, sans-serif', lineHeight: 1.15 }}
     >
-      <Content name={nameOf(tile, thing)} content={content} colors={colors} path={content ? TILE_ICONS[content.icon] : NO_VALUE_ICON} missing={missing} />
+      <Content name={name} content={content} colors={colors} path={content ? TILE_ICONS[content.icon] : NO_VALUE_ICON} missing={missing} />
     </span>
   );
 };

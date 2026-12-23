@@ -38,7 +38,7 @@ test('a tile without an answer from Home Assistant still has a name', () => {
   assert.equal(contentOf(tileOf({ entityId: 'light.hall' }), undefined, icons), null);
   assert.equal(nameOf(tileOf({ entityId: 'light.hall' })), 'light.hall');
   assert.equal(nameOf(tileOf({ entityId: 'light.hall', name: 'Hall' })), 'Hall');
-  assert.equal(nameOf(tileOf({ entityId: 'light.hall', name: '  ' }), { name: 'Hall ceiling light' }), 'Hall ceiling light', 'blanks are no name');
+  assert.equal(nameOf(tileOf({ entityId: 'light.hall', name: '  ' }), 'Hall ceiling light'), 'Hall ceiling light', 'blanks are no name');
 });
 
 const tiles = ['a.1', 'b.2', 'c.3'].map((entityId) => tileOf({ entityId, icon: 'auto', displayType: 'small' }));

@@ -31,15 +31,17 @@ export const useWholeHouse = () => useAnswer('');
 
 // The values of the tiles, again and again while somebody looks at them.
 //   -> { thingOf(id) -> thing, null when Home Assistant does not know it, undefined without an answer,
+//        originOf(id) -> its name in Home Assistant, also the last one from before Home Assistant went silent, or undefined
 //        isConnected: undefined when nothing was asked, problem, isAsking, reload }
 export const useThings = (ids) => {
   const { things, askedFor, ...answer } = useAnswer([...ids].sort().join(',') || null); // another order asks for the same
   const { reload } = answer;
+  const { names } = useSettings();
   useEffect(() => {
     const timer = setInterval(() => { if (document.visibilityState === 'visible') reload(); }, EVERY);
     return () => clearInterval(timer);
   }, [reload]);
   const known = new Map([...askedFor.split(',').map((id) => [id, null]), ...(things ?? []).map((thing) => [thing.id, thing])]);
   const isConnected = answer.problem ? false : (Boolean(things && askedFor) || undefined);
-  return { ...answer, isConnected, thingOf: (id) => (things ? known.get(id) : undefined) };
+  return { ...answer, isConnected, thingOf: (id) => (things ? known.get(id) : undefined), originOf: (id) => names[id] };
 };

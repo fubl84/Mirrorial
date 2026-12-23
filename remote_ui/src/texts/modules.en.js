@@ -33,6 +33,7 @@ export default {
     changeIt: (name) => `Change ${name}`,
     removeIt: (name) => `Remove ${name}`,
     origin: (name) => `In Home Assistant: ${name}`,
+    isOrigin: 'The name from Home Assistant',
     emptyName: 'Empty means the name from Home Assistant.',
     automatic: 'Automatic',
     icons: { lightbulb: 'Light', power: 'Power', plug: 'Plug', thermometer: 'Temperature', droplets: 'Humidity', fan: 'Air', activity: 'Sensor', lock: 'Lock', home: 'Home', toggle: 'Switch' },

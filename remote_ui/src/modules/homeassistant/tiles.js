@@ -35,7 +35,8 @@ const colorsFor = (tile, thing, tone) => (
   isColor(tile.color) ? ownColors(tile.color, tone) : STANDARD_COLORS[tone === 'value' ? kindOf(thing) : tone]
 );
 
-export const nameOf = (tile, thing) => tile.name.trim() || thing?.name || tile.entityId;
+//   origin  its name in Home Assistant, when it is known
+export const nameOf = (tile, origin) => tile.name.trim() || origin || tile.entityId;
 
 export const hasValue = (thing) => Boolean(thing) && !['unavailable', 'unknown'].includes(thing.state);
 
@@ -46,7 +47,7 @@ export const contentOf = (tile, thing, icons) => {
   const isOn = ON_STATES.includes(thing.state.toLowerCase());
   const tone = isOnOff(tile.entityId) ? (isOn ? 'on' : 'off') : 'value';
   return {
-    name: nameOf(tile, thing),
+    name: nameOf(tile, thing.name),
     value: tone === 'value' ? `${thing.state}${thing.unit ?? ''}` : thing.state.replaceAll('_', ' ').toUpperCase(),
     icon: icons.includes(tile.icon) ? tile.icon : iconFor(thing),
     tone,

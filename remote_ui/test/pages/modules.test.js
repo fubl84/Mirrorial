@@ -191,6 +191,22 @@ test('an empty name is the one from Home Assistant, and blanks nobody sees are n
   await input(page, `${TILES}/${BATH}/name`).blur();
   await save(page);
   assert.equal(await stored(`${TILES}/${BATH}/name`), 'Bad oben');
+
+  // A phone can save while the field still has the focus, and a page can be loaded again in the middle of a word.
+  await input(page, `${TILES}/${BATH}/name`).fill('Bad ');
+  assert.equal(await input(page, `${TILES}/${BATH}/name`).inputValue(), 'Bad ', 'the next word can follow');
+  await page.reload();
+  await save(page);
+  assert.equal(await stored(`${TILES}/${BATH}/name`), 'Bad');
+});
+
+test('the name of a tile can be read beside it, and a screen reader hears its value', async () => {
+  const page = await openTiles({ size: 'phone' });
+  const row = page.getByRole('listitem').filter({ has: button(page, TILE.changeIt('Bad')) });
+  await seen(row.getByRole('paragraph').filter({ hasText: /^Bad$/ }));
+  await seen(row.getByRole('img', { name: 'Bad, 21.4°C' }));
+  await seen(page.getByRole('img', { name: 'Flur, ON' }));
+  await seen(page.getByText(TILE.isOrigin), 'the window has no name of its own');
 });
 
 test('a colour is on the preview at once, for on and for off', async () => {
@@ -281,9 +297,10 @@ test('a new tile is found by its name or its kind, and stands at the end', async
 });
 
 test('a tile without a value says why', async () => {
-  house.things = house.things.filter(({ entity_id: id }) => id !== BATH);
+  house.things = house.things.filter(({ entity_id: id }) => id !== BATH).map((thing) => (thing.entity_id === 'light.flur_eg' ? { ...thing, state: 'unavailable' } : thing));
   const page = await openTiles();
   await seen(page.getByText(TILE.gone).first());
+  await seen(page.getByRole('paragraph').filter({ hasText: TILE.noValue }), 'a small tile has no room for it');
   await page.context().close();
 
   house.refuses = true;
@@ -295,6 +312,29 @@ test('a tile without a value says why', async () => {
   await button(refused, en.shell.tryAgain).click();
   await seen(refused.getByText('18.5°C'));
   await gone(refused.getByText(TILE.problems.auth));
+});
+
+test('a tile keeps its name when Home Assistant goes silent, and the page goes on with the answer that a sheet got', async () => {
+  await mirror.edit((tree) => setAt(tree, `${TILES}/${BATH}/name`, ''));
+  const page = await openTiles();
+  await page.clock.install();
+  await page.reload();
+  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+  const all = house.things;
+  house.things = null;
+  await page.clock.runFor(31_000);
+  await seen(page.getByText(TILE.problems.network));
+  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+
+  await button(page, TILE.add).click();
+  const sheet = page.getByRole('dialog');
+  await seen(sheet.getByText(TILE.problems.network));
+  house.things = all;
+  await button(sheet, en.shell.tryAgain).click();
+  await seen(sheet.getByText(TILE.search.found(21)));
+  await button(sheet, TILE.search.done).click();
+  await seen(page.getByText('18.5°C').first());
+  await gone(page.getByText(TILE.problems.network));
 });
 
 // ---- ways ----
