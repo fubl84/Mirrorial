@@ -15,7 +15,7 @@ If the wrapper cannot find a Flutter SDK, follow [../FLUTTER_SETUP.md](../FLUTTE
 
 ## Fonts
 
-`fonts/` holds the three weights of Roboto that the display uses (Apache License 2.0, 250 kB together). They are part of the bundle, so the display needs no internet for them, also at the first start after an update. They are the files that `google_fonts` would download. The other fonts of the settings page are downloaded when they are chosen, and kept on the device.
+`fonts/` holds the three weights that the display uses of each font that can be chosen: Roboto (Apache License 2.0), Inter, Open Sans and Montserrat (SIL Open Font License 1.1). They are part of the bundle, so the display needs no internet for them, also at the first start after an update. They are the files that `google_fonts` would download. A new font in the settings page needs its three files here, and `test/fonts_test.dart` checks that.
 
 ## Pictures of the brief
 
