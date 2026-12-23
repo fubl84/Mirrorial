@@ -10,6 +10,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `display.json` | what `forDisplay` makes of `settings.json` |
 | `state.json` | one answer of `GET /api/state` |
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
+| `weather.json` | the same for `GET /api/display/weather`. Played by `backend/test/httpWeather.test.js`, and read by the tests of the display |
 | `backup.json`, `calendars.json` | examples of the routes for the backup file and for adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
 
 Everything secret in the files begins with `geheim-`. A test for leaks searches an answer for this word. The clock of the family stands at 18 March 2026, 07:02 in Berlin.
@@ -114,3 +115,12 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 - `weather` and `ai` are the service that is chosen. The other eight ids are always the same service.
 - `mirror.width` and `height` are as the display reports them, before the turn. `mirror.lastSeenAt` and `shown` are from its last question for the card with `shown` in it, and `null` before the first one. `startedAt` is the start of the backend. Times are ISO texts in UTC.
 - The question for the card arrives in `display/http.js`, and `state/http.js` answers with it. Both get the memory for it from 1A as `things.signs`: `note({ shown })`, `last() -> { lastSeenAt, shown }`. It is kept in memory only. `registerDisplayRoutes` runs before the brief, so it can note the question and pass it on with `next()`.
+- `things.weather` says how the weather service is doing: `state() -> Promise<{ state, code, lastAnswerAt }>` for the row, and `test()` asks for a public place now and gives the same. `weather/http.js` adds it, and it is registered before `state/http.js`.
+
+## Weather
+
+`GET /api/display/weather?lat&lon`, or `?q` with the name of a place that has no coordinates. The backend asks the service that is chosen in Connections, and all parts with the same place share one answer for 30 minutes.
+- `at` is when the service gave the answer. While it is silent the last answer stays for 12 hours, and from the first hour on `isOld` is true.
+- `kind` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `rain`, `rain_showers`, `snow`, `snow_showers`, `storm`. The one table for the numbers of the services is `weather/kinds.js`.
+- `hours` begins with the present hour, `days` with today at the place, as `YYYY-MM-DD`. OpenWeather gives neither, so both are empty. `feelsLike` can be `null`.
+- 404 `not_found`: nobody knows the place. 400 `unreadable`: there is no place in the question. 503 with `key_missing`, `auth`, `limit`, `network` or `format`: there is no weather, and why.

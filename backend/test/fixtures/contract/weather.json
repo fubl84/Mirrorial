@@ -1,0 +1,68 @@
+[
+  {
+    "name": "the weather of a place",
+    "request": {
+      "method": "GET",
+      "path": "/api/display/weather?lat=53.0758&lon=8.8072"
+    },
+    "status": 200,
+    "answer": {
+      "at": "2026-03-18T06:02:00.000Z",
+      "isOld": false,
+      "now": {
+        "temp": 5.9,
+        "feelsLike": 3.1,
+        "kind": "partly_cloudy"
+      },
+      "hours": [
+        { "at": "2026-03-18T06:00:00.000Z", "temp": 5.8, "kind": "partly_cloudy" },
+        { "at": "2026-03-18T07:00:00.000Z", "temp": 6.4, "kind": "partly_cloudy" },
+        { "at": "2026-03-18T08:00:00.000Z", "temp": 7, "kind": "rain" },
+        { "at": "2026-03-18T09:00:00.000Z", "temp": 7.9, "kind": "rain" },
+        { "at": "2026-03-18T10:00:00.000Z", "temp": 8.8, "kind": "rain_showers" },
+        { "at": "2026-03-18T11:00:00.000Z", "temp": 9.7, "kind": "rain_showers" },
+        { "at": "2026-03-18T12:00:00.000Z", "temp": 10.6, "kind": "cloudy" },
+        { "at": "2026-03-18T13:00:00.000Z", "temp": 11.1, "kind": "partly_cloudy" },
+        { "at": "2026-03-18T14:00:00.000Z", "temp": 10.7, "kind": "partly_cloudy" },
+        { "at": "2026-03-18T15:00:00.000Z", "temp": 9.8, "kind": "cloudy" },
+        { "at": "2026-03-18T16:00:00.000Z", "temp": 8.6, "kind": "cloudy" },
+        { "at": "2026-03-18T17:00:00.000Z", "temp": 7.7, "kind": "cloudy" }
+      ],
+      "days": [
+        { "day": "2026-03-18", "min": 2.9, "max": 11.1, "kind": "rain_showers" },
+        { "day": "2026-03-19", "min": 0.4, "max": 4.8, "kind": "snow_showers" },
+        { "day": "2026-03-20", "min": 1.8, "max": 9.2, "kind": "partly_cloudy" },
+        { "day": "2026-03-21", "min": 4.1, "max": 10.4, "kind": "cloudy" },
+        { "day": "2026-03-22", "min": 3.3, "max": 8.7, "kind": "fog" },
+        { "day": "2026-03-23", "min": 5.2, "max": 12.9, "kind": "storm" },
+        { "day": "2026-03-24", "min": 2.7, "max": 13.6, "kind": "clear" }
+      ]
+    }
+  },
+  {
+    "name": "a place that nobody knows",
+    "request": {
+      "method": "GET",
+      "path": "/api/display/weather?q=Nirgendheim"
+    },
+    "status": 404,
+    "answer": {
+      "error": "Failed to read the weather",
+      "details": "The weather service does not know this place.",
+      "code": "not_found"
+    }
+  },
+  {
+    "name": "the service does not answer",
+    "request": {
+      "method": "GET",
+      "path": "/api/display/weather?lat=53.8689&lon=10.6873"
+    },
+    "status": 503,
+    "answer": {
+      "error": "Failed to read the weather",
+      "details": "The weather service does not answer.",
+      "code": "network"
+    }
+  }
+]
