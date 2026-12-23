@@ -82,6 +82,9 @@ const Flying = ({ move, name, icon: Icon, label, size }) => {
   );
 };
 
+// Safari gives a button no focus when it is pressed. The arrow keys go on from here.
+const takeFocus = (button) => { if (document.activeElement !== button) button.focus({ preventScroll: true }); };
+
 const ARROWS = { ArrowUp: ['y', -1], ArrowDown: ['y', 1], ArrowLeft: ['x', -1], ArrowRight: ['x', 1] };
 
 const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
@@ -99,8 +102,7 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
     const rect = rectOf(id);
     let result = null;
     let photo = null;
-    // Safari gives a button no focus when it is pressed. The arrow keys go on from here.
-    event.currentTarget.focus({ preventScroll: true });
+    const button = event.currentTarget;
     begin(event, {
       onStart: () => {
         choose(tree, id);
@@ -116,6 +118,7 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
       },
       onEnd: () => {
         setMove(null);
+        takeFocus(button);
         actions.finish(id, result);
       },
       onCancel: () => setMove(null),
@@ -151,7 +154,8 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
     if (event.shiftKey) actions.stretch(id, { [axis === 'x' ? 'w' : 'h']: sign });
     else actions.move(id, { x: 0, y: 0, [axis]: sign * (event.altKey ? 4 : 1) });
   };
-  const click = (id) => {
+  const click = (event, id) => {
+    takeFocus(event.currentTarget);
     if (open.what === 'part' && open.tool === 'swap' && id !== active) actions.swapWith(active, id);
     else if (id !== active) choose(tree, id);
   };
@@ -179,7 +183,7 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
           aria-describedby="mirror-keys"
           onPointerDown={(event) => press(event, part)}
           onKeyDown={(event) => pressKey(event, part.id)}
-          onClick={() => click(part.id)}
+          onClick={(event) => click(event, part.id)}
           className={`absolute cursor-grab touch-none rounded-[3px] ${active === part.id ? 'z-10' : ''} ${move?.id === part.id ? 'border-2 border-dashed border-soft bg-black/65' : 'hover:shadow-[inset_0_0_0_1.5px_theme(colors.pink)]'}`}
           style={inPercent(rectOf(part.id), size)}
         />

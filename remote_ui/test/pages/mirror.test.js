@@ -105,10 +105,11 @@ test('a part that is dragged into the middle of another one changes places with 
   assert.deepEqual(await shown(page), AT_START);
   await dragWithMouse(page, await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'ha_1')), { letsGo: false });
   await page.getByText(words.swapWith('Smart Home')).waitFor();
-  assert.match(await focused(page), /data-part="weather_1"/, 'the arrow keys go on from here, in Safari too');
+  assert.equal(await part(page, 'weather_1').evaluate((element) => getComputedStyle(element).outlineStyle), 'none', 'the place it comes from has no ring of the keyboard');
   assert.deepEqual(await shown(page), AT_START, 'nothing changes before the part is let go');
   await page.mouse.up();
   await says(page, words.swapped('Weather', 'Smart Home'));
+  assert.match(await focused(page), /data-part="weather_1"/, 'the arrow keys go on from here, in Safari too');
   assert.deepEqual(await shown(page), SWAPPED);
   await panel(page).getByRole('heading', { name: 'Weather' }).waitFor();
 
