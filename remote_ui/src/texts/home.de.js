@@ -45,6 +45,7 @@ export default {
     usedUp: { title: (name) => `${name} antwortet nicht mehr`, text: 'Wahrscheinlich ist das Guthaben aufgebraucht. Schau in deinem Konto dort nach.', button: 'Ansehen' },
     unread: {
       title: (name) => `Der Spiegel kann ${name} nicht lesen`,
+      together: (count) => `Der Spiegel kann ${count} Kalender nicht lesen`,
       text: (why, when) => `${why}. ${when ? `Zuletzt gelesen: ${inside(when)}.` : 'Er wurde noch nie gelesen.'}`,
       button: 'Ansehen',
     },

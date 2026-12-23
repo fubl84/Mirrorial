@@ -155,6 +155,11 @@ describe('a calendar', () => {
     assert.equal(to, 'people/calendar_source_2');
     assert.deepEqual(reasons(withSource('calendar_source_2', { code: 'network', lastSuccessAt: '2026-03-18T05:11:00.000Z' })), []);
   });
+  test('is not alone when the internet is away: several that are silent are one reason', () => {
+    const silent = (sources) => sources.map((source) => (['calendar_source_1', 'calendar_source_2'].includes(source.id) ? { ...source, status: 'error', code: 'network', lastSuccessAt: '2026-03-16T17:11:00.000Z' } : source));
+    const { title, text, to } = only({ calendars: { ...FINE.calendars, sources: silent(FINE.calendars.sources) } });
+    assert.deepEqual([title, text, to], ['The mirror cannot read 2 calendars', 'Jonas Arbeit and Schule 3b. The server does not answer.', 'people']);
+  });
   test('that is switched off is none', () => {
     assert.deepEqual(reasons({ ...withSource('calendar_source_2', { code: 'network', lastSuccessAt: null }), ...withTree(['/sources/calendar_source_2/enabled', false]) }), []);
   });

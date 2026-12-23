@@ -46,6 +46,7 @@ export default {
     usedUp: { title: (name) => `${name} has stopped answering`, text: 'What you paid for is probably used up. Look in your account there.', button: 'Look at it' },
     unread: {
       title: (name) => `The mirror cannot read ${name}`,
+      together: (count) => `The mirror cannot read ${count} calendars`,
       text: (why, when) => `${why}. ${when ? `It was last read ${inside(when)}.` : 'It has never been read.'}`,
       button: 'Look at it',
     },

@@ -79,6 +79,9 @@ const ofCalendars = ({ tree, secrets, names, calendars, answer, now }, texts) =>
     ...google.filter(({ problem }) => problem === 'gone'),
     ...shown.filter(({ id, kind, problem }) => kind !== 'google' && problem && problem !== 'no_link' && isOlder(readAt(id), DAY, now)),
   ];
+  // Without the internet several are silent, and that is one thing to look at.
+  const silent = unread.filter(({ problem }) => problem === 'network');
+  const single = silent.length > 1 ? unread.filter(({ problem }) => problem !== 'network') : unread;
   const isGoogleSilent = !isOut && !isAway && google.some(({ problem }) => problem && problem !== 'gone') && isOlder(readAt('google'), DAY, now);
   const withoutLink = shown.filter(({ problem }) => problem === 'no_link');
   const open = shown.flatMap((calendar) => (calendar.kind === 'account' ? calendar.parts : [calendar])).filter((calendar) => readRole(tree, calendar).isOpen);
@@ -87,7 +90,8 @@ const ofCalendars = ({ tree, secrets, names, calendars, answer, now }, texts) =>
     isOut && { id: 'googleOut', icon: CalendarX2, title: look.googleOut.title, text: look.googleOut.text(google.length, when(readAt('google'))), button: look.googleOut.button, to: 'connections/googleCalendar' },
     isAway && { id: 'googleAway', icon: CalendarX2, title: look.googleAway.title, text: look.googleAway.text(google.length), button: look.googleAway.button, to: 'connections/googleCalendar' },
     isGoogleSilent && { id: 'googleSilent', icon: CalendarX2, title: look.unread.title(texts.connections.names.googleCalendar), text: look.unread.text(because(google.find(({ problem }) => problem).problem), when(readAt('google'))), button: look.unread.button, to: 'connections/googleCalendar' },
-    ...unread.map((calendar) => ({ id: `unread ${calendar.id}`, icon: CalendarX2, title: look.unread.title(calendar.name), text: look.unread.text(because(calendar.problem), when(readAt(calendar.kind === 'google' ? 'google' : calendar.id))), button: look.unread.button, to: placeOf(calendar) })),
+    silent.length > 1 && { id: 'unreadTogether', icon: CalendarX2, title: look.unread.together(silent.length), text: `${listed(silent)}. ${because('network')}.`, button: look.unread.button, to: 'people' },
+    ...single.map((calendar) => ({ id: `unread ${calendar.id}`, icon: CalendarX2, title: look.unread.title(calendar.name), text: look.unread.text(because(calendar.problem), when(readAt(calendar.kind === 'google' ? 'google' : calendar.id))), button: look.unread.button, to: placeOf(calendar) })),
     withoutLink.length > 0 && { id: 'noLink', icon: Link, title: look.noLink.title(withoutLink.length), text: look.noLink.text(listed(withoutLink)), button: look.noLink.button, to: placeOf(withoutLink[0]) },
     open.length > 0 && { id: 'whose', icon: CircleHelp, title: look.whose.title(open.length), text: look.whose.text(listed(open)), button: look.whose.button, to: placeOf(open[0]) },
   ].filter(Boolean);
