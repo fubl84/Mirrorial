@@ -1,5 +1,6 @@
-import { CalendarDays, Clock, CloudSun, Sunrise } from 'lucide-react';
+import { CalendarDays, Clock, CloudSun, Lightbulb, Sunrise } from 'lucide-react';
 import { BriefForm, CalendarForm, ClockForm, WeatherForm } from './forms.jsx';
+import { TilesForm, TilesPage } from './homeassistant/Tiles.jsx';
 
 // The forms of the parts on the mirror, by the type of the part. A new kind of part is one more entry here.
 //   icon     of lucide-react
@@ -17,4 +18,5 @@ export const MODULES = {
     summary: ({ viewMode, maxItems, daysToShow }, { modules: { calendar } }) => (viewMode === 'list' ? calendar.list(maxItems) : calendar.cards(daysToShow)),
   },
   daily_brief: { icon: Sunrise, Form: BriefForm, summary: (config, { modules: { brief } }) => brief.summary },
+  home_assistant: { icon: Lightbulb, Form: TilesForm, Details: TilesPage, summary: ({ entityCards }, { modules: { tiles } }) => tiles.count(entityCards.length) },
 };

@@ -4,9 +4,9 @@ import fs from 'node:fs';
 
 import { STANDARD_COLORS, ownColors } from '../src/modules/homeassistant/tileColors.js';
 import { TILE_ICONS } from '../src/modules/homeassistant/tileIcons.js';
-import {
-  addTile, changeTile, contentOf, fittingSize, moveTile, nameOf, removeTile, restoreTile, withTiles,
-} from '../src/modules/homeassistant/tiles.js';
+import { addTile, contentOf, fittingSize, nameOf, tidyName } from '../src/modules/homeassistant/tiles.js';
+import { moveTo } from '../src/modules/lists.js';
+import { TEXTS } from '../src/texts/index.js';
 
 const icons = Object.keys(TILE_ICONS);
 const tileOf = (tile) => ({ name: '', color: '', ...tile });
@@ -45,29 +45,23 @@ const tiles = ['a.1', 'b.2', 'c.3'].map((entityId) => tileOf({ entityId, icon: '
 const order = (list) => list.map(({ entityId }) => entityId).join(' ');
 
 test('moving a tile keeps all others in their order', () => {
-  assert.equal(order(moveTile(tiles, 'a.1', 1)), 'b.2 a.1 c.3');
-  assert.equal(order(moveTile(tiles, 'a.1', 2)), 'b.2 c.3 a.1');
-  assert.equal(order(moveTile(tiles, 'c.3', 0)), 'c.3 a.1 b.2');
-  assert.equal(order(moveTile(tiles, 'b.2', 1)), 'a.1 b.2 c.3');
-  assert.equal(order(moveTile(tiles, 'a.1', 99)), 'b.2 c.3 a.1', 'not further than the end');
-  assert.equal(order(moveTile(tiles, 'c.3', -1)), 'c.3 a.1 b.2', 'not further than the start');
-  assert.equal(order(moveTile(tiles, 'x.9', 0)), 'a.1 b.2 c.3');
+  assert.equal(order(moveTo(tiles, 'a.1', 1)), 'b.2 a.1 c.3');
+  assert.equal(order(moveTo(tiles, 'a.1', 2)), 'b.2 c.3 a.1');
+  assert.equal(order(moveTo(tiles, 'c.3', 0)), 'c.3 a.1 b.2');
+  assert.equal(order(moveTo(tiles, 'b.2', 1)), 'a.1 b.2 c.3');
+  assert.equal(order(moveTo(tiles, 'a.1', 99)), 'b.2 c.3 a.1', 'not further than the end');
+  assert.equal(order(moveTo(tiles, 'c.3', -1)), 'c.3 a.1 b.2', 'not further than the start');
+  assert.equal(order(moveTo(tiles, 'x.9', 0)), 'a.1 b.2 c.3');
   assert.equal(order(tiles), 'a.1 b.2 c.3', 'the old list stays as it was');
 });
 
-test('a removed tile comes back to its place with all its choices, and only once', () => {
-  const named = changeTile(tiles, 'b.2', { name: 'Kitchen', color: '#3b82f6' });
-  const without = removeTile(named, 'b.2');
-  assert.equal(order(without), 'a.1 c.3');
-  assert.deepEqual(restoreTile(without, named[1], 1), named);
-  assert.deepEqual(restoreTile(named, named[1], 1), named);
-  assert.equal(order(restoreTile([], named[1], 1)), 'b.2', 'also when the others are gone by now');
+test('a name is stored without blanks that nobody sees', () => {
+  assert.equal(tidyName('  Bad \u00a0 oben '), 'Bad oben');
+  assert.equal(tidyName('   '), '');
 });
 
-test('an empty name and an empty colour lead back to the standard', () => {
-  const named = changeTile(tiles, 'a.1', { name: 'Hall', color: '#3b82f6' });
-  assert.deepEqual(named[0], { ...tiles[0], name: 'Hall', color: '#3b82f6' });
-  assert.deepEqual(changeTile(named, 'a.1', { name: '', color: '' }), tiles);
+test('every icon of the display has a name, except the one that looks like another', () => {
+  for (const { modules } of Object.values(TEXTS)) assert.deepEqual(Object.keys(modules.tiles.icons).sort(), icons.filter((id) => id !== 'wind').sort());
 });
 
 test('a new tile stands at the end, in a size that fits what it shows', () => {
@@ -76,10 +70,6 @@ test('a new tile stands at the end, in a size that fits what it shows', () => {
   assert.equal(added('sensor.power', 'sensor').displayType, 'medium');
   assert.equal(added('climate.bath', 'climate').displayType, 'large');
   assert.equal(addTile(tiles, { id: 'a.1', domain: 'a' }), tiles, 'nothing is there twice');
-});
-
-test('the settings hold the list of ids beside the tiles, as older versions of the display read it', () => {
-  assert.deepEqual(withTiles({ url: 'http://ha.local', entityCards: [], entities: ['old.1'] }, tiles), { url: 'http://ha.local', entityCards: tiles, entities: ['a.1', 'b.2', 'c.3'] });
 });
 
 test('a long text gets smaller, but never too small', () => {

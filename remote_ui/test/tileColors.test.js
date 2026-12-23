@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import process from 'node:process';
 
-import { GOOD_COLORS, STANDARD_COLORS, contrastBetween, isColor, ownColors } from '../src/modules/homeassistant/tileColors.js';
+import { STANDARD_COLORS, contrastBetween, isColor, ownColors } from '../src/modules/homeassistant/tileColors.js';
+import { GOOD_COLORS } from '../src/ui/goodColors.js';
 
+const CHOICES = Object.values(GOOD_COLORS);
 const TONES = ['on', 'off', 'value'];
 const parts = ['00', '33', '66', '99', 'cc', 'ff'];
 const every = parts.flatMap((red) => parts.flatMap((green) => parts.map((blue) => `#${red}${green}${blue}`)));
@@ -22,7 +24,7 @@ test('text and icons are readable on a tile of every colour', () => {
 });
 
 test('on and off differ clearly in every colour, also for somebody who does not see colours', () => {
-  for (const color of [...every, ...GOOD_COLORS.map(({ id }) => id)]) {
+  for (const color of [...every, ...CHOICES]) {
     const [on, off] = [ownColors(color, 'on'), ownColors(color, 'off')];
     assert.ok(contrastBetween(on.top, off.top) >= 3, `${color}: ${on.top} and ${off.top}`);
     assert.ok(contrastBetween(on.bottom, off.bottom) >= 2, `${color}: ${on.bottom} and ${off.bottom}`);
@@ -30,7 +32,7 @@ test('on and off differ clearly in every colour, also for somebody who does not 
 });
 
 test('a tile that is on has exactly the chosen colour, unless that is nearly black', () => {
-  for (const { id } of GOOD_COLORS) assert.equal(ownColors(id, 'on').top, id);
+  for (const color of CHOICES) assert.equal(ownColors(color, 'on').top, color);
   assert.notEqual(ownColors('#000000', 'on').top, '#000000');
 });
 
@@ -44,7 +46,7 @@ test('only a colour as the settings know it is one', () => {
 test('the display and the preview have the same colours', () => {
   const file = new URL('../../display_app/test/ha_tiles.json', import.meta.url);
   const shared = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const samples = ['#000000', '#ffffff', '#0a0a2a', '#808080', '#fffbeb', '#7f1d1d', '#123456', ...GOOD_COLORS.map(({ id }) => id)];
+  const samples = ['#000000', '#ffffff', '#0a0a2a', '#808080', '#fffbeb', '#7f1d1d', '#123456', ...CHOICES];
   const now = {
     standard: STANDARD_COLORS,
     own: Object.fromEntries(samples.map((color) => [color, Object.fromEntries(TONES.map((tone) => [tone, ownColors(color, tone)]))])),
