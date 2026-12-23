@@ -15,6 +15,10 @@ final parts = <String, ({Draw paint, void Function() dispose}) Function()>{
     final string = LightString();
     return (paint: string.paint, dispose: string.dispose);
   },
+  'snowfall': () {
+    final snow = Snowfall();
+    return (paint: snow.paint, dispose: snow.dispose);
+  },
 };
 
 Future<Image> draw(Draw paint, Size size, double seconds, {Size? canvasSize}) async {
@@ -114,5 +118,6 @@ void main() {
         }, skip: !drawsTheSame);
 
     picture('string', const Size(1080, 56), 'string of lights', canvasSize: const Size(1080, 100));
+    picture('snow', const Size(1080, 1920), 'snowfall');
   });
 }

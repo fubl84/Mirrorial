@@ -2,3 +2,4 @@
 library;
 
 export 'light_string.dart';
+export 'snowfall.dart';
