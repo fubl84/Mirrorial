@@ -1,30 +1,19 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import {
-  Activity,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   Cloud,
-  Droplets,
-  Fan,
-  Home,
   Layout,
-  Lightbulb,
-  Lock,
   Monitor,
   Newspaper,
-  Plug,
   Plus,
-  Power,
   RefreshCcw,
-  Search,
   Settings,
-  Thermometer,
   Trash2,
   Users,
-  Wind,
 } from 'lucide-react';
 import MirrorPreview from './components/MirrorPreview';
 
@@ -33,6 +22,7 @@ import { fetchQuestions } from './components/brief/briefApi';
 import { BriefSection } from './components/brief/BriefSection';
 import { Problem } from './components/brief/Panel';
 import { useLoaded } from './components/brief/useLoaded';
+import { HomeAssistant } from './components/homeassistant/HomeAssistant';
 import { Household } from './components/Household';
 import { SaveBar } from './components/SaveBar';
 import { BUTTON_CLASS } from './components/styles';
@@ -217,135 +207,10 @@ const INTEGRATION_SECTIONS = [
   { id: 'calendar_sources', label: 'Calendars', eyebrow: 'Subscriptions', description: 'Paste the iCal / webcal link of any calendar (Google, Apple, Outlook, Nextcloud, school, sports, ...) or add a CalDAV account.' },
   { id: 'google', label: 'Google Account (optional)', eyebrow: 'Advanced', description: 'Direct Google connection with OAuth credentials. Most people do not need this, a calendar link works for Google too.' },
   { id: 'weather', label: 'Weather', eyebrow: 'Feed', description: 'Location, provider, and refresh behavior.' },
-  { id: 'home_assistant', label: 'Home Assistant', eyebrow: 'Smart Home', description: 'Connection status, activation, entity discovery, and tile configuration.' },
+  { id: 'home_assistant', label: 'Home Assistant', eyebrow: 'Smart Home', description: 'The tiles of your lights, temperatures and other things.' },
   { id: 'travel', label: 'Travel', eyebrow: 'Travel', description: 'Flights, stations, and who works out the way.' },
   { id: 'module_inputs', label: 'Module Inputs', eyebrow: 'Modules', description: 'What the calendar module shows.' },
 ];
-
-const HOME_ASSISTANT_ICON_OPTIONS = [
-  { id: 'auto', label: 'Auto', icon: Home },
-  { id: 'lightbulb', label: 'Light', icon: Lightbulb },
-  { id: 'power', label: 'Power', icon: Power },
-  { id: 'plug', label: 'Plug', icon: Plug },
-  { id: 'thermometer', label: 'Temperature', icon: Thermometer },
-  { id: 'droplets', label: 'Humidity', icon: Droplets },
-  { id: 'fan', label: 'Fan', icon: Fan },
-  { id: 'wind', label: 'Air', icon: Wind },
-  { id: 'activity', label: 'Sensor', icon: Activity },
-  { id: 'lock', label: 'Lock', icon: Lock },
-  { id: 'home', label: 'Home', icon: Home },
-];
-
-const HOME_ASSISTANT_DOMAIN_ORDER = ['light', 'switch', 'sensor', 'binary_sensor', 'climate', 'fan', 'input_boolean', 'lock', 'cover'];
-
-const getHomeAssistantDomain = (entityId = '') => {
-  const [domain] = `${entityId}`.split('.');
-  return domain || 'other';
-};
-
-const inferHomeAssistantEntityKind = (entity = {}) => {
-  const domain = entity.domain || getHomeAssistantDomain(entity.id || entity.entityId || '');
-  const deviceClass = `${entity.deviceClass || entity.device_class || ''}`.toLowerCase();
-  const unit = `${entity.unit || entity.unit_of_measurement || ''}`.toLowerCase();
-
-  if (['light', 'switch', 'binary_sensor', 'input_boolean', 'fan', 'lock', 'cover'].includes(domain)) {
-    return 'binary';
-  }
-  if (domain === 'climate' || deviceClass === 'temperature' || unit.includes('°')) {
-    return 'temperature';
-  }
-  if (deviceClass === 'humidity' || unit === '%') {
-    return 'humidity';
-  }
-  if (domain === 'sensor') {
-    return 'value';
-  }
-  return 'binary';
-};
-
-const suggestHomeAssistantIcon = (entity = {}) => {
-  const domain = entity.domain || getHomeAssistantDomain(entity.id || entity.entityId || '');
-  const kind = inferHomeAssistantEntityKind(entity);
-
-  if (kind === 'temperature') return 'thermometer';
-  if (kind === 'humidity') return 'droplets';
-  if (domain === 'light') return 'lightbulb';
-  if (domain === 'fan') return 'fan';
-  if (domain === 'lock') return 'lock';
-  if (domain === 'switch' || domain === 'input_boolean') return 'power';
-  if (kind === 'value') return 'activity';
-  return 'home';
-};
-
-const suggestHomeAssistantDisplayType = (entity = {}) => {
-  const kind = inferHomeAssistantEntityKind(entity);
-  if (kind === 'binary') {
-    return 'small';
-  }
-  if (entity.domain === 'climate') {
-    return 'large';
-  }
-  return 'medium';
-};
-
-const normalizeHomeAssistantEntityCard = (entry, entityMap = new Map()) => {
-  if (typeof entry === 'string') {
-    const entityId = entry.trim();
-    if (!entityId) {
-      return null;
-    }
-    const entity = entityMap.get(entityId) || { id: entityId };
-    return {
-      entityId,
-      icon: suggestHomeAssistantIcon(entity),
-      displayType: suggestHomeAssistantDisplayType(entity),
-    };
-  }
-
-  if (!entry || typeof entry !== 'object') {
-    return null;
-  }
-
-  const entityId = `${entry.entityId || entry.id || ''}`.trim();
-  if (!entityId) {
-    return null;
-  }
-
-  const entity = entityMap.get(entityId) || { id: entityId };
-  const displayType = `${entry.displayType || ''}`.toLowerCase();
-
-  return {
-    entityId,
-    icon: `${entry.icon || ''}`.trim() || suggestHomeAssistantIcon(entity),
-    displayType: ['small', 'medium', 'large'].includes(displayType) ? displayType : suggestHomeAssistantDisplayType(entity),
-  };
-};
-
-const normalizeHomeAssistantConfig = (config = {}, entityMap = new Map()) => {
-  const sourceCards = Array.isArray(config.entityCards) && config.entityCards.length
-    ? config.entityCards
-    : (Array.isArray(config.entities) ? config.entities : []);
-  const entityCards = sourceCards
-    .map((entry) => normalizeHomeAssistantEntityCard(entry, entityMap))
-    .filter(Boolean);
-
-  return {
-    ...config,
-    enabled: config.enabled !== false,
-    url: config.url || '',
-    token: config.token || '',
-    entities: entityCards.map((card) => card.entityId),
-    entityCards,
-  };
-};
-
-const getHomeAssistantDomainLabel = (domain) => domain.replace(/_/g, ' ');
-
-const HomeAssistantIconPreview = ({ iconId, className = 'h-4 w-4' }) => {
-  const match = HOME_ASSISTANT_ICON_OPTIONS.find((option) => option.id === iconId) || HOME_ASSISTANT_ICON_OPTIONS[0];
-  const Icon = match.icon;
-  return <Icon className={className} />;
-};
 
 const FeedbackToastViewport = ({ toasts, onDismiss }) => (
   <div className="fixed right-4 top-4 z-[90] flex w-full max-w-sm flex-col gap-3">
@@ -452,16 +317,10 @@ const findModuleInLayoutTree = (modules, type) => {
   return null;
 };
 
-const normalizeSharedModuleConfig = (type, config = {}, entityMap = new Map()) => {
-  if (type === 'home_assistant') {
-    return normalizeHomeAssistantConfig(config, entityMap);
-  }
-
-  return {
-    ...buildDefaultModuleConfig(type),
-    ...(config && typeof config === 'object' ? config : {}),
-  };
-};
+const normalizeSharedModuleConfig = (type, config = {}) => ({
+  ...buildDefaultModuleConfig(type),
+  ...(config && typeof config === 'object' ? config : {}),
+});
 
 const normalizeModuleSettingsDraft = (moduleSettings = {}, modules = []) => {
   const normalized = {};
@@ -775,11 +634,6 @@ function App() {
   const [displayStatus, setDisplayStatus] = useState(null);
   const [travelTimeDebug, setTravelTimeDebug] = useState(null);
   const [travelTimeDebugLoading, setTravelTimeDebugLoading] = useState(false);
-  const [haEntities, setHaEntities] = useState([]);
-  const [haEntitiesLoading, setHaEntitiesLoading] = useState(false);
-  const [haEntitiesError, setHaEntitiesError] = useState('');
-  const [haEntityQuery, setHaEntityQuery] = useState('');
-  const [haEntityDomainFilter, setHaEntityDomainFilter] = useState('all');
   const [systemCapabilities, setSystemCapabilities] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [dialogState, setDialogState] = useState(null);
@@ -837,12 +691,6 @@ function App() {
       refreshSystemCapabilities();
     }
   }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === 'integrations' && activeIntegrationSection === 'home_assistant') {
-      refreshHomeAssistantEntities();
-    }
-  }, [activeTab, activeIntegrationSection]);
 
   useEffect(() => {
     if (activeTab === 'integrations' && activeIntegrationSection === 'travel') {
@@ -1000,33 +848,6 @@ function App() {
     }
   };
 
-  const refreshHomeAssistantEntities = async () => {
-    const homeAssistantModuleConfig = normalizeHomeAssistantConfig(
-      config?.moduleSettings?.home_assistant || {},
-    );
-
-    if (!homeAssistantModuleConfig.url || (!homeAssistantModuleConfig.token && !homeAssistantModuleConfig.tokenConfigured)) {
-      setHaEntities([]);
-      setHaEntitiesError('Enter a Home Assistant URL and long-lived token to browse entities.');
-      return;
-    }
-
-    setHaEntitiesLoading(true);
-    setHaEntitiesError('');
-    try {
-      const response = await axios.post(`${API_BASE}/ha/entities/discover`, {
-        url: homeAssistantModuleConfig.url,
-        token: homeAssistantModuleConfig.token,
-      });
-      setHaEntities(response.data.entities || []);
-    } catch (error) {
-      setHaEntities([]);
-      setHaEntitiesError(error.response?.data?.error || 'Failed to fetch Home Assistant entities.');
-    } finally {
-      setHaEntitiesLoading(false);
-    }
-  };
-
   const saveSettings = async () => {
     const calendarsChanged = settings.sources.isChanged
       || !isSame(settings.config.saved.services.google.selectedCalendarIds, config.services.google.selectedCalendarIds);
@@ -1128,14 +949,11 @@ function App() {
     return gridLayout;
   };
 
-  const updateModuleConfig = (type, key, value) => {
+  // The settings of a module stand once in moduleSettings, and the layouts repeat them.
+  const changeModuleSettings = (type, updater) => {
     updateConfig((draft) => {
       const moduleSettings = ensureModuleSettings(draft);
-      moduleSettings[type] = normalizeSharedModuleConfig(type, {
-        ...(moduleSettings[type] || {}),
-        [key]: value,
-      });
-      draft.moduleSettings = moduleSettings;
+      moduleSettings[type] = normalizeSharedModuleConfig(type, updater(moduleSettings[type]));
       const gridLayouts = ensureGridLayouts(draft);
       draft.gridLayouts = {
         portrait: normalizeGridLayoutDraft(gridLayouts.portrait, moduleSettings, 'portrait'),
@@ -1146,74 +964,9 @@ function App() {
     });
   };
 
-  const updateHomeAssistantConfigState = (updater) => {
-    updateConfig((draft) => {
-      const moduleSettings = ensureModuleSettings(draft);
-      const entityMap = new Map(haEntities.map((entity) => [entity.id, entity]));
-      const currentConfig = normalizeHomeAssistantConfig(moduleSettings.home_assistant || {}, entityMap);
-      moduleSettings.home_assistant = normalizeHomeAssistantConfig(updater(currentConfig), entityMap);
-      draft.moduleSettings = moduleSettings;
-      const gridLayouts = ensureGridLayouts(draft);
-      draft.gridLayouts = {
-        portrait: normalizeGridLayoutDraft(gridLayouts.portrait, moduleSettings, 'portrait'),
-        landscape: normalizeGridLayoutDraft(gridLayouts.landscape, moduleSettings, 'landscape'),
-      };
-      draft.gridLayout = draft.gridLayouts.portrait;
-      return draft;
-    });
-  };
+  const updateModuleConfig = (type, key, value) => changeModuleSettings(type, (current) => ({ ...current, [key]: value }));
 
-  const updateTravelTimeConfigState = (updater) => {
-    updateConfig((draft) => {
-      const moduleSettings = ensureModuleSettings(draft);
-      const currentConfig = normalizeSharedModuleConfig('travel_time', moduleSettings.travel_time || {});
-      moduleSettings.travel_time = normalizeSharedModuleConfig('travel_time', updater(currentConfig));
-      draft.moduleSettings = moduleSettings;
-      const gridLayouts = ensureGridLayouts(draft);
-      draft.gridLayouts = {
-        portrait: normalizeGridLayoutDraft(gridLayouts.portrait, moduleSettings, 'portrait'),
-        landscape: normalizeGridLayoutDraft(gridLayouts.landscape, moduleSettings, 'landscape'),
-      };
-      draft.gridLayout = draft.gridLayouts.portrait;
-      return draft;
-    });
-  };
-
-  const addHomeAssistantEntity = (entity) => {
-    updateHomeAssistantConfigState((currentConfig) => {
-      if (currentConfig.entityCards.some((card) => card.entityId === entity.id)) {
-        return currentConfig;
-      }
-
-      return {
-        ...currentConfig,
-        entityCards: [
-          ...currentConfig.entityCards,
-          {
-            entityId: entity.id,
-            icon: suggestHomeAssistantIcon(entity),
-            displayType: suggestHomeAssistantDisplayType(entity),
-          },
-        ],
-      };
-    });
-  };
-
-  const updateHomeAssistantEntityCard = (entityId, changes) => {
-    updateHomeAssistantConfigState((currentConfig) => ({
-      ...currentConfig,
-      entityCards: currentConfig.entityCards.map((card) => (
-        card.entityId === entityId ? { ...card, ...changes } : card
-      )),
-    }));
-  };
-
-  const removeHomeAssistantEntity = (entityId) => {
-    updateHomeAssistantConfigState((currentConfig) => ({
-      ...currentConfig,
-      entityCards: currentConfig.entityCards.filter((card) => card.entityId !== entityId),
-    }));
-  };
+  const updateTravelTimeConfigState = (updater) => changeModuleSettings('travel_time', updater);
 
   const updateServiceConfig = (service, key, value) => {
     updateConfig((draft) => {
@@ -1704,10 +1457,7 @@ function App() {
     changeSources((current) => current.filter((source) => source.id !== sourceId));
   };
 
-  const getModuleSettings = (type, entityMap = new Map()) => {
-    const storedConfig = config?.moduleSettings?.[type];
-    return normalizeSharedModuleConfig(type, storedConfig, entityMap);
-  };
+  const getModuleSettings = (type) => normalizeSharedModuleConfig(type, config?.moduleSettings?.[type]);
 
   if (!config) {
     return (
@@ -1727,34 +1477,7 @@ function App() {
   const currentGridDiagnostics = buildGridDiagnostics(currentGridLayout);
   const selectedLayoutModule = (currentGridLayout.modules || []).find((module) => module.id === selectedLayoutModuleId) || null;
   const weatherConfig = getModuleSettings('weather');
-  const haEntityMap = new Map(haEntities.map((entity) => [entity.id, entity]));
-  const homeAssistantConfig = getModuleSettings('home_assistant', haEntityMap);
   const travelTimeModuleConfig = getModuleSettings('travel_time');
-  const selectedHomeAssistantEntityIds = new Set(homeAssistantConfig.entityCards.map((card) => card.entityId));
-  const homeAssistantDomains = Array.from(haEntities.reduce((map, entity) => {
-    const domain = entity.domain || getHomeAssistantDomain(entity.id);
-    map.set(domain, (map.get(domain) || 0) + 1);
-    return map;
-  }, new Map()).entries())
-    .sort((left, right) => {
-      const leftIndex = HOME_ASSISTANT_DOMAIN_ORDER.indexOf(left[0]);
-      const rightIndex = HOME_ASSISTANT_DOMAIN_ORDER.indexOf(right[0]);
-      const normalizedLeft = leftIndex === -1 ? Number.MAX_SAFE_INTEGER : leftIndex;
-      const normalizedRight = rightIndex === -1 ? Number.MAX_SAFE_INTEGER : rightIndex;
-      if (normalizedLeft !== normalizedRight) {
-        return normalizedLeft - normalizedRight;
-      }
-      return left[0].localeCompare(right[0]);
-    });
-  const filteredHomeAssistantEntities = haEntities.filter((entity) => {
-    const matchesDomain = haEntityDomainFilter === 'all' || entity.domain === haEntityDomainFilter;
-    const query = haEntityQuery.trim().toLowerCase();
-    const matchesQuery = !query
-      || entity.name.toLowerCase().includes(query)
-      || entity.id.toLowerCase().includes(query)
-      || (entity.deviceClass || '').toLowerCase().includes(query);
-    return matchesDomain && matchesQuery;
-  });
   const calendarModuleConfig = getModuleSettings('calendar');
   const configuredPreviewResolution = config.system.previewResolution || 'auto';
   const resolvedPreviewResolution = configuredPreviewResolution === 'auto'
@@ -1892,22 +1615,7 @@ function App() {
 
     if (selectedLayoutModule.type === 'home_assistant') {
       return (
-        <div className="space-y-3">
-          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-4 py-3">
-            <div>
-              <div className="text-sm font-semibold text-white">Enabled</div>
-              <div className="text-xs text-slate-500">Entity cards are configured in Integrations.</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={homeAssistantConfig.enabled !== false}
-              onChange={(event) => updateModuleConfig('home_assistant', 'enabled', event.target.checked)}
-            />
-          </label>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3 text-xs text-slate-500">
-            {homeAssistantConfig.entityCards.length} entity card{homeAssistantConfig.entityCards.length === 1 ? '' : 's'} configured.
-          </div>
-        </div>
+        <button type="button" onClick={() => goTo('integrations', { section: 'home_assistant' })} className={BUTTON_CLASS}>Open the tiles of Home Assistant</button>
       );
     }
 
@@ -3561,272 +3269,11 @@ function App() {
                 )}
 
                 {activeIntegrationSection === 'home_assistant' && (
-                  <div className="space-y-6">
-                    <section className="rounded-[28px] border border-slate-800 bg-[linear-gradient(135deg,rgba(16,185,129,0.14),rgba(34,211,238,0.08),rgba(15,23,42,0.92)_42%,rgba(2,6,23,1)_100%)] p-6">
-                      <div className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-200/80">Smart Home</div>
-                      <h2 className="mt-2 text-xl font-semibold text-white">Home Assistant integration</h2>
-                      <p className="mt-2 text-sm text-slate-300">
-                        Control the Home Assistant connection here: activation, credentials, entity discovery, and how selected entities render as smart-home tiles on the mirror.
-                      </p>
-                    </section>
-
-                    <section className="bg-slate-900/50 border border-slate-800 rounded-[28px] p-6">
-                      <div className="flex items-center gap-3 mb-6">
-                        <Monitor size={24} className="text-emerald-400" />
-                        <h2 className="text-lg font-semibold text-white">Home Assistant</h2>
-                      </div>
-                      <div className="space-y-5">
-                        <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-800/30 p-3">
-                          <div>
-                            <div className="text-sm font-semibold text-white">Enable Home Assistant</div>
-                            <div className="text-[10px] font-bold uppercase text-slate-500">Turns live smart-home syncing on or off for the mirror</div>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={homeAssistantConfig.enabled !== false}
-                            onChange={(event) => updateModuleConfig('home_assistant', 'enabled', event.target.checked)}
-                          />
-                        </label>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Home Assistant URL</label>
-                          <input
-                            type="text"
-                            value={homeAssistantConfig.url || ''}
-                            onChange={(event) => updateModuleConfig('home_assistant', 'url', event.target.value)}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Home Assistant Token</label>
-                          <input
-                            type="password"
-                            autoComplete="new-password"
-                            placeholder={homeAssistantConfig.tokenConfigured ? 'Stored on the mirror. Enter to replace.' : 'Paste long-lived access token'}
-                            value={homeAssistantConfig.token || ''}
-                            onChange={(event) => updateModuleConfig('home_assistant', 'token', event.target.value)}
-                            className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-[#ff8bbf] transition-all text-sm"
-                          />
-                        </div>
-
-                        <div className="rounded-[24px] border border-slate-800 bg-slate-950/60 p-4">
-                          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                            <div>
-                              <div className="text-sm font-semibold text-white">Discover entities</div>
-                              <div className="mt-1 text-xs text-slate-500">
-                                Fetch all Home Assistant states, filter them by domain, and configure each selected entity as a tile. Binary domains render as status tiles; temperature and humidity sensors render as value tiles.
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={refreshHomeAssistantEntities}
-                              disabled={haEntitiesLoading}
-                              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:border-[#ff8bbf] hover:text-[#ffd7aa] disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              <RefreshCcw size={16} className={haEntitiesLoading ? 'animate-spin' : ''} />
-                              {haEntitiesLoading ? 'Loading entities...' : 'Refresh entity list'}
-                            </button>
-                          </div>
-
-                          <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr),auto]">
-                            <label className="relative block">
-                              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                              <input
-                                type="text"
-                                value={haEntityQuery}
-                                onChange={(event) => setHaEntityQuery(event.target.value)}
-                                placeholder="Search by name, entity id, or device class"
-                                className="w-full rounded-xl border border-slate-800 bg-slate-900 pl-10 pr-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#ff8bbf]"
-                              />
-                            </label>
-                            <div className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm text-slate-400">
-                              {homeAssistantConfig.entityCards.length} selected / {haEntities.length} discovered
-                            </div>
-                          </div>
-
-                          <div className="mt-4 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setHaEntityDomainFilter('all')}
-                              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                                haEntityDomainFilter === 'all'
-                                  ? 'border-[#ff8bbf] bg-[#ff8bbf]/15 text-white'
-                                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-white'
-                              }`}
-                            >
-                              All ({haEntities.length})
-                            </button>
-                            {homeAssistantDomains.map(([domain, count]) => (
-                              <button
-                                key={domain}
-                                type="button"
-                                onClick={() => setHaEntityDomainFilter(domain)}
-                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize transition ${
-                                  haEntityDomainFilter === domain
-                                    ? 'border-[#ff8bbf] bg-[#ff8bbf]/15 text-white'
-                                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-white'
-                                }`}
-                              >
-                                {getHomeAssistantDomainLabel(domain)} ({count})
-                              </button>
-                            ))}
-                          </div>
-
-                          {haEntitiesError && (
-                            <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                              {haEntitiesError}
-                            </div>
-                          )}
-
-                          <div className="mt-5 grid gap-4 xl:grid-cols-2">
-                            <div className="rounded-[20px] border border-slate-800 bg-slate-950/70 p-4">
-                              <div className="flex items-center justify-between gap-3">
-                                <div>
-                                  <div className="text-sm font-semibold text-white">Available entities</div>
-                                  <div className="mt-1 text-xs text-slate-500">Filter to lights, switches, sensors, and other domains, then add the ones this module should render.</div>
-                                </div>
-                                <div className="text-xs uppercase tracking-[0.18em] text-slate-600">{filteredHomeAssistantEntities.length} visible</div>
-                              </div>
-                              <div className="mt-4 space-y-3 max-h-[540px] overflow-y-auto pr-1">
-                                {!haEntitiesLoading && filteredHomeAssistantEntities.length === 0 && (
-                                  <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-500">
-                                    No entities match the current filter.
-                                  </div>
-                                )}
-                                {filteredHomeAssistantEntities.map((entity) => {
-                                  const isSelected = selectedHomeAssistantEntityIds.has(entity.id);
-                                  return (
-                                    <div key={entity.id} className={`rounded-2xl border p-4 transition ${
-                                      isSelected ? 'border-emerald-400/40 bg-emerald-500/10' : 'border-slate-800 bg-slate-900/60'
-                                    }`}>
-                                      <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0">
-                                          <div className="flex items-center gap-2">
-                                            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200">
-                                              <HomeAssistantIconPreview iconId={suggestHomeAssistantIcon(entity)} className="h-4 w-4" />
-                                            </div>
-                                            <div className="min-w-0">
-                                              <div className="truncate text-sm font-semibold text-white">{entity.name}</div>
-                                              <div className="truncate text-xs text-slate-500">{entity.id}</div>
-                                            </div>
-                                          </div>
-                                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                                            <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1 capitalize text-slate-300">
-                                              {getHomeAssistantDomainLabel(entity.domain)}
-                                            </span>
-                                            <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300">
-                                              {`${entity.state}${entity.unit || ''}`}
-                                            </span>
-                                            {entity.deviceClass && (
-                                              <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1 text-slate-400">
-                                                {entity.deviceClass}
-                                              </span>
-                                            )}
-                                          </div>
-                                        </div>
-                                        <button
-                                          type="button"
-                                          onClick={() => addHomeAssistantEntity(entity)}
-                                          disabled={isSelected}
-                                          className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                                            isSelected
-                                              ? 'cursor-default border border-emerald-400/30 bg-emerald-400/10 text-emerald-200'
-                                              : 'border border-slate-700 bg-slate-950 text-white hover:border-[#ff8bbf] hover:text-[#ffd7aa]'
-                                          }`}
-                                        >
-                                          {isSelected ? 'Added' : 'Add'}
-                                        </button>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-
-                            <div className="rounded-[20px] border border-slate-800 bg-slate-950/70 p-4">
-                              <div className="flex items-center justify-between gap-3">
-                                <div>
-                                  <div className="text-sm font-semibold text-white">Selected tiles</div>
-                                  <div className="mt-1 text-xs text-slate-500">Set icon and size for each chosen entity. The display module uses these settings to build small, medium, and large tiles.</div>
-                                </div>
-                                <div className="text-xs uppercase tracking-[0.18em] text-slate-600">{homeAssistantConfig.entityCards.length} tiles</div>
-                              </div>
-                              <div className="mt-4 space-y-3 max-h-[540px] overflow-y-auto pr-1">
-                                {homeAssistantConfig.entityCards.length === 0 && (
-                                  <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-500">
-                                    No Home Assistant entities selected yet.
-                                  </div>
-                                )}
-                                {homeAssistantConfig.entityCards.map((card) => {
-                                  const entity = haEntityMap.get(card.entityId);
-                                  const name = entity?.name || card.entityId;
-                                  return (
-                                    <div key={card.entityId} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-                                      <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0">
-                                          <div className="flex items-center gap-2">
-                                            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-slate-100">
-                                              <HomeAssistantIconPreview iconId={card.icon} className="h-5 w-5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                              <div className="truncate text-sm font-semibold text-white">{name}</div>
-                                              <div className="truncate text-xs text-slate-500">{card.entityId}</div>
-                                            </div>
-                                          </div>
-                                          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                                            <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1 capitalize text-slate-300">
-                                              {getHomeAssistantDomainLabel(entity?.domain || getHomeAssistantDomain(card.entityId))}
-                                            </span>
-                                            <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300">
-                                              {card.displayType} tile
-                                            </span>
-                                          </div>
-                                        </div>
-                                        <button
-                                          type="button"
-                                          onClick={() => removeHomeAssistantEntity(card.entityId)}
-                                          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-rose-400/50 hover:text-rose-200"
-                                        >
-                                          Remove
-                                        </button>
-                                      </div>
-
-                                      <div className="mt-4 grid gap-3 md:grid-cols-2">
-                                        <div>
-                                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Tile size</label>
-                                          <select
-                                            value={card.displayType}
-                                            onChange={(event) => updateHomeAssistantEntityCard(card.entityId, { displayType: event.target.value })}
-                                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#ff8bbf]"
-                                          >
-                                            <option value="small">Small</option>
-                                            <option value="medium">Medium</option>
-                                            <option value="large">Large</option>
-                                          </select>
-                                        </div>
-                                        <div>
-                                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Icon</label>
-                                          <select
-                                            value={card.icon}
-                                            onChange={(event) => updateHomeAssistantEntityCard(card.entityId, { icon: event.target.value })}
-                                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-[#ff8bbf]"
-                                          >
-                                            {HOME_ASSISTANT_ICON_OPTIONS.map((option) => (
-                                              <option key={option.id} value={option.id}>{option.label}</option>
-                                            ))}
-                                          </select>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </section>
-                  </div>
+                  <HomeAssistant
+                    settings={config.moduleSettings.home_assistant}
+                    saved={settings.config.saved.moduleSettings.home_assistant}
+                    onChange={(updater) => changeModuleSettings('home_assistant', updater)}
+                  />
                 )}
 
                 {activeIntegrationSection === 'module_inputs' && (

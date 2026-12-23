@@ -17,6 +17,11 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* What gets the focus stays above the bar for saving. */
+html {
+  scroll-padding: 1rem 0 8rem;
+}
+
 body {
   margin: 0;
   min-width: 320px;
