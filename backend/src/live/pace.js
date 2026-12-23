@@ -6,13 +6,13 @@ const { getZoneOffsetMs } = require('../time/zone');
 //     kind      'train' | 'flight' | 'route' belong to an event and get more frequent the closer it is.
 //               'hours' (weather), 'alerts' and 'holidays' have a fixed interval.
 //     eventAt   when the train leaves, the flight departs or the appointment starts (epoch ms)
-//     params    train     number, from (the station), to (the station of arrival), arriveBy (planned arrival)
+//     params    train     number, from (the station), to (the name of the town it goes to), arriveBy (planned arrival)
 //               flight    number, arriveBy (planned arrival)
 //               route     from, to, arriveBy (when to be there), mode: car | bike | walk | public_transport, or
 //                         none when nobody chose
 //               hours, alerts   from
 //               holidays  region, like DE-HH
-//               from and to are { lat, lon }
+//               from and to are { lat, lon }, apart from the town of a train
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;

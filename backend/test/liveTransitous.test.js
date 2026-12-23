@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const { askSource, fakeHttp, sample } = require('./helpers/live');
 
 const HAMBURG = { lat: 53.5524, lon: 10.0075 };
-const ROSTOCK = { lat: 54.0786, lon: 12.1302 };
 const BERLIN = { lat: 52.5251, lon: 13.3694 };
 const GATE = { lat: 52.5163, lon: 13.3777 };
 const at = (time) => Date.parse(`2026-12-22T${time}:00Z`);
@@ -106,15 +105,39 @@ test('a cancelled train has no delay', async () => {
   assert.deepEqual((await askTrain(train('ICE 1030', '19:26'), board).answer).value, { platform: '12', cancelled: true });
 });
 
+// The recorded trip goes on from Hamburg over Schwerin (20:37) to Rostock (21:34).
+const underWay = (params, trip = sample('transitousTrip')) => {
+  const http = fakeHttp((url) => (url.endsWith('/trip') ? trip : sample('transitousBoard')));
+  return { http, answer: askSource('transitous', train('ICE 1030', '19:26', params), { http, now: at('20:30') }) };
+};
+const arrivalIn = async (params, trip) => (await underWay(params, trip).answer).value.arriveDelayMinutes;
+
 test('on the way the arrival counts, and only then it is asked for', async () => {
-  const lookup = train('ICE 1030', '19:26', { to: ROSTOCK });
+  const lookup = train('ICE 1030', '19:26', { to: 'Rostock', arriveBy: at('21:34') });
   const waiting = askTrain(lookup, sample('transitousBoard'), at('19:20'));
   assert.equal('arriveDelayMinutes' in (await waiting.answer).value, false);
   assert.equal(waiting.http.requests.length, 1);
 
-  const underWay = askTrain(lookup, sample('transitousBoard'), at('20:30'));
-  assert.equal((await underWay.answer).value.arriveDelayMinutes, -1);
-  assert.equal(underWay.http.requests.length, 2);
+  const { answer, http } = underWay(lookup.params);
+  assert.equal((await answer).value.arriveDelayMinutes, -1);
+  assert.equal(http.requests.length, 2);
+});
+
+test('the stop is the one of the town in the title, whatever the station is called', async () => {
+  assert.equal(await arrivalIn({ to: 'Schwerin', arriveBy: at('20:37') }), -5, 'Schwerin Hauptbahnhof');
+  assert.equal(await arrivalIn({ to: 'Bützow', arriveBy: at('21:12') }), -3, 'Bützow, Bahnhof');
+  assert.equal(await arrivalIn({ to: 'Rost', arriveBy: at('21:34') }), undefined, 'half a word is another town');
+  assert.equal(await arrivalIn({ to: 'Kiel', arriveBy: at('21:34') }), undefined, 'the train does not go there');
+});
+
+test('of two stops in one town the one at the time in the calendar counts, and one that is left out does not', async () => {
+  const trip = sample('transitousTrip');
+  const stop = (name, planned, arrival, more) => ({ name, scheduledArrival: `2026-12-22T${planned}:00Z`, arrival: `2026-12-22T${arrival}:00Z`, ...more });
+  trip.legs[0].intermediateStops.push(stop('Frankfurt(Main)Süd', '21:20', '21:40'), stop('Frankfurt (Main) Hbf', '21:30', '22:00'));
+  assert.equal(await arrivalIn({ to: 'Frankfurt am Main', arriveBy: at('21:30') }, trip), 30);
+  assert.equal(await arrivalIn({ to: 'Frankfurt', arriveBy: at('21:19') }, trip), 20);
+  trip.legs[0].intermediateStops.at(-1).cancelled = true;
+  assert.equal(await arrivalIn({ to: 'Frankfurt', arriveBy: at('21:30') }, trip), 20);
 });
 
 test('bus and train: minutes count from leaving home until the arrival that was asked for', async () => {

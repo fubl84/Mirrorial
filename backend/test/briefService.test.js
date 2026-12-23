@@ -219,6 +219,29 @@ test('a train that was not cancelled did take him there', async () => {
   assert.deepEqual(await text(), ['~ Jonas ist in Berlin, zurück Donnerstag 19:26']);
 });
 
+test('a train on its way home is there when its arrival says so, not when it left, whatever the station is called', async () => {
+  const [left, planned] = [at(TODAY, '17:38'), at(TODAY, '19:26')].map((ms) => new Date(ms).toISOString());
+  const later = (iso, minutes) => new Date(Date.parse(iso) + minutes * MIN).toISOString();
+  const { sync, text, goTo, service, world } = setup({
+    answer: (url) => {
+      if (url.endsWith('/geocode')) return sample('geocoderStation').map((hit) => ({ ...hit, name: hit.name.replace('Hamburg', 'Berlin') }));
+      if (url.endsWith('/stoptimes')) return { stopTimes: [{ displayName: 'ICE 802', tripShortName: '802', realTime: true, place: { scheduledDeparture: left, departure: later(left, 10) } }] };
+      if (url.endsWith('/trip')) return { legs: [{ intermediateStops: [], to: { name: 'Hamburg Hauptbahnhof', scheduledArrival: planned, arrival: later(planned, 48) } }] };
+      return NO_NETWORK;
+    },
+  });
+  await sync([timed(TODAY, '17:38', '19:26', 'ICE 802 von Berlin Hbf nach Hamburg Hbf', 'jonas', { location: 'Berlin Hbf' })]);
+  goTo('17:30');
+  await service().build('time');
+  const says = (delay) => eventually(async () => assert.deepEqual((await text()).map((line) => line.replace('> ', '')), [`19:26 Jonas: Ankunft ICE 802 aus Berlin / Etwa ${delay} statt 19:26`]));
+  await says('19:36');
+  goTo('18:00');
+  await service().build('time');
+  await says('20:14');
+  world.now = at(TODAY, '18:15');
+  await says('20:14');
+});
+
 // ---- the language model that reads notes ----
 
 const WITH_MODEL = { services: { llm: { enabled: true, provider: 'anthropic', model: 'claude-haiku-5-5', privacyMode: 'full' } } };

@@ -1,6 +1,5 @@
 const { isDeepStrictEqual } = require('node:util');
 const { ProviderError } = require('./errors');
-const { distanceKm } = require('./places');
 
 // Trains and ways from Transitous, a free service run by volunteers (https://transitous.org/api/): no key, and a
 // daily cap far below what they ask for. Its live data misses about half of the large delays of long-distance trains,
@@ -20,7 +19,6 @@ const TRAINS = 'HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL,REGIONAL_RAIL,REGIONAL_F
 const STATION_RADIUS_M = 300;
 const WINDOW = 30 * MIN;
 const SAME_TRAIN = 3 * MIN;
-const SAME_STATION_KM = 1;
 
 const compact = (text) => `${text ?? ''}`.replace(/\s/g, '').toUpperCase();
 
@@ -67,11 +65,19 @@ const readTrain = (rows) => {
     : { status: 'unknown', approximate: true, value: {} };
 };
 
+const wordsIn = (name) => ` ${(name.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !['am', 'an', 'der'].includes(word)).join(' ')} `;
+
+// The title says "nach Frankfurt am Main" and the station is called "Frankfurt (Main) Hbf". A train may stop twice in one
+// town, and then the time in the calendar says which stop is meant.
+const stopIn = (stops, { to, arriveBy }) => stops
+  .filter((stop) => !stop.cancelled && stop.scheduledArrival && wordsIn(stop.name).includes(wordsIn(to)))
+  .sort((a, b) => Math.abs(Date.parse(a.scheduledArrival) - arriveBy) - Math.abs(Date.parse(b.scheduledArrival) - arriveBy))[0];
+
 // Once the train is on its way, what counts is when it gets here. That costs a second call.
-const arrivalDelay = async ({ params: { to } }, row, { http, signal }) => {
+const arrivalDelay = async ({ params }, row, { http, signal }) => {
   const { legs: [train] } = await http.getJson(`${API}/trip`, { signal, params: { tripId: row.tripId, detailedLegs: false } });
-  const stop = [...train.intermediateStops, train.to].find((candidate) => distanceKm(candidate, to) <= SAME_STATION_KM);
-  return stop && !stop.cancelled ? { arriveDelayMinutes: minutesBetween(stop.scheduledArrival, stop.arrival) } : {};
+  const stop = stopIn([...train.intermediateStops, train.to], params);
+  return stop ? { arriveDelayMinutes: minutesBetween(stop.scheduledArrival, stop.arrival) } : {};
 };
 
 const fetchTrain = async (lookup, context) => {

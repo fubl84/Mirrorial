@@ -2,7 +2,7 @@
 
 const { takesTime } = require('./entries');
 const { lookupKeyOf } = require('./journeyState');
-const { airportOf } = require('./journeys');
+const { airportOf, cityName } = require('./journeys');
 const { homeCitiesOf, isHome, isHomeward } = require('./spans');
 const { fold } = require('./text');
 
@@ -124,8 +124,9 @@ const planLookups = ({ entries, household, places = new Map(), privacyMode, now 
 
   const stateOfJourney = ({ id, day, start, end, journey, place }) => {
     if (!journey?.number || !maySend('number')) return [];
+    // The stations of the source have their German names.
     const params = journey.mode === 'train'
-      ? { number: journey.number, from: pointOf(place), to: spotOf(journey.to), arriveBy: end }
+      ? { number: journey.number, from: pointOf(place), to: journey.to && cityName(journey.to, 'de'), arriveBy: end }
       : { number: journey.number, arriveBy: end };
     return [{ key: lookupKeyOf({ journey, day }), entryId: id, kind: journey.mode, eventAt: start, params: present(params) }];
   };
