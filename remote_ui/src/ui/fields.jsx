@@ -22,11 +22,12 @@ const numberIn = (text) => (/^\s*-?\d+\s*$/.test(text) ? Number(text) : null);
 
 // A whole number. What is typed stays as it is, and whether it can be is checked when somebody leaves the field. A text that is
 // no number goes into the draft as it is. So it counts as a change, and the mirror refuses it.
+//   min, max  both, they stand in the reason
 export const NumberField = ({ min, max, unit, ...props }) => {
   const { shell } = useTexts();
   const [typed, setTyped] = useState(null); // { text } while somebody types
   const { value } = useField(props);
-  const isFine = (number) => Number.isInteger(number) && (min === undefined || number >= min) && (max === undefined || number <= max);
+  const isFine = (number) => Number.isInteger(number) && number >= min && number <= max;
   const step = (set, by) => { if (isFine(value + by)) set(value + by); };
   return (
     <Field {...props} error={props.error || (!typed && !isFine(value) ? shell.between(min, max) : undefined)}>

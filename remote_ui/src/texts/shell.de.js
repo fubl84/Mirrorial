@@ -137,6 +137,7 @@ export default {
     unreadable: 'Das kann der Spiegel nicht lesen.',
     twice: 'Das gibt es hier doppelt.',
     no_such: 'Das gehört zu etwas, das nicht mehr da ist.',
+    no_such_state: 'Diesen früheren Stand hat der Spiegel nicht mehr. Er behält die letzten 20.',
     other: 'Das nimmt der Spiegel nicht an.',
   },
   problems: {

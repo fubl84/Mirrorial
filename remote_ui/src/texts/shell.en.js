@@ -138,6 +138,7 @@ export default {
     unreadable: 'The mirror cannot read this.',
     twice: 'This is here twice.',
     no_such: 'This belongs to something that is not there any more.',
+    no_such_state: 'The mirror does not have this earlier state any more. It keeps the last 20.',
     other: 'The mirror does not accept this.',
   },
   problems: {
