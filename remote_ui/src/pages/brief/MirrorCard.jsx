@@ -1,36 +1,37 @@
-/* eslint-disable react/jsx-no-literals -- words from before the new admin */
-// The card as the display draws it: the time on the left, what it is about and what to do on the right, the note below.
-//   below  (line) -> what this page puts under a line
-export const MirrorCard = ({ card: { lines, note }, accent, isSmall = false, below }) => {
-  const [large, normal] = isSmall ? ['text-[15px]', 'text-[13px]'] : ['text-lg sm:text-xl', 'text-sm sm:text-base'];
+import { useTexts } from '../../texts/index.js';
+import './roboto.css';
+
+// The card as the mirror draws it: the time on the left, what it is about on the right, and the note below. Its words are in
+// the language of the mirror.
+//   theme  the colours and the font of the mirror
+export const MirrorCard = ({ card: { lines, note }, theme: { primaryColor, secondaryColor, accentColor, fontFamily }, isSmall = false }) => {
+  const { brief: t } = useTexts();
+  const [large, small, columns] = isSmall
+    ? ['text-label', 'text-tiny', 'grid-cols-[4.25rem_minmax(0,1fr)] gap-x-3']
+    : ['text-[1.3rem] leading-snug', 'text-[0.95rem]', 'grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 md:grid-cols-[5rem_minmax(0,1fr)] md:gap-x-4'];
   return (
-    <div className={`rounded-2xl border border-slate-800 bg-black ${isSmall ? 'px-3 py-3' : 'px-3 py-5 sm:px-6'}`}>
-      {lines.length === 0 && !note && <p className={`${normal} text-slate-400`}>The card is empty.</p>}
-      <ul className={isSmall ? 'space-y-3' : 'space-y-5'}>
-        {lines.map((line) => {
-          const isUrgent = line.tone === 'act';
-          return (
-            <li key={line.key} className={`grid ${isSmall ? 'grid-cols-[64px,minmax(0,1fr)] gap-x-3' : 'grid-cols-[72px,minmax(0,1fr)] gap-x-3 sm:grid-cols-[110px,minmax(0,1fr)] sm:gap-x-5'}`}>
-              <div className="text-right text-slate-300" style={isUrgent ? { color: accent } : undefined}>
-                {line.when.day && <div className={normal}>{line.when.day}</div>}
-                <div className={`${large} tabular-nums`}>{line.when.time}</div>
-              </div>
-              <div>
-                <div className={`${large} font-medium text-white`}>{line.main}</div>
-                {line.detail.length > 0 && (
-                  <div className={`${normal} text-slate-300`} style={isUrgent ? { color: accent } : undefined}>
-                    {line.detail.join(' · ').replaceAll('? · ', '? ')}
-                  </div>
-                )}
-              </div>
-              {below && <div className="col-start-2 mt-1">{below(line)}</div>}
-            </li>
-          );
-        })}
-      </ul>
-      {note && (
-        <p className={`${normal} text-slate-400 ${lines.length ? 'mt-4' : ''} ${isSmall ? 'pl-[76px]' : 'pl-[84px] sm:pl-[130px]'}`}>{note}</p>
+    <div style={{ color: secondaryColor, fontFamily: `"${fontFamily}", Roboto, sans-serif` }} className={`rounded-control border border-line bg-black font-normal ${isSmall ? 'grid grid-cols-1 gap-2.5 p-3' : 'grid grid-cols-1 gap-5 px-3 py-5 md:pr-6'}`}>
+      {lines.length === 0 && !note && <p className={small}>{t.card.empty}</p>}
+      {lines.length > 0 && (
+        <ul className={`grid grid-cols-1 ${isSmall ? 'gap-2.5' : 'gap-5'}`}>
+          {lines.map(({ key, tone, when, main, detail }) => {
+            const urgent = tone === 'act' ? { color: accentColor } : undefined;
+            return (
+              <li key={key} className={`grid ${columns}`}>
+                <div className="text-right" style={urgent}>
+                  {when.day && <div className={small}>{when.day}</div>}
+                  <div className={`${large} tabular-nums`}>{when.time}</div>
+                </div>
+                <div className="self-end">
+                  <div className={`${large} font-bold`} style={{ color: primaryColor }}>{main}</div>
+                  {detail.length > 0 && <div className={small} style={urgent}>{detail.join(' · ').replaceAll('? · ', '? ')}</div>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
+      {note && <div className={`grid ${columns}`}><p className={`col-start-2 ${small}`}>{note}</p></div>}
     </div>
   );
 };
