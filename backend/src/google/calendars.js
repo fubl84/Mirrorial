@@ -1,5 +1,6 @@
 // The calendars of the Google account and their entries.
 
+const { explainFetchError } = require('../calendar/subscription');
 const { titleOf } = require('../calendar/title');
 const { windowFor } = require('../calendar/window');
 const { formatGoogleAuthError } = require('./account');
@@ -79,18 +80,24 @@ const fetchGoogleCalendarEvents = async ({
   return events;
 };
 
-const buildGoogleCalendarErrorSource = (error) => ({
-  id: 'google',
-  type: 'google',
-  name: 'Google Calendar',
-  status: 'error',
-  error: formatGoogleAuthError(error),
-  reconnectRequired: error?.code === 'GOOGLE_RECONNECT_REQUIRED'
-    || error?.response?.data?.error === 'invalid_grant',
-});
+const buildGoogleCalendarErrorSource = (error) => {
+  const reconnectRequired = error?.code === 'GOOGLE_RECONNECT_REQUIRED' || error?.response?.data?.error === 'invalid_grant';
+  return {
+    id: 'google',
+    type: 'google',
+    name: 'Google Calendar',
+    status: 'error',
+    error: formatGoogleAuthError(error),
+    code: reconnectRequired ? 'signed_out' : explainFetchError(error).code,
+    reconnectRequired,
+  };
+};
+
+const isOfGoogle = ({ sourceId }) => !sourceId;
 
 const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => {
-  const fetchGoogleCalendarBundle = async () => {
+  //   previous  what the last read of all calendars has brought
+  const fetchGoogleCalendarBundle = async ({ calendars: known = [] } = {}) => {
     const [clientInfo, config] = await Promise.all([withGoogleClient(), readConfig()]);
     if (!clientInfo) {
       return null;
@@ -104,9 +111,11 @@ const createGoogleCalendars = ({ readConfig, saveConfig, withGoogleClient }) => 
       ? config.services.google.selectedCalendarIds.filter(Boolean)
       : [];
 
-    if (selectedCalendarIds.length === 0) {
-      const primaryCalendar = calendars.find((calendar) => calendar.primary) || calendars[0];
-      selectedCalendarIds = primaryCalendar ? [primaryCalendar.id] : [];
+    // The main calendar is chosen once, when an account is new here. Later nobody but the family chooses, also when that is none.
+    const isNew = !known.some(isOfGoogle) && !calendars.some(({ id }) => selectedCalendarIds.includes(id));
+    const main = calendars.find((calendar) => calendar.primary) || calendars[0];
+    if (isNew && main) {
+      selectedCalendarIds = [...selectedCalendarIds, main.id];
       await saveConfig((stored) => withSelectedCalendars(stored, selectedCalendarIds), { isQuiet: true });
     }
 

@@ -46,7 +46,7 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     let googleBundle = null;
     let googleSource = null;
     try {
-      googleBundle = await fetchGoogleCalendarBundle();
+      googleBundle = await fetchGoogleCalendarBundle(previousCalendarCache);
       googleSource = googleBundle?.source || null;
     } catch (error) {
       googleSource = buildGoogleCalendarErrorSource(error);
