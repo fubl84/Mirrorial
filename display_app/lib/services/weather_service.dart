@@ -1,351 +1,136 @@
-import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-import '../services/config_service.dart';
-import '../layout/layout_helpers.dart';
+
+import 'backend_client.dart';
+import 'config_service.dart';
+import 'context_service.dart';
+import 'polling.dart';
 
 class WeatherData {
   final double temp;
   final double? feelsLike;
-  final String condition;
-  final String icon;
-  final String locationLabel;
-  final String visualKind;
+  final String visualKind; // of the kinds in backend/src/weather/kinds.js
+  final List<WeatherHour> hours;
   final List<WeatherForecastItem> forecast;
-  final WeatherUpcomingChange? upcomingChange;
 
-  WeatherData({
+  /// Set when the weather service has been silent for a while.
+  final StaleInfo? stale;
+
+  const WeatherData({
     required this.temp,
-    required this.condition,
-    required this.icon,
-    required this.locationLabel,
     required this.visualKind,
     this.feelsLike,
+    this.hours = const [],
     this.forecast = const [],
-    this.upcomingChange,
+    this.stale,
   });
 
-  factory WeatherData.fromJson(Map<String, dynamic> json, {required String locationLabel}) {
-    final weather = (json['weather'] as List? ?? const [])
-            .whereType<Map>()
-            .map((entry) => entry.cast<String, dynamic>())
-            .toList()
-            .firstOrNull ??
-        <String, dynamic>{};
-    final condition = weather['main']?.toString() ?? 'Clear';
-    final icon = weather['icon']?.toString() ?? '01d';
-
+  factory WeatherData.fromJson(Map<String, dynamic> json) {
+    final now = json['now'] as Map<String, dynamic>;
     return WeatherData(
-      temp: (json['main']['temp'] as num).toDouble(),
-      feelsLike: (json['main']['feels_like'] as num?)?.toDouble(),
-      condition: condition,
-      icon: icon,
-      locationLabel: locationLabel,
-      visualKind: _visualKindFromOpenWeather(condition, icon),
+      temp: (now['temp'] as num).toDouble(),
+      feelsLike: (now['feelsLike'] as num?)?.toDouble(),
+      visualKind: now['kind'] as String,
+      hours: [for (final hour in json['hours'] as List) (start: DateTime.parse(hour['at'] as String), kind: hour['kind'] as String)],
+      forecast: [
+        for (final day in json['days'] as List)
+          WeatherForecastItem(
+            date: DateTime.parse(day['day'] as String),
+            minTemp: (day['min'] as num).toDouble(),
+            maxTemp: (day['max'] as num).toDouble(),
+            visualKind: day['kind'] as String,
+          ),
+      ],
+      stale: json['isOld'] == true ? StaleInfo(DateTime.parse(json['at'] as String)) : null,
     );
   }
+
+  /// What will be different in the next six hours. Rain that turns into showers stays rain.
+  WeatherUpcomingChange? changeAfter(DateTime now) {
+    String familyOf(String kind) => kind.replaceFirst('_showers', '');
+    final present = familyOf(visualKind);
+    for (final (:start, :kind) in hours) {
+      final minutes = start.difference(now).inMinutes;
+      if (minutes > 0 && minutes <= 6 * 60 && familyOf(kind) != present) {
+        return WeatherUpcomingChange(code: _changeCode(present, familyOf(kind)), hoursUntil: (minutes / 60).round().clamp(1, 6));
+      }
+    }
+    return null;
+  }
 }
+
+typedef WeatherHour = ({DateTime start, String kind});
 
 class WeatherForecastItem {
   final DateTime date;
   final double minTemp;
   final double maxTemp;
-  final String icon;
   final String visualKind;
 
-  WeatherForecastItem({
-    required this.date,
-    required this.minTemp,
-    required this.maxTemp,
-    required this.icon,
-    required this.visualKind,
-  });
+  const WeatherForecastItem({required this.date, required this.minTemp, required this.maxTemp, required this.visualKind});
 }
 
 class WeatherUpcomingChange {
   final String code;
   final int hoursUntil;
 
-  const WeatherUpcomingChange({
-    required this.code,
-    required this.hoursUntil,
-  });
+  const WeatherUpcomingChange({required this.code, required this.hoursUntil});
 }
 
-Future<WeatherData?> _fetchWeatherForConfig(Map<String, dynamic> config) async {
-  final modules = getAllModules(config);
-  Map<String, dynamic>? weatherModule;
-  for (final mod in modules) {
-    if (mod['type'] == 'weather') {
-      weatherModule = mod;
-      break;
-    }
-  }
-
-  final weatherConfig = weatherModule?['config'] as Map?;
-  final provider = weatherConfig?['provider']?.toString() ?? 'open-meteo';
-  final weatherQuery = _buildWeatherQuery(weatherConfig);
-  final configuredLabel = _buildWeatherLocationLabel(weatherConfig);
-  final apiKey = weatherConfig?['apiKey']?.toString();
-
-  try {
-    if (provider == 'open-meteo') {
-      final resolvedLocation = await _resolveOpenMeteoLocation(weatherConfig, weatherQuery);
-      if (resolvedLocation == null) {
-        return null;
-      }
-
-      final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
-        'latitude': resolvedLocation['lat']!.toString(),
-        'longitude': resolvedLocation['lon']!.toString(),
-        'current': 'temperature_2m,apparent_temperature,weather_code',
-        'hourly': 'weather_code',
-        'forecast_hours': '8',
-        'daily': 'weather_code,temperature_2m_max,temperature_2m_min',
-        'forecast_days': '7',
-        'timezone': 'auto',
-      });
-
-      final response = await http.get(uri);
-      if (response.statusCode != 200) {
-        return null;
-      }
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final current = (data['current'] ?? data['current_weather']) as Map<String, dynamic>? ?? {};
-      final daily = data['daily'] as Map<String, dynamic>? ?? {};
-      final hourly = data['hourly'] as Map<String, dynamic>? ?? {};
-      final currentCode = (current['weather_code'] ?? current['weathercode']) as int? ?? 0;
-      final times = (daily['time'] as List? ?? []).cast<dynamic>();
-      final maxTemps = (daily['temperature_2m_max'] as List? ?? []).cast<dynamic>();
-      final minTemps = (daily['temperature_2m_min'] as List? ?? []).cast<dynamic>();
-      final weatherCodes = (daily['weather_code'] as List? ?? daily['weathercode'] as List? ?? []).cast<dynamic>();
-      final hourlyCodes = (hourly['weather_code'] as List? ?? hourly['weathercode'] as List? ?? []).cast<dynamic>();
-
-      return WeatherData(
-        temp: (current['temperature_2m'] as num? ?? current['temperature'] as num).toDouble(),
-        feelsLike: (current['apparent_temperature'] as num?)?.toDouble(),
-        condition: _mapMeteoCode(currentCode),
-        icon: _meteoIcon(currentCode),
-        locationLabel: resolvedLocation['label']?.toString().trim().isNotEmpty == true
-            ? resolvedLocation['label'].toString()
-            : configuredLabel,
-        visualKind: _visualKindFromMeteoCode(currentCode),
-        upcomingChange: _inferUpcomingChange(currentCode, hourlyCodes),
-        forecast: List.generate(times.length > 7 ? 7 : times.length, (index) {
-          final date = DateTime.tryParse(times[index].toString()) ?? DateTime.now().add(Duration(days: index));
-          final weatherCode = (weatherCodes[index] as num?)?.toInt() ?? 0;
-          return WeatherForecastItem(
-            date: date,
-            minTemp: (minTemps[index] as num?)?.toDouble() ?? 0,
-            maxTemp: (maxTemps[index] as num?)?.toDouble() ?? 0,
-            icon: _meteoIcon(weatherCode),
-            visualKind: _visualKindFromMeteoCode(weatherCode),
-          );
-        }),
-      );
-    }
-
-    if (apiKey == null || apiKey.isEmpty || weatherQuery.isEmpty) {
-      return null;
-    }
-
-    final uri = Uri.https('api.openweathermap.org', '/data/2.5/weather', {
-      'q': weatherQuery,
-      'appid': apiKey,
-      'units': 'metric',
-    });
-    final response = await http.get(uri);
-    if (response.statusCode != 200) {
-      return null;
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    return WeatherData.fromJson(
-      data,
-      locationLabel: configuredLabel.isNotEmpty ? configuredLabel : (data['name']?.toString() ?? 'Weather'),
-    );
-  } catch (_) {
-    return null;
-  }
-}
-
-int _resolveWeatherRefreshMinutes(Map<String, dynamic> config) {
-  final modules = getAllModules(config);
-  Map<String, dynamic>? weatherModule;
-  for (final mod in modules) {
-    if (mod['type'] == 'weather') {
-      weatherModule = mod;
-      break;
-    }
-  }
-  final configValue = (weatherModule?['config'] as Map?)?['refreshMinutes'];
-  final minutes = (configValue as num?)?.toInt() ?? 30;
-  return minutes.clamp(10, 180);
-}
-
-final weatherProvider = StreamProvider.autoDispose<WeatherData?>((ref) async* {
-  final config = ref.watch(moduleConfigProvider);
-  if (config == null) {
-    yield null;
-    return;
-  }
-
-  while (true) {
-    yield await _fetchWeatherForConfig(config);
-    await Future<void>.delayed(Duration(minutes: _resolveWeatherRefreshMinutes(config)));
-  }
-});
-
-Future<Map<String, dynamic>?> _resolveOpenMeteoLocation(Map? weatherConfig, String query) async {
-  final lat = (weatherConfig?['lat'] as num?)?.toDouble();
-  final lon = (weatherConfig?['lon'] as num?)?.toDouble();
-  if (lat != null && lon != null && lat.isFinite && lon.isFinite) {
-    return {
-      'lat': lat,
-      'lon': lon,
-      'label': _buildWeatherLocationLabel(weatherConfig),
+String _changeCode(String from, String to) => switch ((from, to)) {
+      (_, 'rain' || 'snow' || 'storm' || 'fog') => '${to}_start',
+      ('clear', 'partly_cloudy') => 'some_clouds',
+      ('clear', 'cloudy') => 'clouds_increase',
+      ('partly_cloudy', 'cloudy') => 'clouds_thicken',
+      ('cloudy', 'partly_cloudy') => 'clouds_break',
+      ('partly_cloudy' || 'cloudy', 'clear') => 'clearing',
+      ('fog', _) => 'fog_lifts',
+      ('rain' || 'snow' || 'storm', 'partly_cloudy' || 'cloudy') => 'precipitation_eases',
+      _ => 'conditions_shift',
     };
-  }
 
-  if (query.isEmpty) {
-    return null;
-  }
+/// The weather of a part, or the label that says why there is none.
+typedef WeatherAnswer = ({WeatherData? weather, String? whyNot});
 
-  final uri = Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
-    'name': query,
-    'count': '1',
-    'language': 'de',
-    'format': 'json',
-  });
-  final response = await http.get(uri);
-  if (response.statusCode != 200) {
-    return null;
-  }
-
-  final payload = jsonDecode(response.body) as Map<String, dynamic>;
-  final result = (payload['results'] as List?)?.cast<Map<String, dynamic>>().firstOrNull;
-  if (result == null) {
-    return null;
-  }
-
-  return {
-    'lat': (result['latitude'] as num?)?.toDouble(),
-    'lon': (result['longitude'] as num?)?.toDouble(),
-    'label': [
-      result['name']?.toString(),
-      result['admin1']?.toString(),
-      result['country']?.toString(),
-    ].where((part) => part != null && part.trim().isNotEmpty).join(', '),
+/// What a weather part asks the backend. It is the same for all parts with the same place, and null without a place.
+String? weatherQuestionOf(Map config) {
+  final place = switch (config) {
+    {'lat': final num lat, 'lon': final num lon} => {'lat': '$lat', 'lon': '$lon'},
+    {'location': final String name} when name.trim().isNotEmpty => {'q': name.trim()},
+    _ => null,
   };
+  return place == null ? null : '${Uri(path: '/api/display/weather', queryParameters: place)}';
 }
 
-String _buildWeatherQuery(Map? weatherConfig) {
-  final parts = [
-    weatherConfig?['city']?.toString().trim(),
-    weatherConfig?['postalCode']?.toString().trim(),
-    weatherConfig?['country']?.toString().trim(),
-  ].where((part) => part != null && part.isNotEmpty).cast<String>().toList();
+class WeatherService {
+  final Ref ref;
+  final _memories = PollMemories<WeatherAnswer>();
 
-  if (parts.isNotEmpty) {
-    return parts.join(', ');
-  }
+  WeatherService(this.ref);
 
-  return weatherConfig?['location']?.toString().trim() ?? '';
-}
-
-String _buildWeatherLocationLabel(Map? weatherConfig) {
-  final explicitLabel = weatherConfig?['displayName']?.toString().trim();
-  if (explicitLabel != null && explicitLabel.isNotEmpty) {
-    return explicitLabel;
-  }
-
-  final query = _buildWeatherQuery(weatherConfig);
-  return query.isNotEmpty ? query : 'Weather';
-}
-
-String _mapMeteoCode(int code) {
-  if (code == 0) return 'Clear';
-  if (code < 4) return 'Partly cloudy';
-  if (code < 50) return 'Fog';
-  if (code < 70) return 'Rain';
-  if (code < 80) return 'Snow';
-  return 'Storm';
-}
-
-String _meteoIcon(int code) {
-  if (code == 0) return '01d';
-  if (code <= 2) return '02d';
-  if (code <= 48) return '03d';
-  if (code < 70) return '10d';
-  if (code < 80) return '13d';
-  return '11d';
-}
-
-String _visualKindFromMeteoCode(int code) {
-  if (code == 0) return 'clear';
-  if (code <= 2) return 'partly_cloudy';
-  if (code <= 48) return 'cloudy';
-  if (code < 70) return 'rain';
-  if (code < 80) return 'snow';
-  return 'storm';
-}
-
-String _visualKindFromOpenWeather(String condition, String icon) {
-  final normalized = condition.toLowerCase();
-  if (normalized.contains('thunder')) return 'storm';
-  if (normalized.contains('snow')) return 'snow';
-  if (normalized.contains('rain') || normalized.contains('drizzle')) return 'rain';
-  if (normalized.contains('mist') || normalized.contains('fog')) return 'fog';
-  if (normalized.contains('cloud')) return icon.contains('02') ? 'partly_cloudy' : 'cloudy';
-  return 'clear';
-}
-
-WeatherUpcomingChange? _inferUpcomingChange(int currentCode, List<dynamic> hourlyCodes) {
-  if (hourlyCodes.length < 2) {
-    return null;
-  }
-
-  final currentKind = _visualKindFromMeteoCode(currentCode);
-  for (var index = 1; index < hourlyCodes.length && index <= 6; index += 1) {
-    final nextCode = (hourlyCodes[index] as num?)?.toInt() ?? currentCode;
-    final nextKind = _visualKindFromMeteoCode(nextCode);
-    if (nextKind == currentKind) {
-      continue;
+  Future<WeatherAnswer> fetch(String question) async {
+    try {
+      final answer = await ref.read(backendClientProvider).getJson(resolveBackendBaseUrl(ref.read(configStreamProvider).value), question);
+      return (weather: WeatherData.fromJson(answer as Map<String, dynamic>), whyNot: null);
+    } on BackendException catch (error) {
+      if (error.statusCode == 404) {
+        return (weather: null, whyNot: 'weather_place_unknown');
+      }
+      rethrow;
     }
-
-    return WeatherUpcomingChange(
-      code: _buildUpcomingChangeCode(currentKind, nextKind),
-      hoursUntil: index,
-    );
   }
 
-  return null;
+  Stream<PollResult<WeatherAnswer>> watch(String question) => pollWithLastGood(
+        fetch: () => fetch(question),
+        interval: () => const Duration(minutes: 10), // the backend asks the weather service every 30
+        placeholder: () => (weather: null, whyNot: 'weather_none'),
+        memory: _memories.of(question),
+        now: ref.read(briefClockProvider),
+      );
 }
 
-String _buildUpcomingChangeCode(String currentKind, String nextKind) {
-  if (nextKind == 'rain') return currentKind == 'rain' ? 'rain_continues' : 'rain_start';
-  if (nextKind == 'snow') return currentKind == 'snow' ? 'snow_continues' : 'snow_start';
-  if (nextKind == 'storm') return 'storm_start';
-  if (nextKind == 'fog') return currentKind == 'fog' ? 'conditions_shift' : 'fog_start';
-  if (nextKind == 'cloudy' || nextKind == 'partly_cloudy') {
-    if (currentKind == 'clear') {
-      return nextKind == 'partly_cloudy' ? 'some_clouds' : 'clouds_increase';
-    }
-    if (currentKind == 'partly_cloudy' && nextKind == 'cloudy') return 'clouds_thicken';
-    if (currentKind == 'cloudy' && nextKind == 'partly_cloudy') return 'clouds_break';
-    if (currentKind == 'rain' || currentKind == 'snow' || currentKind == 'storm') return 'precipitation_eases';
-    if (currentKind == 'fog') return 'fog_lifts';
-    return 'conditions_shift';
-  }
-  if (nextKind == 'clear') {
-    if (currentKind == 'partly_cloudy' || currentKind == 'cloudy') return 'clearing';
-    if (currentKind == 'fog') return 'fog_lifts';
-    return 'conditions_shift';
-  }
-  return 'conditions_shift';
-}
+final weatherServiceProvider = Provider((ref) => WeatherService(ref));
 
-extension<T> on List<T> {
-  T? get firstOrNull => isEmpty ? null : first;
-}
+/// One for each place. So other settings of the mirror do not load the weather again.
+final weatherProvider = StreamProvider.autoDispose.family<PollResult<WeatherAnswer>, String?>((ref, question) => question == null
+    ? Stream.value(const PollResult((weather: null, whyNot: 'weather_no_place')))
+    : ref.watch(weatherServiceProvider).watch(question));

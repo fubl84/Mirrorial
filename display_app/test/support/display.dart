@@ -17,6 +17,7 @@ import 'package:mirrorial_display/services/backend_client.dart';
 import 'package:mirrorial_display/services/calendar_service.dart';
 import 'package:mirrorial_display/services/config_service.dart';
 import 'package:mirrorial_display/services/context_service.dart';
+import 'package:mirrorial_display/services/polling.dart';
 import 'package:mirrorial_display/services/weather_service.dart';
 
 /// What main() does at the start, and the fonts that come with the app.
@@ -137,7 +138,7 @@ Future<void> pumpMirror(
     backendClientProvider.overrideWithValue(BackendClient(client: backend.client, token: '')),
     briefClockProvider.overrideWithValue(clock),
     calendarNowProvider.overrideWith((ref) => Stream.value(clock())),
-    weatherProvider.overrideWith((ref) => Stream.value(weather)),
+    if (weather != null) weatherProvider.overrideWith((ref, _) => Stream.value(PollResult((weather: weather, whyNot: null)))),
     ...overrides,
   ]);
   addTearDown(container.dispose);
@@ -171,7 +172,7 @@ Map<String, dynamic> hallMirror({Map<String, dynamic> festive = const {}}) => {
         'gap': 16,
         'modules': [
           {'type': 'clock', 'x': 0, 'y': 0, 'w': 24, 'h': 4, 'align': 'center'},
-          {'type': 'weather', 'x': 0, 'y': 4, 'w': 24, 'h': 8},
+          {'type': 'weather', 'x': 0, 'y': 4, 'w': 24, 'h': 8, 'config': {'displayName': 'Musterstadt'}},
           {
             'type': 'module_rotator', 'x': 0, 'y': 13, 'w': 24, 'h': 5, //
             'config': {
@@ -191,13 +192,10 @@ Map<String, dynamic> hallMirror({Map<String, dynamic> festive = const {}}) => {
 WeatherData weatherOf(String kind) => WeatherData(
       temp: 3,
       feelsLike: 1,
-      condition: 'Cloudy',
-      icon: '03d',
-      locationLabel: 'Musterstadt',
       visualKind: kind,
       forecast: [
         for (var day = 1; day <= 6; day++)
-          WeatherForecastItem(date: DateTime(2026, 7, day), minTemp: 1, maxTemp: 6, icon: '03d', visualKind: kind),
+          WeatherForecastItem(date: DateTime(2026, 7, day), minTemp: 1, maxTemp: 6, visualKind: kind),
       ],
     );
 
