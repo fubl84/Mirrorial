@@ -105,8 +105,9 @@ const createCalendarSources = ({ settings }) => {
     const { name = '', color = '', ownerEmails = [], people = [], role = null, info = null, work = false } = asked;
     const secret = nextSecret(nameOfCalendar(id), { value: '', ...asked });
     const found = await lookBehind(asked, { id, name }, secret);
-    // An account has no name of its own, only its calendars have one.
-    const source = { id, type: found.type, name: name || (found.type === 'caldav' ? '' : found.name), enabled: true, ownerEmails };
+    const stored = outlineOf(nameOfCalendar(id), secret);
+    // An account has no name of its own, only its calendars have one. So it is called like its server.
+    const source = { id, type: found.type, name: name || (found.type === 'ics' && found.name) || stored.host, enabled: true, ownerEmails };
 
     const result = await settings.commit(({ values, secrets }) => {
       const { people: { household, ...near }, calendars, brief } = values;
@@ -138,7 +139,7 @@ const createCalendarSources = ({ settings }) => {
     return {
       status: 200,
       answer: {
-        id, name: found.name, sections: settings.outline(result.values, CHANGED_BY_ADDING), secrets: { [nameOfCalendar(id)]: outlineOf(nameOfCalendar(id), secret) }, newest: result.newest,
+        id, name: found.name, sections: settings.outline(result.values, CHANGED_BY_ADDING), secrets: { [nameOfCalendar(id)]: stored }, newest: result.newest,
       },
     };
   };

@@ -81,7 +81,7 @@ test('the mirror finds out whether a link is one calendar or an account with sev
     const { status, json, text } = await add({ address: server.davUrl, user: 'lena', value: 'geheim-1', people: ['member_2'], role: 'person' });
     assert.equal(status, 200, text);
     const { type, name } = json.sections.calendars.value.sources.at(-1);
-    assert.deepEqual([type, name], ['caldav', ''], 'the name of one of its calendars is none for the account');
+    assert.deepEqual([type, name], ['caldav', new URL(server.davUrl).host], 'the name of one of its calendars is none for the account');
     const [number] = json.sections.people.value.household.members[1].calendarIds.slice(-1);
     assert.match(number, new RegExp(`^${json.id}:[0-9a-f]{8}$`));
     assert.equal(json.sections.people.value.household.calendarRoles[number].role, 'person');
@@ -90,9 +90,11 @@ test('the mirror finds out whether a link is one calendar or an account with sev
   }
 });
 
-test('a calendar without a typed name is called as it calls itself', async () => {
+test('a calendar without a typed name is called as it calls itself, and else like its server', async () => {
   withClub();
-  assert.equal((await add({ address: LINK })).json.sections.calendars.value.sources.at(-1).name, 'Turnen Halle 2');
+  const nameOf = ({ json }) => json.sections.calendars.value.sources.at(-1).name;
+  assert.equal(nameOf(await add({ address: LINK })), 'Turnen Halle 2');
+  assert.equal(nameOf(await add({ address: LINK, untested: true })), 'club.example.org');
 });
 
 test('nobody has asked an account that is added anyway, so whose its calendars are stays open', async () => {
