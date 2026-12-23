@@ -280,7 +280,6 @@ export default {
     word_of_person: 'This word belongs to a person. Change it there.',
     sentence_too_long: 'The sentence is too long for the mirror.',
     no_match: 'The mirror does not know which entries it is about.',
-    no_such_rule: 'This rule is gone. Somebody has deleted it on another device.',
     time_out_of_reach: 'The mirror only knows this year. Choose another day.',
   },
 

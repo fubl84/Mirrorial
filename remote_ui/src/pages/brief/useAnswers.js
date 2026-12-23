@@ -13,6 +13,18 @@ const secondMorning = ({ start }) => {
 // null: not known. The answer itself does not depend on it.
 const cardAt = (at) => fetchCard(at).then(({ card }) => card, () => null);
 const plain = ({ hits, ...rule }) => rule;
+const contentOf = ({ createdAt, ...rule }) => plain(rule);
+
+// An answer can get lost after the mirror has done what it was asked for. Then its rules say so.
+//   isDone  (rules of the mirror) -> whether it has
+const makeSure = async (action, isDone) => {
+  try {
+    return await action();
+  } catch (error) {
+    if (error.isSilent && isDone(await fetchRules().catch(() => null))) return {};
+    throw error;
+  }
+};
 
 // Saves what the family says about entries, at once. Every step answers with an outcome: how the card looked before and
 // after, and the way back.
@@ -22,7 +34,10 @@ export const useAnswers = (refresh) => useMemo(() => {
   const post = async (rule) => {
     const later = rule.journey && rule.match.start ? secondMorning(rule.match) : null;
     const laterBefore = later > Date.now() ? await cardAt(later) : null;
-    const { at, before, after } = await saveRule(rule);
+    const { at, before, after } = await makeSure(
+      () => saveRule(rule),
+      (rules) => rules?.some((stored) => stored.id === rule.id && isSame(contentOf(stored), contentOf(rule))),
+    );
     const laterAfter = laterBefore && isSame(before, after) ? await cardAt(later) : null;
     refresh();
     return laterAfter && !isSame(laterBefore, laterAfter)
@@ -30,7 +45,7 @@ export const useAnswers = (refresh) => useMemo(() => {
       : { rule, at, before, after };
   };
   const drop = async (id) => {
-    await deleteRule(id);
+    await makeSure(() => deleteRule(id), (rules) => rules?.every((stored) => stored.id !== id));
     refresh();
   };
 
@@ -39,13 +54,15 @@ export const useAnswers = (refresh) => useMemo(() => {
     save: async (match, changes, edited) => {
       // Read again, because another device may have answered in the meantime.
       const rules = await fetchRules();
-      const known = edited ? rules.find(({ id }) => id === edited.id) ?? edited : ruleFor(rules, match);
-      const before = known && plain(known);
+      const stored = edited ? rules.find(({ id }) => id === edited.id) : ruleFor(rules, match);
+      const before = stored && plain(stored);
+      // Somebody else may have deleted the rule that is open here. With what was changed it comes back.
+      const known = before ?? (edited && plain(edited));
       const rule = {
         id: newRuleId(),
         origin: 'answer',
-        ...before,
-        enabled: edited ? before.enabled : true,
+        ...known,
+        enabled: edited ? known.enabled : true,
         match,
         ...changes,
         createdAt: undefined, // now

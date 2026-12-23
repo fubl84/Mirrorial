@@ -280,7 +280,6 @@ export default {
     word_of_person: 'Dieses Wort gehört zu einem Menschen. Ändere es dort.',
     sentence_too_long: 'Der Satz ist zu lang für den Spiegel.',
     no_match: 'Der Spiegel weiß nicht, um welche Termine es geht.',
-    no_such_rule: 'Diese Regel ist weg. Jemand hat sie auf einem anderen Gerät gelöscht.',
     time_out_of_reach: 'Der Spiegel kennt nur dieses Jahr. Wähl einen anderen Tag.',
   },
 

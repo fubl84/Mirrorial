@@ -23,4 +23,11 @@ export const fetchEvents = async () => (await get('/display/calendar/events')).e
 export const fetchCard = (at) => get('/brief/explain', { at: at?.toISOString() });
 export const readWords = (text, eventId) => inWords(api.post('/brief/rules/parse', { text, eventId }));
 export const saveRule = (rule) => inWords(api.post('/brief/rules', { rule }));
-export const deleteRule = (id) => inWords(api.delete(`/brief/rules/${encodeURIComponent(id)}`));
+// A rule that is gone already is no problem: somebody was faster, or the first try had arrived.
+export const deleteRule = async (id) => {
+  try {
+    await inWords(api.delete(`/brief/rules/${encodeURIComponent(id)}`));
+  } catch (error) {
+    if (error.code !== 'no_such_rule') throw error;
+  }
+};

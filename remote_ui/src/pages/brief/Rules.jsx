@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { useTexts } from '../../texts/index.js';
 import { Button } from '../../ui/Button.jsx';
@@ -17,7 +18,8 @@ const Rule = ({ rule, next }) => {
 export const Rules = () => {
   const { shell, brief: { rules: t, settings } } = useTexts();
   const { rules: { data, problem, loading, reload }, events, openSheet } = useBrief();
-  const all = (data ?? []).filter((rule) => !isOfPerson(rule)).map((rule) => ({ rule, next: nextOf(rule, events) }));
+  // Every rule with every entry: too much for each press of a switch on this page.
+  const all = useMemo(() => (data ?? []).filter((rule) => !isOfPerson(rule)).map((rule) => ({ rule, next: nextOf(rule, events) })), [data, events]);
   const inUse = all.filter(({ rule, next }) => rule.enabled && next).sort((a, b) => Date.parse(a.next.start) - Date.parse(b.next.start));
   const others = all.filter((each) => !inUse.includes(each));
   const listOf = (items) => <List label={settings.rules}>{items.map((each) => <Rule key={each.rule.id} {...each} />)}</List>;

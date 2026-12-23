@@ -77,7 +77,7 @@ const Question = ({ question, isBusy, onAnswer }) => {
       <div className="mt-3 flex flex-wrap gap-2">
         {kind === 'trip' ? <Trip {...{ isBusy }} onAnswer={answer} /> : <Who {...{ question, child, about, isTaking, isBusy }} onAnswer={answer} />}
       </div>
-      <Button kind="quiet" className="-ml-4 mt-1" isWaiting={isBusy} onClick={() => openSheet({ kind: kind === 'trip' ? 'trip' : 'who', event })}>{t.more}</Button>
+      <Button kind="quiet" className="-ml-4 mt-1" isWaiting={isBusy} onClick={() => openSheet({ kind: kind === 'trip' ? 'trip' : 'who', event, question: question.id, about: isTaking ? about : [] })}>{t.more}</Button>
     </>
   );
 };
@@ -85,11 +85,16 @@ const Question = ({ question, isBusy, onAnswer }) => {
 // What only the family can know. One question at a time, and an answer counts at once.
 export const Questions = () => {
   const { brief: { questions: t } } = useTexts();
-  const { questions: { data, problem, loading, reload }, answers } = useBrief();
+  const { questions: { data, problem, loading, reload }, answers, setAnswered } = useBrief();
   const { busy, problem: answerProblem, outcome, run, close } = useRun();
   const [turn, setTurn] = useState(0);
   const place = data?.length ? turn % data.length : 0;
   const question = data?.[place];
+  const save = (match, says) => run('save', async () => {
+    const saved = await answers.save(match, says);
+    setAnswered(question.id);
+    return saved;
+  });
   const count = question && (
     <div className="flex items-center gap-1 text-small text-soft">
       {t.count(place + 1, data.length)}
@@ -104,7 +109,7 @@ export const Questions = () => {
         {problem && <Problem text={problem} onRetry={reload} />}
         {!data && loading && <p className="text-small text-soft">{t.reading}</p>}
         {data?.length === 0 && !outcome && <p className="text-small text-soft">{t.none}</p>}
-        {question && <div><Question key={question.id} question={question} isBusy={busy !== ''} onAnswer={(match, says) => run('save', () => answers.save(match, says))} /></div>}
+        {question && <div><Question key={question.id} question={question} isBusy={busy !== ''} onAnswer={save} /></div>}
         <p role="status" className="text-small text-soft empty:hidden">{busy && t.saving}</p>
       </div>
     </Card>

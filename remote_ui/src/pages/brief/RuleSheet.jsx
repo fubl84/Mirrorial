@@ -27,7 +27,8 @@ const About = ({ event, shown }) => {
 
 // What the sheet says about the rule. There is one rule for the same entries: what it says already is shown, and it is the one
 // that is saved.
-const useRule = ({ event, rule }) => {
+//   about  who is there anyway. Whoever is chosen too goes along
+const useRule = ({ event, rule, about = [] }) => {
   const { rules, words: { onDay } } = useBrief();
   const { brief: { sheet: { scopes: texts } } } = useTexts();
   const [scope, setScope] = useState(rule?.match.scope ?? (event ? (event.isRecurring ? 'series' : 'entry') : 'words'));
@@ -37,6 +38,8 @@ const useRule = ({ event, rule }) => {
   const isOwnScope = scope !== 'words' && scope === rule?.match.scope;
   const match = isOwnScope ? rule.match : { entry: entryMatch, series: seriesMatch, words: () => wordsMatch(words) }[scope](event);
   const known = rule ?? ruleFor(rules.data ?? [], match) ?? NONE;
+  const values = { ...known, ...changes };
+  const saysWho = ['people', 'nobody', 'hide'].some((field) => field in changes || known[field] !== undefined);
   const scopes = [
     ...(event || rule?.match.scope === 'entry' ? [['entry', texts.entry(onDay((event ?? rule.match).start))]] : []),
     ...(event?.isRecurring || rule?.match.scope === 'series' ? [['series', texts.series]] : []),
@@ -44,19 +47,20 @@ const useRule = ({ event, rule }) => {
   ];
   const [first] = useState({ scope, words });
   return {
-    match, known, values: { ...known, ...changes }, changes, scope: { scopes, scope, onScope: setScope, words, onWords: setWords, match },
+    match, known, values, who: saysWho ? values : { ...values, people: about }, changes, scope: { scopes, scope, onScope: setScope, words, onWords: setWords, match },
     change: (more) => setChanges((current) => ({ ...current, ...more })),
     isTouched: changes !== NONE || scope !== first.scope || words !== first.words,
   };
 };
 
 // Everything that the family can say about an entry. Questions, "Something is wrong" and the rules open this sheet.
-//   about  { kind: 'who' | 'trip' | 'wrong' | 'edit' | 'add', event?, shown?: the line on the mirror, rule?: the one to change }
-export const RuleSheet = ({ about: { kind, event: given, rule, shown } }) => {
+//   about  { kind: 'who' | 'trip' | 'wrong' | 'edit' | 'add', event?, shown?: the line on the mirror, rule?: the one to change,
+//            question?: id of the one that is answered here, about?: [member id] whom it is about already }
+export const RuleSheet = ({ about: { kind, event: given, rule, shown, question, about } }) => {
   const { brief: { sheet: t } } = useTexts();
-  const { family, events, answers, words, closeSheet } = useBrief();
+  const { family, events, answers, words, setAnswered, closeSheet } = useBrief();
   const event = given ?? (rule && rule.match.scope !== 'words' ? events.find((each) => isHitBy(rule.match, each)) : undefined);
-  const { match, known, values, changes, scope, change, isTouched } = useRule({ event, rule });
+  const { match, known, values, who, changes, scope, change, isTouched } = useRule({ event, rule, about });
   const [open, setOpen] = useState({}); // which field -> what was typed there without choosing a place
   const [missing, setMissing] = useState('');
   const { busy, problem, outcome, run } = useRun();
@@ -71,7 +75,12 @@ export const RuleSheet = ({ about: { kind, event: given, rule, shown } }) => {
       || (typed && t.needsPlace(typed)) || (!isEarlyFine(values.early) && t.earlyWrong)
       || (isEmpty && (changes.note ? t.needsRead : t.needsEffect)) || '';
     setMissing(lacks);
-    if (!lacks) run('save', () => answers.save(match, kind === 'add' ? { ...changes, origin: 'manual' } : changes, rule));
+    if (lacks) return;
+    run('save', async () => {
+      const saved = await answers.save(match, kind === 'add' ? { ...changes, origin: 'manual' } : changes, rule);
+      if (question) setAnswered(question);
+      return saved;
+    });
   };
   if (outcome) return <Sheet title={t.titles[kind]} onClose={closeSheet}><div tabIndex={-1}><Outcome outcome={outcome} onClose={closeSheet} /></div></Sheet>;
 
@@ -109,7 +118,7 @@ export const RuleSheet = ({ about: { kind, event: given, rule, shown } }) => {
         />
       )}
       {!event && <ScopeField {...scope} />}
-      <WhoField values={values} change={change} />
+      <WhoField values={who} change={change} />
       <TextField label={t.bring} placeholder={t.bringHint} value={values.bring ?? ''} onChange={(bring) => change({ bring: bring || undefined })} />
       <TextField label={t.remind} placeholder={t.remindHint} help={t.remindHelp((values.remind ?? '').length, MAX_REMIND)} maxLength={MAX_REMIND} value={values.remind ?? ''} onChange={(remind) => change({ remind: remind || undefined })} />
       <PlacePicker

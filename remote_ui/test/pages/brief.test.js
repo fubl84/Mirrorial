@@ -115,8 +115,8 @@ test('every reason of the mirror has words in both languages', () => {
 });
 
 test('everything that the brief refuses has words in both languages', () => {
-  const codes = [...sourcesOf().matchAll(/new PublicError\([^;]*?, \d{3}, '(\w+)'\)/g)].map(([, code]) => code).filter((code) => code !== 'no_such_source'); // that is for the page Connections
-  assert.ok(codes.length >= 6, codes.join());
+  const codes = [...sourcesOf().matchAll(/new PublicError\([^;]*?, \d{3}, '(\w+)'\)/g)].map(([, code]) => code).filter((code) => !['no_such_source', 'no_such_rule'].includes(code)); // the page Connections, and deleting twice
+  assert.ok(codes.length >= 5, codes.join());
   for (const language of ['en', 'de']) for (const code of codes) assert.ok(TEXTS[language].brief.codes[code], `${language}: ${code}`);
 });
 
@@ -274,6 +274,59 @@ test('an answer that does not arrive says so, and the question stays', async () 
   assert.equal(await box.getByText(t.codes.brief_unread).count(), 0);
 });
 
+test('an answer that arrived counts, also when the mirror could not say so', async () => {
+  const page = await open();
+  const box = questions(page);
+  // A browser may ask once more by itself.
+  const loses = () => { mirror.trouble.losesAnswers = 2; };
+  mirror.trouble.holds = async (method, path) => { if (method === 'GET' && path === '/brief/rules') mirror.trouble.losesAnswers = 0; };
+  loses();
+  await press(box, 'Lena');
+  await seen(saved(box).getByText('For Lena.'));
+  assert.deepEqual((await storedRule('Elternabend 3b')).people, ['member_2']);
+  loses();
+  await press(saved(box), t.outcome.undo);
+  await gone(saved(box));
+  assert.equal(await storedRule('Elternabend 3b'), undefined);
+});
+
+test('a question goes at once with its answer, also when the mirror takes long to find the next ones', async () => {
+  const page = await open();
+  const box = questions(page);
+  await seen(box.getByRole('heading', { name: 'Who goes to "Elternabend 3b" tomorrow?' }));
+  let goOn;
+  const isRead = new Promise((resolve) => { goOn = resolve; });
+  mirror.trouble.holds = async (method, path) => { if (path === '/brief/questions') await isRead; };
+  await press(box, 'Lena');
+  await seen(saved(box));
+  await seen(box.getByRole('heading', { name: 'Who takes Ben to "Training" on Friday?' }));
+  await badge(page, 1);
+  await press(box, t.questions.more);
+  assert.equal(await sheet(page).getByRole('button', { name: 'Ben', exact: true }).getAttribute('aria-pressed'), 'true', 'he is there anyway');
+  await press(sheet(page), 'Jonas');
+  await press(sheet(page), t.sheet.save);
+  await seen(saved(sheet(page)).getByText('For Ben and Jonas.'));
+  await press(saved(sheet(page)), t.outcome.done);
+  assert.equal(await box.getByRole('heading', { level: 3 }).count(), 0);
+  goOn();
+  await seen(saved(box));
+  assert.deepEqual((await storedRule('Training')).people, ['member_4', 'member_1']);
+});
+
+test('when the mirror is back, everything goes on by itself', async () => {
+  const page = await open();
+  mirror.trouble.isDown = true;
+  await press(questions(page), 'Lena');
+  await seen(questions(page).getByText(t.questions.notSaved(en.shell.problems.silent)));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  for (const box of [rules(page), onMirror(page)]) await seen(box.getByText(en.shell.problems.silent));
+  await seen(page.getByText(/^The mirror does not answer since/).first());
+  mirror.trouble.isDown = false;
+  for (const box of [rules(page), onMirror(page)]) await box.getByText(en.shell.problems.silent).waitFor({ state: 'hidden', timeout: 15000 });
+  await press(questions(page), 'Lena');
+  await seen(saved(questions(page)));
+});
+
 test('"More choices" opens the sheet: several people, a sentence, and for how long it counts', async () => {
   const page = await open({ size: 'phone', language: 'de' });
   const de = TEXTS.de.brief;
@@ -314,6 +367,40 @@ test('the card can be seen now, in the evening, in the morning and at another ti
   await box.getByRole('radio', { name: t.card.looks.now }).check();
   await seen(box.getByText('Benni: Kinderarzt'));
   assert.equal(await box.getByText(t.codes.time_out_of_reach).count(), 0);
+});
+
+test('a day is typed with the keyboard, and the card waits until it is a day', async () => {
+  const page = await open();
+  const box = onMirror(page);
+  await press(box, t.card.other);
+  const input = box.getByLabel(t.card.otherLabel);
+  assert.equal(await input.inputValue(), '2026-03-18T06:58');
+  const before = mirror.requests.filter(({ path }) => path === '/brief/explain').length;
+  for (const value of ['0002-03-19T19:30', '0020-03-19T19:30', '0202-03-19T19:30', '2026-03-19T19:30']) {
+    await input.fill(value);
+    assert.equal(await input.inputValue(), value);
+  }
+  await seen(box.getByText('Biotonne rausstellen'));
+  assert.equal(await box.getByText(t.codes.time_out_of_reach).count(), 0);
+  assert.equal(mirror.requests.filter(({ path }) => path === '/brief/explain').length, before + 1);
+});
+
+test('nobody asks the mirror while the page is in the background', async () => {
+  const page = await open();
+  await page.clock.install();
+  await page.reload();
+  await seen(onMirror(page).getByText('Benni: Kinderarzt'));
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }));
+  const count = () => mirror.requests.filter(({ path }) => path === '/brief/explain').length;
+  const before = count();
+  await page.clock.runFor(5 * 60000);
+  await page.waitForTimeout(200);
+  assert.equal(count(), before);
+});
+
+test('the card speaks the language of the mirror, for a screen reader too', async () => {
+  const page = await open();
+  assert.equal(await onMirror(page).getByText('Benni: Kinderarzt').evaluate((element) => element.closest('[lang]').lang), 'de');
 });
 
 test('the page says why something is there, why something is not, and shows it again', async () => {
@@ -461,11 +548,23 @@ test('own words are read, and a place that is only typed is not lost', async () 
   assert.deepEqual((await storedRule('Flöte')).people, ['member_3']);
 });
 
-test('a rule that somebody deleted on another device says so', async () => {
-  const page = await open({ address: 'brief/rule_papier' });
-  await mirror.ask('DELETE', '/api/brief/rules/rule_papier');
-  await press(sheet(page), t.sheet.delete);
-  await seen(sheet(page).getByText(t.sheet.notSaved(t.codes.no_such_rule)));
+test('a rule that is gone on another device is deleted here too, and a change brings it back', async () => {
+  for (const [act, outcome, left] of [
+    [(box) => press(box, t.sheet.delete), t.outcome.deleted, 'Am Abend an die Strasse stellen'],
+    [async (box) => {
+      await box.getByLabel(t.sheet.remind).fill('Blaue Tonne');
+      await press(box, t.sheet.save);
+    }, t.outcome.saved, undefined],
+  ]) {
+    const page = await open({ address: 'brief/rule_papier' });
+    await seen(sheet(page));
+    await mirror.ask('DELETE', '/api/brief/rules/rule_papier');
+    await act(sheet(page));
+    await press(sheet(page).getByRole('group', { name: outcome }), t.outcome.undo);
+    await gone(sheet(page));
+    assert.equal((await storedRule('Papiertonne'))?.remind, left);
+    await page.context().close();
+  }
 });
 
 test('what the mirror does not answer can be asked for again', async () => {
@@ -478,7 +577,7 @@ test('what the mirror does not answer can be asked for again', async () => {
   mirror.answers = { 'GET /state': mirror.answers['GET /state'] };
   for (const box of [questions(page), rules(page), onMirror(page)]) await press(box, en.shell.tryAgain);
   await seen(rules(page).getByText('"Papiertonne"'));
-  assert.equal(await page.getByText(t.codes.brief_unread).count(), 0);
+  for (const box of [questions(page), rules(page), onMirror(page)]) await gone(box.getByText(t.codes.brief_unread));
 });
 
 test('a login that somebody has closed is not opened again by the card that looks every minute', async () => {

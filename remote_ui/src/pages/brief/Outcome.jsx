@@ -16,7 +16,7 @@ const isNow = (at) => Math.abs(new Date(at) - Date.now()) < 5 * 60000;
 //   onClose  () -> void. The box around it takes the focus, so it needs tabIndex={-1}
 export const Outcome = ({ outcome: { rule, isDeleted, at, before, after, undo }, onClose }) => {
   const { brief: { outcome: t } } = useTexts();
-  const { family: { theme }, words } = useBrief();
+  const { words } = useBrief();
   const { busy, problem, run } = useRun();
   const box = useRef(null);
   const title = isDeleted ? t.deleted : t.saved;
@@ -48,7 +48,7 @@ export const Outcome = ({ outcome: { rule, isDeleted, at, before, after, undo },
           {[[t.before, before], [t.after, after]].map(([label, card]) => (
             <div key={label}>
               <p className="mb-1 text-soft">{label}</p>
-              <MirrorCard card={card} theme={theme} isSmall />
+              <MirrorCard card={card} isSmall />
             </div>
           ))}
         </div>
