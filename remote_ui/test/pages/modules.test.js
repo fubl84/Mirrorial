@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { homeOf } from '../../src/settings/homes.js';
-import { getAt } from '../../src/settings/paths.js';
+import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
@@ -308,6 +308,9 @@ test('a way has its time beside it, and a question for each is enough', async ()
   await seen(says(page, 'Büro', '24 min'));
   await seen(says(page, 'Schule', /^about \d+ min$/));
   assert.equal(google.asked.length, 1, 'the way by bike is estimated');
+  await wayRow(page, 'Schule').click();
+  await seen(page.getByText(WAY.googleLeftOut));
+  await wayRow(page, 'Schule').click();
   // A name leads to no question, and neither does the order.
   await wayRow(page, 'Büro').click();
   await input(page, `${WAYS}/travel_route_1/label`).fill('Arbeit');
@@ -363,13 +366,25 @@ test('a way that cannot be worked out says why in its row, and leads to where it
   const page = await open('mirror/travel_1');
   await seen(says(page, 'Büro', /^Google Routes refuses the key\./));
   await wayRow(page, 'Büro').click();
-  assert.equal(await page.getByRole('link', { name: WAY.toPlace('Google Routes') }).getAttribute('href'), '#/connections/googleRoutes');
+  assert.equal(await page.getByRole('link', { name: WAY.toService('Google Routes') }).getAttribute('href'), '#/connections/googleRoutes');
   await page.context().close();
 
   await mirror.edit((tree) => ({ ...tree, services: { ...tree.services, travel: { ...tree.services.travel, homeAirport: '' } } }));
   const next = await open('mirror/travel_1/travel_route_1');
   await seen(input(next, `${WAYS}/travel_route_1/destinationType`));
   assert.ok(!(await input(next, `${WAYS}/travel_route_1/destinationType`).locator('option').allTextContents()).includes('Airport'), 'a place without an address is not offered');
+});
+
+test('a way to a place that another device took away says so', async () => {
+  const page = await open('mirror/travel_1');
+  await seen(says(page, 'Büro', '24 min'));
+  // Another device takes the school away. This page learns it with the answer.
+  await mirror.edit((tree) => setAt(tree, '/household/members/member_3', undefined));
+  await wayRow(page, 'Büro').click();
+  await field(page, `${WAYS}/travel_route_1/mode`).getByRole('radio', { name: 'Bus and train' }).click();
+  await seen(says(page, 'Schule', WAY.problems.no_to()));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await seen(says(page, 'Schule', WAY.problems.gone()));
 });
 
 test('a way can be removed and kept, and one that is not shown is not asked for', async () => {

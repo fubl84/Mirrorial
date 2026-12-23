@@ -17,25 +17,37 @@ import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
 import { PlaceChoice } from './PlaceChoice.jsx';
 import { useWayTimes } from './useWayTimes.js';
-import { endOf, isChosen, nameOfEnd, nameOfWay, newWay, placesIn, problemOfWay, usualMode, withEnd } from './ways.js';
+import {
+  endOf, isChosen, isGoogleLeftOut, nameOfEnd, nameOfWay, newWay, placesIn, problemOfWay, usualMode, withEnd,
+} from './ways.js';
 
 const ICONS = { car: Car, bike: Bike, walk: Footprints, public_transport: TrainFront };
 
 const useWays = (path) => {
   const texts = useTexts();
-  const { draft } = useSettings();
+  const { saved, draft } = useSettings();
   const places = placesIn(draft, texts);
-  return { ways: getAt(draft, `${path}/items`), places, nameOf: (way) => nameOfWay(way, places, texts) };
+  return { ways: getAt(draft, `${path}/items`), places, before: placesIn(saved, texts), nameOf: (way) => nameOfWay(way, places, texts) };
 };
 
-const Way = ({ path, way, name, places, time, order, onRemove }) => {
+// Why a way has only an estimate although nothing is wrong.
+const Estimate = ({ way }) => {
+  const { modules: { ways: words }, connections: { names } } = useTexts();
+  const { draft, secrets } = useSettings();
+  return isGoogleLeftOut(way, draft.services.travel, secrets)
+    ? <Notice action={<Button to="connections/googleRoutes">{words.toService(names.googleRoutes)}</Button>}>{words.googleLeftOut}</Notice>
+    : <Notice action={<Button to="connections">{words.toConnections}</Button>}>{words.estimate}</Notice>;
+};
+
+const Way = ({ path, way, name, places, before, time, order, onRemove }) => {
   const texts = useTexts();
   const { ways: words } = texts.modules;
   const [from, to] = [endOf(way, 'from'), endOf(way, 'to')];
-  const problem = way.enabled && time ? problemOfWay(way, time, places, texts) : null;
+  const problem = way.enabled ? problemOfWay(way, time, places, before, texts) : null;
   const isEstimate = time?.status === 'estimated';
   const minutes = () => {
     if (!way.enabled) return words.hidden;
+    if (problem?.isWithoutTime) return '';
     if (!time) return words.asking;
     return time.durationMinutes === null ? '' : (isEstimate ? words.about : words.minutes)(time.durationMinutes);
   };
@@ -50,9 +62,9 @@ const Way = ({ path, way, name, places, time, order, onRemove }) => {
         isAmber={Boolean(problem)}
         state={<span className="text-soft">{minutes()}</span>}
       >
-        <Fields>
+        <Fields isBesideGrip={order.count > 1}>
           {problem && <Notice tone="amber" action={problem.page && <Button to={problem.page}>{problem.button}</Button>}>{problem.text}</Notice>}
-          {isEstimate && !problem && <Notice action={<Button to="connections">{texts.modules.open}</Button>}>{words.estimate}</Notice>}
+          {way.enabled && isEstimate && !problem && <Estimate way={way} />}
           <FieldPair>
             <PlaceChoice side="from" path={`${path}/originType`} end={from} places={places} onChange={setEnd('from')} />
             <PlaceChoice side="to" path={`${path}/destinationType`} end={to} places={places} onChange={setEnd('to')} />
@@ -81,7 +93,7 @@ const NewWay = ({ places, onAdd, onClose }) => {
   return (
     <Sheet
       title={words.add}
-      isTouched={Boolean(to)}
+      isTouched={Boolean(to) || from.type !== 'home'}
       onClose={onClose}
       footer={(
         <>
@@ -99,7 +111,7 @@ const NewWay = ({ places, onAdd, onClose }) => {
 
 export const WaysPage = ({ id, path }) => {
   const { shell, modules: { ways: words, open } } = useTexts();
-  const { ways, places, nameOf } = useWays(path);
+  const { ways, places, before, nameOf } = useWays(path);
   const { timeOf, problem, reload } = useWayTimes(ways);
   const [isAdding, setIsAdding] = useState(false);
   const list = `${path}/items`;
@@ -114,7 +126,7 @@ export const WaysPage = ({ id, path }) => {
         {ways.length === 0 && <p className="text-soft">{words.none}</p>}
         {problem && <div className="my-2"><Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice></div>}
         <SortableThings path={list} label={words.title} nameOf={nameOf}>
-          {(way, order, onRemove) => <Way path={`${list}${pathTo(way.id)}`} {...{ way, name: nameOf(way), places, time: timeOf(way), order, onRemove }} />}
+          {(way, order, onRemove) => <Way path={`${list}${pathTo(way.id)}`} {...{ way, name: nameOf(way), places, before, time: timeOf(way), order, onRemove }} />}
         </SortableThings>
       </ListCard>
       {isAdding && <NewWay places={places} onAdd={add} onClose={() => setIsAdding(false)} />}

@@ -54,21 +54,40 @@ export const newWay = (id, { from, to, mode }) => withEnd(withEnd({ id, label: '
 // What the times depend on. A name is not part of it, and a way that is not shown is not asked for: a service can charge for it.
 export const questionOf = (ways) => ways.filter(({ enabled }) => enabled).map((way) => ({ ...way, label: '' }));
 
-// Why a way has no time, or only an estimate, and where that can be put right.
-//   answer  of the mirror for this way
-//   -> { text, page, button }, or null
-export const problemOfWay = (way, { code, service, durationMinutes }, places, texts) => {
-  if (!code) return null;
-  const { ways } = texts.modules;
-  const [, side] = /_(from|to)$/.exec(code) ?? [];
-  const say = (problem) => ways.problems[problem]?.(ways.services[service]) ?? ways.problems.format(ways.services[service]);
-  if (side) {
-    const place = placeOf(endOf(way, side), places);
-    // The mirror works with what is saved.
-    if (code.startsWith('no_') && (place ?? endOf(way, side)).address?.trim()) return { text: say('after_save') };
-    return { text: say(code), ...(place ? { page: place.page, button: ways.toPlace(place.name) } : {}) };
-  }
-  const page = service === 'openrouteservice' ? 'openRouteService' : 'googleRoutes';
-  const text = [say(code), durationMinutes === null ? '' : ways.isEstimate].filter(Boolean).join(' ');
-  return code === 'not_found' ? { text } : { text, page: `connections/${page}`, button: ways.toPlace(texts.connections.names[page]) };
+// What is not saved yet, and the mirror cannot know: it works with what it has.
+const unsavedAt = (way, side, places, before) => {
+  const [now, old] = [places, before].map((all) => placeOf(endOf(way, side), all)?.address?.trim() ?? '');
+  if (now === old) return null;
+  return now ? 'after_save' : `no_${side}`;
 };
+
+// Why a way has no time, or only an estimate, and where that can be put right.
+//   answer  of the mirror for this way, or null while it is not there yet
+//   before  the places as they are saved
+//   -> { text, page, button, isWithoutTime }, or null. `isWithoutTime`: the time in the answer is for another address
+export const problemOfWay = (way, answer, places, before, texts) => {
+  const unsaved = unsavedAt(way, 'from', places, before) ?? unsavedAt(way, 'to', places, before);
+  const code = unsaved ?? answer?.code;
+  if (!code) return null;
+  const { brief, ways } = texts.modules;
+  const { service = '', durationMinutes = null } = answer ?? {};
+  const say = (problem) => (ways.problems[problem] ?? ways.problems.format)(ways.services[service] ?? ways.map);
+  const isWithoutTime = Boolean(unsaved);
+  if (code === 'after_save') return { text: say(code), isWithoutTime };
+  if (code === 'search_off') return { text: say(code), page: 'brief', button: brief.open };
+  const [, side] = /_(from|to)$/.exec(code) ?? [];
+  if (side) {
+    const end = endOf(way, side);
+    const place = placeOf(end, places);
+    if (place) return { text: say(code), isWithoutTime, page: place.page, button: ways.toAddress };
+    return { text: say(end.type === OTHER ? code : 'gone'), isWithoutTime }; // chosen or entered in the row itself
+  }
+  const text = [say(code), durationMinutes === null ? '' : ways.isEstimate].filter(Boolean).join(' ');
+  if (code === 'not_found' || (!service && code !== 'no_transit')) return { text };
+  const page = service === 'openrouteservice' ? 'openRouteService' : 'googleRoutes';
+  return { text, page: `connections/${page}`, button: ways.toService(texts.connections.names[page]) };
+};
+
+// Google is there, and is not asked for a way by bike or on foot.
+export const isGoogleLeftOut = ({ mode }, { googleRoutesEnabled, googleRoutesForAllModes }, secrets) => ['bike', 'walk'].includes(mode)
+  && Boolean(googleRoutesEnabled && secrets['routes.google']) && !googleRoutesForAllModes;

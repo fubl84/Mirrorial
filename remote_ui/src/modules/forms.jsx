@@ -44,8 +44,9 @@ const Elsewhere = ({ text, to, button }) => (
   </div>
 );
 
-// The fields of an open row. They never make it wider, also not with large text.
-export const Fields = ({ children }) => <div className="grid min-w-0 grid-cols-1 gap-4">{children}</div>;
+// The fields of an open row. They never make it wider, also not with large text. On a phone they stand below the grip and not
+// beside it, because that would leave them too little room.
+export const Fields = ({ isBesideGrip, children }) => <div className={`grid min-w-0 grid-cols-1 gap-4 ${isBesideGrip ? 'max-md:-ml-10' : ''}`}>{children}</div>;
 
 // Beside the picture: what is in a part that has a page of its own.
 //   names  of its things
