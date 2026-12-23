@@ -212,7 +212,7 @@ class Balloons extends Decoration {
 
   @override
   Map<Object, Sprite> get sprites => {
-        for (final (i, colour) in _colours.indexed) i: Sprite(const Rect.fromLTRB(-17, -44, 17, 3), (canvas) => paintBalloon(canvas, colour)).times(scale),
+        for (final (i, colour) in _colours.indexed) i: Sprite(const Rect.fromLTRB(-17, -44, 17, 2), (canvas) => paintBalloon(canvas, colour)).times(scale),
         'bow': bow(_look.isEven ? Paper.gold : Paper.silver, size: 9).times(scale),
       };
 
@@ -260,16 +260,17 @@ class _Baked {
   final List<List<int>> _things = [];
   final List<Offset> _places;
 
-  /// [around] is how far a thing reaches from its place.
-  _Baked(Iterable<Offset> places, double around) : _places = places.toList() {
+  /// [reach] is how far a thing reaches from its place.
+  _Baked(Iterable<Offset> places, Size Function(int i) reach) : _places = places.toList() {
     final patchOf = <(int, int), int>{};
     for (final (i, at) in _places.indexed) {
+      final covers = Rect.fromCenter(center: at, width: 2 * reach(i).width, height: 2 * reach(i).height);
       final patch = patchOf.putIfAbsent(((at.dx / _long).floor(), (at.dy / _long).floor()), () {
-        patches.add(Rect.fromCircle(center: at, radius: around));
+        patches.add(covers);
         _things.add([]);
         return patches.length - 1;
       });
-      patches[patch] = patches[patch].expandToInclude(Rect.fromCircle(center: at, radius: around));
+      patches[patch] = patches[patch].expandToInclude(covers);
       _things[patch].add(i);
     }
   }
@@ -302,7 +303,7 @@ class Streamers extends Decoration {
   final List<({Offset at, int which, double length, Rect room})> _hanging;
   final List<({Offset at, int which, Rect room})> _lying;
   final List<_Strewn> _bits;
-  late final _Baked _confetti = _Baked(_bits.map((bit) => bit.at), 9 * scale);
+  late final _Baked _confetti = _Baked(_bits.map((bit) => bit.at), (i) => reachOf(_bits[i].bit, _bits[i].turn) * (scale * _bits[i].size) + const Offset(1, 1));
   final int _look;
 
   static const _colours = [Paper.ruby, Paper.honey, Paper.petrol, Paper.plum, Paper.coral, Paper.sky];
@@ -405,7 +406,7 @@ class Glitter extends Decoration {
   final double _around;
   @override
   final double scale;
-  late final _Baked _gold = _Baked(_grains.map((grain) => grain.at), 4 * scale);
+  late final _Baked _gold = _Baked(_grains.map((grain) => grain.at), (i) => Size.square(2.4 * scale * _grains[i].size + 1));
 
   /// Every so many grains one can flash.
   static const _flashes = 4;
@@ -550,7 +551,7 @@ class CakeOnATable extends Decoration {
   List<Rect> get covers => [_room];
 
   @override
-  int get most => 3 + 7 * _candles.length + 10;
+  int get most => 4 + 6 * _candles.length + 10;
 
   @override
   Map<Object, Sprite> get sprites => {
@@ -558,13 +559,16 @@ class CakeOnATable extends Decoration {
         'dark': Cake.sprite(isLit: false).times(scale),
         for (final (i, candle) in _candles.indexed) i: Cake.candle(candle.digit, candle.wax).times(scale),
         'flame': Cake.flame.times(scale),
-        'glow': Cake.glow.times(scale),
+        'glow': Cake.glow(_flames).times(scale),
         'smoke': Cake.smoke.times(scale),
         if (_hasStool) ...{
           'stool': Sprite(_stool.bounds, (canvas) => paintPresent(canvas, _stool)).times(scale),
           for (final part in mouse) part: part.sprite.times(scale),
         },
       };
+
+  /// Where the light of each candle is.
+  List<Offset> get _flames => [for (final candle in _candles) candle.foot + Cake.wick(candle.digit) - const Offset(0, 7)];
 
   static const mouse = [Part.mouseTail, Part.mouseFarArm, Part.mouseFarLeg, Part.mouseLeg, Part.mouse, Part.mouseArm];
 
@@ -588,9 +592,14 @@ class CakeOnATable extends Decoration {
     }
     final wicks = [for (final candle in _candles) candle.foot + Cake.wick(candle.digit)];
     double flicker(int i) => 0.6 * math.sin(seconds * 7.3 + i * 2.1) * math.sin(seconds * 2.9 + i) + 0.4 * math.sin(seconds * 11.7 + i * 4.3);
-    for (final (i, wick) in wicks.indexed) {
-      final flame = burns(_candles[i].foot);
-      props.put('glow', _floor + (wick - const Offset(0, 7)) * scale, scale: 0.94 + 0.05 * flicker(i), alpha: math.min(1, flame) * (0.86 + 0.10 * flicker(i)));
+    // Where most of the flames burn is most of the light.
+    final flames = _flames, lights = [for (final candle in _candles) math.min(1.0, burns(candle.foot))], sum = lights.fold(0.0, (sum, light) => sum + light);
+    if (sum > 0) {
+      var middle = Offset.zero;
+      for (final (i, light) in lights.indexed) {
+        middle += flames[i] * (light / sum);
+      }
+      props.put('glow', _floor + middle * scale, scale: 0.97 + 0.02 * flicker(0), alpha: sum / lights.length * (0.90 + 0.05 * flicker(1) + 0.05 * flicker(2)));
     }
     for (final (i, wick) in wicks.indexed) {
       final flame = burns(_candles[i].foot), at = _floor + wick * scale;

@@ -90,9 +90,9 @@ void main() {
     picture(name, DateTime(2027, 3, 14, 14).add(Duration(milliseconds: (seconds * 1000).round() - 5000)));
   }
 
-  void film(String name, DateTime start, Duration length, {String? filter}) {
+  void film(String name, DateTime start, Duration length, {List<Map<String, dynamic>> birthdays = _mia, String? filter}) {
     testMirror('film_$name', skip: Platform.environment['FILM'] != '1' || !'film_$name'.contains(_only), (tester) async {
-      await _hang(tester, start.subtract(const Duration(seconds: 6)), _portrait, _mia);
+      await _hang(tester, start.subtract(const Duration(seconds: 6)), _portrait, birthdays);
       await passTime(tester, const Duration(seconds: 6));
       await saveFilm(tester, name, length, filter: filter ?? 'crop=1080:500:0:0');
     });
@@ -102,6 +102,7 @@ void main() {
   film('balloons', DateTime(2027, 3, 11, 8, 59, 59), const Duration(seconds: 10));
   film('robin', DateTime(2027, 3, 13, 13, 59, 59), const Duration(seconds: 11));
   film('hour', DateTime(2027, 3, 14, 13, 59, 58), const Duration(seconds: 20), filter: 'crop=1080:700:0:700');
+  film('hour_at_christmas', DateTime(2026, 12, 27, 13, 59, 58), const Duration(seconds: 20), birthdays: _christmas, filter: 'scale=720:-2');
   film('mouse_throws', DateTime(2027, 3, 13, 8, 59, 59), const Duration(seconds: 12));
 }
 

@@ -13,7 +13,7 @@ abstract final class Cake {
   static const _plateUp = 27.0, _lowUp = 60.0, _highUp = 89.0; // how far above the floor their tops are
   static const _flat = 0.25; // a circle that lies
 
-  static const bounds = Rect.fromLTRB(-80, -104, 80, 8);
+  static const bounds = Rect.fromLTRB(-76, -101, 76, 6);
 
   /// [light] is how much of the candles is on it: 1 is all, 0 is a cake in a dark room.
   static Sprite sprite({required bool isLit}) => Sprite(bounds, (canvas) => isLit ? _paint(canvas) : inTheNight(canvas, bounds, 0.80, () => _paint(canvas)));
@@ -264,8 +264,20 @@ abstract final class Cake {
       ..drawPath(drop(3.7, -1, 14.5), Paint()..shader = Gradient.linear(const Offset(0, -14.5), const Offset(0, 1), const [Color(0xFFFFC552), Color(0xFFFFE9A0), Color(0xFFFFFBE8), Color(0xFFFFD98A)], const [0, 0.35, 0.68, 1]));
   });
 
-  /// The light around it.
-  static final glow = Sprite(const Rect.fromLTRB(-32, -32, 32, 32), (canvas) => drawLight(canvas, Offset.zero, 32, const Color(0xFFFFA544), strength: 0.6, blend: BlendMode.srcOver));
+  /// The light around all of the flames. Each flame gives a part of it, but one picture is enough for them, as they stand close
+  /// together. Its middle is at 0, 0.
+  static Sprite glow(List<Offset> flames) {
+    const far = 28.0;
+    final middle = middleOf(flames), places = [for (final flame in flames) flame - middle];
+    final room = places.map((at) => Rect.fromCircle(center: at, radius: far)).reduce((a, b) => a.expandToInclude(b));
+    return Sprite(room, (canvas) {
+      for (final at in places) {
+        drawLight(canvas, at, far, const Color(0xFFFFA544), strength: 0.55, blend: BlendMode.srcOver);
+      }
+    });
+  }
+
+  static Offset middleOf(List<Offset> places) => places.reduce((a, b) => a + b) / places.length.toDouble();
 
   static final smoke = Sprite(const Rect.fromLTRB(-7, -7, 7, 7), (canvas) => drawLight(canvas, Offset.zero, 7, const Color(0xFFC9C3D8), strength: 0.55, blend: BlendMode.srcOver));
 }

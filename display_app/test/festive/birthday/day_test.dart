@@ -5,8 +5,10 @@ import 'package:mirrorial_display/festive/birthday/birthdays.dart';
 import 'package:mirrorial_display/festive/birthday/cake.dart';
 import 'package:mirrorial_display/festive/birthday/decoration.dart';
 import 'package:mirrorial_display/festive/birthday/free_places.dart';
+import 'package:mirrorial_display/festive/birthday/heap.dart';
 import 'package:mirrorial_display/festive/birthday/hourly_show.dart';
 import 'package:mirrorial_display/festive/birthday/party_day.dart';
+import 'package:mirrorial_display/festive/birthday/presents.dart';
 import 'package:mirrorial_display/festive/birthday/wishes.dart';
 import 'package:mirrorial_display/festive/sprites.dart';
 import 'package:mirrorial_display/festive/words.dart';
@@ -99,6 +101,28 @@ void main() {
     expect(hasCake(const []), brief);
     // Between the days of the weather there is a gap for a small one.
     expect(hasCake([brief.place, const Rect.fromLTRB(16, 20, 640, 280), const Rect.fromLTRB(850, 20, 1064, 280)]), calendar);
+  });
+
+  // The bounds are tight, because every empty pixel is painted, too.
+  test('no drawing is cut off', () async {
+    const module = (type: 'x', place: Rect.fromLTRB(16, 300, 1064, 700));
+    final sprites = <String, Sprite>{
+      for (final kind in Kind.values)
+        for (final (look, age) in const [(0, 9), (1, 45), (2, null)])
+          if (kind.at(module, const FreePlaces(_mirror, []), 1, look: look, age: age) case final decoration?)
+            for (final MapEntry(:key, :value) in decoration.sprites.entries) '${kind.name} $look $key': value,
+      for (final (:present, foot: _, shelf: _, isOnTop: _) in Heap.on(const [(room: Rect.fromLTRB(0, 0, 900, 90), side: 1)]).presents)
+        '${present.wrap} ${present.width}': Sprite(present.bounds, (canvas) => paintPresent(canvas, present)),
+    };
+    for (final MapEntry(key: name, value: sprite) in sprites.entries) {
+      final middle = const Offset(400, 400) - sprite.bounds.center, place = sprite.bounds.shift(middle).inflate(0.5);
+      final ink = await _inkOf((canvas) {
+        canvas.translate(middle.dx, middle.dy);
+        sprite.draw(canvas);
+      });
+      expect(ink, isNotEmpty, reason: name);
+      expect(ink.where((point) => !place.contains(point)), isEmpty, reason: name);
+    }
   });
 
   // Where a decoration may hang is found with what it covers, so it must not go beyond that.

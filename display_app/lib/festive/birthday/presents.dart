@@ -56,7 +56,8 @@ class Present {
   /// The middle of its lid, where its bow is and where another present can stand.
   double get lid => -overhang - height * (_depth == 0 && wrap != Wrap.tin ? 1 : _cosPitch);
 
-  Rect get bounds => Rect.fromLTRB(-breadth / 2 - 6, lid - overhang - 24, breadth / 2 + 6, 3);
+  /// The bow of one that carries another lies flat.
+  Rect get bounds => Rect.fromLTRB(-breadth / 2 - 6, lid - overhang - (carries ? 3 : 24), breadth / 2 + 6, 3);
 }
 
 /// Draws a present that stands on the floor at 0, 0. [side] is where the light is: 1 on the right, -1 on the left.

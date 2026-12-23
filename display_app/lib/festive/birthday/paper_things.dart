@@ -9,7 +9,7 @@ import '../sprites.dart';
 import 'presents.dart';
 
 /// A pennant of the garland. It hangs from its upper edge.
-Sprite pennant(Color paper, Color print, Pattern pattern) => Sprite(const Rect.fromLTRB(-19, -3, 19, 47), (canvas) {
+Sprite pennant(Color paper, Color print, Pattern pattern) => Sprite(const Rect.fromLTRB(-18, -1, 18, 46), (canvas) {
       const wide = 17.0, high = 42.0;
       final shape = Path()
         ..moveTo(-wide, 0)
@@ -56,7 +56,7 @@ Sprite bow(Color satin, {double size = 15}) => Sprite(Rect.fromLTRB(-size * 1.25
 /// A strip of paper that is wound like a spring and hangs down from 0, 0.
 ///
 /// The half of each turn that is near the eye lies in the light, the other one shows its dark inside.
-Sprite streamer(Color paper, double length, {double wide = 10, int seed = 0}) => Sprite(Rect.fromLTRB(-wide - 4, -3, wide + 4, length + 12), (canvas) {
+Sprite streamer(Color paper, double length, {double wide = 10, int seed = 0}) => Sprite(Rect.fromLTRB(-wide - 2.4, -1, wide + 2.4, length + 11), (canvas) {
       const band = 7.6, pitch = 15.0;
       final turns = length / pitch;
       final dice = math.Random(seed);
@@ -93,7 +93,7 @@ Sprite streamer(Color paper, double length, {double wide = 10, int seed = 0}) =>
     });
 
 /// A strip of paper that lies in loops on an edge, from 0, 0 to the right.
-Sprite loops(Color paper, int count) => Sprite(Rect.fromLTRB(-6, -30, 17.0 * count + 14, 4), (canvas) {
+Sprite loops(Color paper, int count) => Sprite(Rect.fromLTRB(-2, -24, 17.0 * count + 11, 3), (canvas) {
       const band = 6.0, steps = 14;
       Offset at(double turn) => Offset(turn * 17 + 9 - math.cos(turn * 2 * math.pi) * 9, -8 - math.sin(turn * 2 * math.pi - 0.4) * (7 + 2.4 * math.sin(turn * 1.9)));
       for (final isNear in const [false, true]) {
@@ -110,6 +110,13 @@ enum Bit { square, round, curl }
 
 /// A piece of confetti. In white it gets its colour when it is drawn.
 Sprite confetti(Bit bit) => Sprite(const Rect.fromLTRB(-7, -5, 7, 5), (canvas) => paintConfetti(canvas, bit, const Color(0xFFFFFFFF)));
+
+/// How far a piece reaches from its middle when it is turned.
+Size reachOf(Bit bit, double turn) {
+  final (wide, high) = switch (bit) { Bit.square => (4.4, 2.8), Bit.round => (3.6, 2.3), Bit.curl => (6.8, 3.6) };
+  final along = math.cos(turn).abs(), across = math.sin(turn).abs();
+  return Size(wide * along + high * across, wide * across + high * along);
+}
 
 void paintConfetti(Canvas canvas, Bit bit, Color paper) {
   Color lit(double level) => const Color(0xFF000000).to(paper, level);

@@ -1,12 +1,20 @@
-import 'dart:ui';
+import 'dart:ui' as ui show Image;
+import 'dart:ui' show ClipOp, PictureRecorder;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show TextStyle;
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/birthday/countdown.dart';
 import 'package:mirrorial_display/festive/birthday/party_day.dart';
 import 'package:mirrorial_display/festive/birthday/party_table.dart';
+import 'package:mirrorial_display/festive/birthday/birthday.dart';
+import 'package:mirrorial_display/festive/festive.dart';
 import 'package:mirrorial_display/festive/words.dart';
+import 'package:mirrorial_display/services/ha_service.dart';
+
+import '../../support/birthday.dart';
+import '../../support/display.dart';
+import '../../support/pictures.dart';
 
 /// Counts what is drawn instead of drawing it. Any other call fails the test.
 class _CountingCanvas implements Canvas {
@@ -14,7 +22,7 @@ class _CountingCanvas implements Canvas {
   double pixels = 0;
 
   @override
-  void drawRawAtlas(Image atlas, Float32List transforms, Float32List rects, Int32List? colors, BlendMode? blendMode, Rect? cullRect, Paint paint) {
+  void drawRawAtlas(ui.Image atlas, Float32List transforms, Float32List rects, Int32List? colors, BlendMode? blendMode, Rect? cullRect, Paint paint) {
     calls += 1;
     for (var at = 0; at < rects.length; at += 4) {
       final scaleSquared = transforms[at] * transforms[at] + transforms[at + 1] * transforms[at + 1];
@@ -24,7 +32,7 @@ class _CountingCanvas implements Canvas {
 
   /// A point of light on the greeting.
   @override
-  void drawImageRect(Image image, Rect src, Rect dst, Paint paint) {
+  void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {
     calls += 1;
     pixels += dst.width * dst.height;
   }
@@ -33,6 +41,8 @@ class _CountingCanvas implements Canvas {
   @override
   void drawPath(Path path, Paint paint) => calls += 1;
 
+  @override
+  void clipRect(Rect rect, {ClipOp clipOp = ClipOp.intersect, bool doAntiAlias = true}) {}
   @override
   void save() {}
   @override
@@ -93,7 +103,7 @@ void main() {
     expect(pixels / (screen.width * screen.height), lessThan(0.06));
   });
 
-  test('the day costs less than Christmas: few draw calls and few pixels, without a layer or a blur, also at the full hour', () {
+  test('the decorations and the greeting are few draw calls, without a layer or a blur, also at the full hour', () {
     const screen = Size(1080, 1920);
     final party = PartyDay(), words = WordPlaces();
     addTearDown(party.dispose);
@@ -133,8 +143,56 @@ void main() {
     final quiet = most(before, const Duration(seconds: 50), 5), show = most(hour, const Duration(seconds: 17), 65);
     debugPrint('the birthday: up to ${told(quiet.calls, quiet.pixels)}; at the full hour up to ${told(show.calls, show.pixels)}');
     expect(quiet.calls, lessThanOrEqualTo(8));
-    expect(quiet.pixels / (screen.width * screen.height), lessThan(0.23), reason: 'the landscape, the snow and the lights of Christmas touch 23 %');
+    expect(quiet.pixels / (screen.width * screen.height), lessThan(0.21));
     expect(show.calls, lessThanOrEqualTo(11));
-    expect(show.pixels / (screen.width * screen.height), lessThan(0.30));
+    expect(show.pixels / (screen.width * screen.height), lessThan(0.24));
+  });
+
+  // A birthday alone may touch no more of the screen than Christmas alone.
+  group('all that is festive on the mirror of a family,', () {
+    setUpAll(prepareDisplay);
+
+    for (final (name, birthdays, day, mostCalls, mostPixels) in const [
+      ('at Christmas', <Map<String, dynamic>>[], (2026, 12, 27), 5, 0.23),
+      ('on a birthday', mia, (2027, 3, 14), 7, 0.23),
+      ('on a birthday at Christmas', [{'name': 'Mia', 'day': '2026-12-27', 'turning': 9}], (2026, 12, 27), 12, 0.42),
+    ]) {
+      testMirror(name, (tester) async {
+        const size = Size(1080, 1920);
+        final (year, month, date) = day;
+        await pumpMirror(tester, partyBackend(birthdays), config: familyMirror(size), size: size, clock: clockFrom(tester, DateTime(year, month, date, 13, 59, 30)), weather: winterWeather, overrides: [haProvider.overrideWith((ref) => FamilyHome())]);
+        await watch(tester, const Duration(seconds: 8));
+        ({int calls, double pixels}) drawn() {
+          final canvas = _CountingCanvas();
+          for (final layer in [FestiveBackground, FestiveForeground, BirthdayLayer]) {
+            for (final paint in find.descendant(of: find.byType(layer), matching: find.byType(CustomPaint)).evaluate()) {
+              (paint.widget as CustomPaint).painter!.paint(canvas, paint.size!);
+            }
+          }
+          return (calls: canvas.calls, pixels: canvas.pixels / (size.width * size.height));
+        }
+
+        Future<({int calls, double pixels})> most(int pictures) async {
+          var calls = 0, pixels = 0.0;
+          for (var i = 0; i < pictures; i++) {
+            final now = drawn();
+            if (now.calls > calls) calls = now.calls;
+            if (now.pixels > pixels) pixels = now.pixels;
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          return (calls: calls, pixels: pixels);
+        }
+
+        final quiet = await most(200);
+        await watch(tester, const Duration(seconds: 2));
+        final hour = await most(170);
+        String told(({int calls, double pixels}) most) => '${most.calls} draw calls, ${(100 * most.pixels).toStringAsFixed(1)} %';
+        debugPrint('$name: up to ${told(quiet)}; at the full hour up to ${told(hour)}');
+        expect(quiet.calls, lessThanOrEqualTo(mostCalls));
+        expect(quiet.pixels, lessThan(mostPixels));
+        expect(hour.calls, lessThanOrEqualTo(mostCalls + 2));
+        expect(hour.pixels, lessThan(mostPixels + 0.03));
+      });
+    }
   });
 }
