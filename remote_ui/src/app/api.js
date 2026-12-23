@@ -2,7 +2,7 @@ import { access, wantLogin } from './access.js';
 
 // The one way to the mirror.
 
-export const API_BASE = import.meta.env?.DEV ? 'http://localhost:3000/api' : '/api';
+export const API_BASE = '/api';
 const PATIENCE_MS = 30_000;
 
 //   status    0 when there was no answer

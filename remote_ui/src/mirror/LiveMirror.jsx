@@ -3,9 +3,8 @@ import {
   Blocks, CalendarDays, Clock, CloudSun, Home, Newspaper, RefreshCw, Route,
 } from 'lucide-react';
 import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
-import { getBackendOrigin, getStoredToken } from '../api';
-import de from '../texts/picture.de';
-import en from '../texts/picture.en';
+import { API_BASE, request } from '../app/api';
+import { useTexts } from '../texts';
 import { connectPicture, findPart, placesOf, uprightSize, withPageHeld } from './bridge';
 
 const NEXT_TRY = 30000;
@@ -21,20 +20,13 @@ const ICONS = {
   weather: CloudSun,
 };
 
+// A browser opens six connections to the mirror. When it hangs, those of the picture must not stand in the way of a save.
 const askMirror = async (method, path, body) => {
-  const token = getStoredToken();
-  const headers = { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) };
+  const options = { body: method === 'GET' ? undefined : body, patience: PATIENCE, isByItself: true };
   try {
-    const answer = await fetch(`${getBackendOrigin()}${path}`, {
-      method,
-      headers,
-      body: method === 'GET' ? undefined : JSON.stringify(body),
-      // A browser opens six connections to the mirror. When it hangs, those of the picture must not stand in the way of a save.
-      signal: AbortSignal.timeout?.(PATIENCE),
-    });
-    return { status: answer.status, body: await answer.json() };
-  } catch (error) {
-    return { status: 0, body: null };
+    return { status: 200, body: await request(method, path.slice(API_BASE.length), options) };
+  } catch ({ status, body: refusal }) {
+    return { status, body: refusal };
   }
 };
 
@@ -46,7 +38,7 @@ const usePictureAddress = () => {
     let isGone = false;
     const look = async () => {
       try {
-        const answer = await fetch(`${getBackendOrigin()}/preview/`, { method: 'HEAD' });
+        const answer = await fetch('/preview/', { method: 'HEAD' });
         if (!isGone) {
           setAddress(answer.ok ? answer.url : '');
         }
@@ -90,7 +82,7 @@ const Boxes = ({ places, partOf, size, names }) => places.map((place) => {
 });
 
 const Picture = ({ display, size, only, onRects, children }) => {
-  const words = document.documentElement.lang === 'de' ? de : en;
+  const { picture: words, modules } = useTexts();
   const address = usePictureAddress();
   const [drawn, setDrawn] = useState(null);
   const [isLate, setIsLate] = useState(false);
@@ -147,7 +139,7 @@ const Picture = ({ display, size, only, onRects, children }) => {
           className={`absolute ${isThere ? '' : 'bg-black'}`}
           style={inPercent({ x: -seen.x, y: -seen.y, w: size.width, h: size.height }, { width: seen.w, height: seen.h })}
         >
-          {!isThere && <Boxes places={places} partOf={(id) => findPart(display, size, id)} size={size} names={words.parts} />}
+          {!isThere && <Boxes places={places} partOf={(id) => findPart(display, size, id)} size={size} names={modules.types} />}
           {children}
         </div>
       </div>

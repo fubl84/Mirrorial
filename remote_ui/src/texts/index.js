@@ -12,6 +12,8 @@ import modulesDe from './modules.de.js';
 import modulesEn from './modules.en.js';
 import peopleDe from './people.de.js';
 import peopleEn from './people.en.js';
+import pictureDe from './picture.de.js';
+import pictureEn from './picture.en.js';
 import shellDe from './shell.de.js';
 import shellEn from './shell.en.js';
 import systemDe from './system.de.js';
@@ -25,8 +27,8 @@ import systemEn from './system.en.js';
 //   names       { id: name } of what stands on the page and has no name in the settings
 // A sentence with a value in it is a function.
 export const TEXTS = {
-  en: { shell: shellEn, home: homeEn, mirror: mirrorEn, modules: modulesEn, brief: briefEn, people: peopleEn, connections: connectionsEn, system: systemEn, format: makeFormat('en') },
-  de: { shell: shellDe, home: homeDe, mirror: mirrorDe, modules: modulesDe, brief: briefDe, people: peopleDe, connections: connectionsDe, system: systemDe, format: makeFormat('de') },
+  en: { shell: shellEn, home: homeEn, mirror: mirrorEn, modules: modulesEn, brief: briefEn, people: peopleEn, connections: connectionsEn, system: systemEn, picture: pictureEn, format: makeFormat('en') },
+  de: { shell: shellDe, home: homeDe, mirror: mirrorDe, modules: modulesDe, brief: briefDe, people: peopleDe, connections: connectionsDe, system: systemDe, picture: pictureDe, format: makeFormat('de') },
 };
 export const LANGUAGES = { de: 'Deutsch', en: 'English' };
 
