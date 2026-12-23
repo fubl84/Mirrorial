@@ -87,7 +87,7 @@ const startWeekMirror = async () => {
   });
   await post('/api/calendar-sources', { sources: names.map((name) => ({ id: name, type: 'ics', url: calendars.urlOf(name) })) });
 
-  const sync = () => request('GET', '/api/calendars');
+  const sync = () => request('POST', '/api/calendars/read');
   const context = (query = '') => request('GET', `/api/display/context${query}`);
   const cardText = async (query) => textOf((await context(query)).card);
   return {

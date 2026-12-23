@@ -33,6 +33,32 @@
     }
   },
   {
+    "name": "a calendar of which only the link is known",
+    "request": {
+      "method": "POST",
+      "path": "/api/calendars",
+      "body": {
+        "address": "https://club.example.org/geheim-turnen.ics"
+      }
+    },
+    "status": 200,
+    "answer": {
+      "id": "calendar_3f9a1c07",
+      "name": "Turnen Halle 2",
+      "sections": {
+        "people": "<the section>",
+        "calendars": "<the section>"
+      },
+      "secrets": {
+        "calendar.calendar_3f9a1c07": {
+          "host": "club.example.org",
+          "user": ""
+        }
+      },
+      "newest": 18
+    }
+  },
+  {
     "name": "a calendar that wants a login",
     "request": {
       "method": "POST",

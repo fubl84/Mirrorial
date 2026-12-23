@@ -9,6 +9,38 @@ const { SECTIONS } = require('../settings/sections');
 const { testCalendar } = require('../settings/secretTests');
 
 const CHANGED_BY_ADDING = ['people', 'calendars'];
+const LEFT_OUT = { role: 'ignore', info: null, work: false };
+const NUMBER = /^calendar_[0-9a-f]{8,16}$/;
+
+// Nobody asks the server. An account has a login, and its address does not end like a file.
+const guess = ({ address, user }, id) => {
+  const isAccount = Boolean(user) && !/\.ics\b/i.test(address);
+  return { type: isAccount ? 'caldav' : 'ics', name: '', calendars: isAccount ? [] : [id] };
+};
+// What is behind a link: one calendar, or an account with several. Most are one, so without a type that is asked first.
+//   -> { type, name, calendars: [number] }
+const lookBehind = async ({ type, untested }, source, secret) => {
+  if (untested === true) return type === undefined ? guess(secret, source.id) : { type, name: '', calendars: type === 'caldav' ? [] : [source.id] };
+  const askAs = async (kind) => ({ type: kind, ...await testCalendar({ ...source, type: kind }, secret) });
+  if (type !== undefined) return askAs(type);
+  try {
+    return await askAs('ics');
+  } catch (error) {
+    if (error.code === 'address') throw error;
+    return askAs('caldav').catch((other) => { throw other.code === 'auth' ? other : error; });
+  }
+};
+
+const isSameCalendar = (stored, { address, user }) => stored?.address === address && stored.user === user;
+
+// Before there were roles, calendars were left out of the brief with a list. The first role ends the list (brief/settings.js),
+// so what it says has to become roles too.
+const rolesOfOldList = ({ briefCalendarMode, briefIncludedCalendarIds, briefExcludedCalendarIds }, numbers) => {
+  const isLeftOut = {
+    include_selected: (number) => !briefIncludedCalendarIds.includes(number), exclude_selected: (number) => briefExcludedCalendarIds.includes(number),
+  }[briefCalendarMode] ?? (() => false);
+  return Object.fromEntries(numbers.filter(isLeftOut).map((number) => [number, LEFT_OUT]));
+};
 
 const createCalendarSources = ({ settings }) => {
   // A calendar with everything that belongs to it, as the sync and the old routes know it.
@@ -67,29 +99,40 @@ const createCalendarSources = ({ settings }) => {
   };
 
   // Tests a calendar and stores it with everything that somebody said about it, as one state.
-  //   asked  { type, address, user, value, name, color, ownerEmails, people, role, info, work, untested }
+  //   asked  { id, type, address, user, value, name, color, ownerEmails, people, role, info, work, untested }. Without `type`
+  //          the mirror finds it out. The same `id` again is the same calendar: when an answer gets lost, a browser asks again by
+  //          itself, and so does a person
+  //   known  the numbers of the calendars that are there
   //   -> { status, answer }
-  const addCalendar = async (asked) => {
-    const id = `calendar_${randomBytes(4).toString('hex')}`;
-    const { type = 'ics', name = '', color = '', ownerEmails = [], people = [], role = null, info = null, work = false } = asked;
-    const source = { id, type, name, enabled: true, ownerEmails };
+  const addCalendar = async (asked, known = []) => {
+    const id = NUMBER.test(asked.id) ? asked.id : `calendar_${randomBytes(4).toString('hex')}`;
+    const { name = '', color = '', ownerEmails = [], people = [], role = null, info = null, work = false } = asked;
     const secret = nextSecret(nameOfCalendar(id), { value: '', ...asked });
-    const found = asked.untested === true ? { name: '', calendars: type === 'caldav' ? [] : [id] } : await testCalendar(source, secret);
+    const found = await lookBehind(asked, { id, name }, secret);
+    const stored = outlineOf(nameOfCalendar(id), secret);
+    // An account has no name of its own, only its calendars have one. So it is called like its server.
+    const source = { id, type: found.type, name: name || (found.type === 'ics' && found.name) || stored.host, enabled: true, ownerEmails };
 
     const result = await settings.commit(({ values, secrets }) => {
-      const { people: { household, ...near }, calendars } = values;
+      const { people: { household, ...near }, calendars, brief } = values;
+      const others = calendars.sources.filter((other) => other.id !== id);
+      if (others.some((other) => isSameCalendar(secrets[nameOfCalendar(other.id)], secret))) throw new PublicError('This calendar is here already.', 422, 'already_there');
+      const isFirstRole = role && !Object.keys(household.calendarRoles).length;
+      const roles = isFirstRole ? rolesOfOldList(brief.services.context, known) : household.calendarRoles;
       const owners = Array.isArray(people) ? people : [];
       const next = {
         people: {
           ...near,
           household: {
             ...household,
-            members: household.members.map((member) => (owners.includes(member.id) ? { ...member, calendarIds: [...member.calendarIds, ...found.calendars] } : member)),
-            calendarRoles: { ...household.calendarRoles, ...(role && Object.fromEntries(found.calendars.map((number) => [number, { role, info, work }]))) },
+            members: household.members.map((member) => ({
+              ...member, calendarIds: [...member.calendarIds.filter((number) => !found.calendars.includes(number)), ...(owners.includes(member.id) ? found.calendars : [])],
+            })),
+            calendarRoles: { ...roles, ...(role && Object.fromEntries(found.calendars.map((number) => [number, { role, info, work }]))) },
           },
         },
         calendars: {
-          sources: [...calendars.sources, source],
+          sources: [...others, source],
           services: { ...calendars.services, calendars: { colors: { ...calendars.services.calendars.colors, ...(color && { [id]: color }) } } },
         },
       };
@@ -104,7 +147,7 @@ const createCalendarSources = ({ settings }) => {
     return {
       status: 200,
       answer: {
-        id, name: found.name, sections: settings.outline(result.values, CHANGED_BY_ADDING), secrets: { [nameOfCalendar(id)]: outlineOf(nameOfCalendar(id), secret) }, newest: result.newest,
+        id, name: found.name, sections: settings.outline(result.values, CHANGED_BY_ADDING), secrets: { [nameOfCalendar(id)]: stored }, newest: result.newest,
       },
     };
   };

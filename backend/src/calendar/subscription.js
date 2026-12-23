@@ -53,6 +53,7 @@ const assertSafeRedirectTarget = (options = {}) => {
 
 const incompleteCalendar = () => refusal('incomplete', 'The calendar arrived incomplete. Mirrorial will try again later.');
 const ICS_NOT_A_CALENDAR_MESSAGE = 'The link did not return a calendar (ICS) file. Check that you copied the iCal/subscription link and that it is shared.';
+const noCalendar = () => refusal('format', ICS_NOT_A_CALENDAR_MESSAGE);
 
 // What went wrong, as a code for the page and as a sentence a non-technical user can act on. The codes are those of
 // live/errors.js, and: address, incomplete, too_large, no_link. The sentence never includes hosts, IPs or headers.
@@ -113,7 +114,7 @@ const fetchSubscriptionText = async ({ url, request }) => {
       assertCalendarLink(candidate);
       const text = await request(candidate);
       if (!looksLikeIcs(text)) {
-        throw refusal('format', ICS_NOT_A_CALENDAR_MESSAGE);
+        throw noCalendar();
       }
       if (!isIcsComplete(text)) {
         throw incompleteCalendar();
@@ -141,4 +142,5 @@ module.exports = {
   getSubscriptionUrlCandidates,
   incompleteCalendar,
   looksLikeIcs,
+  noCalendar,
 };

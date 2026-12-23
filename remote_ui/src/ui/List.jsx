@@ -24,7 +24,7 @@ const Text = ({ title, sub, state, isAmber }) => (
 //   lead    in front: IconTile, Avatar or Dot
 //   sub     the line under the title, amber with `isAmber`
 //   state   <State>, on a phone under the text
-//   end     something short on the right
+//   end     something short on the right, and below the text where there is no room for both
 //   action  a button on the right, for a row that does not open
 export const Row = ({ id, lead, title, sub, isAmber, state, end, action, to, children }) => {
   const address = useAddressOf(id);
@@ -46,9 +46,9 @@ export const Row = ({ id, lead, title, sub, isAmber, state, end, action, to, chi
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <Text {...{ title, sub, state, isAmber }} />
         {isChanged && <NotSaved />}
+        {end && <span className="flex max-w-full items-center gap-2 text-soft">{end}</span>}
       </span>
       {state && <span className="hidden md:block">{state}</span>}
-      {end && <span className="flex shrink-0 items-center gap-2 text-soft">{end}</span>}
     </>
   );
   const layout = 'flex min-h-[64px] w-full items-center gap-3.5 rounded-lg py-2.5 text-left';
@@ -62,7 +62,7 @@ export const Row = ({ id, lead, title, sub, isAmber, state, end, action, to, chi
           <ChevronDown size={20} aria-hidden className={`shrink-0 transition ${isOpen ? 'rotate-180' : ''}`} />
         </button>
       </h3>
-      {isOpen && <div id={panelId} className="grid gap-4 border-t border-line pb-5 pt-4"><PlaceContext.Provider value={address}>{children}</PlaceContext.Provider></div>}
+      {isOpen && <div id={panelId} className="grid grid-cols-1 gap-4 border-t border-line pb-5 pt-4"><PlaceContext.Provider value={address}>{children}</PlaceContext.Provider></div>}
     </li>
   );
 };
@@ -96,7 +96,7 @@ export const More = ({ label, children }) => {
         {label ?? shell.more}
         <ChevronDown size={18} aria-hidden className="transition group-open:rotate-180" />
       </summary>
-      <div className="grid gap-4 pt-2">{children}</div>
+      <div className="grid grid-cols-1 gap-4 pt-2">{children}</div>
     </details>
   );
 };

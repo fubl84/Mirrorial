@@ -6,7 +6,7 @@ const { createCoalescedRunner } = require('../runtime/coalesce');
 const { readRuntimeJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { fetchCalendarSourceBundle } = require('./fetchers');
-const { keepPreviousOnError } = require('./merge');
+const { calendarsOfSource, keepPreviousOnError } = require('./merge');
 const { windowFor } = require('./window');
 
 const DEFAULT_CALENDAR_CACHE = {
@@ -36,7 +36,12 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     return { ...DEFAULT_CALENDAR_CACHE, ...stored, calendars: listOf('calendars'), events: listOf('events'), sources: listOf('sources') };
   };
 
-  const runCalendarSync = async () => {
+  // Somebody has asked, and the read for it has not begun. Or one is on its way. What comes after it, onSynced(), is no reading.
+  let isWanted = false;
+  let isOnItsWay = false;
+  const isReadingCalendars = () => isWanted || isOnItsWay;
+
+  const readAll = async () => {
     const [config, secrets, sourceStore] = await Promise.all([
       readConfig(),
       readSecrets(),
@@ -46,7 +51,7 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     let googleBundle = null;
     let googleSource = null;
     try {
-      googleBundle = await fetchGoogleCalendarBundle();
+      googleBundle = await fetchGoogleCalendarBundle(previousCalendarCache);
       googleSource = googleBundle?.source || null;
     } catch (error) {
       googleSource = buildGoogleCalendarErrorSource(error);
@@ -68,14 +73,18 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
       })
       : null;
 
+    const { selectedCalendarIds: chosen } = googleBundle ?? config.services.google;
+    // Without an account nobody can say the names of the calendars that the family has chosen. The page still shows them.
+    const googleCalendars = googleResult?.calendars ?? calendarsOfSource(previousCalendarCache.calendars, 'google').filter(({ id }) => chosen.includes(id));
+
     const calendarCache = {
       syncedAt: new Date().toISOString(),
       connectedEmail: googleBundle?.connectedEmail || previousCalendarCache.connectedEmail || '',
       calendars: [
-        ...(googleResult?.calendars || []),
+        ...googleCalendars,
         ...externalBundles.flatMap((bundle) => bundle.calendars || []),
       ],
-      selectedCalendarIds: googleBundle?.selectedCalendarIds || config.services.google.selectedCalendarIds || [],
+      selectedCalendarIds: chosen,
       events: [
         ...(googleResult?.events || []),
         ...externalBundles.flatMap((bundle) => bundle.events || []),
@@ -87,9 +96,15 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     };
 
     await writeJsonAtomic(paths.calendarCache, calendarCache, { spaces: 2 });
+    return calendarCache;
+  };
+
+  const runCalendarSync = async () => {
+    isWanted = false;
+    isOnItsWay = true;
+    const calendarCache = await readAll().finally(() => { isOnItsWay = false; });
     // Also when nothing changed: an entry has moved when two reads agree.
     await onSynced();
-
     return calendarCache;
   };
 
@@ -97,7 +112,10 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
   const calendarSyncRunner = createCoalescedRunner(runCalendarSync, {
     onError: (error) => console.error('Calendar sync failed:', error.message),
   });
-  const syncCalendarData = () => calendarSyncRunner.request();
+  const syncCalendarData = () => {
+    isWanted = true;
+    return calendarSyncRunner.request();
+  };
 
   const startCalendarSyncLoop = () => {
     const runSync = async () => {
@@ -121,7 +139,7 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     setInterval(runSync, 60 * 1000);
   };
 
-  return { loadCalendarCache, startCalendarSyncLoop, syncCalendarData };
+  return { isReadingCalendars, loadCalendarCache, startCalendarSyncLoop, syncCalendarData };
 };
 
 module.exports = { createCalendarSync };

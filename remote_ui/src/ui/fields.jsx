@@ -125,7 +125,7 @@ export const SwitchField = (props) => {
       <label className="relative flex h-11 w-[50px] shrink-0 cursor-pointer items-center">
         <input {...control} type="checkbox" role="switch" checked={Boolean(value)} onChange={(event) => set(event.target.checked)} className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full" />
         <span aria-hidden className={`pointer-events-none h-[30px] w-full rounded-full border bg-[#2b344d] transition peer-checked:border-pink peer-checked:bg-pink ${isChanged ? 'border-amber' : 'border-control'}`} />
-        <span aria-hidden className="pointer-events-none absolute left-[4px] h-[22px] w-[22px] rounded-full bg-[#dfe5f1] transition peer-checked:translate-x-5 peer-checked:bg-onpink" />
+        <span aria-hidden className="pointer-events-none absolute left-[4px] h-[22px] w-[22px] rounded-full bg-[#dfe5f1] transition peer-checked:translate-x-[20px] peer-checked:bg-onpink" />
       </label>
     </div>
   );

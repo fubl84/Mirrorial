@@ -1,51 +1,72 @@
-// Whose calendar is whose. Until the family has said it, the mirror guesses in the same way (backend/src/brief/who.js).
-// Whether the name of a calendar sounds like work, the mirror says itself.
+// Whose calendar is whose, read from the settings and written into them. Until the family has said it, the mirror guesses in
+// the same way (backend/src/brief/who.js). Whether the name of a calendar sounds like work, the mirror says itself.
+
+import { isSame } from '../../settings/merge.js';
+import { bringBack, getAt, pathTo, setAt } from '../../settings/paths.js';
 
 const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays']];
-
-export const INFO_KINDS = { birthdays: 'Birthdays', holidays: 'Public holidays', school_holidays: 'School holidays', bins: 'Bins', other: 'Something else' };
-
-// Before there was this list, calendars were left out of the brief in the settings. That counts until the first answer here.
-const isLeftOutBefore = (id, { briefCalendarMode, briefIncludedCalendarIds = [], briefExcludedCalendarIds = [] }) => (
-  (briefCalendarMode === 'include_selected' && !briefIncludedCalendarIds.includes(id))
-  || (briefCalendarMode === 'exclude_selected' && briefExcludedCalendarIds.includes(id)));
+const ROLES = '/household/calendarRoles';
 const LEFT_OUT = { role: 'ignore', info: null, work: false };
 
-const savedRoles = ({ calendarRoles }, calendars, context) => (Object.keys(calendarRoles).length
-  ? calendarRoles
-  : Object.fromEntries(calendars.filter(({ id }) => isLeftOutBefore(id, context)).map(({ id }) => [id, LEFT_OUT])));
+// Before there were roles, calendars were left out of the brief with a list. The first answer here ends it, so what it says
+// becomes answers too.
+const isLeftOutBefore = (id, { briefCalendarMode, briefIncludedCalendarIds, briefExcludedCalendarIds }) => (
+  (briefCalendarMode === 'include_selected' && !briefIncludedCalendarIds.includes(id))
+  || (briefCalendarMode === 'exclude_selected' && briefExcludedCalendarIds.includes(id)));
+const rolesOfList = ({ services }, ids) => Object.fromEntries(ids.filter((id) => isLeftOutBefore(id, services.context)).map((id) => [id, LEFT_OUT]));
+const hasRoles = ({ household }) => Object.keys(household.calendarRoles).length > 0;
 
-//   context  services.context of the settings
-// -> [{ calendar, role, owners: [member id], info, work, isOpen: nobody has said whose it is }]
-export const readRoles = (household, calendars, context) => {
-  const saved = savedRoles(household, calendars, context);
-  return calendars.map((calendar) => {
-    const { id, looksLikeWork } = calendar;
-    const googleInfo = GOOGLE_INFO.find(([ending]) => id.endsWith(ending))?.[1];
-    const owners = household.members.filter((member) => member.calendarIds.includes(id)).map((member) => member.id);
-    const role = saved[id]?.role ?? ((googleInfo && 'info') || (owners.length ? 'person' : 'shared'));
-    return {
-      calendar,
-      role,
-      owners: role === 'person' ? owners : [],
-      info: role === 'info' ? saved[id]?.info ?? googleInfo ?? 'other' : null,
-      work: saved[id]?.work ?? looksLikeWork,
-      isOpen: !saved[id] && role === 'shared',
-    };
-  });
+const kindOf = (id) => GOOGLE_INFO.find(([ending]) => id.endsWith(ending))?.[1];
+
+const ownerPath = (member, id) => pathTo('household', 'members', member, 'calendarIds', id);
+
+//   calendar  { id, looksLikeWork }
+// -> { role, owners: [member id], info, work, isOpen: nobody has said whose it is }
+export const readRole = (tree, { id, looksLikeWork = false }) => {
+  const { household } = tree;
+  const stored = household.calendarRoles[id] ?? (hasRoles(tree) ? undefined : rolesOfList(tree, [id])[id]);
+  const kind = kindOf(id);
+  const owners = household.members.filter(({ calendarIds }) => calendarIds.includes(id)).map((member) => member.id);
+  const role = stored?.role ?? ((kind && 'info') || (owners.length ? 'person' : 'shared'));
+  return {
+    role,
+    owners: role === 'person' ? owners : [],
+    info: role === 'info' ? stored?.info ?? kind ?? 'other' : null,
+    work: stored?.work ?? looksLikeWork,
+    isOpen: role === 'person' ? !owners.length : role === 'shared' && !stored,
+  };
 };
 
-// Writes what was chosen for one calendar into a copy of the household. The owners stand at the members.
-export const writeRole = (household, calendars, context, id, { role, owners, info, work }) => {
-  const calendarRoles = { ...savedRoles(household, calendars, context), [id]: { role, info, work } };
-  // The calendar of a person without a person is an open question again.
-  if (role === 'person' && !owners.length) delete calendarRoles[id];
-  return {
-    ...household,
-    calendarRoles,
-    members: household.members.map((member) => ({
-      ...member,
-      calendarIds: [...member.calendarIds.filter((each) => each !== id), ...(owners.includes(member.id) ? [id] : [])],
-    })),
-  };
+const withOwners = (tree, saved, id, owners) => tree.household.members.reduce((next, member) => {
+  const path = ownerPath(member.id, id);
+  const has = member.calendarIds.includes(id);
+  if (owners.includes(member.id) === has) return next;
+  if (has) return setAt(next, path, undefined);
+  return getAt(saved, path) === undefined ? setAt(next, path, id) : bringBack(next, saved, path);
+}, tree);
+
+//   answer  { role, owners, info, work }. The calendar of a person without a person is an open question again. Somebody who
+//           takes one person away and chooses another passes through it, and whether it is about work stays then
+//   ids     of all calendars that the mirror knows
+// -> a new tree. Setting it back gives exactly what is saved
+export const writeRole = (tree, saved, calendar, { role, owners = [], info = null, work = false }, ids = []) => {
+  const { id } = calendar;
+  const stored = saved.household.calendarRoles;
+  const before = hasRoles(saved) ? stored : rolesOfList(saved, ids);
+  const now = hasRoles(saved) || hasRoles(tree) ? tree.household.calendarRoles : before;
+  const answer = { role, info: role === 'info' ? info ?? before[id]?.info ?? kindOf(id) ?? 'other' : null, work };
+  // What the mirror has guessed right needs no answer.
+  const { isOpen, ...guess } = readRole(saved, calendar);
+  const isGuessed = !before[id] && !isOpen && isSame(guess, { ...answer, owners });
+  const { [id]: _, ...others } = now;
+  const isNothing = role === 'person' && !owners.length && !before[id] && answer.work === Boolean(calendar.looksLikeWork);
+  const next = isGuessed || isNothing ? others : { ...others, [id]: answer };
+  return withOwners(setAt(tree, ROLES, isSame(next, before) ? stored : next), saved, id, owners);
+};
+
+// Everything about a calendar as it is saved.
+export const takeBackRole = (tree, saved, id) => {
+  const owners = saved.household.members.filter(({ calendarIds }) => calendarIds.includes(id)).map((member) => member.id);
+  const path = `${ROLES}${pathTo(id)}`;
+  return withOwners(setAt(tree, path, getAt(saved, path)), saved, id, owners);
 };
