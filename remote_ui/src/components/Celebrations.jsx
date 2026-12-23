@@ -176,7 +176,7 @@ export const Celebrations = ({ festive, members, onChange, onOpenMember }) => {
       <hr className="border-slate-800" />
       <Tick
         label="Birthdays"
-        help="In the three days before, guests bring presents to the clock, more every day, and a line says whose birthday it is."
+        help="In the three days before, guests bring presents to the clock, more every day. On the birthday the name is written in gold and every module is decorated. At the full hour a mouse blows out the candles."
         checked={birthday.enabled}
         onChange={(enabled) => change('birthday')({ enabled })}
       />
