@@ -32,7 +32,7 @@ test('what the display gets', async () => {
   });
   assert.deepEqual(rest, {
     schema: 2,
-    birthdayContext: null,
+    birthdays: [{ name: 'Mia', day: '2026-09-01', turning: null }, { name: 'Ben', day: '2026-11-05', turning: null }],
     // What a display of the last release draws.
     brief: { headline: '', householdView: 'Jetzt Restmüll rausstellen.', bullets: ['15:00 Kinderarzt Ben U8. Los gegen 14:30.'], items: [], source: 'deterministic' },
     activeTrip: null,
@@ -238,6 +238,25 @@ test('a keyword of a profile is deleted in the profile', async () => {
   assert.deepEqual([rules, after.members[1].tags], [[], []]);
   assert.deepEqual((await mirror.get('/api/household')).members[1].tags, []);
   assert.deepEqual(await mirror.cardText(), EVENING);
+});
+
+test('a birthday that is saved in the household reaches the display, also when the brief says nothing about birthdays', async () => {
+  const [household, settings] = [await mirror.get('/api/household'), await mirror.get('/api/config')];
+  await goTo('19:00');
+  Object.assign(household.members[0], { birthdate: '1984-03-20', allowAgeReveal: true });
+  await mirror.post('/api/household', household);
+  const next = async () => (await mirror.context()).birthdays[0];
+  const birthday = { name: household.members[0].name, day: '2026-03-20', turning: 42 };
+  assert.deepEqual(await next(), birthday);
+
+  settings.services.context.signals.birthdays = false;
+  await mirror.post('/api/config', settings);
+  assert.deepEqual(await next(), birthday);
+  settings.services.context.signals.birthdays = true;
+  await mirror.post('/api/config', settings);
+  household.members[0].birthdate = '';
+  await mirror.post('/api/household', household);
+  assert.equal((await next()).name, 'Mia');
 });
 
 test('keywords that are deleted at the same moment are all gone', async () => {

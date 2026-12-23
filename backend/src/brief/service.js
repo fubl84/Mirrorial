@@ -20,7 +20,7 @@ const { createPlaces } = require('../live/places');
 const { searchPlaces } = require('../live/placeSearch');
 const { createPoller } = require('../live/poller');
 const llm = require('../llm/providers');
-const { buildBirthdayContext } = require('./birthdays');
+const { nextBirthdays } = require('./birthdays');
 const { composeCard } = require('./card');
 const { readEntries, wallTime } = require('./entries');
 const { applyRules, parseAnswer, removeKeyword, removeRule, upsertRule } = require('./entryRules');
@@ -180,7 +180,7 @@ const createBriefService = ({
     return { ...result, entries, live };
   };
 
-  // -> { card, birthdayContext }
+  // -> { card, birthdays }
   const card = async (asked) => {
     const { settings, household } = await ready();
     const locale = localeOf(asked, settings.locale);
@@ -189,7 +189,7 @@ const createBriefService = ({
     if (kept && at >= kept.at && at - kept.at < CARD_VALID) return kept.answer;
     const answer = {
       card: look(state, at, locale).card,
-      birthdayContext: settings.isOff('birthdays') ? null : buildBirthdayContext(household, { now: at, ...settings }),
+      birthdays: nextBirthdays(household, { now: at, timeZone: settings.timeZone }),
     };
     cards.set(locale, { at, answer });
     return answer;
