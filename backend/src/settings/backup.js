@@ -26,7 +26,8 @@ const problemsIn = (sections) => NAMES.flatMap((name) => {
   if (!isObject(sections[name])) return [{ path: `/${name}`, code: 'missing' }];
   const wrong = rule.problems(sections[name], '').filter(({ code }) => code === 'wrong_type');
   if (wrong.length) return wrong;
-  const isLost = ({ code, value }) => code === 'no_such' || (code === 'unreadable' && value === ''); // '' is no id
+  // A thing without an id, or a place without its part, cannot be kept.
+  const isLost = ({ path, code, value }) => code === 'no_such' || (value === '' && /\/(id|entityId|type)$/.test(path));
   return rule.problems(rule.read(sections[name]), '').filter(isLost);
 }).map(({ path, code }) => ({ path, code }));
 

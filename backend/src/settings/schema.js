@@ -47,18 +47,20 @@ const maybe = (rule) => ({
 });
 
 // In a path the id of a thing stands for its position.
-const list = (item, { most = Infinity } = {}) => ({
+//   isOnce  no text stands in it twice. For things their id says so anyway
+const list = (item, { most = Infinity, isOnce = false } = {}) => ({
   isKind: Array.isArray,
   read: (value) => (Array.isArray(value) ? value.filter(item.isKind).map(item.read) : []),
   problems: (value, path) => {
     if (!Array.isArray(value)) return [{ path, code: 'wrong_type', value }];
     const ids = value.map(idOf);
+    const names = isOnce ? value : ids;
     return [
       ...(value.length > most ? [{ path, code: 'out_of_range', value }] : []),
       ...value.flatMap((each, index) => {
         const own = `${path}/${nameInPath(ids[index] || index)}`;
-        const isAgain = ids[index] !== undefined && ids.indexOf(ids[index]) < index;
-        return [...(isAgain ? [{ path: own, code: 'twice', value: ids[index] }] : []), ...item.problems(each, own)];
+        const isAgain = names[index] !== undefined && names.indexOf(names[index]) < index;
+        return [...(isAgain ? [{ path: own, code: 'twice', value: names[index] }] : []), ...item.problems(each, own)];
       }),
     ];
   },

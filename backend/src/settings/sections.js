@@ -16,8 +16,9 @@ const {
   choice, flag, group, leaf, list, maybe, nameInPath, number, table, text,
 } = require('./schema');
 
-const id = text('', { isReadable: Boolean });
-const texts = list(text());
+const filled = (usual) => text(usual, { isReadable: Boolean });
+const id = filled('');
+const texts = list(id);
 const matching = (pattern) => ({ isReadable: (value) => pattern.test(value) });
 const color = (usual) => text(usual, matching(/^#[0-9a-f]{6}$/i));
 const address = (usual = '') => text(usual, { isReadable: (value) => !value || isSafeOutboundUrl(value) });
@@ -103,11 +104,11 @@ const cutMirror = (tree) => {
 // ---- people ----
 
 const isDate = (value) => /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
-const emails = list(text('', { isReadable: (value) => parseOwnerEmails([value])[0] === value }));
+const emails = list(text('', { isReadable: (value) => parseOwnerEmails([value])[0] === value }), { isOnce: true });
 
 const isOnMap = ({ latitude, longitude }) => Number.isFinite(latitude) && Math.abs(latitude) <= 90 && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
 const spot = maybe(leaf(null, isObject, (value) => (isOnMap(value) ? null : 'unreadable')));
-const placeFor = (label) => group({ label: text(label), address: text(), location: spot });
+const placeFor = (label) => group({ label: filled(label), address: text(), location: spot });
 
 const household = group({
   home: placeFor('Home'),
@@ -125,7 +126,7 @@ const household = group({
     places: group({ work: placeFor('Work'), school: placeFor('School') }),
   })),
   savedPlaces: list(group({
-    id, name: text(), address: text(), category: text('general'), indoor: flag(false), tags: texts, location: spot,
+    id, name: text(), address: text(), category: filled('general'), indoor: flag(false), tags: texts, location: spot,
   })),
   calendarRoles: table(group({ role: choice('ignore', ROLES), info: maybe(choice('other', INFO)), work: flag(false) }, {
     also: ({ role, info }, path) => ((role === 'info') === (info !== null) ? [] : [{ path: `${path}/info`, code: 'not_a_choice', value: info }]),

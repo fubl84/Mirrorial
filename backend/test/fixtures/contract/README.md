@@ -68,7 +68,7 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 ## Answers
 
 - **A path** in an answer is a place in the tree: `/household/members/member_4/birthdate`. In a list of things the `id` stands for the position, for a tile the `entityId`. `~` and `/` in a name are written `~0` and `~1`, as in a JSON Pointer.
-- **Codes of a refused value** (422 of `PUT /api/settings`): `missing`, `unknown`, `wrong_type`, `out_of_range`, `too_long`, `not_a_choice`, `unreadable` (a time, a day, a colour, an address), `twice` (an id), `no_such` (a place without its module, a page without its module).
+- **Codes of a refused value** (422 of `PUT /api/settings`): `missing`, `unknown`, `wrong_type`, `out_of_range`, `too_long`, `not_a_choice`, `unreadable` (a time, a day, a colour, an address), `twice` (an id, an e-mail address), `no_such` (a place without its module, a page without its module).
 - **States.** A number names one state of the mirror, and the first in the list is the present one. Undo is `POST /api/history/<the one before>/restore`. `newest` is the number of the present state, in every answer that can change it. A save that changes nothing makes no state. A restored state gets a new number.
 - `changes` says what made this state. `name` is the name of the person, place, calendar or tile in the path, `module` the type of the module, otherwise `''`. The page makes the words. `secrets` names the keys that were replaced or removed after this state, and going back does not bring them back.
 - 200 and 409 of a save have the sections that were sent. After going back it is the sections that changed.
