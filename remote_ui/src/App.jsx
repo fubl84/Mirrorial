@@ -18,15 +18,15 @@ import {
 import MirrorPreview from './components/MirrorPreview';
 
 import { API_BASE, getBackendOrigin } from './api';
-import { fetchQuestions } from './components/brief/briefApi';
-import { BriefSection } from './components/brief/BriefSection';
-import { Problem } from './components/brief/Panel';
-import { useLoaded } from './components/brief/useLoaded';
-import { HomeAssistant } from './components/homeassistant/HomeAssistant';
-import { Household } from './components/Household';
+import { fetchQuestions } from './pages/brief/briefApi';
+import { BriefSection } from './pages/brief/BriefSection';
+import { Problem } from './ui/Panel';
+import { useLoaded } from './ui/useLoaded';
+import { HomeAssistant } from './modules/homeassistant/HomeAssistant';
+import { Household } from './pages/people/Household';
 import { SaveBar } from './components/SaveBar';
-import { BUTTON_CLASS } from './components/styles';
-import { isSame } from './merge';
+import { BUTTON_CLASS } from './ui/styles';
+import { isSame } from './settings/merge';
 import { useSettings } from './useSettings';
 
 const APP_VERSION = '1.0';

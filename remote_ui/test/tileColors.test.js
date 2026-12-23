@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import process from 'node:process';
 
-import { GOOD_COLORS, STANDARD_COLORS, contrastBetween, isColor, ownColors } from '../src/components/homeassistant/tileColors.js';
+import { GOOD_COLORS, STANDARD_COLORS, contrastBetween, isColor, ownColors } from '../src/modules/homeassistant/tileColors.js';
 
 const TONES = ['on', 'off', 'value'];
 const parts = ['00', '33', '66', '99', 'cc', 'ff'];

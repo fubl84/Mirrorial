@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { isSame, mergeChanges } from './merge';
+import { isSame, mergeChanges } from './settings/merge';
 
 // A form keeps two copies: `saved` as the backend has it, `draft` as it is on the page.
 export const useDraft = (initial) => {

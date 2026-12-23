@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from './api';
-import { problemOf } from './components/brief/briefApi';
-import { isSame, mergeChanges } from './merge';
+import { problemOf } from './pages/brief/briefApi';
+import { isSame, mergeChanges } from './settings/merge';
 import { useDraft } from './useDraft';
 
 const without = (object, ...keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Save } from 'lucide-react';
-import { Sheet } from './brief/Sheet';
-import { BUTTON_CLASS, PRIMARY_BUTTON_CLASS, QUIET_BUTTON_CLASS } from './styles';
+import { Sheet } from '../ui/Sheet';
+import { BUTTON_CLASS, PRIMARY_BUTTON_CLASS, QUIET_BUTTON_CLASS } from '../ui/styles';
 
 // The one place to save what was changed in a form. It is there as long as something is not saved.
 export const SaveBar = ({ parts, saving, problem, onSave, onDiscard }) => {

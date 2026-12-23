@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { STANDARD_COLORS, ownColors } from '../src/components/homeassistant/tileColors.js';
-import { TILE_ICONS } from '../src/components/homeassistant/tileIcons.js';
+import { STANDARD_COLORS, ownColors } from '../src/modules/homeassistant/tileColors.js';
+import { TILE_ICONS } from '../src/modules/homeassistant/tileIcons.js';
 import {
   addTile, changeTile, contentOf, fittingSize, moveTile, nameOf, removeTile, restoreTile, withTiles,
-} from '../src/components/homeassistant/tiles.js';
+} from '../src/modules/homeassistant/tiles.js';
 
 const icons = Object.keys(TILE_ICONS);
 const tileOf = (tile) => ({ name: '', color: '', ...tile });
