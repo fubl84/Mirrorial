@@ -138,7 +138,7 @@ export default {
     copyIt: (what) => `Copy: ${what}`,
     copied: 'Copied',
     noCode: 'There is no code on this device.',
-    noCodeText: 'This page is open on the mirror itself, and needs no access token here. On the new device, open the address of the mirror in your Wi-Fi. It asks for the access token. This command on the mirror shows it:',
+    noCodeText: 'This page is open on the mirror itself, and needs no access token here. On the new device, open the address of the mirror in your Wi-Fi. It asks for the access token.',
   },
   copies: {
     title: 'Old copies',

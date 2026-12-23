@@ -136,7 +136,7 @@ export default {
     copyIt: (what) => `Kopieren: ${what}`,
     copied: 'Kopiert',
     noCode: 'Auf diesem Gerät gibt es keinen Code.',
-    noCodeText: 'Diese Seite ist auf dem Spiegel selbst offen und braucht hier keinen Zugangscode. Öffne auf dem neuen Gerät die Adresse des Spiegels in eurem WLAN. Sie fragt nach dem Zugangscode. Dieser Befehl auf dem Spiegel zeigt ihn:',
+    noCodeText: 'Diese Seite ist auf dem Spiegel selbst offen und braucht hier keinen Zugangscode. Öffne auf dem neuen Gerät die Adresse des Spiegels in eurem WLAN. Sie fragt nach dem Zugangscode.',
   },
   copies: {
     title: 'Alte Kopien',

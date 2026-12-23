@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Check, Copy, QrCode } from 'lucide-react';
 import { addressWithKey } from '../../app/access.js';
 import { api } from '../../app/api.js';
+import { WhereToken } from '../../app/WhereToken.jsx';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
@@ -14,7 +15,6 @@ import { CodeField, FileProblem } from './CodeField.jsx';
 import { Line } from './Line.jsx';
 import { qrOf } from './qr.js';
 
-const COMMAND = 'cat ~/.config/mirrorial/access-token';
 const EDGE = 4; // squares of white around it, or a camera does not find it
 
 const Code = ({ text, label }) => {
@@ -63,7 +63,7 @@ const NoCode = () => {
     <>
       <p className="font-semibold">{texts.noCode}</p>
       <p>{texts.noCodeText}</p>
-      <code className="block overflow-x-auto rounded-xl border border-line bg-input px-3.5 py-2.5 text-small" tabIndex={0}>{COMMAND}</code>
+      <WhereToken />
     </>
   );
 };
