@@ -41,15 +41,21 @@ test('display travel-time: bad input is answered, not crashed on', async () => {
   assert.equal(notAList.status, 200);
 });
 
+test('an address that does not exist answers 404 as JSON, also for an old page', async () => {
+  const { request, status, answer } = require('./fixtures/contract/answers.json').find(({ name }) => name === 'an address that does not exist');
+  const res = await server.request(request.method, request.path, { token: server.token });
+  assert.deepEqual([res.status, res.json], [status, answer]);
+});
+
 test('malformed JSON in a request body is a client error and does not leak a stack trace', async () => {
   const res = await server.request('POST', '/api/display/travel-time', { body: '{"items": [' });
   assert.equal(res.status, 400);
-  assert.deepEqual(res.json, { error: 'The request could not be read.' });
+  assert.deepEqual(res.json, { error: 'The request could not be read.', code: 'unreadable' });
   assert.doesNotMatch(res.text, /node_modules|SyntaxError|\.js:\d+/);
 });
 
 test('a body above the size limit is refused with a plain JSON message', async () => {
   const res = await server.request('POST', '/api/display/travel-time', { body: { items: [], pad: 'x'.repeat(3 * 1024 * 1024) } });
   assert.equal(res.status, 413);
-  assert.deepEqual(res.json, { error: 'The request is too large.' });
+  assert.deepEqual(res.json, { error: 'The request is too large.', code: 'too_large' });
 });

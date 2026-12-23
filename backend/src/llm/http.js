@@ -1,7 +1,7 @@
 // The language models that can be chosen, and the test of the connection to one.
 
 const {
-  createRateLimiter, getLlmEndpoint, rateLimitMiddleware, safeDetails, statusFor,
+  answerWithError, createRateLimiter, getLlmEndpoint, rateLimitMiddleware,
 } = require('../security');
 const { assertOptionalHttpUrl, resolveLlmTimeoutMs } = require('../settings/version1');
 const { effectiveModel, getLlmProviderInfo, testConnection } = require('./index');
@@ -18,7 +18,7 @@ const registerLlmRoutes = (app, { readConfig, readSecrets }) => {
       const { asked, model, state, lastDay, replacement } = effectiveModel({ ...services.llm, apiKey: secrets.llm?.apiKey }, Date.now());
       res.json({ model: asked, used: model, state, lastDay, replacement });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read the model notice', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read the model notice', error);
     }
   });
 

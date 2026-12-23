@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto');
-const { PublicError, safeDetails, statusFor } = require('../security/errors');
+const { PublicError, answerWithError } = require('../security/errors');
 const { toLegacyBrief } = require('./card');
 
 // The brief over HTTP. The display reads /api/display/context, everything else is for the admin.
@@ -23,7 +23,7 @@ const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => 
     try {
       res.json(await handler(req, res));
     } catch (error) {
-      res.status(statusFor(error)).json({ error: failure, details: safeDetails(error) });
+      answerWithError(res, failure, error);
     }
   };
 

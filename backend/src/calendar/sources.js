@@ -28,7 +28,7 @@ const createCalendarSources = ({ paths, ensureRuntimePaths, readSecrets, writeSe
       try {
         assertSafeOutboundUrl(source.url.replace(/^webcal:\/\//i, 'https://'), `Calendar URL "${source.name || source.url}"`);
       } catch (error) {
-        throw new PublicError(error.message);
+        throw new PublicError(error.message, 400, 'address');
       }
     });
     const nextSecrets = clone(currentSecrets);

@@ -43,6 +43,17 @@ const describeLlmError = (error) => {
   return 'The connection test failed. See the backend log for details.';
 };
 
+// The same in one word, as in live/errors.js. A model that does not exist is no fault of the key.
+const codeOfLlmError = (error) => {
+  const status = error?.response?.status;
+  if (error?.message === 'no_api_key') return 'key_missing';
+  if (error?.message === 'no_model') return 'model_missing';
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 404) return 'not_found';
+  if (status === 429) return 'limit';
+  return status >= 500 || (!status && error?.code) ? 'network' : 'format';
+};
+
 const TEST_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -58,7 +69,7 @@ const parseTestAnswer = (text) => {
   }
 };
 
-// Always resolves; the UI shows `ok` and `message`.
+// Always resolves; the UI shows `ok` and `message`, or has words of its own for `code`.
 const testConnection = async (options) => {
   const startedAt = Date.now();
   try {
@@ -85,7 +96,7 @@ const testConnection = async (options) => {
         : 'The provider answered, but not with valid JSON. Briefs may fall back to rule-based notes with this model.'}${replaced}`,
     };
   } catch (error) {
-    return { ok: false, latencyMs: Date.now() - startedAt, message: describeLlmError(error) };
+    return { ok: false, latencyMs: Date.now() - startedAt, message: describeLlmError(error), code: codeOfLlmError(error) };
   }
 };
 

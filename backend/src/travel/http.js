@@ -1,6 +1,6 @@
 // The ways of the travel module over HTTP.
 
-const { safeDetails, statusFor } = require('../security');
+const { answerWithError } = require('../security');
 
 const registerTravelRoutes = (app, { computeTravelTimeItems, limitExpensive, readTravelTimeDebug }) => {
   app.post('/api/display/travel-time', limitExpensive, async (req, res) => {
@@ -12,7 +12,7 @@ const registerTravelRoutes = (app, { computeTravelTimeItems, limitExpensive, rea
         items: travelSnapshot.items,
       });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to build travel time items', details: safeDetails(error) });
+      answerWithError(res, 'Failed to build travel time items', error);
     }
   });
 
@@ -21,7 +21,7 @@ const registerTravelRoutes = (app, { computeTravelTimeItems, limitExpensive, rea
       const debug = await readTravelTimeDebug();
       res.json(debug);
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read Travel Time debug log', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read Travel Time debug log', error);
     }
   });
 };

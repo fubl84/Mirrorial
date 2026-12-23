@@ -2,9 +2,7 @@
 
 const { exec } = require('child_process');
 const fs = require('fs-extra');
-const {
-  createRateLimiter, rateLimitMiddleware, safeDetails, statusFor,
-} = require('../security');
+const { answerWithError, createRateLimiter, rateLimitMiddleware } = require('../security');
 
 const detectSystemCapabilities = async () => {
   const platform = process.platform;
@@ -37,7 +35,7 @@ const registerSystemRoutes = (app) => {
     try {
       res.json(await detectSystemCapabilities());
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to detect system capabilities', details: safeDetails(error) });
+      answerWithError(res, 'Failed to detect system capabilities', error);
     }
   });
 
@@ -71,7 +69,7 @@ const registerSystemRoutes = (app) => {
 
     exec(shellCmd, (error) => {
       if (error) {
-        return res.status(statusFor(error)).json({ error: 'Command execution failed', details: safeDetails(error) });
+        return answerWithError(res, 'Command execution failed', error);
       }
       return res.json({ success: true, message: `Command ${command} triggered` });
     });

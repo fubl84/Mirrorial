@@ -1,6 +1,8 @@
 // Signing in to Google, and the choice of its calendars.
 
-const { createExpiringStore, getUrlOrigin, safeDetails, statusFor } = require('../security');
+const {
+  answerWithError, createExpiringStore, getUrlOrigin, safeDetails,
+} = require('../security');
 const {
   CALENDAR_SCOPES,
   buildGoogleTokenStatus,
@@ -200,7 +202,7 @@ const registerGoogleRoutes = (app, {
         statusReason: tokenStatus.statusReason,
       });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read Google auth status', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read Google auth status', error);
     }
   });
 
@@ -210,7 +212,7 @@ const registerGoogleRoutes = (app, {
       await syncCalendarData();
       res.json({ success: true });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to disconnect Google account', details: safeDetails(error) });
+      answerWithError(res, 'Failed to disconnect Google account', error);
     }
   });
 
@@ -234,7 +236,7 @@ const registerGoogleRoutes = (app, {
         lastSyncedAt: cache.syncedAt,
       });
     } catch (error) {
-      return res.status(statusFor(error)).json({ error: 'Failed to fetch calendars', details: safeDetails(error) });
+      return answerWithError(res, 'Failed to fetch calendars', error);
     }
   });
 
@@ -253,7 +255,7 @@ const registerGoogleRoutes = (app, {
         selectedCalendarIds: cache?.selectedCalendarIds || [],
       });
     } catch (error) {
-      return res.status(statusFor(error)).json({ error: 'Failed to save calendar selection', details: safeDetails(error) });
+      return answerWithError(res, 'Failed to save calendar selection', error);
     }
   });
 };

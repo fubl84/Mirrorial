@@ -2,10 +2,15 @@
 
 const axios = require('axios');
 const {
-  PublicError, assertSafeOutboundUrl, safeDetails, sameUrlOrigin, statusFor,
+  PublicError, answerWithError, assertSafeOutboundUrl, sameUrlOrigin,
 } = require('../security');
 const { extractHomeAssistantToken } = require('../security/haToken');
 const { getAllModules, normalizeHomeAssistantModuleConfig, sanitizeHomeAssistantUrl } = require('../settings/version1');
+
+const codeOfStates = (status) => {
+  if (status === 401 || status === 403) return 'auth';
+  return !status || status >= 500 ? 'network' : 'format';
+};
 
 const whyNoStates = (status) => {
   if (!status) return 'Home Assistant does not answer. Check the address, and that Home Assistant is running.';
@@ -25,7 +30,7 @@ const fetchHomeAssistantEntities = async ({ url, token }) => {
   try {
     assertSafeOutboundUrl(normalizedUrl, 'Home Assistant URL');
   } catch (error) {
-    throw new PublicError(error.message);
+    throw new PublicError(error.message, 400, 'address');
   }
 
   let states;
@@ -37,10 +42,10 @@ const fetchHomeAssistantEntities = async ({ url, token }) => {
     }));
   } catch (error) {
     console.error('[home assistant]', error.message);
-    throw new PublicError(whyNoStates(error.response?.status), 503);
+    throw new PublicError(whyNoStates(error.response?.status), 503, codeOfStates(error.response?.status));
   }
   if (!Array.isArray(states)) {
-    throw new PublicError(whyNoStates(200), 503);
+    throw new PublicError(whyNoStates(200), 503, codeOfStates(200));
   }
 
   return states
@@ -77,7 +82,7 @@ const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig }) => {
       const entities = await fetchHomeAssistantEntities(ha);
       return res.json({ entities });
     } catch (error) {
-      return res.status(statusFor(error)).json({ error: 'Failed to fetch entities', details: safeDetails(error) });
+      return answerWithError(res, 'Failed to fetch entities', error);
     }
   });
 
@@ -101,7 +106,7 @@ const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig }) => {
       const entities = await fetchHomeAssistantEntities({ url, token });
       return res.json({ entities });
     } catch (error) {
-      return res.status(statusFor(error)).json({ error: 'Failed to fetch entities', details: safeDetails(error) });
+      return answerWithError(res, 'Failed to fetch entities', error);
     }
   });
 };

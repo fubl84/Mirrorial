@@ -129,6 +129,11 @@ const things = {
   registerStateRoutes,
 ].forEach((register) => register(app, things));
 
+// An old page that is still open would take the HTML of the new one for its settings.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'There is no such address.', code: 'no_such_address' });
+});
+
 app.get('*', (req, res) => {
   res.sendFile(path.join(paths.publicUi, 'index.html'));
 });
@@ -144,7 +149,8 @@ app.use((error, req, res, next) => {
     console.error('Unhandled request error:', error?.message || error);
   }
   const messages = { 400: 'The request could not be read.', 413: 'The request is too large.' };
-  return res.status(status).json({ error: messages[status] || (status === 500 ? 'Internal error.' : 'The request was refused.') });
+  const codes = { 400: 'unreadable', 413: 'too_large', 500: 'failed' };
+  return res.status(status).json({ error: messages[status] || (status === 500 ? 'Internal error.' : 'The request was refused.'), code: codes[status] || 'refused' });
 });
 
 if (require.main === module) {

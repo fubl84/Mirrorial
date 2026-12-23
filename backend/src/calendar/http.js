@@ -1,8 +1,6 @@
 // All calendars over HTTP, and the list of those by link.
 
-const {
-  createRateLimiter, rateLimitMiddleware, safeDetails, statusFor,
-} = require('../security');
+const { answerWithError, createRateLimiter, rateLimitMiddleware } = require('../security');
 const { looksLikeWork } = require('../brief/who');
 const { attachCalendarSourceStatuses, normalizeCalendarSource, sanitizeCalendarSourcesForClient } = require('../config/secrets');
 const { fetchCalDavEvents, fetchIcsEvents } = require('./fetchers');
@@ -30,7 +28,7 @@ const registerCalendarRoutes = (app, {
         lastSyncedAt: cache?.syncedAt || null,
       });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to fetch calendars', details: safeDetails(error) });
+      answerWithError(res, 'Failed to fetch calendars', error);
     }
   });
 
@@ -82,7 +80,7 @@ const registerCalendarRoutes = (app, {
     try {
       res.json(await readCalendarSourcesForClient());
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read calendar sources', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read calendar sources', error);
     }
   });
 
@@ -97,7 +95,7 @@ const registerCalendarRoutes = (app, {
         lastSyncedAt: cache?.syncedAt || null,
       });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to save calendar sources', details: safeDetails(error) });
+      answerWithError(res, 'Failed to save calendar sources', error);
     }
   });
 };

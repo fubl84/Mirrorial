@@ -1,11 +1,13 @@
 // Errors whose message is safe and useful to show to the API client (validation problems etc.).
 // Every other error is logged on the server and replaced by a generic message, so upstream
 // failures (axios, filesystem, provider payloads) never leak internals to the network.
+// `code` is for the page, which has the words for it in the language of the user. The message is for everybody else.
 class PublicError extends Error {
-  constructor(message, status = 400) {
+  constructor(message, status = 400, code = '') {
     super(message);
     this.name = 'PublicError';
     this.status = status;
+    this.code = code;
     this.expose = true;
   }
 }
@@ -24,9 +26,17 @@ const safeDetails = (error, { log = console.error } = {}) => {
   return GENERIC_DETAILS;
 };
 
+// The code of any other error (ECONNREFUSED, ENOENT) says something about the inside, so it stays here.
+const codeFor = (error) => (error?.expose === true ? error.code || 'refused' : 'failed');
+
+// Answers a request that went wrong. `failure` says what did not happen.
+const answerWithError = (res, failure, error) => res.status(statusFor(error))
+  .json({ error: failure, details: safeDetails(error), code: codeFor(error) });
+
 module.exports = {
   GENERIC_DETAILS,
   PublicError,
+  answerWithError,
   safeDetails,
   statusFor,
 };

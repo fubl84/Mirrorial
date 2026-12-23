@@ -24,7 +24,7 @@ const createAuthMiddleware = ({
     if (presented) {
       if (failureLimiter.isBlocked(clientKey)) {
         res.set('Retry-After', '300');
-        return res.status(429).json({ error: 'Too many failed attempts. Try again later.' });
+        return res.status(429).json({ error: 'Too many failed attempts. Try again later.', code: 'too_many_tries' });
       }
       if (tokensMatch(presented, getToken())) {
         failureLimiter.reset(clientKey);
@@ -32,7 +32,7 @@ const createAuthMiddleware = ({
       } else {
         failureLimiter.consume(clientKey);
         if (!publicSet.has(req.path)) {
-          return res.status(401).json({ error: 'Invalid access token.' });
+          return res.status(401).json({ error: 'Invalid access token.', code: 'code_wrong' });
         }
       }
     }
@@ -46,7 +46,7 @@ const createAuthMiddleware = ({
     }
 
     res.set('WWW-Authenticate', 'Bearer realm="mirrorial"');
-    return res.status(401).json({ error: 'Authentication required.', authRequired: true });
+    return res.status(401).json({ error: 'Authentication required.', code: 'code_missing', authRequired: true });
   };
 };
 

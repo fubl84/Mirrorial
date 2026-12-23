@@ -468,17 +468,17 @@ const assertOptionalHttpUrl = (value, label) => {
   try {
     parsedUrl = new URL(normalizedValue);
   } catch (error) {
-    throw new PublicError(`${label} must be a full http:// or https:// URL, or empty.`);
+    throw new PublicError(`${label} must be a full http:// or https:// URL, or empty.`, 400, 'address');
   }
 
   if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    throw new PublicError(`${label} must use http:// or https://.`);
+    throw new PublicError(`${label} must use http:// or https://.`, 400, 'address');
   }
 
   try {
     assertSafeOutboundUrl(normalizedValue, label);
   } catch (error) {
-    throw new PublicError(error.message);
+    throw new PublicError(error.message, 400, 'address');
   }
 };
 

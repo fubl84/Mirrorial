@@ -44,7 +44,7 @@ const rateLimitMiddleware = (limiter, keyFn = defaultKey) => (req, res, next) =>
   const result = limiter.consume(keyFn(req));
   if (!result.allowed) {
     res.set('Retry-After', `${result.retryAfterSeconds}`);
-    return res.status(429).json({ error: 'Too many requests. Please slow down.' });
+    return res.status(429).json({ error: 'Too many requests. Please slow down.', code: 'too_many_requests' });
   }
   return next();
 };

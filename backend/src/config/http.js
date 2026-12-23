@@ -1,6 +1,6 @@
 // config.json and household.json over HTTP.
 
-const { safeDetails, statusFor } = require('../security');
+const { answerWithError } = require('../security');
 const { withStoredTileChoices } = require('../settings/version1');
 const { sanitizeConfigForClient } = require('./secrets');
 
@@ -15,7 +15,7 @@ const registerConfigRoutes = (app, { briefService, readConfig, readHousehold, re
       const [config, secrets] = await Promise.all([readConfig(), readSecrets()]);
       res.json(sanitizeConfigForClient(config, secrets));
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read config', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read config', error);
     }
   });
 
@@ -25,7 +25,7 @@ const registerConfigRoutes = (app, { briefService, readConfig, readHousehold, re
       await briefService.build('settings');
       res.json({ success: true, config: publicConfig });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to save config', details: safeDetails(error) });
+      answerWithError(res, 'Failed to save config', error);
     }
   });
 
@@ -34,7 +34,7 @@ const registerConfigRoutes = (app, { briefService, readConfig, readHousehold, re
       const household = await readHousehold();
       res.json(household);
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read household settings', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read household settings', error);
     }
   });
 
@@ -44,7 +44,7 @@ const registerConfigRoutes = (app, { briefService, readConfig, readHousehold, re
       await briefService.build('household');
       res.json({ success: true, household });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to save household settings', details: safeDetails(error) });
+      answerWithError(res, 'Failed to save household settings', error);
     }
   });
 };

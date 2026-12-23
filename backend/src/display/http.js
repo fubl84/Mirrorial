@@ -1,6 +1,6 @@
 // What only the display asks for or reports. Its brief is in brief/routesHttp.js, its ways are in travel/http.js.
 
-const { safeDetails, statusFor } = require('../security');
+const { answerWithError } = require('../security');
 const { isShown } = require('../calendar/window');
 const { readRuntimeJsonIfExists } = require('../runtime/files');
 const { getAllModules } = require('../settings/version1');
@@ -33,7 +33,7 @@ const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, writ
         })),
       });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read calendar cache', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read calendar cache', error);
     }
   });
 
@@ -42,7 +42,7 @@ const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, writ
       const status = await readDisplayStatus();
       res.json(status);
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to read display status', details: safeDetails(error) });
+      answerWithError(res, 'Failed to read display status', error);
     }
   });
 
@@ -64,7 +64,7 @@ const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, writ
       await writeDisplayStatus(status);
       return res.json({ success: true, status });
     } catch (error) {
-      res.status(statusFor(error)).json({ error: 'Failed to persist display status', details: safeDetails(error) });
+      answerWithError(res, 'Failed to persist display status', error);
     }
   });
 };
