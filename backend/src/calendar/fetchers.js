@@ -12,6 +12,7 @@ const {
   explainFetchError,
   fetchSubscriptionText,
   incompleteCalendar,
+  noCalendar,
 } = require('./subscription');
 const { getCalendarNameFromIcs } = require('./icsMeta');
 const { parseIcsEvents } = require('./icsParser');
@@ -59,6 +60,9 @@ const buildBasicAuthConfig = (username, password = '') => {
 
 // The answer to PROPFIND and to REPORT is one <multistatus>. Without its end some of the calendars or events are missing.
 const parseXmlResponseBlocks = (xml) => {
+  if (!/<([\w.-]+:)?multistatus\b/i.test(xml)) {
+    throw noCalendar();
+  }
   if (!/<\/([\w.-]+:)?multistatus\s*>|<([\w.-]+:)?multistatus\b[^>]*\/>/i.test(xml)) {
     throw incompleteCalendar();
   }

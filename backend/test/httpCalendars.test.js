@@ -207,6 +207,14 @@ test('a link that is here already is not added again', async () => {
   assert.equal((await add({ address: LINK, user: 'mia', value: 'geheim-3' })).status, 200, 'with another login it can be another one');
 });
 
+test('an account whose link leads to a web page has no calendar there, which is something else than half an answer', async () => {
+  for (const [answer, code] of [['<html>Willkommen</html>', 'format'], ['<d:multistatus xmlns:d="DAV:"><d:response>', 'incomplete']]) {
+    mirror.network.answer = () => answer;
+    const { status, json } = await mirror.ask('PUT', '/api/secrets/calendar.calendar_source_5', { address: 'https://club.example.org/dav/', user: 'mia', value: 'geheim-4' });
+    assert.deepEqual([status, json.code], [422, code]);
+  }
+});
+
 test('two calendars at the same moment are both there', async () => {
   mirror.network.answer = () => ICS;
   const answers = await Promise.all(['Turnen', 'Chor'].map((name) => add({ address: `https://club.example.org/geheim-${name}.ics`, name })));
