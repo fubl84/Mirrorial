@@ -120,7 +120,7 @@ module.exports = { lostSettings, partsOf };
 if (require.main === module && process.argv[2]) {
   const read = (name) => {
     const file = join(process.argv[2], name);
-    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    return fs.existsSync(file) ? JSON.parse(new TextDecoder().decode(fs.readFileSync(file))) : {};
   };
   const before = {
     config: read('config.json'), household: read('household.json'), sources: read('calendar-sources.json'), secrets: read('secrets.json'), calendarCache: read('cache/calendar-events.json'),

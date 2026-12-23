@@ -5,9 +5,9 @@
 // calendar cannot stop the others.
 
 const axios = require('axios');
-const { assertSafeOutboundUrl } = require('../security/urlGuard');
 const {
   MAX_ICS_BYTES,
+  assertCalendarLink,
   assertSafeRedirectTarget,
   explainFetchError,
   fetchSubscriptionText,
@@ -135,7 +135,7 @@ const buildCalendarRequestOptions = (source, password, timeout = 15000) => ({
 });
 
 const fetchCalDavEvents = async ({ source, password, timeMin, timeMax }) => {
-  assertSafeOutboundUrl(source.url, 'Calendar URL');
+  assertCalendarLink(source.url);
   const calendars = await discoverCalDavCalendars({ source, password });
   const results = [];
 

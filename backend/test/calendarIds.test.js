@@ -67,5 +67,7 @@ test('a calendar that cannot be read says why, also as a code, and does not name
   isDown = false;
   assert.deepEqual([gone.source.code, gone.source.name], ['not_found', host]);
   assert.deepEqual([wrong.source.code, wrong.source.name], ['address', '']);
+  const blocked = await read({ type: 'caldav', url: 'http://169.254.169.254/dav/' });
+  assert.deepEqual([blocked.source.code, blocked.source.error], ['address', 'Calendar URL points to a blocked address.']);
   assert.ok(!JSON.stringify([gone, wrong]).includes(SECRET));
 });

@@ -9,6 +9,14 @@ const MAX_ICS_BYTES = 25 * 1024 * 1024;
 
 const refusal = (code, message) => Object.assign(new PublicError(message), { code });
 
+const assertCalendarLink = (link, label = 'Calendar URL') => {
+  try {
+    assertSafeOutboundUrl(link, label);
+  } catch (error) {
+    throw refusal('address', error.message);
+  }
+};
+
 // webcal:// is not a transport, it just means "subscribe to this iCalendar feed". Providers serve it over
 // https nowadays; some old servers only speak http, so plain webcal:// falls back to http as a last resort.
 const getSubscriptionUrlCandidates = (value) => {
@@ -40,11 +48,7 @@ const assertSafeRedirectTarget = (options = {}) => {
   const host = `${options.hostname || options.host || ''}`;
   const hostPart = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
   const port = options.port ? `:${options.port}` : '';
-  try {
-    assertSafeOutboundUrl(`${options.protocol || 'https:'}//${hostPart}${port}${options.path || '/'}`, 'Redirect target');
-  } catch (error) {
-    throw refusal('address', error.message);
-  }
+  assertCalendarLink(`${options.protocol || 'https:'}//${hostPart}${port}${options.path || '/'}`, 'Redirect target');
 };
 
 const incompleteCalendar = () => refusal('incomplete', 'The calendar arrived incomplete. Mirrorial will try again later.');
@@ -106,11 +110,7 @@ const fetchSubscriptionText = async ({ url, request }) => {
   let lastError = null;
   for (const candidate of candidates) {
     try {
-      try {
-        assertSafeOutboundUrl(candidate, 'Calendar URL');
-      } catch (error) {
-        throw refusal('address', error.message);
-      }
+      assertCalendarLink(candidate);
       const text = await request(candidate);
       if (!looksLikeIcs(text)) {
         throw refusal('format', ICS_NOT_A_CALENDAR_MESSAGE);
@@ -133,6 +133,7 @@ const fetchSubscriptionText = async ({ url, request }) => {
 module.exports = {
   ICS_NOT_A_CALENDAR_MESSAGE,
   MAX_ICS_BYTES,
+  assertCalendarLink,
   assertSafeRedirectTarget,
   describeFetchError,
   explainFetchError,

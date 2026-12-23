@@ -4,6 +4,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const { readSettings } = require('../src/brief/settings');
+const { normalizeHousehold } = require('../src/config/household');
 const { toVersion2 } = require('../src/settings/migrate');
 const { normalizeConfig } = require('../src/settings/version1');
 const { cases } = require('./helpers/configCases');
@@ -217,6 +219,21 @@ test('a calendar whose link was changed gets its owner and its colour back, unle
   assert.deepEqual(config.services.context.briefExcludedCalendarIds, ['schule']);
 });
 
+test('a calendar that the brief shows today is not hidden because the ones with a role are gone', () => {
+  // The old lists of the brief count until the first calendar has a role. Here only a calendar has one that was removed later.
+  const leftOut = ({ config, household }) => Object.keys(readSettings({
+    config: { ...config, moduleSettings: {} }, household: normalizeHousehold(household), calendarIds: ['schule'],
+  }).household.calendarRoles).includes('schule');
+  const context = { briefCalendarMode: 'include_selected', briefIncludedCalendarIds: ['lena@example.com'] };
+  const sources = { sources: [{ id: 'schule', type: 'ics', url: 'https://example.org/schule.ics' }] };
+  const roles = { calendarRoles: { 'weg:https://example.org/weg.ics': { role: 'ignore', info: null, work: false } } };
+  const before = home(normalizeConfig({ services: { context } }), { sources, household: roles });
+  assert.deepEqual([leftOut(before), leftOut(carry(before))], [false, false]);
+  // Nobody has said whose calendar is whose, so the lists go on.
+  const untouched = { ...before, household: {} };
+  assert.deepEqual([leftOut(untouched), leftOut(carry(untouched))], [true, true]);
+});
+
 test('an answer about an entry without a UID still finds its entry, also in a series', () => {
   const url = 'http://127.0.0.1:8080/geheim.ics';
   const match = { scope: 'entry', title: 'Papier', start: '2026-03-19' };
@@ -271,6 +288,20 @@ test('keys that still stand in config.json move to secrets.json, where the store
   assert.equal(valuesOf({ llm: { apiKey: 'new-ai' } })['ai.openai'], 'new-ai');
 });
 
+test('an old config.json that was put back by hand takes no key away that was entered after the update', () => {
+  const config = { services: { llm: { provider: 'custom', baseUrl: 'http://ai.example.org/v1' }, travel: { routingBaseUrl: 'https://ors.example.org' } } };
+  const stored = {
+    'ai.custom': { value: 'geheim-ai', address: 'http://ai.example.org/v1', user: '' },
+    'routes.openrouteservice': { value: 'geheim-ors', address: 'https://ors.example.org', user: '' },
+    'calendar.schule': { value: '', address: 'https://example.org/geheim.ics', user: '' },
+  };
+  const { secrets, sources } = carry(home(config, {
+    sources: { sources: [{ id: 'schule', type: 'ics', name: 'Schule', enabled: true, ownerEmails: [] }] }, secrets: { version: 2, secrets: stored },
+  }));
+  assert.deepEqual(secrets.secrets, stored);
+  assert.deepEqual(sources.sources.map(({ id }) => id), ['schule']);
+});
+
 test('travel that is switched off asks nobody and keeps its keys', () => {
   const travel = { enabled: false, transportProvider: 'aviationstack', routingProvider: 'openrouteservice', routingBaseUrl: 'https://ors.example.org', closestTrainStation: 'Bremen Hbf' };
   const { config, secrets } = carry(home({ services: { travel } }, { secrets: { transport: { apiKey: 'geheim-flug' }, routing: { apiKey: 'geheim-ors' } } }));
@@ -282,6 +313,19 @@ test('the festive days keep what was chosen, and birthdays that were off are off
   const { config } = carry(home({ festive: { christmas: { look: 'paper', to: '01-06' }, tryOut: { mode: 'christmas' } }, services: { context: { signals: { birthdays: false } } } }));
   assert.deepEqual(config.festive, { christmas: { enabled: true, from: '12-23', to: '01-06', look: 'paper' }, birthday: { enabled: false } });
   assert.equal(config.services.context.signals.birthdays, false);
+});
+
+test('the language stays the one that was meant', () => {
+  assert.deepEqual(['de', 'DE', 'de-AT', 'de_CH', 'en', 'fr', null].map((displayLocale) => carry(home({ system: { displayLocale } })).config.system.displayLocale), ['de', 'de', 'de', 'de', 'en', 'en', 'en']);
+});
+
+test('one odd value costs nothing but itself', () => {
+  const before = read('before');
+  const signals = Object.fromEntries(['travel', 'birthdays', 'household', 'nextEvent', 'highlights'].map((signal) => [signal, true]));
+  const { config, household } = carry({ ...before, config: { ...before.config, services: { ...before.config.services, context: [] } } });
+  const { context, ...services } = read('after').config.services;
+  assert.deepEqual([config.services.context.signals, household], [signals, read('after').household]);
+  assert.deepEqual({ ...config.services, context }, { ...services, context });
 });
 
 test('the time zone that nobody has chosen becomes none', () => {

@@ -252,6 +252,8 @@ const householdOf = (stored, numberOf) => {
   };
 };
 
+const rolesIn = ({ calendarRoles }) => Object.keys(calendarRoles).length;
+
 // The colour in the calendar part comes first, as on the wall today. Then the one of the calendar itself.
 const colorsOf = (tables, sources, numberOf) => {
   const colorOf = (value) => (/^#?[0-9a-f]{6}$/i.test(textOf(value)) ? `#${textOf(value).replace('#', '')}` : '');
@@ -302,23 +304,24 @@ const FESTIVE = { christmas: { enabled: true, from: '12-23', to: '12-27', look: 
 const zoneOf = (value) => (value !== 'UTC' && safeTimeZone(value) === value ? value : '');
 
 const systemOf = ({ rotation, timezone, displayLocale, timeFormat, backendUrl, power }, usual) => ({
-  rotation: (((Math.round(Number(rotation) / 90) || 0) % 4) + 4) % 4 * 90,
+  rotation: ((Math.round(Number(rotation) / 90) % 4 + 4) % 4) * 90 || 0,
   timezone: zoneOf(textOf(timezone)),
-  displayLocale: textOf(displayLocale).toLowerCase() === 'de' ? 'de' : 'en',
+  displayLocale: /^de/i.test(textOf(displayLocale)) ? 'de' : 'en', // "de-AT" is German too
   timeFormat: oneOf(['24h', '12h'], textOf(timeFormat)),
   backendUrl: textOf(backendUrl) || usual.backendUrl,
   power: sameKind(usual.power, objectOf(power)),
 });
 
-const contextOf = (context, { maxLines }, numberOf) => {
+//   isListOver   the old lists of the brief do not count any more
+const contextOf = (context, { maxLines, isListOver }, numberOf) => {
   const newNumbers = (olds) => renumberAll(textsIn(olds), renumber(textsIn(olds), numberOf));
-  const isOn = (signal) => context.signals[signal] !== false;
+  const isOn = (signal) => objectOf(context.signals)[signal] !== false;
   return {
     tripLookaheadDays: within(1, 366, context.tripLookaheadDays, 14),
     birthdayLookaheadDays: within(1, 366, context.birthdayLookaheadDays, 10),
     eventHintRules: context.eventHintRules.map((rule) => ruleOf(rule, numberOf)),
     rules: context.rules,
-    briefCalendarMode: oneOf(['all', 'exclude_selected', 'include_selected'], context.briefCalendarMode),
+    briefCalendarMode: isListOver ? 'all' : oneOf(['all', 'exclude_selected', 'include_selected'], context.briefCalendarMode),
     briefIncludedCalendarIds: newNumbers(context.briefIncludedCalendarIds),
     briefExcludedCalendarIds: newNumbers(context.briefExcludedCalendarIds),
     suppressRoutineRecurringEvents: context.suppressRoutineRecurringEvents !== false,
@@ -373,6 +376,11 @@ const secretsOf = (stored, { llm, travel, transport, routing, google }, parts, s
     .filter(([, { value, address }]) => value || address));
 };
 
+// Only config.json was put back by hand, and the keys are those of version 2. An address without its key does not take the place of both.
+const withStored = (stored, secrets) => ({
+  ...stored, ...Object.fromEntries(Object.entries(secrets).filter(([name, { value }]) => value || !stored[name])),
+});
+
 // ---- all of it ----
 
 // `config` comes without the part for the display (settings/forDisplay.mjs): whoever writes the file adds it.
@@ -393,6 +401,11 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
   const settingsOf = (type) => allParts.filter((part) => part.type === type).map(({ config }) => config);
   const sources = eachOnce(objectsIn(list?.sources).map(normalizeCalendarSource).map((source) => ({ ...source, oldId: source.id })), 'calendar_source');
   const numberOf = readNumbers(sources);
+  const newHousehold = householdOf(household, numberOf);
+  // Once a calendar has a role, the brief does not look at its old lists (brief/settings.js). They must not come back because all
+  // calendars with a role are gone.
+  const isListOver = rolesIn(normalizeHousehold(household)) > 0 && !rolesIn(newHousehold);
+  const context = contextOf(services.context, { maxLines: moduleSettings.daily_brief.maxItems, isListOver }, numberOf);
   const festive = sameKind(FESTIVE, objectOf(old.festive));
 
   return {
@@ -401,12 +414,12 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
       system: systemOf(old.system, usual.system),
       theme: sameKind(usual.theme, old.theme),
       // The note and the picture for a birthday had one switch.
-      festive: { ...festive, birthday: { enabled: festive.birthday.enabled && services.context.signals.birthdays !== false } },
+      festive: { ...festive, birthday: { enabled: festive.birthday.enabled && context.signals.birthdays } },
       services: {
         google: {
           clientId: textOf(services.google.clientId), redirectUri: textOf(services.google.redirectUri), selectedCalendarIds: textsIn(services.google.selectedCalendarIds),
         },
-        context: contextOf(services.context, { maxLines: moduleSettings.daily_brief.maxItems }, numberOf),
+        context,
         llm: {
           enabled: Boolean(services.llm.enabled),
           provider: aiProviderOf(services.llm),
@@ -420,9 +433,9 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
       },
       ...readMirror(parts, gridLayouts, moduleSettings, usual.moduleSettings),
     },
-    household: householdOf(household, numberOf),
+    household: newHousehold,
     sources: { sources: sources.map(({ id, type, name, enabled, ownerEmails }) => ({ id, type, name, enabled, ownerEmails })) },
-    secrets: { version: VERSION, secrets: { ...objectOf(secrets?.secrets), ...secretsOf(objectOf(secrets), services, allParts, sources) } },
+    secrets: { version: VERSION, secrets: withStored(objectOf(secrets?.secrets), secretsOf(objectOf(secrets), services, allParts, sources)) },
     calendarCache: isObject(calendarCache) ? calendarCacheOf(calendarCache, sources, numberOf) : calendarCache,
   };
 };
@@ -447,18 +460,18 @@ const ifThere = (reading) => reading.catch((error) => {
   if (error.code === 'ENOENT') return null;
   throw error;
 });
-// -> { [name]: { text, mode } or null }
+// -> { [name]: { data, mode } or null }. As bytes, because a file that was edited by hand can hold what is no UTF-8.
 const readAll = async (files) => Object.fromEntries(await Promise.all(Object.entries(files).map(async ([name, file]) => {
-  const text = await ifThere(fs.promises.readFile(file, 'utf8'));
-  return [name, text === null ? null : { text, mode: (await fs.promises.stat(file)).mode & 0o777 }];
+  const data = await ifThere(fs.promises.readFile(file));
+  return [name, data && { data, mode: (await fs.promises.stat(file)).mode & 0o777 }];
 })));
-const isSame = (one, other) => one?.text === other?.text;
+const isSame = (one, other) => (one && other ? one.data.equals(other.data) : one === other);
 
 // What JSON.parse says about a broken file shows a piece of it, and that can be a key.
 const parse = (files, name) => {
   if (!files[name]) return undefined;
   try {
-    const content = JSON.parse(files[name].text);
+    const content = JSON.parse(new TextDecoder().decode(files[name].data)); // without the mark that some editors write first
     if (isObject(content)) return content;
   } catch (error) { /* said below */ }
   throw new Error(`${name} is damaged and cannot be read.`);
@@ -486,7 +499,7 @@ const make = async (files) => {
     'config.json': { ...next.config, ...forDisplay(next.config, { homeAssistant: next.secrets.secrets.homeAssistant }) },
   };
   return Object.fromEntries(Object.keys(files).map((name) => [
-    name, contents[name] ? { text: `${JSON.stringify(contents[name], null, 2)}\n`, mode: PRIVATE } : files[name],
+    name, contents[name] ? { data: Buffer.from(`${JSON.stringify(contents[name], null, 2)}\n`), mode: PRIVATE } : files[name],
   ]));
 };
 
@@ -494,17 +507,28 @@ const make = async (files) => {
 const writeAll = async (files, targets, there = {}) => {
   for (const [name, content] of Object.entries(files)) {
     if (!content) await fs.promises.rm(targets[name], { force: true });
-    else if (!isSame(content, there[name])) await writeFileAtomic(targets[name], content.text, { mode: content.mode });
+    else if (!isSame(content, there[name])) await writeFileAtomic(targets[name], content.data, { mode: content.mode });
   }
 };
 
-// The folder gets its name when all files are in it.
+// The folder gets its name when all files are in it. Each start fills one of its own, so two at once take nothing away from each other.
+const UNFINISHED = /^(before|after)-admin.*\.part-\w+$/;
+const removeFolder = (folder) => fs.promises.rm(folder, { recursive: true, force: true });
 const keep = async (files, folder) => {
-  const unfinished = `${folder}.part`;
-  await fs.promises.rm(unfinished, { recursive: true, force: true });
-  await fs.promises.mkdir(unfinished, { recursive: true, mode: 0o700 });
-  await writeAll(files, filesIn(unfinished));
-  await fs.promises.rename(unfinished, folder);
+  await fs.promises.mkdir(path.dirname(folder), { recursive: true });
+  const unfinished = await fs.promises.mkdtemp(`${folder}.part-`); // for nobody else to read
+  try {
+    await writeAll(files, filesIn(unfinished));
+    await fs.promises.rename(unfinished, folder);
+  } catch (error) {
+    await removeFolder(unfinished).catch(() => {});
+    throw error;
+  }
+};
+// What a start left behind that was cut off. It holds keys. Once before-admin/ is there, no unfinished folder can take its name any more.
+const removeUnfinished = async (dataRoot) => {
+  const names = await fs.promises.readdir(dataRoot);
+  await Promise.all(names.filter((name) => UNFINISHED.test(name)).map((name) => removeFolder(path.join(dataRoot, name))));
 };
 
 // The files to start from: the present ones, or those in the folder when an earlier start was cut off.
@@ -529,19 +553,21 @@ const carryOver = async ({ paths = readPaths(), now = () => new Date(), log = co
   const folder = path.join(paths.dataRoot, FOLDER);
   const dated = (name) => path.join(paths.dataRoot, `${name}-${now().toISOString().slice(0, 19).replaceAll(':', '-')}`);
   const present = await readAll(files);
+  let state = 'are as before';
   try {
     if (!present['config.json'] || isCarriedOver(present)) return false;
     const before = await findBefore(present, folder, dated);
     const next = await make(before ?? present);
     if (!before) await keep(present, folder);
+    await removeUnfinished(paths.dataRoot).catch(() => {});
     try {
       await writeAll(next, files, present);
     } catch (error) {
-      await writeAll(present, files).catch(() => {});
+      await writeAll(present, files, await readAll(files)).catch(() => { state = `are as before only in ${folder}`; });
       throw error;
     }
   } catch (error) {
-    throw new Error(`The settings could not be carried over and are as before: ${error.message}`, { cause: error });
+    throw new Error(`The settings could not be carried over and ${state}: ${error.message}`, { cause: error });
   }
   log(`The settings are carried over. The ones from before are in ${folder}, and scripts/settings-from-before.sh goes back to them.`);
   return true;
