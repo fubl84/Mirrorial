@@ -1,0 +1,57 @@
+/// The Christmas settings of config.json, as `config.festive`. What is missing or no day is as in
+/// backend/src/config/festive.js, because a file from before the update has none of it.
+typedef ChristmasSettings = ({bool isEnabled, String from, String to, DateTime? tryOutUntil});
+
+/// How long "Show it now" shows it.
+const tryOutTime = Duration(minutes: 2);
+
+ChristmasSettings christmasSettings(Map<String, dynamic>? config) {
+  final festive = _map(config?['festive']);
+  final christmas = _map(festive['christmas']);
+  final tryOut = _map(festive['tryOut']);
+  final [from, to] = [christmas['from'], christmas['to']];
+  final areDays = _isDay(from) && _isDay(to);
+  return (
+    isEnabled: christmas['enabled'] != false,
+    from: areDays ? from as String : '12-23',
+    to: areDays ? to as String : '12-27',
+    tryOutUntil: tryOut['mode'] == 'christmas' ? DateTime.tryParse('${tryOut['until']}') : null,
+  );
+}
+
+extension ChristmasDays on ChristmasSettings {
+  /// From the first minute of the first day to the last minute of the last one, as the clock of the mirror shows it.
+  bool isOnAt(DateTime now) => isTryOutAt(now) || (isEnabled && _isInRange(now.toLocal()));
+
+  /// A try-out that is further away than it can be was asked for before the clock of the board was set back.
+  bool isTryOutAt(DateTime now) {
+    final until = tryOutUntil;
+    return until != null && until.isAfter(now) && until.difference(now) <= tryOutTime;
+  }
+
+  /// When to look again. Null when it is off today and tomorrow.
+  DateTime? nextLook(DateTime now) {
+    if (isTryOutAt(now)) return tryOutUntil;
+    final local = now.toLocal();
+    final midnight = DateTime(local.year, local.month, local.day + 1);
+    return isOnAt(now) || isOnAt(midnight) ? midnight : null;
+  }
+
+  bool _isInRange(DateTime day) {
+    String two(int number) => number.toString().padLeft(2, '0');
+    final today = '${two(day.month)}-${two(day.day)}';
+    final isAfterStart = today.compareTo(from) >= 0;
+    final isBeforeEnd = today.compareTo(to) <= 0;
+    return from.compareTo(to) <= 0 ? isAfterStart && isBeforeEnd : isAfterStart || isBeforeEnd;
+  }
+}
+
+Map _map(Object? value) => value is Map ? value : const {};
+
+/// "12-23". 29 February is one: in the other years a range from it starts on 1 March and one to it ends on 28 February.
+bool _isDay(Object? value) {
+  if (value is! String || !RegExp(r'^\d\d-\d\d$').hasMatch(value)) return false;
+  final [month, day] = value.split('-').map(int.parse).toList();
+  final date = DateTime.utc(2024, month, day);
+  return date.month == month && date.day == day;
+}

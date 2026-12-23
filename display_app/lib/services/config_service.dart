@@ -78,3 +78,13 @@ final configStreamProvider = StreamProvider<Map<String, dynamic>>((ref) {
   final service = ref.watch(configServiceProvider);
   return service.watchConfig();
 });
+
+/// The settings without the festive days. It stays the same when only those change, so that "Show it now" does not make the
+/// weather load again and Home Assistant connect again.
+final moduleConfigProvider = Provider<Map<String, dynamic>?>((ref) {
+  final text = ref.watch(configStreamProvider.select((config) {
+    final all = config.value;
+    return all == null ? null : jsonEncode({...all}..remove('festive'));
+  }));
+  return text == null ? null : jsonDecode(text) as Map<String, dynamic>;
+});

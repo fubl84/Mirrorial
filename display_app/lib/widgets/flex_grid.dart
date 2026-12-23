@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../festive/festive.dart';
+import '../festive/room.dart';
 import '../layout/layout_helpers.dart';
 import '../services/config_service.dart';
 import '../services/context_service.dart';
@@ -20,56 +22,47 @@ class FlexGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final configAsync = ref.watch(configStreamProvider);
     final isBriefEmpty = ref.watch(visibleBriefProvider.select((card) => card.isEmpty));
+    final isChristmas = ref.watch(christmasProvider);
 
     return configAsync.when(
       data: (config) {
         return LayoutBuilder(
           builder: (context, constraints) {
-            final orientation = constraints.maxWidth > constraints.maxHeight ? 'landscape' : 'portrait';
-            final grid = normalizeGridLayout(config, orientation: orientation);
+            final size = constraints.biggest;
+            final grid = gridFor(config, size);
             final columns = grid['columns'] as int;
             final rows = grid['rows'] as int;
-            final gap = (grid['gap'] as num).toDouble();
             final modules = (grid['modules'] as List).whereType<Map<String, dynamic>>().toList();
-            final contentWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : MediaQuery.of(context).size.width;
-            final contentHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : MediaQuery.of(context).size.height;
-            final safeGap = gap.clamp(0, 48);
-            final cellWidth = math.max(1.0, (contentWidth - ((columns + 1) * safeGap)) / columns);
-            final cellHeight = math.max(1.0, (contentHeight - ((rows + 1) * safeGap)) / rows);
-            final legacyReference = _legacyReference[orientation] ?? _legacyReference['portrait']!;
+            final everyday = gridPlaces(grid, size);
+            final christmas = isChristmas ? ChristmasRoom.of(grid, size) : null;
+            final legacyReference = _legacyReference[size.width > size.height ? 'landscape' : 'portrait']!;
 
             return Stack(
-              children: modules.map((configured) {
+              children: modules.indexed.map((entry) {
+                final (index, configured) = entry;
                 final shown = isBriefEmpty ? withoutBrief(configured) : configured;
                 final module = shown ?? configured;
-                final x = (module['x'] as num?)?.toInt() ?? 0;
-                final y = (module['y'] as num?)?.toInt() ?? 0;
+                final place = christmas?.modules[index] ?? everyday[index];
                 final w = math.max(1, (module['w'] as num?)?.toInt() ?? 1);
-                final h = math.max(1, (module['h'] as num?)?.toInt() ?? 1);
+                final h = math.max(1, (module['h'] as num?)?.toInt() ?? 1) * (place.height / everyday[index].height);
                 final logicalWidthUnits = math.max(1, ((w / columns) * legacyReference.columns).round());
                 final logicalHeightUnits = math.max(1, ((h / rows) * legacyReference.rows).round());
                 final align = module['align']?.toString() ?? 'stretch';
-                final left = safeGap + (x * (cellWidth + safeGap));
-                final top = safeGap + (y * (cellHeight + safeGap));
-                final width = (w * cellWidth) + ((w - 1) * safeGap);
-                final height = (h * cellHeight) + ((h - 1) * safeGap);
                 final layoutData = ModuleLayoutData(
                   widthUnits: logicalWidthUnits,
                   heightUnits: logicalHeightUnits,
                   align: align,
-                  bounds: Rect.fromLTWH(left, top, width, height),
+                  bounds: place,
                 );
 
-                return Positioned(
-                  left: left,
-                  top: top,
-                  width: width,
-                  height: height,
+                return Positioned.fromRect(
+                  rect: place,
                   child: AnimatedOpacity(
                     opacity: shown == null ? 0 : 1,
                     duration: briefFade,
                     child: _ModuleShell(
                       align: align,
+                      inset: christmas?.insets[index] ?? 0,
                       child: module['type']?.toString() == 'module_rotator'
                           ? RotatingModuleContainer(
                               config: (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
@@ -98,9 +91,10 @@ class FlexGrid extends ConsumerWidget {
 
 class _ModuleShell extends StatelessWidget {
   final String align;
+  final double inset; // from the top, in addition to the usual space
   final Widget child;
 
-  const _ModuleShell({required this.align, required this.child});
+  const _ModuleShell({required this.align, required this.inset, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +106,7 @@ class _ModuleShell extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(modulePadding) + EdgeInsets.only(top: inset),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(24),

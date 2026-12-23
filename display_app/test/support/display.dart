@@ -14,7 +14,6 @@ import 'package:mirrorial_display/services/calendar_service.dart';
 import 'package:mirrorial_display/services/config_service.dart';
 import 'package:mirrorial_display/services/context_service.dart';
 import 'package:mirrorial_display/services/weather_service.dart';
-import 'package:mirrorial_display/widgets/flex_grid.dart';
 
 /// What main() does at the start, and the fonts that come with the app.
 Future<void> prepareDisplay() async {
@@ -113,6 +112,8 @@ Future<void> pumpMirror(
   required DateTime Function() clock,
   ThemeData? theme,
   WeatherData? weather,
+  List<Override> overrides = const [],
+  bool asApp = false, // with the rotation of its settings
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -123,15 +124,18 @@ Future<void> pumpMirror(
     briefClockProvider.overrideWithValue(clock),
     calendarNowProvider.overrideWith((ref) => Stream.value(clock())),
     weatherProvider.overrideWith((ref) => Stream.value(weather)),
+    ...overrides,
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: theme ?? buildDisplayTheme(config['theme'] ?? {}),
-      home: const Scaffold(body: Stack(children: [FlexGrid(), BirthdayCelebrationOverlay()])),
-    ),
+    child: asApp
+        ? const MirrorialApp()
+        : MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme ?? buildDisplayTheme(config['theme'] ?? {}),
+            home: Scaffold(body: Mirror(config: config)),
+          ),
   ));
   await tester.pump();
   await tester.pump();

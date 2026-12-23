@@ -185,8 +185,7 @@ int _resolveWeatherRefreshMinutes(Map<String, dynamic> config) {
 }
 
 final weatherProvider = StreamProvider.autoDispose<WeatherData?>((ref) async* {
-  final configAsync = ref.watch(configStreamProvider);
-  final config = configAsync.value;
+  final config = ref.watch(moduleConfigProvider);
   if (config == null) {
     yield null;
     return;

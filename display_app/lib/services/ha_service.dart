@@ -110,8 +110,7 @@ class HANotifier extends StateNotifier<Map<String, HAEntity>> {
   }
 
   void _init() {
-    final configAsync = ref.watch(configStreamProvider);
-    final config = configAsync.value;
+    final config = ref.watch(moduleConfigProvider);
     if (config == null) return;
 
     // Find HA config

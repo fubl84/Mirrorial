@@ -59,7 +59,7 @@ class ContextSnapshot {
       ContextSnapshot(card: card, birthdayContext: birthdayContext, answeredAt: time);
 }
 
-/// The clock of the brief. Tests set it.
+/// The clock of the mirror: for the time, the brief and the festive days. Tests set it.
 final briefClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 class ContextService {

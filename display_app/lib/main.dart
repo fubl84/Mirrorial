@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'festive/festive.dart';
 import 'services/backend_client.dart';
 import 'services/config_service.dart';
 import 'services/context_service.dart';
@@ -85,14 +86,7 @@ class MirrorialApp extends ConsumerWidget {
           home: Scaffold(
             body: RotatedBox(
               quarterTurns: (rotation / 90).round() % 4,
-              child: Stack(
-                children: [
-                  _DisplayStatusReporter(config: config),
-                  const FlexGrid(),
-                  const BirthdayCelebrationOverlay(),
-                  const AlertOverlay(),
-                ],
-              ),
+              child: Mirror(config: config),
             ),
           ),
         );
@@ -125,6 +119,25 @@ class MirrorialApp extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Everything on the glass, from the back to the front.
+class Mirror extends StatelessWidget {
+  final Map<String, dynamic> config;
+
+  const Mirror({super.key, required this.config});
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        children: [
+          _DisplayStatusReporter(config: config),
+          const FestiveBackground(),
+          const FlexGrid(),
+          const FestiveForeground(),
+          const BirthdayCelebrationOverlay(),
+          const AlertOverlay(),
+        ],
+      );
 }
 
 class _DisplayStatusReporter extends ConsumerStatefulWidget {

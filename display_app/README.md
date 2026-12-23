@@ -25,6 +25,14 @@ If the wrapper cannot find a Flutter SDK, follow [../FLUTTER_SETUP.md](../FLUTTE
 cd display_app && ../scripts/flutterw.sh test --update-goldens test/brief_golden_test.dart
 ```
 
+## Festive days
+
+`lib/festive/` holds the Christmas mode. `season.dart` knows the days, `room.dart` the places, `festive.dart` the layers. On all other days there is no layer and no timer of its own.
+
+How it looks is in `lib/festive/looks/<name>/`: plain classes that draw a moment in seconds, always the same picture for the same second. `looks/plain/` is a simple one. Another look is plugged in at `christmasLookProvider` in `festive.dart`, with one function like `plainChristmas()`.
+
+What moves on the mirror moves with `lib/services/slow_clock.dart` and not with an `AnimationController` that repeats: every picture is the whole screen, and `test/still_mirror_test.dart` counts them.
+
 ## macOS development
 
 ```bash
