@@ -712,15 +712,16 @@ List<Worn> dress(List<Wearer> modules, FreePlaces free, double unit, {List<Worn>
     return true;
   }
 
-  // The cake is the heart of the party. Where its own module leaves it no good room, it goes to another one, in the end also to one
-  // that wears something already.
+  // The cake is the heart of the party. Where its own module leaves it no good room, it goes to the one with the best, and in the
+  // end to one that wears something already.
   if (isMissing(Kind.cake)) {
-    int order(Wearer module) => (isBare(module) ? 0 : 2) + (module.type == Kind.cake.favourite ? 0 : 1);
-    final cakes = [for (var turn = 0; turn < 4; turn++) for (final module in modules) if (order(module) == turn)
-      if (Kind.cake.at(module, left, unit, age: age) case final cake?) (module, cake)];
-    if (cakes.isNotEmpty) {
-      final (module, cake) = cakes.firstWhere((cake) => cake.$2.scale > 0.85 * unit, orElse: () => cakes.reduce((a, b) => b.$2.scale > a.$2.scale ? b : a));
+    double worth(Wearer module, Decoration cake) => module.type == Kind.cake.favourite && cake.scale > 0.85 * unit ? double.infinity : cake.scale;
+    for (final candidates in [modules.where(isBare).toList(), modules]) {
+      final cakes = [for (final module in candidates) if (Kind.cake.at(module, left, unit, age: age) case final cake?) (module, cake)];
+      if (cakes.isEmpty) continue;
+      final (module, cake) = cakes.reduce((a, b) => worth(b.$1, b.$2) > worth(a.$1, a.$2) ? b : a);
       put(module, Kind.cake, cake);
+      break;
     }
   }
   for (final kind in Kind.values.where(isMissing).toList()) {

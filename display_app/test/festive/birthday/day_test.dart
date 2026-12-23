@@ -90,6 +90,17 @@ void main() {
     expect(Cake.candles(null).length, greaterThanOrEqualTo(3));
   });
 
+  test('the cake goes to the module with the best room when its own is full of words', () {
+    const brief = (type: 'daily_brief', place: Rect.fromLTRB(16, 300, 1064, 560));
+    const weather = (type: 'weather', place: Rect.fromLTRB(16, 20, 1064, 280)), calendar = (type: 'calendar', place: Rect.fromLTRB(16, 600, 1064, 1500));
+    Wearer hasCake(List<Rect> words) =>
+        dress(const [weather, brief, calendar], FreePlaces(_mirror, words), 1).singleWhere((worn) => worn.kind == Kind.cake).module;
+
+    expect(hasCake(const []), brief);
+    // Between the days of the weather there is a gap for a small one.
+    expect(hasCake([brief.place, const Rect.fromLTRB(16, 20, 640, 280), const Rect.fromLTRB(850, 20, 1064, 280)]), calendar);
+  });
+
   // Where a decoration may hang is found with what it covers, so it must not go beyond that.
   group('it keeps to what it covers, whatever moves:', () {
     const module = (type: 'x', place: Rect.fromLTRB(16, 800, 1064, 1200));

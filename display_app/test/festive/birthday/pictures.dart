@@ -25,6 +25,16 @@ const _mia = [{'name': 'Mia', 'day': '2027-03-14', 'turning': 9}];
 const _two = [{'name': 'Mia', 'day': '2027-03-14', 'turning': 9}, {'name': 'Ben', 'day': '2027-03-14', 'turning': null}];
 const _long = [{'name': 'Maximiliana-Sophie', 'day': '2027-03-14', 'turning': null}];
 const _christmas = [{'name': 'Mia', 'day': '2026-12-27', 'turning': 9}];
+const _eve = [{'name': 'Mia', 'day': '2026-12-24', 'turning': 9}];
+
+const _brief = ['> 16:30 Ben: Schwimmen / Handtuch und Badekappe mitnehmen', '19:00 Elternabend 3b', '~ Morgen Regen am Nachmittag'];
+const _full = ['> 16:30 Ben: Schwimmen / Handtuch, Badekappe und die neue Brille mitnehmen', '18:00 Lena: Probe für das Konzert in der Kirche', '19:00 Elternabend 3b in der Aula der Schule', '~ Morgen Regen am Nachmittag'];
+
+/// The calendar is up to the brief.
+Map<String, dynamic> _withoutFreeRoom(Map<String, dynamic> config) {
+  (config['gridLayout']['modules'] as List).last.addAll({'y': 25, 'h': 23});
+  return config;
+}
 
 void main() {
   if (pictureFolder == null) return;
@@ -41,9 +51,9 @@ void main() {
     Directory(pictureFolder!).createSync(recursive: true);
   });
 
-  void picture(String name, DateTime time, {Size size = _portrait, List<Map<String, dynamic>> birthdays = _mia, String locale = 'de', Map<String, dynamic> Function(Map<String, dynamic>)? change}) {
+  void picture(String name, DateTime time, {Size size = _portrait, List<Map<String, dynamic>> birthdays = _mia, String locale = 'de', List<String> brief = _brief, Map<String, dynamic> Function(Map<String, dynamic>)? change}) {
     testMirror(name, skip: !name.contains(_only), (tester) async {
-      await _hang(tester, time, size, birthdays, locale: locale, change: change);
+      await _hang(tester, time, size, birthdays, locale: locale, brief: brief, change: change);
       await passTime(tester, const Duration(seconds: 5));
       await savePicture(tester, name);
     });
@@ -67,6 +77,14 @@ void main() {
   picture('day_at_christmas_landscape', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas, size: _landscape);
 
   picture('day_no_clock', DateTime(2027, 3, 14, 9, 41), change: (config) => config..['gridLayout']['modules'].removeAt(0));
+  picture('day_full', DateTime(2027, 3, 14, 9, 41), brief: _full, change: _withoutFreeRoom);
+  picture('day_full_at_christmas', DateTime(2026, 12, 27, 9, 41), birthdays: _christmas, brief: _full, change: _withoutFreeRoom);
+  picture('day_try_out_without_a_name', DateTime(2027, 7, 14, 9, 41), birthdays: const [], change: (config) => config
+    ..['festive'] = {
+      'tryOut': {'mode': 'birthday', 'until': DateTime(2027, 7, 14, 9, 42, 50).toUtc().toIso8601String()},
+    });
+  picture('day_on_christmas_eve_1', DateTime(2026, 12, 24, 20, 14, 20), birthdays: _eve);
+  picture('day_on_christmas_eve_2', DateTime(2026, 12, 24, 20, 15), birthdays: _eve);
   picture('before_1_day_at_christmas_landscape', DateTime(2026, 12, 26, 21, 12), birthdays: _christmas, size: _landscape);
   for (final (name, seconds) in const [('hour_1_mouse', 2.6), ('hour_2_blows', 3.45), ('hour_3_rocket', 4.9), ('hour_4_firework', 5.45), ('hour_5_fireworks', 6.8), ('hour_6_fireworks', 8.2), ('hour_7_written', 12.4)]) {
     picture(name, DateTime(2027, 3, 14, 14).add(Duration(milliseconds: (seconds * 1000).round() - 5000)));
@@ -87,7 +105,7 @@ void main() {
   film('mouse_throws', DateTime(2027, 3, 13, 8, 59, 59), const Duration(seconds: 12));
 }
 
-Future<void> _hang(WidgetTester tester, DateTime time, Size size, List<Map<String, dynamic>> birthdays, {String locale = 'de', Map<String, dynamic> Function(Map<String, dynamic>)? change}) {
+Future<void> _hang(WidgetTester tester, DateTime time, Size size, List<Map<String, dynamic>> birthdays, {String locale = 'de', List<String> brief = _brief, Map<String, dynamic> Function(Map<String, dynamic>)? change}) {
   final config = familyMirror(size, locale: locale);
   final isWinter = time.month == 12;
   final theme = buildDisplayTheme(config['theme']);
@@ -95,7 +113,7 @@ Future<void> _hang(WidgetTester tester, DateTime time, Size size, List<Map<Strin
   return pumpMirror(
     tester,
     FakeBackend(
-      card: cardOf(['> 16:30 Ben: Schwimmen / Handtuch und Badekappe mitnehmen', '19:00 Elternabend 3b', '~ Morgen Regen am Nachmittag'], until: time.add(const Duration(days: 1))),
+      card: cardOf(brief, until: time.add(const Duration(days: 1))),
       birthdays: birthdays,
       events: [
         for (final (day, from, to, title) in const [(0, 16, 17, 'Ben: Schwimmen'), (0, 19, 21, 'Elternabend 3b'), (1, 12, 14, 'Oma Rosi'), (2, 10, 11, 'Zahnarzt'), (2, 15, 17, 'Jonas: Kino'), (3, 17, 18, 'Lena: Chor')])
