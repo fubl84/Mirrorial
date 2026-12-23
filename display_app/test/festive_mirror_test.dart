@@ -263,6 +263,17 @@ void main() {
       }
       expect(made - before, 41, reason: 'only the pictures that this test takes');
     });
+
+    testMirror('nothing is prepared in the moment itself with the look ${look.name}', (tester) async {
+      final config = mirrorOf(4, 8, [('clock', 0, 0, 4, 1)])..['festive'] = {'christmas': {'look': look.name}};
+      await pumpMirror(tester, backend(), config: config, size: portrait, clock: clockFrom(tester, DateTime(2026, 12, 24, 17, 59, 50)));
+      await watch(tester, const Duration(seconds: 5));
+      var made = 0;
+      ui.Image.onCreate = (_) => made += 1;
+      addTearDown(() => ui.Image.onCreate = null);
+      await watch(tester, const Duration(seconds: 30));
+      expect(made, 0);
+    });
   }
 
   testMirror('at Christmas it draws fifteen pictures a second', (tester) async {

@@ -318,7 +318,9 @@ Treat a subscription link like a password: anyone with it can read the calendar.
 
 ## Christmas on the mirror
 
-It comes and goes by itself. **System → Celebrations** in the Remote UI switches it off, changes the days (a range may go over New Year), and shows it for two minutes on any day. It never covers a word: what reaches into the landscape gets shorter for these days. The settings are `festive.christmas` in `config.json`.
+It comes and goes by itself. **System → Celebrations** in the Remote UI switches it off, chooses one of two looks (a winter village in the moonlight or paper lanterns), changes the days (a range may go over New Year), and shows it for two minutes on any day. It never covers a word: what reaches into the landscape gets shorter for these days. The settings are `festive.christmas` in `config.json`.
+
+On 24 December the tree stands dark all day. At 18:00 by the clock of the mirror its lamps come on from the bottom to the top, then the star, and "Frohe Weihnachten" (or "Merry Christmas") is written in the free room of the mirror, or above the landscape when there is none. It stays until midnight. A mirror that is switched on later shows it at once. *Show the moment of Christmas Eve* plays it on any day. When 24 December is not one of the chosen days, nothing of this happens.
 
 ## The daily brief
 

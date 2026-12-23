@@ -31,6 +31,8 @@ cd display_app && ../scripts/flutterw.sh test --update-goldens test/brief_golden
 
 How it looks is in `lib/festive/looks/<name>/`: `night_village` (a village in the moonlight, the usual one) and `paper_lantern` (cut paper with light behind it). A look is a `ChristmasLook` (`look.dart`): it draws a moment in seconds, always the same picture for the same second. `festive.christmas.look` chooses one, `christmasLookProvider` in `festive.dart` makes it, and nothing of the other one is drawn or kept. Its pictures are drawn unseen, then it fades in.
 
+Christmas Eve is in `eve.dart`: how far the tree is lit (`tree_glow.dart`) and the greeting is written, by the time since six o'clock. A look keeps its landscape twice on that day, dark and lit, and `strips.dart` goes over from one to the other in rows. The words are drawn by a pen in `lettering.dart`, not with a font, and `greeting.dart` writes them. All of it is prepared before six. `test/festive/pictures.dart` draws the pictures and the film of the moment.
+
 What moves on the mirror moves with `lib/services/slow_clock.dart` and not with an `AnimationController` that repeats: every picture is the whole screen, and `test/still_mirror_test.dart` counts them.
 
 ## macOS development

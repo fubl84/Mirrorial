@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorial_display/festive/look.dart';
 import 'package:mirrorial_display/festive/looks/night_village/night_village.dart';
@@ -49,6 +49,48 @@ int shining(Glass glass, Rect place) {
     }
   }
   return points;
+}
+
+/// Counts what is drawn instead of drawing it. Any call that is dear on a small graphics chip fails the test.
+class CountingCanvas implements Canvas {
+  int calls = 0;
+  double pixels = 0;
+
+  void _count(double pixels) {
+    calls += 1;
+    this.pixels += pixels;
+  }
+
+  @override
+  void drawImage(Image image, Offset offset, Paint paint) => _count(1.0 * image.width * image.height);
+
+  @override
+  void drawImageRect(Image image, Rect src, Rect dst, Paint paint) => _count(dst.width * dst.height);
+
+  @override
+  void drawRawAtlas(Image atlas, Float32List transforms, Float32List rects, Int32List? colors, BlendMode? blendMode, Rect? cullRect, Paint paint) {
+    var pixels = 0.0;
+    for (var at = 0; at < rects.length; at += 4) {
+      final scaleSquared = transforms[at] * transforms[at] + transforms[at + 1] * transforms[at + 1];
+      pixels += scaleSquared * (rects[at + 2] - rects[at]) * (rects[at + 3] - rects[at + 1]);
+    }
+    _count(pixels);
+  }
+
+  @override
+  void save() {}
+
+  @override
+  void restore() {}
+
+  @override
+  void translate(double dx, double dy) {}
+
+  @override
+  void rotate(double radians) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => fail('unexpected ${invocation.memberName}');
 }
 
 void main() {
@@ -144,6 +186,31 @@ void main() {
           expect(whole.light.where((light) => light > 200).length, greaterThan(5000), reason: 'it is bright enough to read');
         }
         expect((await greeting('Frohe Weihnachten', 1)).light, isNot((await greeting('Merry Christmas', 1)).light));
+      });
+
+      test('a picture of Christmas Eve is a few calls that touch less than half of the screen, without a layer or a blur', () {
+        const place = Size(864, 166);
+        void paint(Canvas canvas, TreeGlow tree, double written) {
+          look.paintScene(canvas, _strip, 3, tree: tree);
+          look.paintSnow(canvas, _mirror, 3);
+          look.paintGreeting(canvas, place, 3, 'Frohe Weihnachten', written: written);
+          look.paintLights(canvas, const Size(1080, 56), 3);
+        }
+
+        paint(Canvas(PictureRecorder()), TreeGlow.dark, 0);
+        for (final (moment, tree, written) in [
+          ('by day', TreeGlow.dark, 0.0),
+          ('the lamps', const TreeGlow(lamps: 0.5, star: 0), 0.0),
+          ('the greeting', TreeGlow.lit, 0.5),
+          ('all evening', TreeGlow.lit, 1.0),
+        ]) {
+          final canvas = CountingCanvas();
+          paint(canvas, tree, written);
+          final share = canvas.pixels / (_mirror.width * _mirror.height);
+          debugPrint('$name, $moment: ${canvas.calls} draw calls, ${(100 * share).round()} % of the pixels of the screen');
+          expect(share, lessThan(0.5), reason: moment);
+          expect(canvas.calls, lessThan(20), reason: moment);
+        }
       });
 
       test('no flake is on a word or right beside it, and it snows as before everywhere else', () async {
