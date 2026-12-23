@@ -50,6 +50,7 @@ jobs:
       - run: npm ci
       - name: Lint (errors fail, warnings are shown)
         run: npm run lint
+      - run: npm test
       - run: npm run build
       - name: Dependency audit (report only)
         run: npm audit --omit=dev || true
