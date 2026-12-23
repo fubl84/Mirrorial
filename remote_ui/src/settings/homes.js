@@ -107,6 +107,7 @@ export const HOMES = [
   ['/household/calendarRoles/*/role', 'people/$1', 'owner'],
   ['/household/calendarRoles/*/info', 'people/$1', 'owner'],
   ['/household/calendarRoles/*/work', 'people/$1', 'workCalendar'],
+  ['/household/calendarRoles/*/mayLeave', 'people/$1', 'workForAi'],
   ['/sources', 'people', 'order'],
   ['/sources/*', 'people/$1', 'calendar'],
   ['/sources/*/id', 'people/$1', 'calendar'],

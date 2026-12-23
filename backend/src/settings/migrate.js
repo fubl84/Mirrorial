@@ -247,7 +247,7 @@ const householdOf = (stored, numberOf) => {
     home,
     members: eachOnce(members, 'member').map((member) => ({ ...member, calendarIds: renumberAll(member.calendarIds, newNumber) })),
     savedPlaces: eachOnce(savedPlaces, 'place'),
-    calendarRoles: Object.fromEntries(Object.entries(calendarRoles).map(([old, role]) => [newNumber(old), role]).filter(([number]) => number)),
+    calendarRoles: Object.fromEntries(Object.entries(calendarRoles).map(([old, role]) => [newNumber(old), { ...role, mayLeave: false }]).filter(([number]) => number)),
     travelMode,
   };
 };

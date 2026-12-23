@@ -26,6 +26,7 @@ const { readEntries, wallTime } = require('./entries');
 const { applyRules, parseAnswer, removeKeyword, removeRule, upsertRule } = require('./entryRules');
 const { evidenceOf } = require('./evidence');
 const { buildQuestions } = require('./questions');
+const { splitByLeaving } = require('./leaving');
 const { ID: MODEL, createReader } = require('./reader');
 const { planLookups } = require('./routes');
 const { readSeen, updateJourneys, updateSeen } = require('./seen');
@@ -101,13 +102,13 @@ const createBriefService = ({
     await remember({ ...starts, moved: Object.fromEntries([...stillMoved, ...moved]), readAt: calendar.syncedAt });
   };
 
-  const spotInput = () => ({ entries: state.entries, household: state.household, privacyMode: state.settings.privacyMode, now: now() });
+  const spotInput = () => ({ entries: state.asked, household: state.household, privacyMode: state.settings.privacyMode, now: now() });
 
   // Everything that depends on known places.
   const plan = () => {
-    const { settings, entries } = state;
+    const { settings, silent } = state;
     state.household = withKnownHome(places, settings);
-    poller.setLookups(planLookups({ ...spotInput(), entries, places: knownSpots(places, spotInput()) }));
+    poller.setLookups(planLookups({ ...spotInput(), silent, places: knownSpots(places, spotInput()) }));
     cards.clear();
   };
 
@@ -142,7 +143,9 @@ const createBriefService = ({
     await noteReading(calendar, settings);
     const from = { config, settings, events, apiKey: secrets.llm?.apiKey ?? '', moved: new Map(Object.entries(seen.moved)) };
     from.readings = reader.known(events, forReader(from));
-    state = { ...from, entries: readAt(now(), from), calendarReadAt: readAtOf(calendar) };
+    const entries = readAt(now(), from);
+    const leaving = splitByLeaving({ entries, events, household: settings.household, read: (open) => readAt(now(), { ...from, events: open }) });
+    state = { ...from, entries, ...leaving, calendarReadAt: readAtOf(calendar) };
     builtAt = now();
     plan();
     lookAround.trigger();

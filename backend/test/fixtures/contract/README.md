@@ -104,7 +104,7 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 ## Adding a calendar
 
 `POST /api/calendars` asks the calendar first and then stores everything that was said about it as one state.
-- `address` is the link, `user` and `value` are the login. `type` is `ics` or `caldav`. Without it the mirror finds out what is behind the link. `name`, `color`, `ownerEmails`, `people` (ids of the persons whose calendar it is), `role`, `info` and `work` can be left out. `untested: true` stores it without asking.
+- `address` is the link, `user` and `value` are the login. `type` is `ics` or `caldav`. Without it the mirror finds out what is behind the link. `name`, `color`, `ownerEmails`, `people` (ids of the persons whose calendar it is), `role`, `info`, `work` and `mayLeave` can be left out. `untested: true` stores it without asking.
 - `name` in the answer is what the calendar calls itself, `''` without a name. It is stored as the name when the request has none. An account, and a calendar without a name, is called like its server.
 - A CalDAV account can have several calendars. `people` and `role` then count for each of them. With `untested` nobody knows yet which ones there are, so for an account `people` and `role` are not stored: `sections.people` in the answer shows it, and the page has to ask again when the calendars are there.
 - `id` is the number that the calendar gets, `calendar_` with 8 to 16 hexadecimal digits. The page makes one for each calendar that somebody adds, and sends the same one when it asks again. The mirror then has that calendar once, as it was asked for last. Without this an answer that gets lost adds two: Chrome sends a request again by itself when the connection breaks. Without `id` the mirror makes one.

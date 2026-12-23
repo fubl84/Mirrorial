@@ -25,7 +25,7 @@ const checkLlmPreconditions = ({ llmConfig, apiKey }) => {
   return null;
 };
 
-// What of an entry the model gets to see, after privacy.js. A calendar of work is never part of it.
+// What of an entry the model gets to see, after privacy.js. A calendar of work is part of it only when the family says so.
 //
 //   full             title, notes, place
 //   cloud-redacted   title

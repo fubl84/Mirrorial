@@ -22,7 +22,7 @@ const { isObject, recordsIn } = require('../runtime/jsonStore');
 const { formatLocalTime, getLocalDateKey } = require('../time/zone');
 const { wallTime } = require('./entries');
 const { checkLlmPreconditions, fieldsForModel } = require('./gate');
-const { createMask, isReadable } = require('./privacy');
+const { createMask, isReadable, staysInHouse } = require('./privacy');
 const { CHECKS, SCHEMA, SYSTEM, buildReadingRequest, readAnswer } = require('./reading');
 const { fold } = require('./text');
 const { calendarOf } = require('./who');
@@ -114,16 +114,16 @@ const createReader = ({ generateJson, store, now, log }) => {
     // One invitation in two calendars has the same id twice.
     const withId = new Map();
     events.forEach((event) => withId.set(event.id, [...(withId.get(event.id) || []), event]));
-    // What stands in a calendar of work as well is work, wherever the copy is.
+    // What stands in a calendar of work that stays in the house as well stays there too, wherever the copy is.
     const contentOf = ({ title, start }) => `${Date.parse(start)} ${fold(title)}`;
-    const atWork = new Set(events.filter((event) => calendarOf(event.calendarId, setup.household, event.calendarSummary).work).map(contentOf));
+    const staying = new Set(events.filter((event) => staysInHouse(calendarOf(event.calendarId, setup.household, event.calendarSummary))).map(contentOf));
     const hasNotes = (event) => Boolean(textsOf(event, setup).notes?.trim());
     const isWorthIt = (entry) => entry.label && !entry.hide && !entry.cancelled && !entry.nobody && !['info', 'ignore'].includes(entry.role)
       && entry.end > now() && entry.start < now() + READ_WITHIN;
     const byKey = new Map();
     entries.filter(isWorthIt).forEach((entry) => entry.ids.flatMap((id) => withId.get(id) || []).forEach((event) => {
       const { role } = calendarOf(event.calendarId, setup.household, event.calendarSummary);
-      if (!mayBeSent(event, setup) || atWork.has(contentOf(event)) || !(hasNotes(event) || (role === 'shared' && !entry.about.length && entry.kind.value !== 'bins'))) return;
+      if (!mayBeSent(event, setup) || staying.has(contentOf(event)) || !(hasNotes(event) || (role === 'shared' && !entry.about.length && entry.kind.value !== 'bins'))) return;
       const key = keyOf(event, setup);
       if (!readings[key] && !byKey.has(key)) byKey.set(key, event);
     }));

@@ -18,6 +18,7 @@ export default {
     ageShown: 'Am Geburtstag das Alter zeigen',
     owner: 'Wem gehört er?',
     workCalendar: 'Arbeitskalender',
+    workForAi: 'Die KI darf ihn lesen',
     calendar: 'Kalender',
     onMirror: 'Auf dem Spiegel',
     color: 'Farbe',
@@ -72,7 +73,8 @@ export default {
     ofAll: 'Für alle Kalender dieses Kontos ohne eigene Farbe.',
     onHelp: 'Aus: Der Spiegel liest diesen Kalender nicht.',
     accountOnHelp: 'Aus: Der Spiegel liest keinen Kalender dieses Kontos.',
-    workHelp: 'Normale Termine bleiben still, und die KI bekommt sie nie.',
+    workHelp: 'Normale Termine bleiben still.',
+    workForAiHelp: 'Aus: Nichts daraus verlässt das Haus. Dann sucht der Spiegel dafür auch keinen Weg und keine Verspätung.',
     more: 'Abgesagte Einladungen',
     emailsHelp: 'Wem der Kalender gehört, als E-Mail-Adresse. Was dieser Mensch abgesagt hat, steht dann nicht da. Trenne sie mit Komma.',
     // What is wrong with a calendar. In a row it stands alone, in a sheet another sentence follows.

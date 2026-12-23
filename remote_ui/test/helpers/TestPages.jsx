@@ -57,7 +57,7 @@ const Calendar = () => {
   const write = (next) => settings.change((tree) => setAt(
     setAt(tree, MEMBERS, tree.household.members.map((member) => ({ ...member, calendarIds: [...member.calendarIds.filter((each) => each !== NUMBER), ...(next.people.includes(member.id) ? [NUMBER] : [])] }))),
     `/household/calendarRoles/${NUMBER}`,
-    { role: next.other || 'person', info: next.other === 'info' ? 'bins' : null, work: false },
+    { role: next.other || 'person', info: next.other === 'info' ? 'bins' : null, work: false, mayLeave: false },
   ));
   return (
     <Row id={NUMBER} lead={<Dot color={draft.services.calendars.colors[NUMBER]} />} title="Müllabfuhr" sub="Web link, city.example.org" state={<State is="works">{shell.mirror.on}</State>}>

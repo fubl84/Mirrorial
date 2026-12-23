@@ -50,10 +50,12 @@ const savedPlaceOf = (place, index) => ({
 
 const calendarRolesOf = (roles) => Object.fromEntries(Object.entries(objectOf(roles))
   .filter(([, mark]) => ROLES.includes(mark?.role))
-  .map(([calendarId, { role, info, work }]) => [calendarId, {
+  .map(([calendarId, { role, info, work, mayLeave }]) => [calendarId, {
     role,
     info: role === 'info' ? (INFO.includes(info) ? info : 'other') : null,
     work: work === true,
+    // Of a calendar of work, up to version 1 nobody could say it. Without it nothing leaves the house (brief/privacy.js).
+    ...(mayLeave !== undefined && { mayLeave: mayLeave === true }),
   }]));
 
 const normalizeHousehold = (rawHousehold) => {
@@ -76,7 +78,9 @@ const updateHousehold = (stored, rawHousehold) => {
   const members = household.members === undefined
     ? stored.members
     : objectsIn(household.members).map((member) => ({ ...known.get(member.id), ...member }));
-  return normalizeHousehold({ ...stored, ...household, members });
+  const roles = objectOf(household.calendarRoles ?? stored.calendarRoles);
+  const calendarRoles = Object.fromEntries(Object.entries(roles).map(([id, role]) => [id, { ...stored.calendarRoles[id], ...objectOf(role) }]));
+  return normalizeHousehold({ ...stored, ...household, members, calendarRoles });
 };
 
 module.exports = {

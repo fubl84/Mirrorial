@@ -58,12 +58,14 @@ const writeTogether = async (files) => {
 const completed = (tree) => {
   const services = isObject(tree.services) ? tree.services : {};
   const context = isObject(services.context) ? services.context : {};
+  const household = normalizeHousehold(tree.household);
+  const calendarRoles = Object.fromEntries(Object.entries(household.calendarRoles).map(([id, role]) => [id, { mayLeave: false, ...role }]));
   return {
     ...tree,
     services: {
       ...services, context: { ...context, eventHintRules: normalizeEventHintRules(context.eventHintRules), rules: normalizeContextRules(context.rules) },
     },
-    household: normalizeHousehold(tree.household),
+    household: { ...household, calendarRoles },
     sources: (Array.isArray(tree.sources) ? tree.sources : []).filter(isObject).map(normalizeCalendarSource),
   };
 };
