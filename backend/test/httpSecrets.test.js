@@ -182,7 +182,7 @@ test('no key and no link is in any answer, any log line or any file but the two 
   const answers = await Promise.all([
     '/api/config', '/api/calendar-sources', '/api/settings', '/api/history', '/api/backup', '/api/household', '/api/calendars', '/api/display/calendar/events', '/api/display/context',
     '/api/display/status', '/api/brief/explain', '/api/brief/questions', '/api/brief/rules', '/api/brief/sources', '/api/auth/google/status',
-    '/api/llm/providers', '/api/llm/notice', '/api/ha/entities', '/api/debug/travel-time', '/api/system/capabilities', '/api/security/status',
+    '/api/llm/providers', '/api/llm/notice', '/api/ha/entities', '/api/debug/travel-time', '/api/system/capabilities', '/api/security/status', '/api/state',
   ].map(async (url) => {
     const { status, text } = await mirror.ask('GET', url);
     return [url, status, text];

@@ -40,6 +40,7 @@ test('every protected route refuses a request without a token', async () => {
     ['POST', '/api/display/travel-time'], ['GET', '/api/debug/travel-time'],
     ['GET', '/api/llm/providers'], ['POST', '/api/llm/test'], ['POST', '/api/system/reboot'], ['GET', '/api/system/capabilities'],
     ['POST', '/api/auth/google/init'], ['POST', '/api/auth/google/disconnect'], ['GET', '/api/google/calendars'],
+    ['GET', '/api/state'], ['POST', '/api/connections/googleRoutes/test'],
   ];
   for (const [method, route] of routes) {
     const res = await server.request(method, route, { body: method === 'POST' ? {} : undefined });

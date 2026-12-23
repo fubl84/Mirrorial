@@ -121,10 +121,17 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 ## State
 
 - `state` of a connection: `works`, `not_asked` (ready, no answer yet), `problem`, `key_unused` (key saved, service switched off), `no_key`, `off` (needs no key and is not used). `code` is only there for `problem`: `auth` (refuses the key), `limit`, `network`, `format`, `not_found`, as in `live/errors.js`, and `signed_out` for Google.
+- What happened last counts. For the ways that is the card on the wall and the daily brief together. The mirror's own limit for a day is no `problem`: the service works.
+- A service without a key is `off` while nothing asks for it, for example `transitous` without a train in the calendar.
+- `googleCalendar` is `no_key` without an account. Nobody has to sign in again who never signed in.
+- `homeAssistant` is asked by `GET /api/state` itself, because nobody else remembers its answer: at the first look and then every five minutes. After `auth` it is left alone until there is another key, because Home Assistant takes it for an attempt to break in.
+- `POST /api/connections/:id/test` asks the service now, with what is stored, and always answers 200: `{ works, code, connection }`. `connection` is the row as it is now. A key that is not used can be tested too, and stays `key_unused`. 422 `key_missing` without a key.
+- `GET /api/auth/google/status` has the rest about the Google account: `email`, `redirectUri` as it counts, `clientConfigured`, `tokenStatus.refreshTokenExpiresAt`, and `onDevice: { clientId, clientSecret, redirectUri }` for what a `GOOGLE_*` variable on the device has fixed. `POST /api/auth/google/init` takes `{ language }`. The window posts `{ type: 'mirrorial-google-auth', success, payload }` to the page that opened it, with `payload.email` or `payload.code`: `not_set_up`, `expired`, `cancelled`, `client`, `failed_at_google`.
 - `weather` and `ai` are the service that is chosen. The other eight ids are always the same service.
 - `mirror.width` and `height` are as the display reports them, before the turn. `mirror.lastSeenAt` and `shown` are from its last question for the card with `shown` in it, and `null` before the first one. `startedAt` is the start of the backend. Times are ISO texts in UTC.
 - The question for the card arrives in `display/http.js`, and `state/http.js` answers with it. Both get the memory for it from 1A as `things.signs`: `note({ shown })`, `last() -> { lastSeenAt, shown }`. It is kept in memory only. `registerDisplayRoutes` runs before the brief, so it can note the question and pass it on with `next()`.
 - `things.weather` says how the weather service is doing: `state() -> Promise<{ state, code, lastAnswerAt }>` for the row, and `test()` asks for a public place now and gives the same. `weather/http.js` adds it, and it is registered before `state/http.js`.
+- `versions.backend` is the commit that the backend was started from, `admin` and `display` are the ones in their `version.json`. `null` when nobody knows it. `name` is the version in `backend/package.json`.
 - The wall sends the `shown` of the settings that it has drawn. After a change it asks at once, so the page need not wait for the next minute.
 
 ## Weather
