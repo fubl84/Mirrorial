@@ -719,12 +719,6 @@ test('the frame of every part stands where the picture draws it, and a part that
 
   // At another place that has colours, so the copy is no black box.
   await dragWithMouse(page, await middleOf(part(page, 'ha_1')), await middleOf(part(page, 'brief_1')), { letsGo: false });
-  if (browser.browserType().name() === 'webkit') {
-    // WebKit forgets what it has drawn unless the picture asks it to keep it. Then the part is a card with its name.
-    await page.locator('[data-photo] canvas').or(page.getByText(en.modules.types.home_assistant, { exact: true }).nth(1)).first().waitFor();
-    await page.mouse.up();
-    return;
-  }
   const colors = await page.locator('[data-photo] canvas').evaluate((canvas) => {
     const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     return new Set(Array.from({ length: data.length / 4 }, (_, at) => data.slice(at * 4, at * 4 + 3).join())).size;
