@@ -1,9 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { startCalendarServer } = require('./helpers/calendarServer');
 const { startFamilyMirror } = require('./helpers/familyMirror');
 const { refusal } = require('./helpers/server');
 
-// Adding a calendar by link: POST /api/calendars tests it and stores everything that somebody said about it at once.
+// The list of all calendars, testing one of them, and adding one by link: POST /api/calendars tests it and stores everything
+// that somebody said about it at once.
 
 let mirror;
 test.beforeEach(async () => { mirror = await startFamilyMirror(); });
@@ -13,6 +15,65 @@ const LINK = 'https://club.example.org/geheim-turnen.ics';
 const ICS = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:Turnen Halle 2', 'END:VCALENDAR', ''].join('\r\n');
 const add = (body) => mirror.ask('POST', '/api/calendars', body);
 const withClub = () => { mirror.network.answer = (url) => (url === LINK ? ICS : null); };
+const list = async () => (await mirror.ask('GET', '/api/calendars')).json;
+const listWhenRead = async () => {
+  for (let count = 0; count < 200; count += 1) {
+    const now = await list();
+    if (!now.isReading) return now;
+    await new Promise((resolve) => { setTimeout(resolve, 10); });
+  }
+  throw new Error('It never stops reading.');
+};
+
+test('looking at the calendars asks no server, and shows what the last read has brought', async () => {
+  const { calendars, sources, lastSyncedAt, isReading } = await list();
+  assert.equal(calendars.length, 10);
+  assert.deepEqual(calendars.filter(({ looksLikeWork }) => looksLikeWork).map(({ summary }) => summary), ['Jonas Arbeit']);
+  assert.equal(sources.find(({ id }) => id === 'google').reconnectRequired, true);
+  assert.deepEqual([lastSyncedAt, isReading], ['2026-03-18T05:55:00.000Z', false]);
+  assert.deepEqual(mirror.network.requests, []);
+});
+
+test('all calendars are read when somebody asks for it, and once after a save that is about them', async () => {
+  const readOnce = async () => {
+    const asked = mirror.network.requests.splice(0).map(({ url }) => new URL(url).host).filter((host) => host.endsWith('.example.com') || host.endsWith('.example.org')).sort();
+    assert.deepEqual(asked, ['calendar.example.com', 'city.example.org', 'school.example.org']);
+  };
+  const { json } = await mirror.ask('POST', '/api/calendars/read');
+  assert.ok(Date.now() - Date.parse(json.lastSyncedAt) < 60000);
+  assert.equal(json.isReading, false);
+  await readOnce();
+
+  await mirror.save('calendars', (value) => { value.services.calendars.colors.calendar_source_2 = '#22c55e'; });
+  assert.equal((await list()).isReading, true, 'the page knows that there is more to come');
+  await listWhenRead();
+  await readOnce();
+});
+
+test('one calendar is tested with what is stored for it, and one that works again is read for the mirror too', async () => {
+  const server = await startCalendarServer();
+  try {
+    const { json: { id } } = await add({ address: server.feedUrl, people: ['member_3'], role: 'person' });
+    await listWhenRead();
+    const testIt = () => mirror.ask('POST', `/api/calendars/${id}/test`);
+    const { json } = await testIt();
+    assert.deepEqual([json.entries, json.next.title, json.next.isAllDay], [2, 'Zahnarzt Dr. Weber', false]);
+    assert.equal((await list()).isReading, false, 'nothing new for the mirror');
+
+    server.set({ mode: 'fail' });
+    const { json: { sources } } = await mirror.ask('POST', '/api/calendars/read');
+    assert.equal(sources.find((source) => source.id === id).code, 'network');
+    assert.deepEqual([(await testIt()).status, (await testIt()).json.code], [422, 'network']);
+    server.set({ mode: 'ok' });
+    assert.equal((await testIt()).status, 200);
+    assert.equal((await listWhenRead()).sources.find((source) => source.id === id).status, 'ready');
+  } finally {
+    await server.close();
+  }
+  assert.equal((await mirror.ask('POST', '/api/calendars/calendar_source_9/test')).json.code, 'no_such_calendar');
+  await mirror.ask('DELETE', '/api/secrets/calendar.calendar_source_2');
+  assert.equal((await mirror.ask('POST', '/api/calendars/calendar_source_2/test')).json.code, 'no_link');
+});
 
 test('a calendar with its name, colour and person is there after one request, and one undo takes it away', async () => {
   withClub();

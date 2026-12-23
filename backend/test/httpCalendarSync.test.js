@@ -21,7 +21,7 @@ test.after(async () => {
 
 const auth = () => ({ token: app.token });
 const saveSources = (sources) => app.request('POST', '/api/calendar-sources', { ...auth(), body: { sources } });
-const getCalendars = () => app.request('GET', '/api/calendars', auth());
+const readCalendars = () => app.request('POST', '/api/calendars/read', auth());
 const displayEvents = async () => (await app.request('GET', '/api/display/calendar/events', auth())).json.events;
 
 test('an ICS subscription is fetched, parsed and served to the display', async () => {
@@ -42,14 +42,14 @@ test('an ICS subscription is fetched, parsed and served to the display', async (
 
 test('syncs never overlap: ten simultaneous requests fetch the feed at most twice', async () => {
   const before = calendar.stats.feed;
-  const responses = await Promise.all(Array.from({ length: 10 }, () => getCalendars()));
+  const responses = await Promise.all(Array.from({ length: 10 }, () => readCalendars()));
   assert.equal(responses.every((res) => res.status === 200), true);
   assert.ok(calendar.stats.feed - before <= 2, `fetched ${calendar.stats.feed - before} times`);
 });
 
 test('a feed that goes down keeps its events for the display and says so; the error is shown', async () => {
   calendar.set({ mode: 'fail' });
-  const res = await getCalendars();
+  const res = await readCalendars();
   const source = res.json.sources.find((entry) => entry.id === 'fam');
   assert.equal(source.status, 'error');
   assert.equal(source.stale, true);
@@ -69,7 +69,7 @@ test('when the feed is back the stale mark goes away and new events arrive', asy
     mode: 'ok',
     events: [{ uid: 'c', title: 'Neuer Termin', startHours: 6, endHours: 7, location: '' }],
   });
-  const res = await getCalendars();
+  const res = await readCalendars();
   const source = res.json.sources.find((entry) => entry.id === 'fam');
   assert.equal(source.status, 'ready');
   assert.equal(source.stale, false);
@@ -84,14 +84,14 @@ test('a feed that arrives cut short is a failed read: no event is lost, and the 
       { uid: 'd', title: 'Noch ein Termin', startHours: 9, endHours: 10 },
     ],
   });
-  const source = (await getCalendars()).json.sources.find((entry) => entry.id === 'fam');
+  const source = (await readCalendars()).json.sources.find((entry) => entry.id === 'fam');
   assert.equal(source.status, 'error');
   assert.equal(source.stale, true);
   assert.match(source.error, /incomplete/);
   assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin'], 'what the last complete read said');
 
   calendar.set({ cut: '' });
-  await getCalendars();
+  await readCalendars();
   assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin', 'Noch ein Termin']);
 });
 
@@ -100,7 +100,7 @@ test('a damaged calendar cache counts as an empty one, and the next sync repairs
     fs.writeFileSync(app.dataFile('cache/calendar-events.json'), JSON.stringify(damaged));
     assert.deepEqual(await displayEvents(), [], JSON.stringify(damaged));
     assert.equal((await app.request('GET', '/api/display/context', auth())).status, 200, JSON.stringify(damaged));
-    assert.equal((await getCalendars()).status, 200, JSON.stringify(damaged));
+    assert.equal((await readCalendars()).status, 200, JSON.stringify(damaged));
     assert.equal((await displayEvents()).length, 2, JSON.stringify(damaged));
   }
 });

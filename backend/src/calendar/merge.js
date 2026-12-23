@@ -47,15 +47,17 @@ const keepPreviousOnError = ({ bundle, previous, now = Date.now(), keepMs = STAL
     || (previousSource?.status === 'ready' && previous?.syncedAt ? previous.syncedAt : null);
   const lastSuccessMs = lastSuccessAt ? Date.parse(lastSuccessAt) : NaN;
   const keptEvents = eventsOfSource(previous?.events, source.id);
+  // Which calendars there are stays known for as long as nobody can say it: whose they are and their colours belong to them.
+  const calendars = bundle.calendars?.length ? bundle.calendars : calendarsOfSource(previous?.calendars, source.id);
   const withinWindow = Number.isFinite(lastSuccessMs) && (now - lastSuccessMs) <= keepMs;
 
   if (!withinWindow || keptEvents.length === 0) {
-    return { ...bundle, source: { ...source, stale: false, lastSuccessAt } };
+    return { ...bundle, calendars, source: { ...source, stale: false, lastSuccessAt } };
   }
 
   return {
     ...bundle,
-    calendars: bundle.calendars?.length ? bundle.calendars : calendarsOfSource(previous?.calendars, source.id),
+    calendars,
     events: keptEvents,
     source: { ...source, stale: true, lastSuccessAt, eventCount: keptEvents.length },
   };

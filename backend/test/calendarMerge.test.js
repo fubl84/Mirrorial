@@ -47,6 +47,7 @@ test('after the keep window the old events are dropped instead of showing outdat
   const outside = keepPreviousOnError({ bundle: failed('family'), previous: previousCache(hoursAgo(49)), now: NOW });
   assert.equal(outside.events.length, 0);
   assert.equal(outside.source.stale, false);
+  assert.equal(outside.calendars[0].summary, 'Family', 'which calendars there are stays known, so that the settings can name them');
   assert.equal(STALE_KEEP_MS, 48 * 3600000);
 });
 

@@ -36,7 +36,12 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     return { ...DEFAULT_CALENDAR_CACHE, ...stored, calendars: listOf('calendars'), events: listOf('events'), sources: listOf('sources') };
   };
 
-  const runCalendarSync = async () => {
+  // Somebody has asked, and the read for it has not begun. Or one is on its way. What comes after it, onSynced(), is no reading.
+  let isWanted = false;
+  let isOnItsWay = false;
+  const isReadingCalendars = () => isWanted || isOnItsWay;
+
+  const readAll = async () => {
     const [config, secrets, sourceStore] = await Promise.all([
       readConfig(),
       readSecrets(),
@@ -87,9 +92,15 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     };
 
     await writeJsonAtomic(paths.calendarCache, calendarCache, { spaces: 2 });
+    return calendarCache;
+  };
+
+  const runCalendarSync = async () => {
+    isWanted = false;
+    isOnItsWay = true;
+    const calendarCache = await readAll().finally(() => { isOnItsWay = false; });
     // Also when nothing changed: an entry has moved when two reads agree.
     await onSynced();
-
     return calendarCache;
   };
 
@@ -97,7 +108,10 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
   const calendarSyncRunner = createCoalescedRunner(runCalendarSync, {
     onError: (error) => console.error('Calendar sync failed:', error.message),
   });
-  const syncCalendarData = () => calendarSyncRunner.request();
+  const syncCalendarData = () => {
+    isWanted = true;
+    return calendarSyncRunner.request();
+  };
 
   const startCalendarSyncLoop = () => {
     const runSync = async () => {
@@ -121,7 +135,7 @@ const createCalendarSync = ({ paths, writeJsonAtomic, readConfig, readSecrets, r
     setInterval(runSync, 60 * 1000);
   };
 
-  return { loadCalendarCache, startCalendarSyncLoop, syncCalendarData };
+  return { isReadingCalendars, loadCalendarCache, startCalendarSyncLoop, syncCalendarData };
 };
 
 module.exports = { createCalendarSync };
