@@ -1,139 +1,122 @@
-# 🛠 Mirrorial Module Development Guide
+# Building a new kind of tile
 
-Welcome to the Mirrorial plugin ecosystem! 
+A module is one kind of tile on the mirror: the clock, the weather, the calendar. The display is a compiled Flutter app, so a new module is a Dart widget that is built into it. The settings page needs one entry in a table and a few words. Everything else on the page, for example adding, moving, undo and the menu, works for a new module without a change.
 
-Because Mirrorial is designed for maximum performance on resource-constrained hardware (like the Raspberry Pi Zero 2W), it uses a **Compiled Native Engine** rather than a heavy web browser. 
+This guide builds a small example, a tile with a greeting. The type of the module is `greeting` in every step.
 
-This means 3rd-party modules are written in **Dart (Flutter)** and compiled directly into the application. Don't worry—it's incredibly easy.
+## 1. The widget
 
----
-
-## Step 1: Create Your Module File
-Navigate to `display_app/lib/widgets/modules/` and create a new Dart file for your module. For this example, let's create `bitcoin_module.dart`.
-
-A Mirrorial module is simply a Flutter `StatelessWidget` or `ConsumerWidget` (if you need state) that accepts a `config` Map.
+Create `display_app/lib/widgets/modules/greeting_module.dart`:
 
 ```dart
 import 'package:flutter/material.dart';
 
-class BitcoinModule extends StatelessWidget {
-  final Map config; // This comes from the Remote UI's config.json
+class GreetingModule extends StatelessWidget {
+  final Map<String, dynamic> config;
 
-  const BitcoinModule({super.key, required this.config});
+  const GreetingModule({super.key, required this.config});
 
   @override
-  Widget build(BuildContext context) {
-    // 1. Read your config values
-    final currency = config['currency'] ?? 'USD';
-
-    // 2. Use the Global Theme for consistency
-    final theme = Theme.of(context).textTheme;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.currency_bitcoin, color: Colors.orange, size: 48),
-        Text(
-          'Bitcoin',
-          style: theme.bodyMedium, // Uses the user's secondary color
-        ),
-        Text(
-          '99,000 $currency', 
-          style: theme.displayLarge, // Uses the user's primary color & font size
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('${config['words'] ?? ''}', style: Theme.of(context).textTheme.displayMedium),
+      );
 }
 ```
 
----
+- `config` has the settings of this tile.
+- Take text styles and colours from the theme. They follow the colours and the text size that the family has chosen.
+- The user can make every tile smaller or larger, so the content has to fit into any size. `layoutData` in the registry has the size in pixels.
+- Draw only when something has changed. A Raspberry Pi Zero 2 W gets warm from an animation that never ends. `display_app/test/still_mirror_test.dart` measures how often the mirror draws.
 
-## Step 2: Register in the Flutter App
-To tell the layout engine about your new module, you must register it.
+## 2. The registry of the display
 
-Open `display_app/lib/module_registry.dart` and add your module to the switch statement:
+Import the file in `display_app/lib/module_registry.dart` and add a case:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'widgets/modules/clock_module.dart';
-// ... other imports
-import 'widgets/modules/bitcoin_module.dart'; // 1. Import your file
-
-Widget buildModuleFromRegistry(String type, Map config) {
-  switch (type) {
-    case 'clock':
-      return ClockModule(config: config);
-    // ... other cases
-    
-    // 2. Add your case here! The string must match the JSON 'type'.
-    case 'bitcoin':
-      return BitcoinModule(config: config);
-      
-    default:
-      return Center(child: Text('Unknown Module'));
-  }
-}
+    case 'greeting':
+      return GreetingModule(config: config);
 ```
 
----
+## 3. What it stores
 
-## Step 3: Add to the Remote UI (Dashboard)
-To allow users to select your module in the Layout Editor, you need to add it to the Remote UI's dropdown list.
+Add an entry to `TYPES` in `backend/src/settings/moduleTypes.js`:
 
-Open `remote_ui/src/App.jsx` and find the `MODULE_TYPES` array at the top of the file:
-
-```javascript
-const MODULE_TYPES = [
-  { id: 'clock', label: 'Clock & Date', icon: '🕒' },
-  { id: 'weather', label: 'Weather', icon: '🌤' },
-  { id: 'home_assistant', label: 'Home Assistant', icon: '🏠' },
-  { id: 'calendar', label: 'Google Calendar', icon: '📅' },
-  // ADD YOUR MODULE HERE:
-  { id: 'bitcoin', label: 'Bitcoin Tracker', icon: '₿' },
-];
+```js
+  greeting: {
+    config: group({ words: text('Good morning', { most: 60 }) }),
+    size: { portrait: [12, 6], landscape: [10, 5] },
+    smallest: { portrait: [6, 3], landscape: [5, 2] },
+  },
 ```
 
-If your module requires default configuration values (like an API key), update the `addModuleToPane` function in the same file:
+- `config` says which settings there are, what they are at first and which values are allowed. The backend refuses everything else. `schema.js` in the same folder has `text`, `number`, `flag`, `choice`, `list` and `group`.
+- `size` is the size of a new tile, `smallest` is where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways.
 
-```javascript
-  const addModuleToPane = (paneId, type) => {
-    const newModule = {
-      type,
-      config: type === 'weather' ? { location: 'Berlin', apiKey: '' } : 
-              type === 'home_assistant' ? { url: '', token: '', entities: [] } : 
-              type === 'bitcoin' ? { currency: 'USD' } : {} // <-- Add defaults here
-    };
-    // ...
+Add the same type to `moduleTypes` in `backend/test/fixtures/contract/settings.json`. That file is the example of what the backend tells the page, and a test compares the two.
+
+A key or a password does not belong in `config`. Keys have their own store, `backend/src/settings/secrets.js`, and are never sent to the browser.
+
+## 4. The settings page
+
+**One entry in `MODULES`** in `remote_ui/src/modules/index.js`:
+
+```jsx
+  greeting: { icon: Hand, Form: GreetingForm, summary: ({ words }) => words },
 ```
 
----
+- `icon` is a picture from [lucide-react](https://lucide.dev/icons/).
+- `Form` is what stands next to the live picture. For the greeting it is one field, in `remote_ui/src/modules/forms.jsx`:
 
-## Step 4: Build and Deploy!
-Because you've added native code, you must recompile the display engine and rebuild the Remote UI. 
+  ```jsx
+  export const GreetingForm = ({ path }) => <TextField path={`${path}/words`} />;
+  ```
 
-SSH into your Pi and run:
+  A field only needs its path. It then reads the draft, shows the label, says that it is not saved and shows an error of the backend. All fields are in `remote_ui/src/ui/fields.jsx`.
+- `summary` is one line for lists of tiles.
+- `Details` is optional. It gives a module with many settings a page of its own, as the ways have. Its sentence under the title is `sub` in the texts.
+
+**Its words**, in German and in English, in `remote_ui/src/texts/modules.de.js` and `modules.en.js`:
+
+```js
+  types: { /* ... */ greeting: 'Greeting' },
+  about: { /* ... */ greeting: 'A few kind words' },
+```
+
+**One row for each setting** in `remote_ui/src/settings/homes.js`. It says where the setting stands and what it is called, so that the menu, *Last changes* and an error can lead to it:
+
+```js
+  ['/modules/{greeting}/config/words', 'mirror/$1', 'words'],
+```
+
+The label `words` goes under `settings` in `remote_ui/src/texts/mirror.de.js` and `mirror.en.js`.
+
+## 5. Test it
+
 ```bash
-cd ~/Mirrorial
-./scripts/install_deps.sh    # Rebuilds the Remote UI
-./scripts/build_display.sh   # Recompiles the Flutter App
+(cd backend && npm test)
+(cd remote_ui && npm run lint && npm test)
+./scripts/check_display.sh
 ```
-Once the build is complete, refresh `http://mirror.local:3000`, open the Layout Editor, and add your new module to the grid!
 
----
+The tests of the page fail while a setting has no row in `homes.js` or a word is missing in one of the two languages. `remote_ui/test/pages/newPart.test.js` adds a module like this one to the real page, puts it on the mirror and saves it.
 
-## Advanced: The Event Bus (Inter-Module Communication)
-Does your module need to alert the user globally? You can broadcast events to the Mirrorial `AlertOverlay`.
+To see it, run `npm run build` in `remote_ui/` and then `./scripts/build_preview.sh`. The live picture is the same Flutter app as the mirror, so it draws your widget with the values that you type. On a Mac `./scripts/run_mac.sh` starts the display itself.
+
+## 6. Bring it to the mirror
+
+Commit, build the archive and update the mirror, as in [Update](./README.md#3-update) of the README. A Raspberry Pi Zero 2 W has too little memory to build it itself. Afterwards the module is under **Mirror**, behind the button for a new tile.
+
+## A message over the whole mirror
+
+A module can show a short message on top of everything:
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/event_bus.dart';
 
-// Inside a ConsumerWidget's method:
+// In a ConsumerWidget. A message of the kind generalInfo stays until ref.read(eventBusProvider.notifier).clear().
 ref.read(eventBusProvider.notifier).emit(
-  SystemEvent(
-    type: SystemEventType.generalInfo,
-    message: 'Bitcoin just crossed 100k!',
-  )
+  SystemEvent(type: SystemEventType.calendarAlert, message: 'The guests are here'),
 );
 ```

@@ -4,9 +4,7 @@ Mirrorial can use Google Routes for:
 
 - traffic-aware car ETAs
 - real public transport routes
-- optionally all route modes if you enable the `Use Google Routes for all modes` toggle
-
-This guide is the correct setup path for the current Mirrorial implementation.
+- optionally the ways by bike and on foot, if you switch on *Also use it for bike and foot*
 
 ## What you need to enable
 
@@ -78,52 +76,23 @@ Official key security guidance:
 
 ## Step 5: Add the key to Mirrorial
 
-In Mirrorial:
+1. Open **Connections > Google Routes** on the settings page.
+2. Enter the key. The mirror stores it at once and never shows it again. You can only replace or remove it.
+3. Switch on *Use it*.
+4. Leave *Also use it for bike and foot* off if you have a key for OpenRouteService. Google then only answers for car, bus and train.
+5. Press *Save*.
 
-1. Open `Integrations` -> `Travel`.
-2. Turn on `Enable Google Routes`.
-3. Paste the key into `Google Routes API Key`.
-4. Decide whether to enable `Use Google Routes for all modes`.
+*Ask for the ways again after* says how old an answer may get. The page works out from it how many questions the ways on the mirror ask in a month and what they cost.
 
-Recommended starting setup:
+## Step 6: Check it
 
-- `Enable Google Routes`: on
-- `Use Google Routes for all modes`: off
-- `Base Routing Provider`: `OpenRouteService`
-
-That gives you:
-
-- Google Routes for `car`
-- Google Routes for `public transport`
-- OpenRouteService for `bike`
-- OpenRouteService for `walk`
-
-If you want to avoid OpenRouteService completely, also turn on:
-
-- `Use Google Routes for all modes`
-
-## Step 6: Save and verify
-
-1. Click `Save Config`.
-2. In the same `Travel` section, click `Run Travel Debug`.
-3. Confirm that the debug panel shows:
-   - `Google Routes: Enabled`
-   - `Google API Key: Configured`
-   - route `Source: google_routes` for car or public transport items
+Press *Test now* under **Connections > Google Routes**. The page says that it works, or in plain words what is wrong.
 
 ## Troubleshooting
 
-### `Google API Key: Missing`
+### Ways by bus and train have no time
 
-The key was not saved, or the field is empty.
-
-### `public transport` still shows unsupported
-
-Check:
-
-- `Enable Google Routes` is on
-- the Google Routes API key is saved
-- you clicked `Save Config`
+Only Google Routes knows them. Check that *Use it* is on, that a key is stored and that you have saved.
 
 ### Requests fail after enabling the key
 
@@ -142,7 +111,7 @@ Mirrorial can send address strings directly to Google Routes for route calculati
 
 ## Notes
 
-- Google Maps Platform usage is not fully free. Check current pricing and free monthly credits before enabling this in production.
+- In a month Google answers 5,000 questions about ways by car for free, and 10,000 about all others. After that 1,000 more cost 10 and 5 dollars (as of December 2026). Check the current prices before you switch it on.
 - For Mirrorial, prefer a dedicated backend-only key for Google Routes rather than reusing a browser-side or unrelated Maps key.
 
 Official product references:

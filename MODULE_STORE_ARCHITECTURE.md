@@ -37,15 +37,15 @@ This is where the magic happens. The Node.js backend performs the following auto
    * Injects the `import` statement at the top.
    * Injects the `case 'bitcoin_tracker': return BitcoinModule(config: config);` into the switch statement.
 3. **UI Injection:**
-   * Opens `remote_ui/src/App.jsx`.
-   * Injects the module definition into the `MODULE_TYPES` array.
+   * Opens `remote_ui/src/modules/index.js`.
+   * Injects the module definition into `MODULES`. The settings and the size go into `TYPES` in `backend/src/settings/moduleTypes.js`, the words into `remote_ui/src/texts/modules.*.js`. See [MODULE_DEVELOPMENT.md](./MODULE_DEVELOPMENT.md).
 
 ### 4. The Compilation Engine
 Because recompiling on a Pi Zero 2W takes ~20 minutes, the backend must handle this gracefully:
 * The backend spawns a child process to run `./scripts/build_display.sh`.
 * It opens a WebSocket connection to the Remote UI to stream the build logs in real-time.
 * The React UI shows a "Installing & Compiling... Please do not unplug your Pi" progress screen.
-* Once the build finishes, the display service restarts automatically, and the new module is available in the Layout Editor.
+* Once the build finishes, the display service restarts automatically, and the new module is available under **Mirror**.
 
 ## Pros and Cons
 **Pros:**

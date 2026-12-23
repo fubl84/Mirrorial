@@ -1,10 +1,10 @@
 # Google Auth Setup
 
-Status for `v1.0`: Mirrorial supports Google Calendar for local development and advanced self-hosted deployments. A brokered one-click consumer pairing service is not part of `v1.0`.
+Mirrorial supports Google Calendar for local development and for self-hosted mirrors with an HTTPS address. There is no pairing service that would make it one click. A mirror without such an address can read the same calendar by its subscription link, see [Connecting calendars](./README.md#connecting-calendars).
 
 Mirrorial currently uses a backend-owned Google OAuth flow:
 
-- The Remote UI opens a popup.
+- The settings page opens a popup.
 - Google redirects back to the Mirrorial backend.
 - The backend exchanges the code and stores tokens locally in `~/.config/mirrorial`.
 
@@ -45,18 +45,11 @@ Set the following on the Web OAuth client:
 
 ### In Mirrorial
 
-Open the Remote UI and enter:
-
-- `OAuth Client ID`
-- `OAuth Client Secret`
-- `Redirect URI` = `http://localhost:3000/api/auth/google/callback`
-
-Then:
-
-1. Save config.
-2. Click `Connect Google`.
-3. Complete the popup consent flow.
-4. Select which calendars should be mirrored.
+1. Open **Connections > Google Calendar** on the settings page.
+2. Enter the client ID and the client secret.
+3. Set *Address for the way back* to `http://localhost:3000/api/auth/google/callback` and press *Save*.
+4. Press *Sign in with Google* and agree in the window that opens.
+5. Choose under **People and calendars** which calendars are on the mirror.
 
 ## 3. Production setup
 
@@ -80,9 +73,9 @@ In Google Cloud:
 
 In Mirrorial:
 
-- Set `Redirect URI` to the same HTTPS callback.
+- Set *Address for the way back* to the same HTTPS callback.
 
-This is the supported `v1.0` production shape for Google Calendar.
+This is the supported way for a mirror in use.
 
 ### B. Consumer mirror on home LAN
 
@@ -97,7 +90,7 @@ This is where Google auth becomes awkward. A local hostname or LAN IP is not a s
 - User authenticates against a public HTTPS broker such as `https://auth.mirrorial.app`.
 - The broker hands the resulting account connection back to the device.
 
-That broker is not implemented in this repo for `v1.0`. The current direct popup flow is best suited to development and controlled HTTPS deployments managed by technical self-hosters.
+That broker does not exist yet. The current direct popup flow is best suited to development and controlled HTTPS deployments managed by technical self-hosters.
 
 ## 4. Current scopes
 
@@ -134,7 +127,7 @@ Planned follow-up work for future public-ready updates includes:
 
 ### Calendar stops syncing after a few days
 
-Check the Google OAuth consent screen publishing status. If it is `External` and `Testing`, the stored refresh token expires after about 7 days. The Remote UI will report that Google Calendar needs reconnection when Mirrorial can detect the expiry metadata.
+Check the Google OAuth consent screen publishing status. If it is `External` and `Testing`, the stored refresh token expires after about 7 days. The settings page then says under **Connections** that you have to sign in again.
 
 To confirm on the mirror, inspect the non-secret metadata in:
 
@@ -144,17 +137,17 @@ If `tokens.refresh_token_expires_in` is present and close to `604800`, the Googl
 
 ### `redirect_uri_mismatch`
 
-The callback in Google Cloud does not exactly match the `Redirect URI` saved in Mirrorial.
+The callback in Google Cloud does not exactly match the *Address for the way back* saved in Mirrorial.
 
 ### Popup opens but returns to an error page
 
 Check:
 
 - backend is reachable on the callback URL
-- `Client ID`, `Client Secret`, and `Redirect URI` are saved in Mirrorial
+- the client ID, the client secret and the *Address for the way back* are saved in Mirrorial
 - the backend host matches the registered redirect URI exactly
 
-### UI says connected but no calendars appear
+### The page says connected but no calendars appear
 
 Check:
 
