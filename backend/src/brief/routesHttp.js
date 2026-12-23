@@ -18,7 +18,7 @@ const readTime = (at) => {
   return time;
 };
 
-const registerBriefRoutes = (app, { service, limitExpensive }) => {
+const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => {
   const answer = (failure, handler) => async (req, res) => {
     try {
       res.json(await handler(req, res));

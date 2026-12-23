@@ -2,7 +2,7 @@
 // the defaults, the module/layout normalization (including the Home Assistant entity cards and the module
 // rotator), the event hint rules, and the checks that run before a config is saved.
 //
-// Pure functions and constants: no file access. Reading and writing config.json stays in index.js.
+// Pure functions and constants: no file access. Reading and writing config.json is in config/store.js.
 // The exact results are pinned by test/configCharacterization.test.js against test/fixtures/normalizeConfig.snapshot.json.
 
 const { PublicError, assertSafeOutboundUrl } = require('../security');

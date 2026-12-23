@@ -4,7 +4,7 @@
 //   extractSecretsFromConfig  config + secrets  -> { config without any key, secrets with the typed keys }
 //   normalizeCalendarSource, sanitizeCalendarSourcesForClient, attachCalendarSourceStatuses
 //
-// Pure functions: no file access (reading and writing the files stays in index.js). This is the code that keeps
+// Pure functions: no file access (reading and writing the files is in config/store.js and calendar/sources.js). This is the code that keeps
 // API keys out of config.json and out of every API answer, so its behaviour is pinned by
 // test/secretsCharacterization.test.js, which also asserts the security properties directly.
 
