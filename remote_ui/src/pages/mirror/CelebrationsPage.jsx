@@ -9,7 +9,7 @@ import { pathTo } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
-import { Card, Columns, FieldPair, Stack } from '../../ui/Card.jsx';
+import { Card, Columns, Stack } from '../../ui/Card.jsx';
 import { FieldGroup } from '../../ui/Field.jsx';
 import { Avatar } from '../../ui/Lead.jsx';
 import { List, Row } from '../../ui/List.jsx';
@@ -57,13 +57,13 @@ const LookField = ({ path }) => {
   const field = useField({ path });
   return (
     <FieldGroup field={field} role="radiogroup">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))] gap-3">
         {Object.entries(field.choices).map(([look, name]) => (
           <label key={look} className={`relative block cursor-pointer overflow-hidden rounded-control border bg-black has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-pink ${field.value === look ? 'border-pink shadow-[0_0_0_1px_theme(colors.pink)]' : 'border-control'}`}>
             <img src={PICTURES[look]} alt="" width="640" height="240" className="block h-auto w-full" />
             <span className="flex min-h-[44px] items-center gap-3 bg-raised px-3.5 text-label font-semibold">
               <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${field.value === look ? 'border-pink' : 'border-control'}`}>{field.value === look && <span className="h-2.5 w-2.5 rounded-full bg-pink" />}</span>
-              {name}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
             </span>
             <input type="radio" name="christmas-look" value={look} checked={field.value === look} onChange={() => field.set(look)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-control outline-none" />
           </label>
@@ -140,7 +140,7 @@ export const CelebrationsPage = () => {
                 <>
                   <LookField path="/festive/christmas/look" />
                   <div className="grid gap-1.5">
-                    <FieldPair><DayField path="/festive/christmas/from" /><DayField path="/festive/christmas/to" /></FieldPair>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.5rem),1fr))] gap-4"><DayField path="/festive/christmas/from" /><DayField path="/festive/christmas/to" /></div>
                     <p className="text-small text-soft">{texts.everyYear(rangeText(christmas, texts, format.locale), christmas.from > christmas.to)} {hasDay(christmas, '12-24') && texts.eve}</p>
                   </div>
                 </>

@@ -56,7 +56,7 @@ export const SideMenu = () => {
   const countAt = useCounts();
   return (
     <div className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-side px-3.5 pb-[18px] pt-[26px] md:flex">
-      <a href={hrefOf('home')} className="mb-4 flex min-h-[44px] items-center gap-[11px] rounded-lg px-2.5 text-title font-extrabold tracking-tight"><img src={logo} alt="" className="h-8 w-8 rounded-[9px]" />Mirrorial</a>
+      <a href={hrefOf('home')} className="mb-4 flex min-h-[44px] items-center gap-[11px] rounded-lg px-2.5 text-title font-extrabold tracking-tight"><img src={logo} alt="" className="h-8 w-8 shrink-0 rounded-[9px]" /><span className="min-w-0 [overflow-wrap:anywhere]">Mirrorial</span></a>
       <nav aria-label={shell.menuLabel}>
         <ul className="grid gap-1">
           {MENU.map(({ id, icon: Icon }) => {

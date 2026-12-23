@@ -675,6 +675,13 @@ describe('the rules for every page', () => {
         await checkWidth(large, `200 %, ${what}, ${language}`);
         await large.context().close();
       }
+      for (const size of [{ width: 320, height: 640 }, { width: 768, height: 1024 }, TABLET, { width: 1280, height: 800 }]) {
+        const page = await open({ size, language, address: 'mirror/celebrations' });
+        if (size.width > 320) await page.addStyleTag({ content: 'html { font-size: 200% }' });
+        await page.locator('[data-setting="/festive/christmas/to"]').waitFor();
+        await checkWidth(page, `celebrations, ${size.width} px, ${language}`);
+        await page.context().close();
+      }
     });
   }
 
