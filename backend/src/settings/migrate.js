@@ -467,16 +467,18 @@ const readAll = async (files) => Object.fromEntries(await Promise.all(Object.ent
 const isSame = (one, other) => (one && other ? one.data.equals(other.data) : one === other);
 
 // What JSON.parse says about a broken file shows a piece of it, and that can be a key.
+//   -> undefined for a file that is not there, or says nothing: up to version 1 `null` was an empty one
 const parse = (files, name) => {
   if (!files[name]) return undefined;
   try {
     const content = JSON.parse(new TextDecoder().decode(files[name].data)); // without the mark that some editors write first
+    if (content === null) return undefined;
     if (isObject(content)) return content;
   } catch (error) { /* said below */ }
   throw new Error(`${name} is damaged and cannot be read.`);
 };
 const isCarriedOver = (files) => {
-  const { version } = parse(files, 'config.json');
+  const { version } = parse(files, 'config.json') ?? {};
   if (version > VERSION) throw new Error(`config.json is from a newer Mirrorial (version ${Number(version)}).`);
   return version === VERSION;
 };

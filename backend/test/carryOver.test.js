@@ -163,6 +163,15 @@ test('a file that cannot be read stops the start with one sentence that shows no
   await assert.rejects(createMirror({ config: { version: 3 } }).start(), /from a newer Mirrorial \(version 3\)/);
 });
 
+test('a file that only says null is an empty one, as before the update', async () => {
+  for (const name of ['config', 'household', 'sources', 'secrets']) {
+    const [mirror, empty] = ['null', '{}'].map((text) => createMirror({ ...contract('before'), [name]: text }));
+    assert.deepEqual([await mirror.start(), await empty.start()], [true, true], name);
+    assert.deepEqual(mirror.contents(), empty.contents(), name);
+    assert.equal(mirror.kept()[name], 'null', name);
+  }
+});
+
 test('a file that somebody edited by hand is read as today, and kept to the byte', async () => {
   const mirror = createMirror();
   // The mark that some editors write first, and a name that is no UTF-8.
