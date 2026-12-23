@@ -7,8 +7,10 @@
 //     code     '' or what is wrong:
 //                no_from, no_to             nobody has entered the place yet
 //                unknown_from, unknown_to   nobody finds it on the map
+//                search_off                 it would have to be looked up, and nothing may leave the house
 //                no_transit                 bus and train need Google Routes
-//                auth, limit, network, format, not_found   what the service said. If there are minutes, they are an estimate
+//                auth, limit, network, format, not_found   what the service said. If there are minutes, they are an estimate.
+//                                           Without a service `network` is about the map
 
 const { createHttp } = require('../live');
 const { ProviderError } = require('../live/errors');
@@ -65,21 +67,25 @@ const createTravelTimes = ({ readConfig, readHousehold, readSecrets, now = Date.
   const http = createHttp();
   const remember = createMemory(now);
 
-  // An address that has no spot in the settings. What the page offers for the same text has the same label.
-  const findSpot = (address, { routing, secrets, locale }) => remember(`spot ${address}`, async () => {
-    try {
-      const own = routing.enabled && routing.provider === 'openrouteservice' && secrets.apiKey
-        ? await findWithOpenRouteService(address, { http, routing, key: secrets.apiKey }).catch(() => null) : null;
-      const hits = own ? [own] : await searchPlaces(address, { http, locale });
-      return { spot: hits.find(({ label }) => label === address) ?? hits[0] ?? null };
-    } catch (error) {
-      return { spot: null, code: 'network' };
-    }
-  }, ({ code }) => (code ? AFTER_SILENCE : DAY));
+  // An address that has no spot in the settings. What the page offers for the same text has the same label. OpenRouteService
+  // gets the way anyway. Everybody else is only asked when an address may leave the house, as in the search of the page.
+  const findSpot = (address, { routing, secrets, locale, mayLeave }) => {
+    const key = routing.enabled && routing.provider === 'openrouteservice' ? secrets.apiKey : '';
+    return remember(['spot', key, routing.baseUrl, mayLeave, address].join('\n'), async () => {
+      try {
+        const own = key ? await findWithOpenRouteService(address, { http, routing, key }).catch(() => null) : null;
+        if (!own && !mayLeave) return { spot: null, code: 'search_off' };
+        const hits = own ? [own] : await searchPlaces(address, { http, locale });
+        return { spot: hits.find(({ label }) => label === address) ?? hits[0] ?? null };
+      } catch (error) {
+        return { spot: null, code: 'network' };
+      }
+    }, ({ code }) => (code ? AFTER_SILENCE : DAY));
+  };
 
   const askFor = async (service, { from, to, mode }, { routing, refreshMs }) => {
     const spotOrText = ({ spot, address }) => (spot ? `${spot.latitude},${spot.longitude}` : address);
-    return remember(['way', service.id, service.key, mode, spotOrText(from), spotOrText(to)].join('\n'), async () => {
+    return remember(['way', service.id, service.key, routing.baseUrl, mode, spotOrText(from), spotOrText(to)].join('\n'), async () => {
       try {
         const route = await service.ask({ from, to, mode }, { http, routing, key: service.key });
         return { route: { ...route, fetchedAt: new Date(now()).toISOString() }, code: '' };
@@ -97,13 +103,14 @@ const createTravelTimes = ({ readConfig, readHousehold, readSecrets, now = Date.
     const service = serviceFor(routing, secrets, mode);
     if (!service && mode === 'public_transport') return { status: 'unsupported_provider', code: 'no_transit' };
 
-    const withSpot = async (end) => ({
-      ...end, spot: storedSpot(end) ?? (service?.id === 'google_routes' ? null : (await findSpot(end.address, context)).spot),
-    });
+    const withSpot = async (end) => {
+      const spot = storedSpot(end);
+      return { ...end, ...(spot || service?.id === 'google_routes' ? { spot } : await findSpot(end.address, context)) };
+    };
     const [from, to] = await Promise.all([withSpot(ends.from), withSpot(ends.to)]);
     if (service?.id !== 'google_routes') {
-      if (!from.spot) return { status: 'missing_location', code: 'unknown_from' };
-      if (!to.spot) return { status: 'missing_location', code: 'unknown_to' };
+      if (!from.spot) return { status: 'missing_location', code: from.code ?? 'unknown_from' };
+      if (!to.spot) return { status: 'missing_location', code: to.code ?? 'unknown_to' };
     }
 
     const { route, code } = service ? await askFor(service, { from, to, mode }, context) : { route: null, code: '' };
@@ -118,9 +125,15 @@ const createTravelTimes = ({ readConfig, readHousehold, readSecrets, now = Date.
 
   const computeTravelTimeItems = async ({ items = [] }) => {
     const [config, secrets, household] = await Promise.all([readConfig(), readSecrets(), readHousehold()]);
-    const { routing, travel } = config.services;
+    const { llm, routing, travel } = config.services;
     const context = {
-      household, travel, routing, secrets: secrets.routing ?? {}, locale: config.system.displayLocale, refreshMs: Math.max(SHORTEST_REFRESH, routing.refreshMinutes * MIN),
+      household,
+      travel,
+      routing,
+      secrets: secrets.routing ?? {},
+      locale: config.system.displayLocale,
+      mayLeave: llm.privacyMode !== 'local-only',
+      refreshMs: Math.max(SHORTEST_REFRESH, routing.refreshMinutes * MIN),
     };
     const answers = await Promise.all(items.filter((item) => item && item.enabled !== false).map(async (item, index) => {
       const mode = normalizeTravelMode(item.mode);

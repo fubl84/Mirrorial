@@ -23,8 +23,8 @@ const route = (seconds, slower = 0) => ({ routes: [{ duration: `${seconds + slow
 const orsRoute = (seconds) => ({ features: [{ properties: { summary: { duration: seconds, distance: 4000 } } }] });
 
 // A mirror with these keys. `answer(host, body, url, params)` is what the services say: an object, a status or nothing.
-const createMirror = ({ google = '', ors = '', routing = {}, answer = () => null }) => {
-  const mirror = { time: Date.parse('2026-03-18T06:00:00Z'), google, answer, asked: [] };
+const createMirror = ({ google = '', ors = '', routing = {}, privacyMode = 'cloud-redacted', answer = () => null }) => {
+  const mirror = { time: Date.parse('2026-03-18T06:00:00Z'), google, ors, answer, asked: [] };
   axios.defaults.adapter = async (config) => {
     const { hostname: host, pathname } = new URL(config.url);
     const body = config.data && JSON.parse(config.data);
@@ -37,12 +37,13 @@ const createMirror = ({ google = '', ors = '', routing = {}, answer = () => null
   const times = createTravelTimes({
     now: () => mirror.time,
     readHousehold: async () => HOUSEHOLD,
-    readSecrets: async () => ({ routing: { apiKey: ors, googleRoutesApiKey: mirror.google } }),
+    readSecrets: async () => ({ routing: { apiKey: mirror.ors, googleRoutesApiKey: mirror.google } }),
     readConfig: async () => ({
       system: { displayLocale: 'de' },
       services: {
+        llm: { privacyMode },
         travel: { homeAirport: 'Flughafen Bremen', closestTrainStation: '', closestBusStation: '', closestTubeStation: '' },
-        routing: { enabled: Boolean(ors), provider: ors ? 'openrouteservice' : 'none', baseUrl: '', profile: 'driving-car', googleRoutesEnabled: true, googleRoutesForAllModes: false, refreshMinutes: 30, ...routing },
+        routing: { enabled: Boolean(mirror.ors), provider: mirror.ors ? 'openrouteservice' : 'none', baseUrl: '', profile: 'driving-car', googleRoutesEnabled: true, googleRoutesForAllModes: false, refreshMinutes: 30, ...routing },
       },
     }),
   });
@@ -147,6 +148,28 @@ test('a street that was chosen on the page is found again, and an address that n
     assert.equal(lost.code, 'unknown_to');
   }
   assert.deepEqual(mirror.asked.map(({ host }) => host), [ORS, 'api.transitous.org']);
+
+  mirror.ors = 'another key';
+  mirror.answer = (host, body, path) => (path.startsWith('/geocode') ? { features: [{ geometry: { coordinates: [8.85, 53.1] } }] } : orsRoute(600));
+  const [found] = await mirror.see(toText('Unbekannter Weg 99, Nirgendwo'));
+  assert.equal(found.durationMinutes, 10, 'whoever enters a key does not wait a day for it');
+
+  mirror.answer = () => null;
+  const [silent] = await mirror.see(toText('Lindenallee 7, Bremen'));
+  assert.deepEqual([silent.status, silent.code, silent.service], ['missing_location', 'network', ''], 'nobody has said that it is not on the map');
+});
+
+test('when nothing may leave the house, no address is looked up on a map', async () => {
+  const mirror = createMirror({ privacyMode: 'local-only', answer: () => ({ results: [] }) });
+  const [{ status, code }, known] = await mirror.see(toText('Lindenallee 3, Bremen'), toSchool('car'));
+  assert.deepEqual([status, code], ['missing_location', 'search_off']);
+  assert.deepEqual([known.status, known.code], ['estimated', ''], 'what has its spot already needs no question');
+  assert.deepEqual(mirror.asked, []);
+
+  const withKey = createMirror({ privacyMode: 'local-only', ors: 'key', answer: (host, body, path) => (path.startsWith('/geocode') ? { features: [{ geometry: { coordinates: [8.85, 53.1] } }] } : orsRoute(600)) });
+  const [way] = await withKey.see(toText('Lindenallee 3, Bremen'));
+  assert.equal(way.durationMinutes, 10);
+  assert.deepEqual([...new Set(withKey.asked.map(({ host }) => host))], [ORS], 'the service that works out the way gets it anyway');
 });
 
 test('Google finds an address by itself, so nobody else is asked for it', async () => {
