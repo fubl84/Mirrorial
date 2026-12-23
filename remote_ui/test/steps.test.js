@@ -105,6 +105,15 @@ test('a part that is taken off keeps its settings, and can be hung up again', ()
   assert.deepEqual(placesAt(family(), 'portrait').find(({ id }) => id === 'clock_1'), placesAt(saved, 'portrait').find(({ id }) => id === 'clock_1'));
 });
 
+test('a part that is taken off and kept after all leaves nothing to save', () => {
+  const { saved } = settings.get();
+  for (const { id } of placesAt(saved, 'portrait')) {
+    settings.change((tree) => takeOff(tree, moduleTypes, 'portrait', id));
+    settings.change((tree) => hangBack(tree, saved, moduleTypes, 'portrait', id));
+    assert.deepEqual(settings.get().changes, [], id);
+  }
+});
+
 test('what is set up is offered again, and thrown away only when somebody says so', () => {
   settings.change((tree) => ['portrait', 'landscape'].reduce((next, side) => takeOff(next, moduleTypes, side, 'ha_1'), tree));
   const kept = setUpBefore(family(), 'portrait').find(({ id }) => id === 'ha_1');

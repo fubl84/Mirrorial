@@ -1,4 +1,4 @@
-import { getAt, newId, pathTo } from '../../settings/paths.js';
+import { bringBack, getAt, newId, pathTo } from '../../settings/paths.js';
 import { isSame } from '../../settings/merge.js';
 import { GRID, add, byPosition, place } from './layout.js';
 
@@ -67,10 +67,12 @@ export const takeOff = (tree, moduleTypes, side, id) => {
 // Back to where it hung, or beside it when something else hangs there now. -> the tree, or null when there is no room
 export const hangBack = (tree, saved, moduleTypes, side, id) => {
   const next = tree.modules[id] ? tree : { ...tree, modules: { ...tree.modules, [id]: saved.modules[id] } };
-  const old = getAt(saved, `${placesPath(side)}${pathTo(id)}`);
-  const places = placesAt(next, side);
-  const back = place([...places, old], id, old, GRID[side]) ?? add(places, old, GRID[side], leastFor(next, moduleTypes, side));
-  return back && withPlaces(next, side, back);
+  const path = `${placesPath(side)}${pathTo(id)}`;
+  // At its old place in the list too, or the order of the parts would be a change that nobody made.
+  const back = bringBack(next, saved, path);
+  if (place(placesAt(back, side), id, {}, GRID[side])) return back;
+  const places = add(placesAt(next, side), getAt(saved, path), GRID[side], leastFor(next, moduleTypes, side));
+  return places && withPlaces(next, side, places);
 };
 
 export const throwAway = withoutModule;

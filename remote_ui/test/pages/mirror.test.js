@@ -247,6 +247,7 @@ test('A4: everything on the picture works with the keyboard alone', async () => 
   await page.keyboard.press('Enter');
   assert.deepEqual(await shown(page), AT_START, 'it is as the mirror has it');
   assert.match(await focused(page), /data-row="weather_1"/);
+  assert.equal(await bar(page).count(), 0, 'nothing is left to save');
   assert.deepEqual(page.problems, []);
 });
 
