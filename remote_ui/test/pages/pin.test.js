@@ -95,8 +95,11 @@ describe('a new mirror', () => {
 
   test('asks for nothing before the mirror has said whether there is a PIN', async () => {
     let answer;
-    mirror.trouble.holds = (method, path) => (path === '/security/status' ? new Promise((resolve) => { answer = resolve; }) : undefined);
+    const asked = new Promise((isAsked) => {
+      mirror.trouble.holds = (method, path) => (path === '/security/status' ? new Promise((resolve) => { answer = resolve; isAsked(); }) : undefined);
+    });
     const page = await openNew();
+    await asked;
     await seen(page.getByText(en.shell.start.loading));
     assert.equal(await page.getByText(login.text).count(), 0);
     delete mirror.trouble.holds;
