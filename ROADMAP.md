@@ -57,3 +57,13 @@ Mum is on her way home. She writes "Home in 20 minutes" on her phone, and it is 
 - A new address can be made at any time. Then the old one is dead.
 - Before it is released, somebody who did not build it tries to break in.
 - To decide: how long a message may be, and whether answers go back to the phone.
+
+## Far ahead: backup in the cloud
+
+The mirror puts its backup file into a storage of the family by itself, so that a broken memory card costs nothing.
+
+- Off until somebody switches it on under **System**. Once a day, and only when something has changed. The last few files are kept.
+- **Encrypted on the mirror**, before the file leaves the house. The storage never sees a setting or a key. Without the family's password for the backup nobody can open the file, so the page says clearly that it has to be kept.
+- A new mirror can load the backup in its first steps.
+- **First kind: storage that needs only an address and a login.** WebDAV (Nextcloud and many providers) and S3. That also covers a server of one's own, and the developer has to register nothing.
+- **Second kind: Google Drive and others with "Sign in with ...".** The developer has to register Mirrorial there once, for all users. For Google Drive the permission that shows Mirrorial only its own files should be enough. To check then: what Google asks for before such an app is open to everybody.
