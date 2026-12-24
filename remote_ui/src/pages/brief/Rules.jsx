@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Plus } from 'lucide-react';
 import { useTexts } from '../../texts/index.js';
-import { Button } from '../../ui/Button.jsx';
+import { AddButton } from '../../ui/Button.jsx';
 import { Card } from '../../ui/Card.jsx';
 import { List, More, Row } from '../../ui/List.jsx';
 import { Problem } from '../../ui/Panel.jsx';
@@ -16,7 +15,7 @@ const Rule = ({ rule, next }) => {
 
 // Everything that the family has said about entries. What counts soon stands first, the rest is folded away.
 export const Rules = () => {
-  const { shell, brief: { rules: t, settings } } = useTexts();
+  const { brief: { rules: t, settings } } = useTexts();
   const { rules: { data, problem, loading, reload }, events, sheet, openSheet } = useBrief();
   const box = useRef(null);
   const wasOpen = useRef(false);
@@ -31,7 +30,7 @@ export const Rules = () => {
   const others = all.filter((each) => !inUse.includes(each));
   const listOf = (items) => <List label={settings.rules}>{items.map((each) => <Rule key={each.rule.id} {...each} />)}</List>;
   return (
-    <Card title={settings.rules} action={<Button icon={Plus} aria-label={t.addRule} onClick={() => openSheet({ kind: 'add' })}>{shell.add}</Button>}>
+    <Card title={settings.rules} action={<AddButton what={t.rule} onClick={() => openSheet({ kind: 'add' })} />}>
       <div ref={box} tabIndex={-1}>
         {problem && <Problem text={problem} onRetry={reload} />}
         {!data && loading && <p className="text-small text-soft">{t.reading}</p>}

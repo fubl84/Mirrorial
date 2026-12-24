@@ -1,15 +1,15 @@
-import { Home as House, MapPin, Plus, TrainFront } from 'lucide-react';
+import { Home as House, MapPin, TrainFront } from 'lucide-react';
 import { goToSetting } from '../../app/route.js';
 import { settings, useSettings } from '../../settings/index.js';
 import { getAt, newId, pathTo, rowsOf, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
-import { Button } from '../../ui/Button.jsx';
+import { AddButton } from '../../ui/Button.jsx';
 import { Card } from '../../ui/Card.jsx';
 import { IconTile } from '../../ui/Lead.jsx';
 import { List, Row } from '../../ui/List.jsx';
 import { PlaceField } from '../../ui/PlaceField.jsx';
 import { ChoiceField, TextField, WordsField } from '../../ui/fields.jsx';
-import { RemoveButton, Removed } from './Removable.jsx';
+import { RemoveThing, Removed } from './Removable.jsx';
 
 const PLACES = '/household/savedPlaces';
 const TRAVEL = '/services/travel';
@@ -46,7 +46,7 @@ const SavedPlace = ({ id }) => {
       <TextField path={`${path}/name`} />
       <PlaceField path={path} />
       <WordsField path={`${path}/tags`} help={people.place.namesHelp} />
-      <RemoveButton path={path} name={place.name || people.noName} />
+      <RemoveThing path={path} name={place.name || people.noName} />
     </Row>
   );
 };
@@ -64,7 +64,7 @@ const Near = () => {
 };
 
 export const Places = () => {
-  const { people, shell } = useTexts();
+  const { people } = useTexts();
   const { saved, draft } = useSettings();
   const add = () => {
     const id = newId('place');
@@ -72,7 +72,7 @@ export const Places = () => {
     goToSetting(`${PLACES}/${id}/name`, settings.get().draft);
   };
   return (
-    <Card title={people.place.title} action={<Button icon={Plus} onClick={add} aria-label={`${shell.add}: ${people.settings.savedPlace}`}>{shell.add}</Button>}>
+    <Card title={people.place.title} action={<AddButton onClick={add} what={people.settings.savedPlace} />}>
       <List label={people.place.title}>
         <Home />
         {rowsOf(saved.household.savedPlaces, draft.household.savedPlaces).map(({ id, value, isRemoved }) => (isRemoved

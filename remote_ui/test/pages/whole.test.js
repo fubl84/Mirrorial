@@ -249,7 +249,7 @@ test('A4: another name for a tile', async () => {
   const page = await start();
   const path = '/modules/ha_1/config/entityCards/sensor.sonde_schlafzimmer_temperatur/name';
   await page.press(atHome(page, /^Smart Home/));
-  await page.press(button(page, en.modules.tiles.changeIt('Schlafzimmer')));
+  await page.press(page.locator('h3 > button').filter({ hasText: 'Schlafzimmer' }));
   await page.to(field(page, path).locator('input'));
   page.tookAtMost(2);
   await page.type(field(page, path).locator('input'), 'Oben');

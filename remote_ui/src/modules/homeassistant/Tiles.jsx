@@ -1,17 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { mirror } from '../../app/mirror.js';
-import { route } from '../../app/route.js';
 import { useStore } from '../../settings/createStore.js';
-import { settings, useIsChangedAt, useSettings } from '../../settings/index.js';
+import { settings, useSettings } from '../../settings/index.js';
 import { getAt, pathTo, rowsOf, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
-import { Button, IconButton } from '../../ui/Button.jsx';
+import { AddButton, Button } from '../../ui/Button.jsx';
 import { Card } from '../../ui/Card.jsx';
-import { NotSaved } from '../../ui/Field.jsx';
+import { List, Row } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { State } from '../../ui/State.jsx';
-import { PlaceContext, useAddressOf } from '../../ui/place.js';
 import { Beside, OpenLink } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
 import { Fields, Inside } from '../forms.jsx';
@@ -21,48 +18,23 @@ import { TileSettings } from './TileSettings.jsx';
 import { addTile, hasValue, nameOf } from './tiles.js';
 import { useThings } from './useThings.js';
 
-// As <Row> of ui/List.jsx, but in front stands the tile as it hangs on the wall. Its name is small there, so it stands beside it
-// once more.
-const TileRow = ({ id, tile, thing, origin, missing, isBesideGrip, onRemove, children }) => {
+// In front stands the tile as it hangs on the wall. Its name is small there, so it stands beside it once more.
+const TileRow = ({ path, tile, thing, origin, missing, order, onRemove }) => {
   const texts = useTexts().modules.tiles;
-  const address = useAddressOf(id);
-  const panelId = useId();
-  const heading = useRef(null);
-  const { address: current, wanted } = useStore(route);
-  const isAimed = current === address;
-  const isChanged = useIsChangedAt(address);
-  const [isOpen, setIsOpen] = useState(isAimed);
+  const id = tile.entityId;
   const name = nameOf(tile, origin);
-
-  useEffect(() => { if (isAimed) setIsOpen(true); }, [isAimed, wanted]);
-  // A link to the tile, not to a field in it. The field has already taken the focus.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (isAimed && !wanted) heading.current.querySelector('button').focus(); }, [isAimed]);
-
-  return (
+  const about = (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
-        <TilePreview {...{ tile, thing, origin, missing }} />
-        <div className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-1">
-          <div className="min-w-0 flex-1 basis-36">
-            <p className="font-semibold leading-snug">{name}</p>
-            {thing !== null && name !== id && <p className="text-small text-soft">{name === origin ? texts.isOrigin : texts.origin(origin ?? id)}</p>}
-            {thing !== undefined && !hasValue(thing) && <p className="text-small text-amber">{missing}</p>}
-            {isChanged && <NotSaved />}
-          </div>
-          <div className="ml-auto flex items-center gap-1">
-            <h3 ref={heading}>
-              <Button kind="quiet" aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} aria-label={texts.changeIt(name)} onClick={() => setIsOpen(!isOpen)}>
-                <span className="hidden lg:inline">{texts.change}</span>
-                <ChevronDown size={20} aria-hidden className={`shrink-0 transition ${isOpen ? 'rotate-180' : ''}`} />
-              </Button>
-            </h3>
-            <IconButton icon={Trash2} label={texts.removeIt(name)} onClick={onRemove} />
-          </div>
-        </div>
-      </div>
-      {isOpen && <div id={panelId} className="pb-5 pt-2"><PlaceContext.Provider value={address}><Fields isBesideGrip={isBesideGrip}>{children}</Fields></PlaceContext.Provider></div>}
+      {thing !== null && name !== id && <span className="block">{name === origin ? texts.isOrigin : texts.origin(origin ?? id)}</span>}
+      {thing !== undefined && !hasValue(thing) && <span className="block text-amber">{missing}</span>}
     </>
+  );
+  return (
+    <List>
+      <Row id={id} isWideLead lead={<TilePreview {...{ tile, thing, origin, missing }} isBesideName />} title={name} sub={about}>
+        <Fields {...{ name, order, onRemove }}><TileSettings {...{ path, tile, origin }} /></Fields>
+      </Row>
+    </List>
   );
 };
 
@@ -85,7 +57,7 @@ const Connection = ({ isConnected, isAsking }) => {
 };
 
 export const TilesPage = ({ id, path }) => {
-  const { shell, modules: { tiles: texts } } = useTexts();
+  const { shell, modules: { tiles: texts }, mirror: { settings: labels } } = useTexts();
   const { saved, draft } = useSettings();
   const [isAdding, setIsAdding] = useState(false);
   const list = `${path}/entityCards`;
@@ -104,17 +76,13 @@ export const TilesPage = ({ id, path }) => {
   return (
     <div style={{ '--mirror-font': `"${draft.theme.fontFamily}"` }}>
       <Beside id={id} more={<Connection isConnected={isConnected} isAsking={isAsking} />}>
-        <Card title={texts.title} className="[--grip:22px]" action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{texts.add}</Button>}>
+        <Card title={texts.title} className="[--grip:22px]" action={<AddButton what={labels.tile} onClick={() => setIsAdding(true)} />}>
           {tiles.length === 0 && <p className="text-soft">{texts.none}</p>}
           {problem && <div className="my-2"><Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice></div>}
           <SortableThings path={list} label={texts.title} nameOf={(tile) => nameOf(tile, originOf(tile.entityId))}>
             {(tile, order, onRemove) => {
               const [thing, origin] = [thingOf(tile.entityId), originOf(tile.entityId)];
-              return (
-                <TileRow id={tile.entityId} {...{ tile, thing, origin, onRemove }} missing={missing(thing)} isBesideGrip={order.count > 1}>
-                  <TileSettings path={`${list}${pathTo(tile.entityId)}`} {...{ tile, origin, order }} />
-                </TileRow>
-              );
+              return <TileRow path={`${list}${pathTo(tile.entityId)}`} {...{ tile, thing, origin, order, onRemove }} missing={missing(thing)} />;
             }}
           </SortableThings>
         </Card>

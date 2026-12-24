@@ -14,6 +14,8 @@ import { addGoogle, addHouse } from '../modules/house.js';
 
 const { en } = TEXTS;
 const { tiles: TILE, ways: WAY, turns: TURN } = en.modules;
+const addButtons = ({ shell, mirror: { settings }, modules: { turns } }) => ({ tile: `${shell.add}: ${settings.tile}`, way: `${shell.add}: ${settings.way}`, slide: `${shell.add}: ${turns.slide}` });
+const ADD = addButtons(en);
 const TILES = '/modules/ha_1/config/entityCards';
 const BEDROOM = 'sensor.sonde_schlafzimmer_temperatur';
 const BATH = 'sensor.sonde_bad_temperatur';
@@ -51,7 +53,10 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const field = (page, path) => page.locator(`[data-setting="${path}"]`);
 const input = (page, path) => field(page, path).locator('input, select').first();
 const bar = (page) => page.getByRole('region', { name: en.shell.bar.label });
-const focused = (page) => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent);
+const focused = (page) => page.evaluate(() => {
+  const element = document.activeElement;
+  return element.getAttribute('aria-label') ?? (element.querySelector('.font-semibold') ?? element).textContent;
+});
 const stored = async (path) => getAt(await mirror.tree(), path);
 const idsOf = (list) => list.map(({ id, entityId }) => id ?? entityId);
 const save = async (page) => {
@@ -73,6 +78,12 @@ const openTiles = async (options) => {
   return page;
 };
 const names = (page) => page.locator('h3 > button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.querySelector('.font-semibold').textContent));
+// A row by the name of what it is about.
+const rowOf = (page, name) => page.locator('h3 > button').filter({ has: page.locator('.font-semibold').getByText(name, { exact: true }) });
+const removeRow = async (page, name) => {
+  if (await rowOf(page, name).getAttribute('aria-expanded') === 'false') await rowOf(page, name).click();
+  await button(page, `${en.shell.remove}: ${name}`).click();
+};
 
 // ---- every field ----
 
@@ -169,7 +180,7 @@ test('the weather says that a street is not looked up', async () => {
 
 test('a tile shows its name, its value and the name in Home Assistant, and only the tiles are asked for', async () => {
   const page = await openTiles();
-  assert.deepEqual(await names(page), ['Change Schlafzimmer', 'Change Bad', 'Change Flur', 'Change Fenster Küche']);
+  assert.deepEqual(await names(page), ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']);
   await seen(page.getByText(TILE.origin('Sonde Schlafzimmer Temperatur')));
   await seen(page.getByText(TILE.isConnected));
   assert.deepEqual([...new Set(house.asked)].sort(), (await stored(TILES)).map(({ entityId }) => `/api/states/${entityId}`).sort());
@@ -177,9 +188,9 @@ test('a tile shows its name, its value and the name in Home Assistant, and only 
 
 test('an empty name is the one from Home Assistant, and blanks nobody sees are not stored', async () => {
   const page = await openTiles();
-  await button(page, TILE.changeIt('Bad')).click();
+  await rowOf(page, 'Bad').click();
   await input(page, `${TILES}/${BATH}/name`).fill('');
-  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+  await seen(rowOf(page, 'Sonde Bad Temperatur'));
   await input(page, `${TILES}/${BATH}/name`).fill('  Bad   oben ');
   await input(page, `${TILES}/${BATH}/name`).blur();
   await save(page);
@@ -195,16 +206,15 @@ test('an empty name is the one from Home Assistant, and blanks nobody sees are n
 
 test('the name of a tile can be read beside it, and a screen reader hears its value', async () => {
   const page = await openTiles({ size: 'phone' });
-  const row = page.getByRole('listitem').filter({ has: button(page, TILE.changeIt('Bad')) });
-  await seen(row.getByRole('paragraph').filter({ hasText: /^Bad$/ }));
-  await seen(row.getByRole('img', { name: 'Bad, 21.4°C' }));
-  await seen(page.getByRole('img', { name: 'Flur, ON' }));
+  await seen(rowOf(page, 'Bad'));
+  await seen(page.getByRole('button', { name: '21.4°C Bad In Home Assistant: Sonde Bad Temperatur', exact: true }));
+  await seen(page.getByRole('button', { name: /^ON Flur / }));
   await seen(page.getByText(TILE.isOrigin), 'the window has no name of its own');
 });
 
 test('a colour is on the preview at once, for on and for off', async () => {
   const page = await openTiles();
-  await button(page, TILE.changeIt('Flur')).click();
+  await rowOf(page, 'Flur').click();
   await seen(page.getByText(TILE.when.on));
   const colors = () => page.locator('figure > span').evaluateAll((all) => all.map((each) => each.style.background));
   const before = await colors();
@@ -215,7 +225,6 @@ test('a colour is on the preview at once, for on and for off', async () => {
   assert.match(now[0], /rgb\(168, 85, 247\)/);
 });
 
-const orderOf = async (page) => (await names(page)).map((name) => name.replace('Change ', ''));
 const grip = (page, name) => page.getByRole('button', { name: new RegExp(`^Move ${name}, number`) });
 
 test('the order of the tiles can be changed with the mouse, the keyboard and the buttons', async () => {
@@ -225,18 +234,18 @@ test('the order of the tiles can be changed with the mouse, the keyboard and the
   await page.mouse.down();
   await page.mouse.move(from.x + 20, to.y + 40, { steps: 12 });
   await page.mouse.up();
-  await page.waitForFunction(() => document.querySelector('h3 > button').getAttribute('aria-label') === 'Change Bad');
-  assert.deepEqual(await orderOf(page), ['Bad', 'Schlafzimmer', 'Flur', 'Fenster Küche']);
+  await page.waitForFunction(() => document.querySelector('h3 > button .font-semibold').textContent === 'Bad');
+  assert.deepEqual(await names(page), ['Bad', 'Schlafzimmer', 'Flur', 'Fenster Küche']);
   await seen(field(page, TILES).getByText(en.shell.notSaved));
 
   await grip(page, 'Flur').focus();
   await page.keyboard.press('ArrowUp');
-  assert.deepEqual(await orderOf(page), ['Bad', 'Flur', 'Schlafzimmer', 'Fenster Küche']);
+  assert.deepEqual(await names(page), ['Bad', 'Flur', 'Schlafzimmer', 'Fenster Küche']);
   assert.match(await focused(page), /^Move Flur, number 2/);
 
-  await button(page, TILE.changeIt('Bad')).click();
+  await rowOf(page, 'Bad').click();
   await button(page, en.shell.order.down).click();
-  assert.deepEqual(await orderOf(page), ['Flur', 'Bad', 'Schlafzimmer', 'Fenster Küche']);
+  assert.deepEqual(await names(page), ['Flur', 'Bad', 'Schlafzimmer', 'Fenster Küche']);
   await save(page);
   assert.deepEqual(idsOf(await stored(TILES)), ['light.flur_eg', BATH, BEDROOM, 'binary_sensor.fenster_kueche']);
 });
@@ -244,16 +253,16 @@ test('the order of the tiles can be changed with the mouse, the keyboard and the
 test('a removed tile stays in its place until somebody saves, and can be kept', async () => {
   const before = await stored(TILES);
   const page = await openTiles();
-  await button(page, TILE.removeIt('Bad')).click();
+  await removeRow(page, 'Bad');
   await seen(removed(page, 'Bad'));
   assert.equal(await focused(page), en.shell.keepIt('Bad'));
   await page.keyboard.press('Enter');
-  assert.deepEqual(await orderOf(page), ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']);
-  assert.equal(await focused(page), TILE.changeIt('Bad'));
+  assert.deepEqual(await names(page), ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']);
+  assert.equal(await focused(page), 'Bad');
   await gone(bar(page));
 
   // Also the first and all of them.
-  for (const name of ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']) await button(page, TILE.removeIt(name)).click();
+  for (const name of ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']) await removeRow(page, name);
   await seen(page.getByText(TILE.none));
   const rows = await page.locator('p:not([role=status])').filter({ hasText: /is removed when you save$/ }).allTextContents();
   assert.deepEqual(rows, ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche'].map(en.shell.isRemoved));
@@ -265,7 +274,7 @@ test('a removed tile stays in its place until somebody saves, and can be kept', 
 
 test('a new tile is found by its name or its kind, and stands at the end', async () => {
   const page = await openTiles();
-  await button(page, TILE.add).click();
+  await button(page, ADD.tile).click();
   const sheet = page.getByRole('dialog');
   await page.keyboard.type('Steck'); // at once, the house has not answered yet
   await seen(sheet.getByText(TILE.search.found(14)));
@@ -280,12 +289,12 @@ test('a new tile is found by its name or its kind, and stands at the end', async
   await button(sheet, TILE.search.addIt('Haustür')).click();
   assert.equal(await focused(page), TILE.search.isAdded('Haustür'), 'somebody with a keyboard goes on from here');
   await button(sheet, TILE.search.done).click();
-  assert.deepEqual((await orderOf(page)).at(-1), 'Haustür');
+  assert.deepEqual((await names(page)).at(-1), 'Haustür');
   // A new one that nobody has saved is gone at once.
-  await button(page, TILE.removeIt('Haustür')).click();
+  await removeRow(page, 'Haustür');
   await gone(bar(page));
-  assert.equal(await focused(page), TILE.add);
-  await button(page, TILE.add).click();
+  assert.equal(await focused(page), ADD.tile);
+  await button(page, ADD.tile).click();
   await button(sheet, TILE.search.addIt('Haustür')).click();
   await button(sheet, TILE.search.done).click();
   await save(page);
@@ -296,7 +305,7 @@ test('a tile without a value says why', async () => {
   house.things = house.things.filter(({ entity_id: id }) => id !== BATH).map((thing) => (thing.entity_id === 'light.flur_eg' ? { ...thing, state: 'unavailable' } : thing));
   const page = await openTiles();
   await seen(page.getByText(TILE.gone).first());
-  await seen(page.getByRole('paragraph').filter({ hasText: TILE.noValue }), 'a small tile has no room for it');
+  await seen(rowOf(page, 'Flur').locator('.text-amber').getByText(TILE.noValue), 'a small tile has no room for it');
   await page.context().close();
 
   house.refuses = true;
@@ -315,14 +324,14 @@ test('a tile keeps its name when Home Assistant goes silent, and the page goes o
   const page = await openTiles();
   await page.clock.install();
   await page.reload();
-  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+  await seen(rowOf(page, 'Sonde Bad Temperatur'));
   const all = house.things;
   house.things = null;
   await page.clock.runFor(31_000);
   await seen(page.getByText(TILE.problems.network));
-  await seen(button(page, TILE.changeIt('Sonde Bad Temperatur')));
+  await seen(rowOf(page, 'Sonde Bad Temperatur'));
 
-  await button(page, TILE.add).click();
+  await button(page, ADD.tile).click();
   const sheet = page.getByRole('dialog');
   await seen(sheet.getByText(TILE.problems.network));
   house.things = all;
@@ -368,7 +377,7 @@ test('a way without a name is called the same on the page and on the wall', asyn
 
 test('a new way goes to a place that the mirror knows, as this person usually travels', async () => {
   const page = await open('mirror/travel_1');
-  await button(page, WAY.add).click();
+  await button(page, ADD.way).click();
   const sheet = page.getByRole('dialog');
   const add = button(sheet, WAY.addIt);
   assert.equal(await add.getAttribute('aria-disabled'), 'true');
@@ -450,7 +459,7 @@ test('a way to a place that another device took away says so', async () => {
 
 test('a way can be removed and kept, and one that is not shown is not asked for', async () => {
   const page = await open('mirror/travel_1/travel_route_2');
-  await button(page, en.shell.remove).click();
+  await button(page, `${en.shell.remove}: Schule`).click();
   await seen(removed(page, 'Schule'));
   await button(page, en.shell.keepIt('Schule')).click();
   await gone(bar(page));
@@ -465,13 +474,13 @@ test('a way can be removed and kept, and one that is not shown is not asked for'
 
 test('at most three parts take turns, and none of them takes turns itself', async () => {
   const page = await open('mirror/rotator_1');
-  await button(page, TURN.add).click();
+  await button(page, ADD.slide).click();
   const sheet = page.getByRole('dialog');
   assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Smart Home', 'Routes']);
-  await button(sheet, 'Clock').click();
+  await sheet.getByRole('button', { name: /^Clock/ }).click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));
-  assert.equal(await button(page, TURN.add).count(), 0);
+  assert.equal(await button(page, ADD.slide).count(), 0);
   await save(page);
   const added = (await stored(PAGES)).at(-1);
   assert.equal(added.align, 'stretch');
@@ -481,14 +490,13 @@ test('at most three parts take turns, and none of them takes turns itself', asyn
 test('two devices can add one part each, and the page says that one of them has to go', async () => {
   const [page, other] = [await open('mirror/rotator_1'), await open('mirror/rotator_1')];
   for (const [each, name] of [[page, 'Clock'], [other, 'Calendar']]) {
-    await button(each, TURN.add).click();
+    await button(each, ADD.slide).click();
     await each.getByRole('dialog').getByRole('button', { name }).click();
   }
   await save(other);
   await bar(page).getByRole('button', { name: en.shell.save }).click();
   await seen(field(page, PAGES).getByText(TURN.tooMany(4, 3)));
-  await wayRow(page, 'Clock').click();
-  await button(page, en.shell.remove).click();
+  await removeRow(page, 'Clock');
   await gone(page.getByText(TURN.tooMany(4, 3)));
   assert.equal((await stored(PAGES)).length, 3);
   await gone(bar(page));
@@ -499,17 +507,17 @@ test('a part that was taken out keeps its settings and can come back later', asy
   const page = await open('mirror/rotator_1');
   await page.locator('h3 > button').first().click();
   assert.equal(await page.getByRole('link', { name: TURN.settings }).getAttribute('href'), '#/mirror/rotator_weather_1');
-  await button(page, en.shell.remove).click();
+  await button(page, `${en.shell.remove}: Weather`).click();
   await seen(removed(page, 'Weather'));
   await button(page, en.shell.keepIt('Weather')).click();
   await gone(bar(page));
   await page.locator('h3 > button').first().click();
-  await button(page, en.shell.remove).click();
+  await button(page, `${en.shell.remove}: Weather`).click();
   await save(page);
   assert.deepEqual(idsOf(await stored(PAGES)), ['rotator_home_assistant_1']);
   assert.deepEqual(await stored('/modules/rotator_weather_1'), before);
-  await button(page, TURN.add).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Weather Oma' }).click();
+  await button(page, ADD.slide).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Weather Oma/ }).click();
   await save(page);
   assert.deepEqual(idsOf(await stored(PAGES)), ['rotator_home_assistant_1', 'rotator_weather_1']);
 });
@@ -530,7 +538,7 @@ for (const size of ['computer', 'phone']) {
         await openAll(page);
         await checkRules(page, where);
         await checkTitle(page, where, { title: texts.types[modules[id].type], language });
-        for (const add of [texts.tiles.add, texts.ways.add, texts.turns.add]) {
+        for (const add of Object.values(addButtons(TEXTS[language]))) {
           if (!await button(page, add).count()) continue;
           await button(page, add).click();
           await seen(page.getByRole('dialog'));
@@ -602,6 +610,6 @@ test('a finger moves a tile, and the page does not scroll with it', async () => 
   const [from, to] = [await grip(page, 'Schlafzimmer').boundingBox(), await grip(page, 'Bad').boundingBox()];
   const [x, y, down] = [from.x + 20, from.y + 20, to.y - from.y + 30];
   await (browser.browserType().name() === 'chromium' ? realFinger : inventedFinger)(page, x, y, down);
-  await page.waitForFunction(() => document.querySelector('h3 > button').getAttribute('aria-label') === 'Change Bad');
+  await page.waitForFunction(() => document.querySelector('h3 > button .font-semibold').textContent === 'Bad');
   assert.equal(await grip(page, 'Bad').evaluate((element) => getComputedStyle(element).touchAction), 'none');
 });

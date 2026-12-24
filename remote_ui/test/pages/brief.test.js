@@ -469,7 +469,7 @@ test('the rules say what they do and when it is next, and what counts not soon i
 
 test('a rule is added, changed, switched off and deleted, and each step can be taken back', async () => {
   const page = await open();
-  await press(rules(page), t.rules.addRule);
+  await press(rules(page), `${en.shell.add}: ${t.rules.rule}`);
   const box = sheet(page);
   await press(box, t.sheet.save);
   await seen(box.getByText(t.sheet.needsWords));
@@ -540,7 +540,7 @@ test('Back closes a rule, and typed words are not thrown away without a question
 
 test('own words are read, and a place that is only typed is not lost', async () => {
   const page = await open();
-  await press(rules(page), t.rules.addRule);
+  await press(rules(page), `${en.shell.add}: ${t.rules.rule}`);
   const box = sheet(page);
   await box.getByLabel(t.sheet.words).fill('Flöte');
   await box.getByText(en.shell.more).click();
@@ -670,7 +670,7 @@ test('an AI without a key gets nothing, and the page says so', async () => {
 test('in the mode in which nothing leaves the house no place is searched', async () => {
   await mirror.edit((tree) => setAt(tree, '/services/llm/privacyMode', 'local-only'));
   const page = await open();
-  await press(rules(page), t.rules.addRule);
+  await press(rules(page), `${en.shell.add}: ${t.rules.rule}`);
   assert.equal(await sheet(page).getByRole('button', { name: en.shell.place.search }).count(), 0);
   await sheet(page).getByLabel(t.sheet.words).fill('Flöte');
   await sheet(page).getByLabel(t.sheet.place).fill('Musikschule');
@@ -719,7 +719,7 @@ test('long names and big letters have room at every width', async () => {
     await press(page, TEXTS.de.brief.card.why);
     await openAll(page);
     await checkWidth(page, `${width} px, ${scale} %`);
-    await press(page, TEXTS.de.brief.rules.addRule);
+    await press(page, `${TEXTS.de.shell.add}: ${TEXTS.de.brief.rules.rule}`);
     await checkWidth(page, `the sheet, ${width} px, ${scale} %`);
     await page.context().close();
   }

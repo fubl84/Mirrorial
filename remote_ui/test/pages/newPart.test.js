@@ -79,8 +79,8 @@ test('one entry in each table is enough for a new kind of part', async () => {
 
   // It can take turns with others.
   await page.goto(`${mirror.url}#/mirror/rotator_1`);
-  await button(page, en.modules.turns.add).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Greeting', exact: true }).click();
+  await button(page, `${en.shell.add}: ${en.modules.turns.slide}`).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Greeting/ }).click();
   await save(page);
   assert.equal((await greetings()).length, 2);
   assert.deepEqual(page.problems, []);

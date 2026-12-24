@@ -82,7 +82,8 @@ const SHAPES = {
 //   thing    what Home Assistant says about it, or nothing
 //   origin   its name in Home Assistant, when it is known
 //   missing  why there is no value
-export const TilePreview = ({ tile, thing, origin, missing }) => {
+//   isBesideName  its name and why it has no value stand beside it, so a screen reader only hears the value
+export const TilePreview = ({ tile, thing, origin, missing, isBesideName = false }) => {
   const content = contentOf(tile, thing, ICON_IDS);
   const colors = content?.colors ?? QUIET_COLORS;
   const { Content, box } = SHAPES[tile.displayType] ?? SHAPES.medium;
@@ -90,7 +91,7 @@ export const TilePreview = ({ tile, thing, origin, missing }) => {
   return (
     <span
       role="img"
-      aria-label={[name, content?.value ?? missing].join(', ')}
+      {...(isBesideName && !content ? { 'aria-hidden': true } : { 'aria-label': isBesideName ? content.value : [name, content?.value ?? missing].join(', ') })}
       data-may-cut
       className={`relative flex shrink-0 overflow-hidden ${box}`}
       style={{ background: `linear-gradient(to bottom right, ${colors.top}, ${colors.bottom})`, border: `1px solid ${colors.border}`, fontFamily: 'var(--mirror-font), Manrope, sans-serif', lineHeight: 1.15 }}

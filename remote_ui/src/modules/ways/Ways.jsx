@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { Bike, Car, Footprints, Plus, TrainFront } from 'lucide-react';
+import { Bike, Car, Footprints, TrainFront } from 'lucide-react';
 import { settings, useSettings } from '../../settings/index.js';
 import { getAt, newId, pathTo, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
-import { Button } from '../../ui/Button.jsx';
+import { AddButton, Button } from '../../ui/Button.jsx';
 import { Card, FieldPair } from '../../ui/Card.jsx';
 import { IconTile } from '../../ui/Lead.jsx';
 import { List, Row } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
-import { MoveButtons } from '../../ui/SortableList.jsx';
 import { ChoiceField, SwitchField, TextField } from '../../ui/fields.jsx';
 import { Beside, OpenLink } from '../Beside.jsx';
 import { SortableThings } from '../SortableThings.jsx';
@@ -60,9 +59,9 @@ const Way = ({ path, way, name, places, before, time, order, onRemove }) => {
         title={name}
         sub={problem?.text ?? words.line(nameOfEnd(from, places, texts), nameOfEnd(to, places, texts), words.by[way.mode])}
         isAmber={Boolean(problem)}
-        state={<span className="text-soft">{minutes()}</span>}
+        state={<span className="text-small text-soft">{minutes()}</span>}
       >
-        <Fields isBesideGrip={order.count > 1}>
+        <Fields {...{ name, order, onRemove }}>
           {problem && <Notice tone="amber" action={problem.page && <Button to={problem.page}>{problem.button}</Button>}>{problem.text}</Notice>}
           {way.enabled && isEstimate && !problem && <Estimate way={way} />}
           <FieldPair>
@@ -72,10 +71,6 @@ const Way = ({ path, way, name, places, before, time, order, onRemove }) => {
           <ChoiceField path={`${path}/mode`} />
           <TextField path={`${path}/label`} help={words.emptyName} placeholder={nameByGoal(way, places, texts)} />
           <SwitchField path={`${path}/enabled`} />
-          <div className="flex flex-wrap justify-between gap-2">
-            {order.count > 1 ? <MoveButtons {...order} /> : <span />}
-            <Button kind="danger" onClick={onRemove}>{texts.shell.remove}</Button>
-          </div>
         </Fields>
       </Row>
     </List>
@@ -110,7 +105,7 @@ const NewWay = ({ places, onAdd, onClose }) => {
 };
 
 export const WaysPage = ({ id, path }) => {
-  const { shell, modules: { ways: words, open } } = useTexts();
+  const { shell, modules: { ways: words, open }, mirror: { settings: labels } } = useTexts();
   const { ways, places, before, nameOf } = useWays(path);
   const { timeOf, problem, reload } = useWayTimes(ways);
   const [isAdding, setIsAdding] = useState(false);
@@ -122,7 +117,7 @@ export const WaysPage = ({ id, path }) => {
   };
   return (
     <Beside id={id} more={<Card title={words.source} action={<OpenLink to="connections/googleRoutes">{open}</OpenLink>}><p className="text-small text-soft">{words.sourceText}</p></Card>}>
-      <Card title={words.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)}>{words.add}</Button>}>
+      <Card title={words.title} action={<AddButton what={labels.way} onClick={() => setIsAdding(true)} />}>
         {ways.length === 0 && <p className="text-soft">{words.none}</p>}
         {problem && <div className="my-2"><Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice></div>}
         <SortableThings path={list} label={words.title} nameOf={nameOf}>

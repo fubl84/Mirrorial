@@ -8,7 +8,7 @@ import { settings, useSettings } from '../../settings/index.js';
 import { bringBack, getAt, pathTo, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
-import { Button } from '../../ui/Button.jsx';
+import { AddButton, Button } from '../../ui/Button.jsx';
 import { Card, FieldPair } from '../../ui/Card.jsx';
 import { Avatar, Dot } from '../../ui/Lead.jsx';
 import { List, More, Row } from '../../ui/List.jsx';
@@ -20,7 +20,7 @@ import { useRun } from '../../ui/useRun.js';
 import { AddCalendar, ReplaceLink } from './CalendarSheets.jsx';
 import { ColorSelect } from './ColorSelect.jsx';
 import { EmailsField } from './EmailsField.jsx';
-import { RemoveButton, Removed } from './Removable.jsx';
+import { RemoveThing, Removed } from './Removable.jsx';
 import { COLORS, SELECTED, listCalendars, secretOf } from './calendarList.js';
 import { readRole, takeBackRole, writeRole } from './calendarRoles.js';
 
@@ -160,7 +160,7 @@ const TestNow = ({ calendar: { id, name }, onTested }) => {
   return (
     <>
       <Button icon={Play} aria-label={`${busy ? t.testing : t.test}: ${name}`} isWaiting={Boolean(busy)} onClick={test}>{busy ? t.testing : t.test}</Button>
-      {outcome && <p className={`order-last w-full text-small ${outcome.isGood ? 'text-green' : 'text-amber'}`}>{outcome.text}</p>}
+      {outcome && <p className={`order-last w-full text-small font-semibold ${outcome.isGood ? 'text-green' : 'text-amber'}`}>{outcome.text}</p>}
     </>
   );
 };
@@ -176,7 +176,7 @@ const SourceEnd = ({ calendar, reload }) => {
   return (
     <div className="flex flex-wrap items-center gap-3">
       {calendar.hasLink && <TestNow calendar={calendar} onTested={reload} />}
-      <RemoveButton path={sourcePath(calendar.id)} name={calendar.name} onRemove={() => settings.change((tree) => withoutSource(tree, saved, calendar))} />
+      <RemoveThing path={sourcePath(calendar.id)} name={calendar.name} onRemove={() => settings.change((tree) => withoutSource(tree, saved, calendar))} />
     </div>
   );
 };
@@ -271,7 +271,7 @@ const NotShown = ({ calendars, ...more }) => {
   }
   return (
     <details open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)} className="group/hidden border-t border-line">
-      <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold text-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-semibold text-soft hover:text-ink [&::-webkit-details-marker]:hidden">
         {t.notShown(calendars.length)}
         <ChevronDown size={20} aria-hidden className="shrink-0 transition group-open/hidden:rotate-180" />
       </summary>
@@ -293,13 +293,13 @@ const LastRead = ({ answer, problem, reload }) => {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line pt-2 text-small">
       <p role="status" className={problem || notRead ? 'text-amber' : 'text-soft'}>{problem || notRead || (isReading ? t.reading : last)}</p>
-      <Button kind="quiet" icon={RefreshCw} isWaiting={isReading} onClick={read}>{t.readAgain}</Button>
+      <Button kind="quiet" icon={RefreshCw} isWaiting={isReading} onClick={read} className="-mr-4">{t.readAgain}</Button>
     </div>
   );
 };
 
 export const Calendars = () => {
-  const { people: { calendar: t, settings: labels }, shell } = useTexts();
+  const { people: { calendar: t, settings: labels } } = useTexts();
   const { saved, draft, secrets, names } = useSettings();
   const { answer, problem, reload } = useCalendars();
   const [isAdding, setIsAdding] = useState(false);
@@ -309,7 +309,7 @@ export const Calendars = () => {
   const hasGoogle = calendars.some(({ kind }) => kind === 'google') || answer?.sources.some(({ id }) => id === 'google');
   const close = useCallback(() => setIsAdding(false), []);
   return (
-    <Card title={t.title} action={<Button icon={Plus} onClick={() => setIsAdding(true)} aria-label={`${shell.add}: ${labels.calendar}`}>{shell.add}</Button>}>
+    <Card title={t.title} action={<AddButton onClick={() => setIsAdding(true)} what={labels.calendar} />}>
       {answer && !calendars.length && <p className="pb-2 text-soft">{t.none}</p>}
       <List label={t.title}>{calendars.filter(({ wasOn }) => wasOn).map((calendar) => <Entry key={calendar.id} {...{ calendar, ids, reload }} />)}</List>
       {hidden.length > 0 && <NotShown calendars={hidden} ids={ids} reload={reload} />}

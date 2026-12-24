@@ -130,7 +130,7 @@ export default {
   // ---- Rules ----
   rules: {
     title: 'Eure Regeln',
-    addRule: 'Neu: eine Regel',
+    rule: 'Regel',
     reading: 'Die Regeln werden geholt.',
     none: 'Noch keine Regel. Jede Antwort auf eine Frage wird eine, und du kannst selbst welche machen.',
     others: (count) => `Ausgeschaltet oder gerade ohne Termin (${count})`,

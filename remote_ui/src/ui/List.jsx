@@ -21,12 +21,12 @@ const Text = ({ title, sub, state, isAmber }) => (
 
 // One thing in a list. With `children` it opens in place, with `to` it is a link, and else it only shows something.
 //   id      the last part of its address, for example the id of a person. "#/people/member_4" opens the row
-//   lead    in front: IconTile, Avatar or Dot
+//   lead    in front: IconTile, Avatar or Dot. With `isWideLead` it is wider than those, and the text goes below it on a phone
 //   sub     the line under the title, amber with `isAmber`
 //   state   <State>, on a phone under the text
 //   end     something short on the right, and below the text where there is no room for both
 //   action  a button on the right, for a row that does not open
-export const Row = ({ id, lead, title, sub, isAmber, state, end, action, to, children }) => {
+export const Row = ({ id, lead, isWideLead, title, sub, isAmber, state, end, action, to, children }) => {
   const address = useAddressOf(id);
   const panelId = useId();
   const { address: current, wanted } = useStore(route);
@@ -40,17 +40,15 @@ export const Row = ({ id, lead, title, sub, isAmber, state, end, action, to, chi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (isAimed && !wanted) button.current?.focus(); }, [isAimed]);
 
-  const inside = (
-    <>
-      {lead}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-        <Text {...{ title, sub, state, isAmber }} />
-        {isChanged && <NotSaved />}
-        {end && <span className="flex max-w-full items-center gap-2 text-soft">{end}</span>}
-        {state && <span className="hidden max-w-full md:block">{state}</span>}
-      </span>
-    </>
+  const words = (
+    <span className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 ${isWideLead ? 'basis-36' : ''}`}>
+      <Text {...{ title, sub, state, isAmber }} />
+      {isChanged && <NotSaved />}
+      {end && <span className="flex max-w-full items-center gap-2 text-soft">{end}</span>}
+      {state && <span className="hidden max-w-full md:block">{state}</span>}
+    </span>
   );
+  const inside = isWideLead ? <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">{lead}{words}</span> : <>{lead}{words}</>;
   const layout = 'flex min-h-[64px] w-full items-center gap-3.5 rounded-lg py-2.5 text-left';
   if (to) return <li><a href={hrefOf(to)} className={layout}>{inside}<ChevronRight size={20} aria-hidden className="shrink-0" /></a></li>;
   if (!children) return <li className={layout}>{inside}{action}</li>;

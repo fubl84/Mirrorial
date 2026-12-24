@@ -1,10 +1,10 @@
 import { LayoutTemplate, Minus, Palette, Plus, Rows3, Trash2 } from 'lucide-react';
 import { contrastBetween, isColor } from '../../modules/homeassistant/tileColors.js';
-import { MODULES, iconOf } from '../../modules/index.js';
+import { MODULES } from '../../modules/index.js';
+import { Offer, OffersTitle } from '../../modules/Offer.jsx';
 import { useSetting } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
 import { Button, IconButton } from '../../ui/Button.jsx';
-import { IconTile } from '../../ui/Lead.jsx';
 import { ChoiceField, ColorField, NumberField, SelectField } from '../../ui/fields.jsx';
 import { isSame } from '../../settings/merge.js';
 import { Drawing } from './Drawing.jsx';
@@ -46,20 +46,6 @@ export const LookPanel = ({ now }) => {
   );
 };
 
-const Offer = ({ type, title, sub, onClick, children }) => (
-  <li className="flex items-center gap-2 py-1.5">
-    <button type="button" onClick={onClick} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3.5 rounded-control text-left hover:bg-raised">
-      <IconTile icon={iconOf(type)} />
-      <span className="min-w-0">
-        <span className="block font-semibold leading-snug">{title}</span>
-        <span className="block text-small text-soft">{sub}</span>
-      </span>
-    </button>
-    {children}
-  </li>
-);
-const Heading = ({ children }) => <h3 className="text-small font-semibold text-soft">{children}</h3>;
-
 export const AddPanel = ({ now, actions }) => {
   const { tree, moduleTypes, side, texts, typeName } = now;
   const all = useTexts();
@@ -70,7 +56,7 @@ export const AddPanel = ({ now, actions }) => {
     <SidePanel now={now} icon={Plus} title={texts.addPart}>
       {known.length > 0 && (
         <div>
-          <Heading>{texts.add.before}</Heading>
+          <OffersTitle>{texts.add.before}</OffersTitle>
           <ul className="divide-y divide-line">
             {known.map(({ id, type, isElsewhere }) => (
               <Offer key={id} type={type} title={typeName(type)} sub={about({ id, type, isElsewhere })} onClick={() => actions.addAgain(id)}>
@@ -79,7 +65,7 @@ export const AddPanel = ({ now, actions }) => {
             ))}
           </ul>
           <div className="h-3" />
-          <Heading>{texts.add.new}</Heading>
+          <OffersTitle>{texts.add.new}</OffersTitle>
         </div>
       )}
       <ul className={`divide-y divide-line ${known.length ? '-mt-4' : ''}`}>

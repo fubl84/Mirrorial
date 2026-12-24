@@ -130,7 +130,7 @@ export default {
   // ---- Rules ----
   rules: {
     title: 'Your rules',
-    addRule: 'Add: a rule',
+    rule: 'Rule',
     reading: 'Reading the rules.',
     none: 'No rule yet. Every answer to a question becomes one, and you can add your own.',
     others: (count) => `Switched off, or no event at the moment (${count})`,

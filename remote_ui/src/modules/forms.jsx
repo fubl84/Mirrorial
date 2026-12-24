@@ -1,8 +1,9 @@
 import { getAt } from '../settings/paths.js';
 import { useSettings } from '../settings/index.js';
 import { useTexts } from '../texts/index.js';
-import { Button } from '../ui/Button.jsx';
+import { Button, RemoveButton } from '../ui/Button.jsx';
 import { PlaceField } from '../ui/PlaceField.jsx';
+import { MoveButtons } from '../ui/SortableList.jsx';
 import { ChoiceField, NumberField, SwitchField, TextField } from '../ui/fields.jsx';
 
 // The settings of the parts that have only a few.
@@ -44,9 +45,18 @@ const Elsewhere = ({ text, to, button }) => (
   </div>
 );
 
-// The fields of an open row. They never make it wider, also not with large text. On a phone they stand below the grip and not
-// beside it, because that would leave them too little room.
-export const Fields = ({ isBesideGrip, children }) => <div className={`grid min-w-0 grid-cols-1 gap-4 ${isBesideGrip ? 'max-md:-ml-10' : ''}`}>{children}</div>;
+// The fields of an open row in a sorted list, and at the end what moves it and what takes it out. They never make it wider, also
+// not with large text. On a phone they stand below the grip and not beside it, because that would leave them too little room.
+//   order  for MoveButtons
+export const Fields = ({ name, order, onRemove, children }) => (
+  <div className={`grid min-w-0 grid-cols-1 gap-4 ${order.count > 1 ? 'max-md:-ml-10' : ''}`}>
+    {children}
+    <div className="flex flex-wrap items-center gap-2">
+      {order.count > 1 && <MoveButtons {...order} />}
+      <RemoveButton name={name} onClick={onRemove} />
+    </div>
+  </div>
+);
 
 // Beside the picture: what is in a part that has a page of its own.
 //   names  of its things
