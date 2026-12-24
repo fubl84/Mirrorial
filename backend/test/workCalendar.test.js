@@ -78,12 +78,13 @@ const setup = ({ events, privacyMode = 'full', roles = {} }) => {
   const settle = async () => {
     await service.build('test');
     let count = -1;
+    let quiet = 0;
     await eventually(async () => {
       const now = left().length;
-      const isSame = now === count;
+      quiet = now === count ? quiet + 1 : 0;
       count = now;
       await new Promise((resolve) => { setTimeout(resolve, 40); });
-      assert.ok(isSame);
+      assert.ok(quiet >= 5); // once is not enough on a busy computer, which takes longer from one question to the next
     });
     return left();
   };

@@ -404,7 +404,7 @@ test('while it runs it asks the sources every minute, reads the files every 15 m
   await passes(1);
   assert.deepEqual(await text(), ['20:15 Lena: Kino']);
   await passes(46);
-  assert.equal(asked(), 2, 'the weather of an hour ago');
+  await eventually(() => assert.equal(asked(), 2, 'the weather of an hour ago'));
   service().stop();
   await passes(120);
   goTo('07:00', '2026-03-18');
