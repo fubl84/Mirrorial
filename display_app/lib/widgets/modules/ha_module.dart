@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../layout/layout_helpers.dart';
 import '../../services/display_preferences.dart';
 import '../../services/ha_service.dart';
+import '../more_label.dart';
 import '../stale_badge.dart';
 import 'ha_tile.dart';
 
@@ -44,13 +45,18 @@ class HomeAssistantModule extends ConsumerWidget {
             constraints.maxHeight.isFinite ? constraints.maxHeight : 220.0;
         final headerHeight = showHeader ? 42.0 : 0.0;
         final contentHeight = math.max(1.0, availableHeight - headerHeight);
-        final grid = _TileGrid.fit(
-          tiles: configuredEntities,
-          width: availableWidth,
-          height: contentHeight,
-          spacing: spacing,
-          rows: heightUnits > 1 ? 2 : 1,
-        );
+        _TileGrid gridWithin(double height) => _TileGrid.fit(
+              tiles: configuredEntities,
+              width: availableWidth,
+              height: height,
+              spacing: spacing,
+              rows: heightUnits > 1 ? 2 : 1,
+            );
+        const moreHeight = 30.0;
+        final whole = gridWithin(contentHeight);
+        // Whoever has put a tile there wants to know why it is not on the mirror.
+        final saysMore = whole.placements.length < configuredEntities.length && contentHeight >= _TileGrid.smallestInOneRow + moreHeight;
+        final grid = saysMore ? gridWithin(contentHeight - moreHeight) : whole;
         final hiddenCount = configuredEntities.length - grid.placements.length;
 
         return Column(
@@ -78,23 +84,17 @@ class HomeAssistantModule extends ConsumerWidget {
                         size: placement.size,
                         cell: grid.cell,
                         missing: translateDisplayLabel(_whyMissing(home, placement.tile), locale),
+                        locale: locale,
                       ),
                     ),
                 ],
               ),
             ),
-            if (hiddenCount > 0 &&
-                density != ModuleVisualDensity.compact &&
-                heightUnits > 1) ...[
-              const SizedBox(height: 10),
-              Text(
-                '+$hiddenCount ${translateDisplayLabel('more', locale)}',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Colors.white54),
+            if (saysMore)
+              SizedBox(
+                height: moreHeight,
+                child: Align(alignment: Alignment.bottomLeft, child: MoreLabel(count: hiddenCount, locale: locale)),
               ),
-            ],
           ],
         );
       },
@@ -143,7 +143,7 @@ enum _Filling {
   packed,
 }
 
-/// The tiles of the module in one or two rows of square cells, as large as there is room.
+/// The tiles of the module in rows of square cells, as large as there is room.
 class _TileGrid {
   final List<_Placement> placements;
   final double cell;
@@ -151,7 +151,10 @@ class _TileGrid {
   const _TileGrid(this.placements, this.cell);
 
   static const _empty = _TileGrid([], 0);
+  static const smallestInOneRow = 44.0;
+  static const _smallest = 58.0;
 
+  /// With [rows] rows, and with more of them only as long as that shows more tiles.
   factory _TileGrid.fit({
     required List<HAConfiguredEntity> tiles,
     required double width,
@@ -159,7 +162,24 @@ class _TileGrid {
     required double spacing,
     required int rows,
   }) {
-    final smallestCell = rows == 1 ? 44.0 : 58.0;
+    var best = _TileGrid._withRows(tiles: tiles, width: width, height: height, spacing: spacing, rows: rows);
+    for (var more = rows + 1; best.placements.length < tiles.length && more * (_smallest + spacing) - spacing <= height; more += 1) {
+      final next = _TileGrid._withRows(tiles: tiles, width: width, height: height, spacing: spacing, rows: more);
+      if (next.placements.length > best.placements.length) {
+        best = next;
+      }
+    }
+    return best;
+  }
+
+  factory _TileGrid._withRows({
+    required List<HAConfiguredEntity> tiles,
+    required double width,
+    required double height,
+    required double spacing,
+    required int rows,
+  }) {
+    final smallestCell = rows == 1 ? smallestInOneRow : _smallest;
     final mostColumns = math.min(10, tiles.length * 2);
     var best = _empty;
     for (final filling in _Filling.values) {

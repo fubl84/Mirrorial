@@ -16,9 +16,9 @@ const thingOf = (id, { state, attributes }) => ({
   id, name: attributes.friendly_name || id, state, domain: id.split('.')[0], unit: attributes.unit_of_measurement ?? null, deviceClass: attributes.device_class ?? null,
 });
 
-for (const { what, tile, state, says } of contents) {
+for (const { what, tile, state, says, locale = 'en' } of contents) {
   test(`the preview says the same as the mirror: ${what}`, () => {
-    const content = contentOf(tileOf(tile), thingOf(tile.entityId, state), icons);
+    const content = contentOf(tileOf(tile), thingOf(tile.entityId, state), icons, locale);
     if (!says) {
       assert.equal(content, null);
       return;

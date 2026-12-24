@@ -1,3 +1,4 @@
+import { useSettings } from '../../settings/index.js';
 import { QUIET_COLORS } from './tileColors.js';
 import { NO_VALUE_ICON, TILE_ICONS } from './tileIcons.js';
 import { contentOf, fittingSize, nameOf } from './tiles.js';
@@ -84,7 +85,7 @@ const SHAPES = {
 //   missing  why there is no value
 //   isBesideName  its name and why it has no value stand beside it, so a screen reader only hears the value
 export const TilePreview = ({ tile, thing, origin, missing, isBesideName = false }) => {
-  const content = contentOf(tile, thing, ICON_IDS);
+  const content = contentOf(tile, thing, ICON_IDS, useSettings().draft.system.displayLocale);
   const colors = content?.colors ?? QUIET_COLORS;
   const { Content, box } = SHAPES[tile.displayType] ?? SHAPES.medium;
   const name = nameOf(tile, origin);

@@ -42,7 +42,7 @@ void main() {
       final says = example['says'];
       expect(entity.isAvailable, says != null);
       if (says != null) {
-        final content = HATileContent.of(tile, entity);
+        final content = HATileContent.of(tile, entity, locale: example['locale'] ?? 'en');
         expect((content.name, content.value, content.icon, content.tone.name), (says['name'], says['value'], says['icon'], says['tone']));
         expect(content.colors, standard[says['standard']]);
       }

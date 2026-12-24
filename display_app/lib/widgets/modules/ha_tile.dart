@@ -22,7 +22,9 @@ const haTileIcons = {
 const _onOffDomains = {'light', 'switch', 'binary_sensor', 'input_boolean', 'fan', 'lock', 'cover'};
 const _onStates = {'on', 'active', 'home', 'open', 'unlocked'};
 
-/// What a tile says about [entity]. remote_ui/src/components/homeassistant/tiles.js says the same in the admin, and
+final _decimal = RegExp(r'^-?\d+\.\d+$');
+
+/// What a tile says about [entity]. remote_ui/src/modules/homeassistant/tiles.js says the same in the admin, and
 /// test/ha_tiles.json holds both to it.
 class HATileContent {
   final String name;
@@ -33,7 +35,8 @@ class HATileContent {
 
   const HATileContent({required this.name, required this.value, required this.icon, required this.tone, required this.colors});
 
-  factory HATileContent.of(HAConfiguredEntity tile, HAEntity entity) {
+  factory HATileContent.of(HAConfiguredEntity tile, HAEntity entity, {String locale = 'en'}) {
+    final state = locale == 'de' && _decimal.hasMatch(entity.state) ? entity.state.replaceFirst('.', ',') : entity.state;
     final domain = entity.entityId.split('.').first;
     final unit = '${entity.attributes['unit_of_measurement'] ?? ''}';
     final deviceClass = '${entity.attributes['device_class'] ?? ''}'.toLowerCase();
@@ -61,7 +64,7 @@ class HATileContent {
     final color = tile.color;
     return HATileContent(
       name: tile.name ?? entity.friendlyName,
-      value: tone == HATileTone.value ? '${entity.state}$unit' : entity.state.replaceAll('_', ' ').toUpperCase(),
+      value: tone == HATileTone.value ? '$state$unit' : entity.state.replaceAll('_', ' ').toUpperCase(),
       icon: haTileIcons.containsKey(tile.icon) ? tile.icon : icon,
       tone: tone,
       colors: color == null ? standard : HATileColors.of(color, tone),
@@ -88,13 +91,14 @@ class HATileView extends StatelessWidget {
 
   /// Why there is no value. It is only shown when there is none.
   final String missing;
+  final String locale;
 
-  const HATileView({super.key, required this.tile, required this.entity, required this.size, required this.cell, required this.missing});
+  const HATileView({super.key, required this.tile, required this.entity, required this.size, required this.cell, required this.missing, this.locale = 'en'});
 
   @override
   Widget build(BuildContext context) {
     final entity = this.entity;
-    final content = entity == null || !entity.isAvailable ? null : HATileContent.of(tile, entity);
+    final content = entity == null || !entity.isAvailable ? null : HATileContent.of(tile, entity, locale: locale);
     final colors = content?.colors ?? _quiet;
     final look = _Look(Theme.of(context).textTheme, colors, cell / 68);
     final name = content?.name ?? tile.name ?? entity?.friendlyName ?? tile.entityId;

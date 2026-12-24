@@ -121,9 +121,27 @@ void main() {
     });
 
     testTiles('hides the end of the list when there is not enough room', (tester, home, show) async {
-      await show(mirrorWith(tilesOf('mmmmmm')), const Size(340, 400));
-      expect(read(tester), firstOf(4));
+      await show(mirrorWith(tilesOf('mmmmmmmmmm')), const Size(340, 400));
+      expect(read(tester), firstOf(8));
       expect(find.text('+2 more'), findsOneWidget);
+    });
+
+    testTiles('uses the height of a tall module that is only one step high on the grid', (tester, home, show) async {
+      await show(mirrorWith(tilesOf('mmmmmmmmmmmm'), rows: 8), const Size(1048, 3000));
+      expect(read(tester), firstOf(12));
+      expect(find.textContaining('more'), findsNothing);
+    });
+
+    testTiles('says also in a low module how many tiles have no room', (tester, home, show) async {
+      await show(mirrorWith(tilesOf('mmmm'), rows: 8, locale: 'de'), const Size(340, 1040));
+      final shown = read(tester).length;
+      expect(shown, lessThan(4));
+      expect(find.text('+${4 - shown} weitere'), findsOneWidget);
+      final label = tester.getRect(find.textContaining('weitere'));
+      for (final tile in tester.widgetList(find.byType(HATileView))) {
+        expect(tester.getRect(find.byWidget(tile)).bottom, lessThanOrEqualTo(label.top));
+      }
+      expect(tester.takeException(), null);
     });
   });
 

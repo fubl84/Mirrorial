@@ -44,6 +44,48 @@
       }
     },
     {
+      "what": "a German mirror writes a comma",
+      "locale": "de",
+      "tile": {
+        "entityId": "sensor.bath"
+      },
+      "state": {
+        "state": "-18.5",
+        "attributes": {
+          "friendly_name": "Bad",
+          "unit_of_measurement": "°C"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "-18,5°C",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "and leaves alone what is no number",
+      "locale": "de",
+      "tile": {
+        "entityId": "sensor.version"
+      },
+      "state": {
+        "state": "2026.3.1",
+        "attributes": {
+          "friendly_name": "Bad",
+          "unit_of_measurement": ""
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "2026.3.1",
+        "icon": "activity",
+        "tone": "value",
+        "standard": "value"
+      }
+    },
+    {
       "what": "humidity",
       "tile": {
         "entityId": "sensor.bath",

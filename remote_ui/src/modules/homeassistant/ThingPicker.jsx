@@ -8,14 +8,14 @@ import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { SelectField, TextField } from '../../ui/fields.jsx';
 import { findThings, kindsOf } from './things.js';
-import { hasValue, isOnOff } from './tiles.js';
+import { hasValue, isOnOff, valueText } from './tiles.js';
 import { useWholeHouse } from './useThings.js';
 
 const AT_ONCE = 12;
 
 const Thing = ({ thing, isChosen, onAdd }) => {
-  const { tiles: { noValue, search: texts } } = useTexts().modules;
-  const value = hasValue(thing) ? `${thing.state}${thing.unit ?? ''}` : noValue;
+  const { modules: { tiles: { noValue, search: texts } }, format } = useTexts();
+  const value = hasValue(thing) ? valueText(thing, format.language) : noValue;
   return (
     <li className="flex items-center gap-3 py-2">
       <span className="min-w-0 flex-1">

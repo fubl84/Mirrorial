@@ -40,15 +40,19 @@ export const nameOf = (tile, origin) => tile.name.trim() || origin || tile.entit
 
 export const hasValue = (thing) => Boolean(thing) && !['unavailable', 'unknown'].includes(thing.state);
 
+// "18.5°C", and on a mirror that speaks German "18,5°C".
+//   language  of the mirror, not of the page
+export const valueText = ({ state, unit }, language) => `${language === 'de' && /^-?\d+\.\d+$/.test(state) ? state.replace('.', ',') : state}${unit ?? ''}`;
+
 // What the tile says on the mirror, as HATileContent in display_app/lib/widgets/modules/ha_tile.dart. Null without a value.
 //   icons  the ids that exist
-export const contentOf = (tile, thing, icons) => {
+export const contentOf = (tile, thing, icons, language) => {
   if (!hasValue(thing)) return null;
   const isOn = ON_STATES.includes(thing.state.toLowerCase());
   const tone = isOnOff(tile.entityId) ? (isOn ? 'on' : 'off') : 'value';
   return {
     name: nameOf(tile, thing.name),
-    value: tone === 'value' ? `${thing.state}${thing.unit ?? ''}` : thing.state.replaceAll('_', ' ').toUpperCase(),
+    value: tone === 'value' ? valueText(thing, language) : thing.state.replaceAll('_', ' ').toUpperCase(),
     icon: icons.includes(tile.icon) ? tile.icon : iconFor(thing),
     tone,
     colors: colorsFor(tile, thing, tone),
