@@ -321,11 +321,12 @@ describe('the backup file', () => {
     assert.equal(await code(page).inputValue(), '');
   });
 
-  test('after five wrong tries the page says 15 minutes, and the right one does not help either', async () => {
+  test('after ten wrong tries the page says 5 minutes, and the right one does not help either', async () => {
+    mirror.token = CODE; // so that the page asks with the key of a device
     const page = await open();
     await button(page, t.backup.download).click();
     await sheet(page).getByRole('radio', { name: t.backup.save.with }).click();
-    for (let tries = 1; tries <= 5; tries += 1) {
+    for (let tries = 1; tries <= 10; tries += 1) {
       await code(page).fill(`wrong ${tries}`);
       await page.keyboard.press('Enter');
       await seen(sheet(page).getByText(t.backup.codes.code_wrong));
@@ -564,15 +565,15 @@ describe('a phone or tablet', () => {
     await button(sheet(page), t.phone.button).click();
     assert.ok(await code(page).evaluate((input) => input === document.activeElement));
     assert.deepEqual(posts(), []);
-    for (let tries = 1; tries <= 4; tries += 1) assert.equal((await mirror.ask('POST', '/api/backup/with-keys', { code: `wrong ${tries}` })).status, 403);
-    await code(page).fill('wrong 5');
+    for (let tries = 1; tries <= 9; tries += 1) assert.equal((await mirror.request('POST', '/api/backup/with-keys', { token: keyOf(CODE), body: { code: `wrong ${tries}` } })).status, 403);
+    await code(page).fill('wrong 10');
     await page.keyboard.press('Enter');
     await seen(sheet(page).getByText(t.backup.codes.code_wrong));
     await code(page).fill(CODE);
     await page.keyboard.press('Enter');
     await seen(sheet(page).getByText(t.backup.codes.too_many_tries));
     assert.equal(await sheet(page).getByRole('img').count(), 0);
-    assert.deepEqual(posts().map(({ path, body }) => [path, body]), [['/security/device-key', { code: 'wrong 5' }], ['/security/device-key', { code: CODE }]]);
+    assert.deepEqual(posts().map(({ path, body }) => [path, body]), [['/security/device-key', { code: 'wrong 10' }], ['/security/device-key', { code: CODE }]]);
   });
 
   test('without an answer there is no code, and what was typed is still there', async () => {

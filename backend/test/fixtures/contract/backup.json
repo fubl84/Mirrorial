@@ -43,7 +43,7 @@
     "status": 403,
     "answer": {
       "error": "The backup file could not be made",
-      "details": "This is not the access code of the mirror.",
+      "details": "This is neither the PIN nor the access code of the mirror.",
       "code": "code_wrong"
     }
   },
@@ -96,7 +96,7 @@
     "status": 403,
     "answer": {
       "error": "The backup file was not loaded",
-      "details": "This is not the access code of the mirror.",
+      "details": "This is neither the PIN nor the access code of the mirror.",
       "code": "code_wrong"
     }
   },

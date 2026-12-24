@@ -1,28 +1,40 @@
-// The login over HTTP: whether somebody is in, and what a device keeps for it.
+// The login over HTTP: whether somebody is in, what a device keeps for it, and the PIN of the family.
 
 const { answerWithError } = require('./errors');
 
-const registerSecurityRoutes = (app, { checkAccessCode, getDeviceKey }) => {
+const registerSecurityRoutes = (app, { checkCode, getDeviceKey, pin }) => {
   // Anybody may ask this, and the key is only in the answer to somebody who has sent the access code or the key itself. So a
   // device can ask again when an answer got lost, and two tabs get the same key.
-  app.get('/api/security/status', (req, res) => {
+  app.get('/api/security/status', async (req, res) => {
     const { authenticated, method } = req.auth;
     res.json({
       authenticated,
       method,
       authRequired: !authenticated,
+      hasPin: await pin.isSet(),
       ...(['token', 'device'].includes(method) ? { deviceKey: getDeviceKey() } : {}),
     });
   });
 
-  // For a new phone. Whoever has found a device that is logged in does not have the code.
-  app.post('/api/security/device-key', (req, res) => {
+  const afterCode = (path, failure, answer) => app.post(path, async (req, res) => {
     try {
-      checkAccessCode(req.body?.code);
-      res.json({ deviceKey: getDeviceKey() });
+      await checkCode(req);
+      res.json(await answer(req));
     } catch (error) {
-      answerWithError(res, 'No other device was added', error);
+      answerWithError(res, failure, error);
     }
+  });
+
+  // For a new device. Anybody may try.
+  afterCode('/api/security/login', 'Nobody was logged in', () => ({ deviceKey: getDeviceKey() }));
+
+  // For the code that a new phone scans, asked by a device that is in.
+  afterCode('/api/security/device-key', 'No other device was added', () => ({ deviceKey: getDeviceKey() }));
+
+  // The first PIN, or another one.
+  afterCode('/api/security/pin', 'The PIN was not saved', async (req) => {
+    await pin.set(req.body.pin);
+    return { hasPin: true };
   });
 };
 

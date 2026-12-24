@@ -7,7 +7,7 @@ const { createConnections } = require('./connections');
 const { createVersions } = require('./versions');
 
 const registerStateRoutes = (app, things) => {
-  const { limitExpensive, paths, signs, startedAt } = things;
+  const { limitExpensive, paths, pin, signs, startedAt } = things;
   const connections = createConnections(things);
   things.noteTakenKey = connections.noteTaken; // for settings/http.js
   const versions = createVersions(things);
@@ -20,6 +20,7 @@ const registerStateRoutes = (app, things) => {
         mirror: { lastSeenAt, shown, width, height, startedAt: startedAt() },
         connections: await connections.read(),
         versions: await versions.read(),
+        hasPin: await pin.isSet(),
       });
     } catch (error) {
       answerWithError(res, 'The state of the mirror could not be read', error);

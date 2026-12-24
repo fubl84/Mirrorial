@@ -73,7 +73,7 @@ export default {
     token: 'Access token of the mirror',
     codes: {
       code_wrong: 'This is not the access token of the mirror.',
-      too_many_tries: 'That was wrong too often. Wait 15 minutes, then try again.',
+      too_many_tries: 'That was wrong too often. Wait 5 minutes, then try again.',
       not_a_backup: 'This is not a backup file from Mirrorial.',
       newer_version: 'This file comes from a newer version of Mirrorial. Update the mirror first.',
       damaged: 'This file is damaged. Nothing was changed.',

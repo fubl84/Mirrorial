@@ -25,14 +25,14 @@ const withKeys = (code) => asDevice('POST', '/api/backup/with-keys', { code });
 
 test('the access code brings the key, as often as somebody asks, and the key brings itself', async () => {
   const answers = await Promise.all([status(TOKEN), status(TOKEN)]);
-  assert.deepEqual(answers, Array(2).fill({ authenticated: true, method: 'token', authRequired: false, deviceKey: KEY }));
+  assert.deepEqual(answers, Array(2).fill({ authenticated: true, method: 'token', authRequired: false, hasPin: false, deviceKey: KEY }));
   assert.match(KEY, /^[0-9a-f]{64}$/);
-  assert.deepEqual(await status(KEY), { authenticated: true, method: 'device', authRequired: false, deviceKey: KEY });
+  assert.deepEqual(await status(KEY), { authenticated: true, method: 'device', authRequired: false, hasPin: false, deviceKey: KEY });
 });
 
 test('nobody else gets the key', async () => {
   for (const token of ['', 'not-the-code-of-this-house', KEY.slice(1), KEY.toUpperCase()]) {
-    assert.deepEqual(await status(token), { authenticated: false, method: null, authRequired: true }, token);
+    assert.deepEqual(await status(token), { authenticated: false, method: null, authRequired: true, hasPin: false }, token);
   }
 });
 
@@ -57,7 +57,7 @@ test('the key is not the code: no file with keys, no loading of one, no other de
 test('another device is added with the access code only', async () => {
   for (const code of ['', undefined, 'wrong', 7, [TOKEN], { value: TOKEN }]) {
     const { status: said, json } = await add(code);
-    assert.deepEqual([said, json], [403, { error: 'No other device was added', details: 'This is not the access code of the mirror.', code: 'code_wrong' }], JSON.stringify(code));
+    assert.deepEqual([said, json], [403, { error: 'No other device was added', details: 'This is neither the PIN nor the access code of the mirror.', code: 'code_wrong' }], JSON.stringify(code));
   }
   await add(TOKEN); // the count begins again
   const { status: said, json, headers } = await add(` ${TOKEN} `);
@@ -66,16 +66,16 @@ test('another device is added with the access code only', async () => {
   for (const method of ['GET', 'PUT']) assert.equal((await asDevice(method, '/api/security/device-key', method === 'PUT' ? { code: TOKEN } : undefined)).status, 404);
 });
 
-test('the tries for another device and for the backup file are the same five', async () => {
-  assert.deepEqual([await add('a'), await withKeys('b'), await add('c'), await withKeys('d'), await add('e')].map((answer) => answer.status), Array(5).fill(403));
+test('the tries for another device and for the backup file are the same ten', async () => {
+  for (let count = 1; count <= 5; count += 1) assert.deepEqual([(await add('a')).status, (await withKeys('b')).status], [403, 403]);
   for (const answer of [await add(TOKEN), await withKeys(TOKEN)]) assert.deepEqual([answer.status, answer.json.code], [429, 'too_many_tries']);
   assert.equal((await asDevice('GET', '/api/settings')).status, 200, 'and nothing else is closed');
 });
 
-test('many wrong codes at the same moment are not more tries than five', async () => {
+test('many wrong codes at the same moment are not more tries than ten', async () => {
   const answers = await Promise.all(Array.from({ length: 40 }, (_, index) => (index % 2 ? add(`guess-${index}`) : withKeys(`guess-${index}`))));
   const count = (code) => answers.filter(({ json }) => json.code === code).length;
-  assert.deepEqual([count('code_wrong'), count('too_many_tries')], [5, 35]);
+  assert.deepEqual([count('code_wrong'), count('too_many_tries')], [10, 30]);
 });
 
 test('somebody with the key cannot try codes at the login without an end', async () => {

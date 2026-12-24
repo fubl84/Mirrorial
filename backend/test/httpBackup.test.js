@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { contract, startFamilyMirror } = require('./helpers/familyMirror');
 const { TOKEN } = require('./helpers/server');
+const { deviceKeyOf } = require('../src/security');
 
 // The backup file: GET /api/backup, POST /api/backup/with-keys and POST /api/backup.
 
@@ -14,8 +15,9 @@ test.afterEach(() => mirror.close());
 const FILES = ['config', 'household', 'calendar-sources', 'secrets'];
 const allFiles = () => Object.fromEntries(FILES.map((name) => [name, mirror.inFile(name)]));
 const download = async () => (await mirror.ask('GET', '/api/backup')).json;
-const downloadWithKeys = (body = { code: TOKEN }) => mirror.ask('POST', '/api/backup/with-keys', body);
-const load = (body) => mirror.ask('POST', '/api/backup', body);
+const asDevice = { token: deviceKeyOf(TOKEN) };
+const downloadWithKeys = (body = { code: TOKEN }) => mirror.request('POST', '/api/backup/with-keys', { ...asDevice, body });
+const load = (body) => mirror.request('POST', '/api/backup', { ...asDevice, body });
 const nameOf = ({ headers }) => /filename="([^"]+)"/.exec(headers['content-disposition'])?.[1];
 const change = async () => {
   await mirror.save('mirror', ({ theme }) => { theme.accentColor = '#123456'; });
@@ -69,15 +71,15 @@ test('a file with keys needs the access code for this very request, being logged
   }
 });
 
-test('after five wrong codes nobody gets a file with keys for a while, not even with the right one', async () => {
-  for (let time = 1; time <= 5; time += 1) assert.equal((await downloadWithKeys({ code: 'wrong' })).status, 403);
+test('after ten wrong codes an address gets no file with keys for a while, not even with the right one', async () => {
+  for (let time = 1; time <= 10; time += 1) assert.equal((await downloadWithKeys({ code: 'wrong' })).status, 403);
   for (const code of ['wrong', TOKEN]) {
     const { status, json } = await downloadWithKeys({ code });
     assert.deepEqual([status, json.code], [429, 'too_many_tries']);
   }
-  const file = { ...await download(), secrets: {} };
+  const file = { ...(await mirror.request('GET', '/api/backup', asDevice)).json, secrets: {} };
   assert.equal((await load({ file, code: TOKEN, check: true })).status, 429, 'the tries count for both ways');
-  assert.equal((await mirror.ask('GET', '/api/settings')).status, 200, 'and for nothing else');
+  assert.equal((await mirror.request('GET', '/api/settings', asDevice)).status, 200, 'and for nothing else that a device does');
 });
 
 test('an empty field is no try, so nobody locks the house out by pressing the button', async () => {
@@ -85,9 +87,9 @@ test('an empty field is no try, so nobody locks the house out by pressing the bu
   assert.equal((await downloadWithKeys()).status, 200);
 });
 
-test('four wrong codes and then the right one: the count begins again', async () => {
+test('nine wrong codes and then the right one: the count begins again', async () => {
   for (let round = 1; round <= 3; round += 1) {
-    for (let time = 1; time <= 4; time += 1) await downloadWithKeys({ code: 'wrong' });
+    for (let time = 1; time <= 9; time += 1) await downloadWithKeys({ code: 'wrong' });
     assert.equal((await downloadWithKeys()).status, 200);
   }
 });

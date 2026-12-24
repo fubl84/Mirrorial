@@ -72,7 +72,7 @@ export default {
     token: 'Zugangscode des Spiegels',
     codes: {
       code_wrong: 'Das ist nicht der Zugangscode des Spiegels.',
-      too_many_tries: 'Das war zu oft falsch. Warte 15 Minuten und versuch es dann nochmal.',
+      too_many_tries: 'Das war zu oft falsch. Warte 5 Minuten und versuch es dann nochmal.',
       not_a_backup: 'Das ist keine Sicherungsdatei von Mirrorial.',
       newer_version: 'Diese Datei kommt von einer neueren Version von Mirrorial. Bring zuerst den Spiegel auf den neuen Stand.',
       damaged: 'Diese Datei ist beschädigt. Es wurde nichts geändert.',

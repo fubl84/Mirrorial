@@ -24,7 +24,7 @@ const FOR_BRIEF_KEY = /^(ai|routes|flights)\./;
 
 const registerSettingsRoutes = (app, things) => {
   const {
-    briefService, checkAccessCode, limitExpensive, oldCopies, settings, syncCalendarData,
+    briefService, checkCode, limitExpensive, oldCopies, settings, syncCalendarData,
   } = things;
   const answer = (failure, handler) => async (req, res) => {
     try {
@@ -147,15 +147,15 @@ const registerSettingsRoutes = (app, things) => {
 
   // The code comes in the body, because an address is written to the log.
   app.post('/api/backup/with-keys', answer('The backup file could not be made', async (req, res) => {
-    checkAccessCode(req.body?.code);
+    await checkCode(req);
     await sendBackup(res, true);
   }));
 
   // { file, newest, code? } loads the file, { file, check: true, code? } only says what would change.
   app.post('/api/backup', limitBackups, answer('The backup file was not loaded', async (req, res) => {
-    const { file, newest, code, check } = isObject(req.body) ? req.body : {};
+    const { file, newest, check } = isObject(req.body) ? req.body : {};
     // Also for a look: the answer says which stored keys are the ones in the file.
-    if (isObject(file) && file.secrets !== undefined) checkAccessCode(code);
+    if (isObject(file) && file.secrets !== undefined) await checkCode(req);
     let content;
     try {
       content = unpack(file, VERSION);
