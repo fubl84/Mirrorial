@@ -145,7 +145,8 @@ export default {
     unreadable: 'Das kann der Spiegel nicht lesen.',
     twice: 'Das gibt es hier doppelt.',
     no_such: 'Das gehört zu etwas, das nicht mehr da ist.',
-    no_such_state: 'Diesen früheren Stand hat der Spiegel nicht mehr. Er behält die letzten 20.',
+    no_such_state: 'Diesen früheren Stand hat der Spiegel nicht mehr.',
+    card_full: 'Die Speicherkarte des Spiegels ist voll. Neu starten hilft nicht. Erst wenn darauf wieder Platz ist, kann er speichern.',
     other: 'Das nimmt der Spiegel nicht an.',
   },
   problems: {

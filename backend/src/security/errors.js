@@ -12,9 +12,16 @@ class PublicError extends Error {
   }
 }
 
+// The one trouble of the device that a family can do something about, so it must not look like any other failure.
+const isCardFull = (error) => ['ENOSPC', 'EDQUOT'].includes(error?.code);
+const CARD_FULL_DETAILS = 'The memory card of the mirror is full. Nothing more can be saved until there is room on it.';
+
 // Only deliberate, user-facing errors keep their status. Upstream errors (axios etc.) always become 500,
 // so e.g. a provider's 401 is never mistaken for a failed Mirrorial login.
-const statusFor = (error) => (error?.expose === true && Number.isInteger(error.status) ? error.status : 500);
+const statusFor = (error) => {
+  if (isCardFull(error)) return 507;
+  return error?.expose === true && Number.isInteger(error.status) ? error.status : 500;
+};
 
 const GENERIC_DETAILS = 'The request failed. See the backend log for details.';
 
@@ -23,11 +30,14 @@ const safeDetails = (error, { log = console.error } = {}) => {
     return error.message;
   }
   log('[api] request failed:', error?.message || error);
-  return GENERIC_DETAILS;
+  return isCardFull(error) ? CARD_FULL_DETAILS : GENERIC_DETAILS;
 };
 
 // The code of any other error (ECONNREFUSED, ENOENT) says something about the inside, so it stays here.
-const codeFor = (error) => (error?.expose === true ? error.code || 'refused' : 'failed');
+const codeFor = (error) => {
+  if (isCardFull(error)) return 'card_full';
+  return error?.expose === true ? error.code || 'refused' : 'failed';
+};
 
 // Answers a request that went wrong. `failure` says what did not happen.
 const answerWithError = (res, failure, error) => res.status(statusFor(error))

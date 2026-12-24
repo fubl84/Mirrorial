@@ -109,6 +109,22 @@ test('when one of the files cannot be written, none of them is another one and n
   assert.equal((await mirror.ask('PUT', '/api/settings', { people, calendars })).status, 200, 'the page can simply send it again');
 });
 
+test('when the memory card is full, a save says so and changes nothing', async (t) => {
+  const before = allFiles();
+  const { sections: { people } } = await mirror.readSettings();
+  people.value.household.members[0].name = 'Jonas B.';
+  const { open } = fs.promises;
+  const full = t.mock.method(fs.promises, 'open', (place, flags, ...rest) => (
+    flags === 'w' ? Promise.reject(Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' })) : open(place, flags, ...rest)
+  ));
+  const { status, json } = await mirror.ask('PUT', '/api/settings', { people });
+  full.mock.restore();
+  assert.deepEqual([status, json.code], [507, 'card_full']);
+  assert.match(json.details, /memory card .* full/);
+  assert.deepEqual(allFiles(), before);
+  assert.equal((await mirror.ask('PUT', '/api/settings', { people })).status, 200);
+});
+
 test('nobody sees half of a save that is just being written', async () => {
   let isSaving = true;
   const seen = [];

@@ -666,6 +666,14 @@ test('on a phone a refused value can be thrown away too: in the bar there is onl
   assert.equal(await input(page, '/theme/fontSizeBase').inputValue(), '18');
 });
 
+test('a full memory card is called by its name', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  mirror.trouble.holds = (method) => (method === 'PUT' ? [507, { error: 'The settings were not saved', details: 'full', code: 'card_full' }] : undefined);
+  await save(page);
+  await seen(bar(page).getByText(en.shell.codes.card_full));
+});
+
 test('Undo pressed twice asks nothing', async () => {
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');

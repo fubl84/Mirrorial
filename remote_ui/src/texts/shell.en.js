@@ -146,7 +146,8 @@ export default {
     unreadable: 'The mirror cannot read this.',
     twice: 'This is here twice.',
     no_such: 'This belongs to something that no longer exists.',
-    no_such_state: 'The mirror no longer has these earlier settings. It keeps the last 20.',
+    no_such_state: 'The mirror no longer has these earlier settings.',
+    card_full: 'The memory card of the mirror is full. A restart does not help. It can save again once there is room on the card.',
     other: 'The mirror does not accept this.',
   },
   problems: {
