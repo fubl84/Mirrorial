@@ -76,7 +76,7 @@ const FIELDS = [
   ['one of a few', 'people/member_4', `${BEN}/commute/mode`, 'Ben', press('Car'), press('It varies')],
   ['an address', 'people/member_4', `${BEN}/places/school/address`, 'Ben', fill('Am Ufer 3'), fill('Kita Regenbogen, Gartenhof')],
   ['a switch', 'people/member_4', `${BEN}/allowAgeReveal`, 'Ben', (page, path) => input(page, path).uncheck(), (page, path) => input(page, path).check()],
-  ['whose it is', 'people/calendar_source_3', '/household/calendarRoles/calendar_source_3', 'Müllabfuhr', press('Mia', 'button'), press('Information', 'button')],
+  ['whose it is', 'people/calendar_source_3', '/household/calendarRoles/calendar_source_3', 'Müllabfuhr', press('Mia', 'button'), press(en.people.choices.owner.info, 'button')],
   ['a colour', 'people/calendar_source_3', '/services/calendars/colors/calendar_source_3', 'Müllabfuhr', press('Red'), press('Standard')],
   ['a number', 'mirror', '/theme/fontSizeBase', null, fill('20'), fill('18')],
   ['a number that is none', 'mirror', '/theme/fontSizeBase', null, fill('big'), fill('18')],

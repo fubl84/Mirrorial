@@ -194,11 +194,20 @@ describe('the place for the weather', () => {
 });
 
 test('a new household sees what to do first: people, a calendar, the place for the weather', () => {
-  const { tree } = withTree(['/modules/weather_1/config/lat', 52.52], ['/modules/weather_1/config/lon', 13.41], ['/modules/weather_1/config/location', 'Berlin'], ['/household/home/address', ''], ['/sources', []], ['/services/google/selectedCalendarIds', []], ['/household/members', []]);
+  const { tree } = withTree(['/modules/weather_1/config/lat', 52.52], ['/modules/weather_1/config/lon', 13.41], ['/modules/weather_1/config/location', 'Berlin'], ['/household/home/address', ''], ['/sources', []], ['/services/google/selectedCalendarIds', []], ['/household/members', []], ['/system/displayLocale', 'en']);
   const first = reasons({ tree, calendars: { calendars: [], sources: [], lastSyncedAt: null } });
   assert.deepEqual(first.map(({ id }) => id), ['people', 'calendar', 'place']);
   const withKeys = reasons({ tree, secrets: { ...FINE.secrets, 'routes.google': false }, calendars: { calendars: [], sources: [], lastSyncedAt: null } });
   assert.deepEqual(withKeys.map(({ id }) => id), ['people', 'calendar', 'place', 'keys'], 'and only then the key of a service');
+});
+
+test('a new mirror speaks English. The page says it in German, and only as long as the household is new', () => {
+  const empty = [['/household/members', []], ['/sources', []], ['/services/google/selectedCalendarIds', []]];
+  const inGerman = (...more) => reasonsOf({ ...FINE, ...withTree(...more), calendars: { calendars: [], sources: [], lastSyncedAt: null } }, TEXTS.de).reasons.filter(({ id }) => id === 'language');
+  const [{ title, setting }] = inGerman(...empty, ['/system/displayLocale', 'en']);
+  assert.deepEqual([title, setting], ['Der Spiegel spricht Englisch', '/system/displayLocale']);
+  assert.deepEqual(inGerman(...empty, ['/system/displayLocale', 'de']), []);
+  assert.deepEqual(inGerman(['/system/displayLocale', 'en']), [], 'a family may want it so');
 });
 
 test('a damaged file is said until somebody has seen it, and the one with the keys says what to do', () => {

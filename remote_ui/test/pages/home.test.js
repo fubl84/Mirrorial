@@ -204,7 +204,7 @@ test('that files were damaged is said until somebody has seen it, and the copies
   assert.ok(existsSync(mirror.dataFile(DAMAGED)));
 });
 
-test('a new household begins with people, a calendar and the place', async () => {
+test('a new household begins with people, a calendar, the place and the language', async () => {
   calendars = { calendars: [], sources: [], lastSyncedAt: null };
   await mirror.edit((tree) => [
     ['/household/members', []], ['/household/calendarRoles', {}], ['/sources', []], ['/services/google/selectedCalendarIds', []], ['/household/home/address', ''],
@@ -212,9 +212,11 @@ test('a new household begins with people, a calendar and the place', async () =>
   ].reduce((next, [path, value]) => setAt(next, path, value), tree));
   const page = await open();
   await seen(reason(page, look.people.title));
-  assert.deepEqual(await card(page).getByRole('heading', { level: 3 }).allTextContents(), [look.people.title, look.calendar.title, look.place.title]);
+  assert.deepEqual(await card(page).getByRole('heading', { level: 3 }).allTextContents(), [look.people.title, look.calendar.title, look.place.title, look.language.title('German')]);
   await seen(page.getByRole('list', { name: en.home.parts.title }).getByText(/no calendar yet/));
   await checkRules(page, 'a new household');
+  await reason(page, look.language.title('German')).getByRole('button', { name: look.language.button }).click();
+  await page.waitForFunction(() => document.activeElement?.closest('[data-setting="/system/displayLocale"]'));
 });
 
 test('the live picture leaves the focus where somebody is', async () => {

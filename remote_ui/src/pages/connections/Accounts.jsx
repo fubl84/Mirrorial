@@ -73,7 +73,7 @@ const isHere = (address) => {
 };
 
 const Account = ({ status, connection, onDone }) => {
-  const { connections: { google: t, names, why, whyGoogle, saveFirst }, format } = useTexts();
+  const { connections: { google: t, names, why, whyGoogle, saveBeforeSignIn }, format } = useTexts();
   const [isLeaving, setIsLeaving] = useState(false);
   const isChanged = useIsChangedAt('connections/googleCalendar');
   const { isBusy, problem, signIn } = useSignIn(onDone);
@@ -92,7 +92,7 @@ const Account = ({ status, connection, onDone }) => {
           {isConnected && <Button kind={needsSignIn ? 'quiet' : 'normal'} onClick={() => setIsLeaving(true)}>{t.signOut}</Button>}
         </div>
       )}
-      {needsSignIn && isChanged && <p className="text-small text-soft">{saveFirst}</p>}
+      {needsSignIn && isChanged && <p className="text-small text-soft">{saveBeforeSignIn}</p>}
       {needsSignIn && clientConfigured && !isHere(redirectUri) && <p className="text-small text-soft">{t.onlyThere}</p>}
       {problem && <p className="text-small font-semibold text-red">{problem}</p>}
       {!isConnected && <p><OpenLink to="people">{t.toCalendars}</OpenLink></p>}

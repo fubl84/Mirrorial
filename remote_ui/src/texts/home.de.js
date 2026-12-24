@@ -85,6 +85,7 @@ export default {
     },
     people: { title: 'Wer wohnt hier?', text: 'Dann kann der Spiegel sagen, wessen Termin es ist.', button: 'Menschen eintragen' },
     calendar: { title: 'Welche Kalender habt ihr?', text: 'Dann zeigt der Spiegel, was ansteht.', button: 'Neuer Kalender' },
+    language: { title: (name) => `Der Spiegel spricht ${name}`, text: 'Was an der Wand steht, hat eine eigene Sprache.', button: 'Sprache wählen' },
     place: { title: 'Wo wohnt ihr?', text: 'Gerade zeigt der Spiegel das Wetter von Berlin.', button: 'Ort wählen' },
   },
   parts: {

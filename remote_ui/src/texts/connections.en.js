@@ -77,6 +77,7 @@ export default {
   testing: 'Testing',
   itWorks: 'It works.',
   saveFirst: 'Save first. The test uses what is saved on the mirror.',
+  saveBeforeSignIn: 'Save first. Then you can sign in at Google.',
   lastAnswerAt: (time) => `Last answer at ${time}`,
   lastAnswer: (when) => `Last answer: ${when}`,
   noAnswerYet: 'Not asked yet',
@@ -111,7 +112,7 @@ export default {
     allWaysHelp: 'Otherwise only for car, bus and train.',
     minutes,
     // `questions` and `dollars` are texts, or '' for dollars when it is free.
-    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'One route' : `${ways} routes`} on the mirror: about ${questions} questions to Google a month. ${dollars ? `That costs about ${dollars} dollars.` : 'Google answers that many for free.'}`,
+    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'One route' : `${ways} routes`} on the mirror: about ${questions} questions to Google a month. ${dollars ? `That costs about ${dollars} dollars.` : 'That costs nothing.'}`,
     noWays: 'The mirror asks Google about no route at the moment.',
     pricesTitle: 'What Google charges',
     prices: 'Each month Google answers 5,000 questions about routes by car for free, and 10,000 about all others. After that, 1,000 more cost 10 and 5 dollars (as of December 2026). The daily brief asks up to 100 more times a day.',

@@ -74,6 +74,7 @@ export default {
   testing: 'Wird getestet',
   itWorks: 'Es läuft.',
   saveFirst: 'Speichere zuerst. Getestet wird, was auf dem Spiegel gespeichert ist.',
+  saveBeforeSignIn: 'Speichere zuerst. Dann kannst du dich bei Google anmelden.',
   lastAnswerAt: (time) => `Letzte Antwort um ${time} Uhr`,
   lastAnswer: (when) => `Letzte Antwort: ${when}`,
   noAnswerYet: 'Noch nicht gefragt',
@@ -106,7 +107,7 @@ export default {
   googleRoutes: {
     allWaysHelp: 'Sonst nur für Auto, Bus und Bahn.',
     minutes,
-    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'Ein Weg' : `${ways} Wege`} auf dem Spiegel: etwa ${questions} Fragen an Google im Monat. ${dollars ? `Das kostet etwa ${dollars} Dollar.` : 'So viele sind bei Google kostenlos.'}`,
+    cost: ({ ways, questions, dollars }) => `${ways === 1 ? 'Ein Weg' : `${ways} Wege`} auf dem Spiegel: etwa ${questions} Fragen an Google im Monat. ${dollars ? `Das kostet etwa ${dollars} Dollar.` : 'Das kostet nichts.'}`,
     noWays: 'Gerade fragt der Spiegel Google nach keinem Weg.',
     pricesTitle: 'Was Google berechnet',
     prices: 'Google beantwortet im Monat 5.000 Fragen zu Autofahrten kostenlos und 10.000 zu allen anderen Wegen. Danach kosten 1.000 weitere 10 und 5 Dollar (Stand Dezember 2026). Der Tagesüberblick fragt zusätzlich bis zu 100 Mal am Tag.',

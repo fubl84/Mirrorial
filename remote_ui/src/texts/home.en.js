@@ -86,6 +86,7 @@ export default {
     // What a new household does first.
     people: { title: 'Who lives here?', text: 'Then the mirror can say whose event it is.', button: 'Add people' },
     calendar: { title: 'Which calendars do you have?', text: 'Then the mirror shows what comes next.', button: 'Add a calendar' },
+    language: { title: (name) => `The mirror speaks ${name}`, text: 'What is on the wall has a language of its own.', button: 'Choose the language' },
     place: { title: 'Where do you live?', text: 'Right now the mirror shows the weather for Berlin.', button: 'Choose the place' },
   },
   parts: {

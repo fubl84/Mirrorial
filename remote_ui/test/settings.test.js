@@ -81,6 +81,10 @@ test('whose a calendar was and is says so of the people too, and a question in t
   assert.equal(inOneLine(words), 'Schwimmen: Regel. Lena: Kalender. Wem gehört er? Farbe. Eine andere Einstellung');
 });
 
+test('Christmas keeps its capital letter in the middle of an English sentence', () => {
+  assert.deepEqual(wordsOf(setAt(tree, '/festive/christmas/enabled', !tree.festive.christmas.enabled)), ['Celebrations: Christmas on the mirror']);
+});
+
 test('a place and its spot on the map are one change', () => {
   const moved = setAt(setAt(tree, '/household/home/address', 'Am Ufer 3'), '/household/home/location', null);
   assert.equal(listChanges(tree, moved).length, 1);

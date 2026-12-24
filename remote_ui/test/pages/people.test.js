@@ -394,7 +394,7 @@ test('a colour of ones own goes away with Discard', async () => {
 
 test('a calendar that is information says what it tells, and "Not in the brief" is an answer too', async () => {
   const page = await open({ address: `people/${SCHOOL}` });
-  await chip(page, SCHOOL, 'Information').click();
+  await chip(page, SCHOOL, t.choices.owner.info).click();
   await page.getByLabel(t.calendar.kind).selectOption({ label: 'School holidays' });
   assert.equal(await field(page, `/household/calendarRoles/${SCHOOL}/work`).count(), 0, 'nobody goes to work there');
   await save(page);

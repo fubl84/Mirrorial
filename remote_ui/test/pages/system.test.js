@@ -79,6 +79,20 @@ describe('language and time', () => {
     await page.waitForFunction((words) => document.querySelector('[data-setting="/system/timezone"] option:checked')?.textContent === words, 'Automatic (Berlin)');
   });
 
+  test('the list has towns and no names that only a computer knows', async () => {
+    const page = await open();
+    // Safari lists them, Chrome does not.
+    await page.addInitScript(() => {
+      const list = Intl.supportedValuesOf;
+      Intl.supportedValuesOf = (what) => (what === 'timeZone' ? [...new Set([...list(what), 'CST6CDT', 'Etc/GMT+5', 'Factory'])] : list(what));
+    });
+    await page.reload();
+    await seen(input(page, '/system/timezone'));
+    const zones = await input(page, '/system/timezone').evaluate((select) => [...select.options].map(({ value }) => value));
+    assert.ok(zones.length > 300 && zones.includes('Europe/Berlin') && zones.includes('America/Indiana/Knox'), String(zones.length));
+    assert.deepEqual(zones.filter((zone) => zone && zone !== 'UTC' && (!zone.includes('/') || zone.startsWith('Etc/'))), []);
+  });
+
   test('a zone that this browser does not know stays and is seen', async () => {
     await mirror.edit((tree) => setAt(tree, '/system/timezone', 'Etc/UTC'));
     const page = await open();

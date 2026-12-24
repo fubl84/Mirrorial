@@ -18,8 +18,12 @@ export const makeFormat = (language) => {
   const list = new Intl.ListFormat(locale);
   const clock = (value) => clockFormat.format(dateOf(value));
 
+  const languages = new Intl.DisplayNames(locale, { type: 'language' });
+
   return {
     locale,
+    language,
+    languageName: (other) => languages.of(other), // German
     clock, // 07:04
     day: (value) => dayFormat.format(dateOf(value)), // 4 May 2021
     dayOfYear: (value) => shortFormat.format(dateOf(value)), // 4 May

@@ -297,6 +297,13 @@ test('a key is replaced only when the service takes the new one', async () => {
   await seen(sheet(page).getByText(secret.codes.auth));
   assert.equal(mirror.inFile('secrets').secrets['routes.google'].value, old);
 
+  // An answer that nobody can read. There is no address here that could be wrong.
+  mirror.answers['PUT /secrets/routes.google'] = () => [400, { error: 'unreadable', code: 'format' }];
+  await sheet(page).getByRole('button', { name: secret.testAndSave }).click();
+  await seen(sheet(page).getByText(new RegExp(secret.codes.format)));
+  assert.equal(await sheet(page).getByText(new RegExp(secret.isAddressRight.replace('?', '\\?'))).count(), 0);
+  delete mirror.answers['PUT /secrets/routes.google'];
+
   mirror.services['routes.googleapis.com'] = () => ({ routes: [{ duration: '600s' }] });
   await sheet(page).getByRole('button', { name: secret.testAndSave }).click();
   await sheet(page).waitFor({ state: 'hidden' });
@@ -396,7 +403,7 @@ test('how often the ways are asked for stands with what it costs, before it is s
   const every = field(page, `${TRAVEL}/refreshMinutes`);
   const select = every.locator('select');
   const minutes = (count) => t.googleRoutes.minutes(count);
-  await seen(row(page, 'googleRoutes').getByText('One route on the mirror: about 2,230 questions to Google a month. Google answers that many for free.'));
+  await seen(row(page, 'googleRoutes').getByText('One route on the mirror: about 2,230 questions to Google a month. That costs nothing.'));
   assert.deepEqual(await select.locator('option').allTextContents(), [10, 15, 20, 30, 60, 120, 180].map(minutes));
   await select.selectOption({ label: minutes(10) });
   await seen(row(page, 'googleRoutes').getByText(/about 4,460 questions/));
@@ -475,6 +482,17 @@ test('a sign-in that is stopped at Google says so, and can be tried again', asyn
   if (!popup.isClosed()) await popup.close();
   await seen(inGoogle(page, t.google.signIn));
   assert.equal(await inGoogle(page, t.google.signIn).isDisabled(), false);
+});
+
+test('with a change that is not saved nobody can sign in, and the page says why in words about the sign-in', async (context) => {
+  await google(context);
+  const page = await open('googleCalendar');
+  const id = field(page, '/services/google/clientId').locator('input');
+  if (!await id.isVisible()) await row(page, 'googleCalendar').locator('summary').last().click();
+  await id.fill('another-id');
+  await seen(row(page, 'googleCalendar').getByText(t.saveBeforeSignIn));
+  assert.equal(await inGoogle(page, t.google.signInAgain).isDisabled(), true);
+  assert.equal(await row(page, 'googleCalendar').getByText(t.saveFirst).count(), 0);
 });
 
 test('a window that somebody closes ends the waiting', async (context) => {

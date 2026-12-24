@@ -1,7 +1,7 @@
 // What needs a look: only what a person can do something about, each with one button. What gets well by itself is no reason.
 // It works with the saved settings, with what the mirror says about itself, and with words in both languages.
 
-import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Link, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
+import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Languages, Link, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
 import { needOf } from '../../app/needs.js';
 import { listCalendars } from '../people/calendarList.js';
 import { readRole } from '../people/calendarRoles.js';
@@ -109,8 +109,8 @@ const BERLIN = { lat: 52.52, lon: 13.41 }; // was filled in for everybody
 const isBerlin = (text = '') => /berlin/i.test(text);
 
 const ofHousehold = ({ tree, side }, texts) => {
-  const { look } = texts.home;
-  const { household, sources, services } = tree;
+  const { home: { look }, format } = texts;
+  const { household, sources, services, system } = tree;
   const hasPeople = household.members.length > 0;
   const hasCalendar = sources.length > 0 || services.google.selectedCalendarIds.length > 0;
   const weather = partsOn(tree, side).filter(([, { type, config: { lat, lon } }]) => type === 'weather' && lat === BERLIN.lat && lon === BERLIN.lon);
@@ -125,6 +125,7 @@ const ofHousehold = ({ tree, side }, texts) => {
     !hasCalendar && { id: 'calendar', icon: CalendarPlus, ...look.calendar, to: 'people' },
     elsewhere && { id: 'berlin', icon: CloudSun, title: look.berlin.title, text: look.berlin.text(elsewhere[1].config.location), button: look.berlin.button, setting: settingOf(elsewhere) },
     untouched && !isTheirs && { id: 'place', icon: MapPin, ...look.place, setting: settingOf(untouched) },
+    isNew && system.displayLocale !== format.language && { id: 'language', icon: Languages, title: look.language.title(format.languageName(system.displayLocale)), text: look.language.text, button: look.language.button, setting: '/system/displayLocale' },
   ].filter(Boolean);
 };
 

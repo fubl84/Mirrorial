@@ -33,7 +33,7 @@ export default {
   },
   short: { owner: 'wem er gehört', calendars: 'Kalender', otherNames: 'andere Namen', words: 'Wörter', named: 'Name auf dem Spiegel', ageShown: 'Alter', work: 'Arbeit', workName: 'Name der Arbeit', school: 'Schule', schoolName: 'Name der Schule', usualWay: 'Verkehrsmittel', onMirror: 'auf dem Spiegel', tubeStation: 'Haltestelle' },
   choices: {
-    owner: { shared: 'Alle', info: 'Information', ignore: 'Nicht im Tagesüberblick' },
+    owner: { shared: 'Alle', info: 'Niemandem, nur zur Info', ignore: 'Nicht im Tagesüberblick' },
     information: { birthdays: 'Geburtstage', holidays: 'Feiertage', school_holidays: 'Schulferien', bins: 'Müll', other: 'Andere Hinweise' },
     usualWay: { auto: 'Verschieden', car: 'Auto', public_transport: 'Bus und Bahn', train: 'Bus und Bahn', bike: 'Rad', walk: 'Zu Fuß' },
   },

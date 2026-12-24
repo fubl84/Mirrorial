@@ -77,7 +77,7 @@ const SecretSheet = ({ name, title, where, fields, stored, canBeEmpty, onSaved, 
           help={where}
           value={value}
           onChange={typing(setValue)}
-          error={error ? [problemOf(error, secret.codes), !error.isSilent && secret.didNotWork, canSaveAnyway && error.code !== 'auth' && secret.maybeDown].filter(Boolean).join(' ') : undefined}
+          error={error ? [problemOf(error, secret.codes), error.code === 'format' && fields.includes('address') && secret.isAddressRight, !error.isSilent && secret.didNotWork, canSaveAnyway && error.code !== 'auth' && secret.maybeDown].filter(Boolean).join(' ') : undefined}
         />
       </form>
       {stored && <p className="text-soft">{secret.oldStays}</p>}

@@ -36,7 +36,7 @@ export default {
     turnSeconds: 'Seconds for each slide',
     turnLook: 'Transition',
   },
-  short: { moved: 'moved', name: 'name', christmasFrom: 'first day', christmasTo: 'last day', christmasLook: 'look', from: 'start', to: 'destination', view: 'look', entries: 'number of events' },
+  short: { moved: 'moved', name: 'name', christmas: 'Christmas on the mirror', christmasFrom: 'first day', christmasTo: 'last day', christmasLook: 'look', from: 'start', to: 'destination', view: 'look', entries: 'number of events' },
   choices: {
     gap: { 4: 'Small', 8: 'Medium', 16: 'Large', 24: 'Very large' },
     christmasLook: { village: 'Winter village', paper: 'Paper lanterns' },

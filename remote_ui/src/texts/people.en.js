@@ -33,7 +33,7 @@ export default {
   },
   short: { owner: 'owner', calendars: 'calendars', otherNames: 'other names', words: 'words', named: 'name on the mirror', ageShown: 'age', emails: 'email addresses', work: 'work', workName: 'name of the workplace', school: 'school', schoolName: 'name of the school', usualWay: 'means of travel', onMirror: 'on the mirror' },
   choices: {
-    owner: { shared: 'Everybody', info: 'Information', ignore: 'Not in the daily brief' },
+    owner: { shared: 'Everybody', info: 'Nobody, just for information', ignore: 'Not in the daily brief' },
     information: { birthdays: 'Birthdays', holidays: 'Public holidays', school_holidays: 'School holidays', bins: 'Bins', other: 'Other information' },
     usualWay: { auto: 'It varies', car: 'Car', public_transport: 'Bus and train', train: 'Bus and train', bike: 'Bike', walk: 'On foot' },
   },
