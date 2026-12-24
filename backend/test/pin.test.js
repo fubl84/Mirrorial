@@ -245,6 +245,21 @@ test('many tries at once are checked one after the other, and only as many as ar
   assert.equal(running.most, 1);
 });
 
+// A mirror has no clock of its own. After a power cut its time is wrong, and in the Wi-Fi it jumps.
+test('the time of day has nothing to do with the wait, however it jumps', async (t) => {
+  const real = createPin({ paths, readHousehold: async () => ({ members }) }); // with its own clock
+  await real.start();
+  await real.set(PIN);
+  const waiting = () => real.check(PIN, 'home').then(() => 0, ({ code, facts: { waitSeconds } }) => (code === 'pin_locked' ? waitSeconds : code));
+  for (let count = 1; count <= 5; count += 1) await assert.rejects(real.check(WRONG, 'home'), { code: 'code_wrong' });
+  for (const [years, now] of [[10, Date.now()], [-30, Date.now()]]) {
+    t.mock.method(Date, 'now', () => now + years * 365 * 24 * HOUR);
+    const left = await waiting();
+    assert.ok(left > 14 * 60 && left <= 15 * 60, `${years} years later: ${left} s`);
+    t.mock.restoreAll();
+  }
+});
+
 // In a process of its own, because other tests take memory too.
 const afterMany = `
   const fs = require('fs');
