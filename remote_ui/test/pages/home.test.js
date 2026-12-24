@@ -101,7 +101,7 @@ test('the menu counts the connections that Home names, and no others', async () 
   const page = await open();
   await seen(reason(page, look.refused.title('Anthropic')));
   const link = page.getByRole('navigation').first().getByRole('link', { name: new RegExp(`^${en.connections.title}`) });
-  assert.match(await link.textContent(), /, 1 thing waits for you$/);
+  assert.match(await link.textContent(), /, 1 thing is waiting for you$/);
 });
 
 test('a service out in the internet that is silent is one quiet line, with nothing to press', async () => {

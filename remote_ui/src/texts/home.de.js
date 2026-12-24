@@ -1,11 +1,15 @@
 const calendars = (count) => (count === 0 && 'noch kein Kalender') || (count === 1 ? '1 Kalender' : `${count} Kalender`);
-const inside = (when) => when.replace(/^(Heute|Gestern)/, (word) => word.toLowerCase());
+// "Gestern, 19:20" mitten in einem Satz: "gestern um 19:20 Uhr", "am Montag um 17:11 Uhr", "am 4. Mai um 09:05 Uhr".
+const inside = (when) => {
+  const [day, time] = when.split(', ');
+  return `${/^(Heute|Gestern)$/.test(day) ? day.toLowerCase() : `am ${day}`} um ${time} Uhr`;
+};
 
 // "seit gestern", "seit Montag", "seit dem 4. Mai". Nur heute zählt die Uhrzeit.
 const since = (when) => {
   const [day, time] = when.split(', ');
   if (day === 'Heute') return ` seit ${time} Uhr`;
-  return ` seit ${/^\d/.test(day) ? 'dem ' : ''}${inside(day)}`;
+  return ` seit ${/^\d/.test(day) ? 'dem ' : ''}${day === 'Gestern' ? 'gestern' : day}`;
 };
 
 export default {
@@ -17,7 +21,7 @@ export default {
     title: 'So sieht dein Spiegel gerade aus',
     // Das Bild an der Wand steht still, dieses hier nicht.
     titleStill: 'So sollte dein Spiegel gerade aussehen',
-    still: 'An der Wand steht ein älteres Bild.',
+    still: 'An der Wand ist noch ein älteres Bild zu sehen.',
     live: (time) => `Live, ${time} Uhr`,
     // Der Spiegel antwortet nicht. Das Bild ist dann grau.
     titleOld: 'So sah dein Spiegel zuletzt aus',
@@ -39,7 +43,7 @@ export default {
     },
     googleAway: { title: 'Google ist nicht verbunden', text: (count) => `${calendars(count)} ${count === 1 ? 'wartet' : 'warten'} darauf.`, button: 'Google verbinden' },
     refused: { title: (name) => `${name} nimmt den Schlüssel nicht an`, text: 'Mit einem neuen Schlüssel geht es weiter.', button: 'Neuer Schlüssel' },
-    wrongAddress: { title: (name) => `${name} ist nicht unter seiner Adresse`, text: 'Dort antwortet etwas anderes oder gar nichts.', button: 'Adresse prüfen' },
+    wrongAddress: { title: (name) => `${name} ist unter der Adresse nicht zu finden`, text: 'Dort antwortet etwas anderes oder gar nichts.', button: 'Adresse prüfen' },
     noModel: { title: (name) => `${name} hat das gewählte Modell nicht`, text: 'Wahrscheinlich wurde es abgeschafft. Mit einem anderen geht es weiter.', button: 'Modell wählen' },
     atHome: { title: (name) => `${name} antwortet nicht`, text: 'Es läuft bei euch zu Hause. Ist es an?', button: 'Ansehen' },
     usedUp: { title: (name) => `${name} antwortet nicht mehr`, text: 'Wahrscheinlich ist das Guthaben aufgebraucht. Schau in deinem Konto dort nach.', button: 'Ansehen' },
@@ -65,7 +69,7 @@ export default {
       text: (names) => `${names}. Dann kann der Spiegel sagen, wer los muss.`,
       button: 'Zuordnen',
     },
-    questions: { title: (count) => (count === 1 ? '1 Frage an dich' : `${count} Fragen an dich`), text: 'Deine Antworten machen den Überblick besser.', button: 'Antworten' },
+    questions: { title: (count) => (count === 1 ? '1 Frage an dich' : `${count} Fragen an dich`), text: 'Deine Antworten machen den Tagesüberblick besser.', button: 'Antworten' },
     damaged: {
       settings: {
         title: 'Die Einstellungen waren beschädigt',
@@ -86,8 +90,8 @@ export default {
   },
   parts: {
     title: 'Auf dem Spiegel',
-    none: 'Auf dem Spiegel hängt noch nichts.',
-    choose: 'Teile auswählen',
+    none: 'Auf dem Spiegel ist noch nichts.',
+    choose: 'Tiles auswählen',
     clock: (hours, hasSeconds) => `${hours} Stunden${hasSeconds ? ' mit Sekunden' : ''}, Datum und Woche`,
     brief: (count, time) => (count ? `${count === 1 ? '1 Zeile' : `${count} Zeilen`}, Stand ${time}` : 'Gerade nichts'),
     calendars,

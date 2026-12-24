@@ -101,9 +101,9 @@ test('a way to an address that is not saved yet has no time, and says when it co
   for (const now of [answer, { ...answer, code: 'no_to', durationMinutes: null }, null]) {
     for (const before of [without(KEY), moved]) assert.deepEqual(problemOfWay(work, now, places, before, en), { text: 'The time comes after you save.', isWithoutTime: true });
   }
-  assert.equal(problemOfWay(work, answer, without(KEY), places, en).text, 'The goal has no address yet.');
+  assert.equal(problemOfWay(work, answer, without(KEY), places, en).text, 'The destination has no address yet.');
   // Another device has removed the address, and this page does not know it yet. There is nothing to save here.
-  assert.equal(problemOfWay(work, { ...answer, code: 'no_to' }, places, places, en).text, 'The goal has no address yet.');
+  assert.equal(problemOfWay(work, { ...answer, code: 'no_to' }, places, places, en).text, 'The destination has no address yet.');
 });
 
 test('Google is named when it could work out a way by bike and may not', () => {

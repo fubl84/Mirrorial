@@ -74,7 +74,7 @@ A key or a password does not belong in `config`. Keys have their own store, `bac
 
   A field only needs its path. It then reads the draft, shows the label, says that it is not saved and shows an error of the backend. All fields are in `remote_ui/src/ui/fields.jsx`.
 - `summary` is one line for lists of tiles.
-- `Details` is optional. It gives a module with many settings a page of its own, as the ways have. Its sentence under the title is `sub` in the texts.
+- `Details` is optional. It gives a module with many settings a page of its own, as **Routes** has. Its sentence under the title is `sub` in the texts.
 
 **Its words**, in German and in English, in `remote_ui/src/texts/modules.de.js` and `modules.en.js`:
 

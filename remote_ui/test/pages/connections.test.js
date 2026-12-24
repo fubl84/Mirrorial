@@ -395,7 +395,7 @@ test('how often the ways are asked for stands with what it costs, before it is s
   const every = field(page, `${TRAVEL}/refreshMinutes`);
   const select = every.locator('select');
   const minutes = (count) => t.googleRoutes.minutes(count);
-  await seen(row(page, 'googleRoutes').getByText('One way on the mirror: about 2,230 questions to Google in a month. Google gives that many for free.'));
+  await seen(row(page, 'googleRoutes').getByText('One route on the mirror: about 2,230 questions to Google a month. Google answers that many for free.'));
   assert.deepEqual(await select.locator('option').allTextContents(), [10, 15, 20, 30, 60, 120, 180].map(minutes));
   await select.selectOption({ label: minutes(10) });
   await seen(row(page, 'googleRoutes').getByText(/about 4,460 questions/));
@@ -407,7 +407,7 @@ test('an interval that is no choice of the page stays, and its cost is told', as
   await mirror.edit((tree) => setAt(tree, `${TRAVEL}/refreshMinutes`, 7));
   const page = await open('googleRoutes');
   const select = field(page, `${TRAVEL}/refreshMinutes`).locator('select');
-  await seen(row(page, 'googleRoutes').getByText(/about 6,380 questions to Google in a month\. That costs about 14 dollars\./));
+  await seen(row(page, 'googleRoutes').getByText(/about 6,380 questions to Google a month\. That costs about 14 dollars\./));
   assert.equal(await select.inputValue(), '7');
   await field(page, `${TRAVEL}/googleRoutesEnabled`).getByRole('switch').click();
   await seen(row(page, 'googleRoutes').getByText(t.googleRoutes.notUsed));
