@@ -693,6 +693,27 @@ test('Discard empties the page and can be taken back', async () => {
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Benno');
 });
 
+for (const size of ['phone', 'computer']) {
+  test(`the note that something is done goes by itself, also where it was just pressed, and can be closed (${size})`, async () => {
+    const page = await open({ address: 'people/member_4', size });
+    const press = (locator) => (size === 'phone' ? locator.tap() : locator.click());
+    const discard = async (name) => {
+      await input(page, `${BEN}/name`).fill(name);
+      await press(bar(page).getByRole('button', { name: en.shell.bar.discard }));
+      await seen(bar(page).getByText(en.shell.bar.discarded));
+    };
+    await page.clock.install();
+    await discard('Benno');
+    if (size === 'computer') await page.mouse.move(700, 100);
+    await page.clock.runFor(11_000);
+    await gone(bar(page));
+    await discard('Benjamin');
+    await press(bar(page).getByRole('button', { name: en.shell.close }));
+    await gone(bar(page));
+    assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Ben');
+  });
+}
+
 // ---- Rules ----
 test('A10: a refused value leads to its field and says why', async () => {
   const page = await open({ address: 'mirror' });

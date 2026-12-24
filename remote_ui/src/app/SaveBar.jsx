@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { Check, CircleCheck, CircleDot, Undo2, WifiOff } from 'lucide-react';
+import { Check, CircleCheck, CircleDot, Undo2, WifiOff, X } from 'lucide-react';
 import { useStore } from '../settings/createStore.js';
 import { settings, useSettings } from '../settings/index.js';
 import { changeTexts } from '../settings/words.js';
 import { useTexts } from '../texts/index.js';
 import { announce } from '../ui/announce.js';
-import { Button } from '../ui/Button.jsx';
+import { Button, IconButton } from '../ui/Button.jsx';
 import { mirror } from './mirror.js';
 import { problemOf } from './problem.js';
 import { goToSetting } from './route.js';
@@ -13,6 +13,8 @@ import { useNames } from './useNames.js';
 import { useRoom } from './useRoom.js';
 
 const GOES_AFTER_MS = 10_000;
+// A browser says of the last place that a finger touched that the mouse is over it, until the next touch.
+const HAS_MOUSE = window.matchMedia('(hover: hover)');
 const NAMED = 3; // things. All of them stand in "Last changes"
 
 // What the bar says and offers. One look at a time, the first that fits.
@@ -56,7 +58,7 @@ const Bar = ({ look }) => {
     let timer;
     const goLater = () => {
       timer = setTimeout(() => {
-        if (bar.current?.matches(':hover') || bar.current?.querySelector(':focus')) goLater();
+        if ((HAS_MOUSE.matches && bar.current?.matches(':hover')) || bar.current?.querySelector(':focus')) goLater();
         else settings.rest();
       }, GOES_AFTER_MS);
     };
@@ -88,6 +90,7 @@ const Bar = ({ look }) => {
         </Button>
       )}
       {undo && <Button icon={Undo2} onClick={undo.run}>{undo.text}</Button>}
+      {isDone && <IconButton icon={X} label={shell.close} onClick={settings.rest} className="max-md:-ml-1" />}
     </section>
   );
 };
