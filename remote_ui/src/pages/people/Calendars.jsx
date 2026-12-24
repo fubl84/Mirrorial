@@ -12,7 +12,7 @@ import { AddButton, Button } from '../../ui/Button.jsx';
 import { Card, FieldPair } from '../../ui/Card.jsx';
 import { Avatar, Dot } from '../../ui/Lead.jsx';
 import { List, More, Row } from '../../ui/List.jsx';
-import { Notice } from '../../ui/Notice.jsx';
+import { Done, Notice } from '../../ui/Notice.jsx';
 import { PeopleField } from '../../ui/PeopleField.jsx';
 import { SelectField, SwitchField, TextField } from '../../ui/fields.jsx';
 import { useLoaded } from '../../ui/useLoaded.js';
@@ -115,8 +115,9 @@ const WorkSwitches = ({ calendar, ids }) => {
 
 const LinkBox = ({ calendar, onSaved }) => {
   const texts = useTexts();
-  const { people: { calendar: t, settings: labels } } = texts;
+  const { people: { calendar: t, settings: labels, sheet } } = texts;
   const [isOpen, setIsOpen] = useState(false);
+  const [isJustSaved, setIsJustSaved] = useState(false);
   const { id, kind, name, host, user, hasLink, problem, parts } = calendar;
   const Icon = problem ? LockKeyhole : Lock;
   return (
@@ -129,14 +130,16 @@ const LinkBox = ({ calendar, onSaved }) => {
           {problem && hasLink && <span className="block text-small text-amber">{whyOf(problem, texts)}</span>}
           {hasLink && <span className="block text-small text-soft">{[kind === 'account' ? t.account(parts.length, host) : t.link(host), user].filter(Boolean).join(', ')}</span>}
         </p>
-        <Button aria-label={`${hasLink ? t.replace : t.enter}: ${name}`} onClick={() => setIsOpen(true)}>{hasLink ? t.replace : t.enter}</Button>
+        <Button aria-label={`${hasLink ? t.replace : t.enter}: ${name}`} onClick={() => { setIsJustSaved(false); setIsOpen(true); }}>{hasLink ? t.replace : t.enter}</Button>
       </div>
+      {hasLink && isJustSaved && <Done>{sheet.isSaved}</Done>}
       {isOpen && (
         <ReplaceLink
           calendar={calendar}
           onClose={() => setIsOpen(false)}
           onSaved={() => {
             setIsOpen(false);
+            setIsJustSaved(true);
             onSaved();
           }}
         />
@@ -204,7 +207,9 @@ const GoogleSwitch = ({ calendar: { id, isOn } }) => {
   return <SwitchField path={path} help={t.calendar.onHelp} value={isOn} onChange={write} />;
 };
 
-const Calendar = ({ calendar, ids, reload }) => {
+const IsAdded = ({ name }) => <Done>{useTexts().people.sheet.isAdded(name)}</Done>;
+
+const Calendar = ({ calendar, ids, reload, added }) => {
   const texts = useTexts();
   const { people: { calendar: t } } = texts;
   const { id, kind, name, host, account, color, problem, wasOn } = calendar;
@@ -213,6 +218,7 @@ const Calendar = ({ calendar, ids, reload }) => {
   const onMirror = { link: <SwitchField path={`${sourcePath(id)}/enabled`} help={t.onHelp} />, google: <GoogleSwitch calendar={calendar} /> }[kind];
   return (
     <Row id={id} lead={<Dot color={color} />} title={name} sub={problem ? whyOf(problem, texts) : sub} isAmber={Boolean(problem)} end={<Owner calendar={calendar} />}>
+      {id === added && <IsAdded name={name} />}
       {problem === 'signed_out' && <Notice tone="amber" title={`${t.why.signed_out}.`} action={<Button to={GOOGLE}>{t.connectAgain}</Button>}>{t.googleHelp}</Notice>}
       {problem === 'not_connected' && <Notice tone="amber" action={<Button to={GOOGLE}>{t.connect}</Button>}>{`${t.why.not_connected}.`}</Notice>}
       {/* Whoever opens a calendar that is not shown wants to see it. */}
@@ -232,13 +238,14 @@ const Calendar = ({ calendar, ids, reload }) => {
 };
 
 // An account with several calendars. Each has an owner and a colour, and the login is one for all.
-const Account = ({ calendar, ids, reload }) => {
+const Account = ({ calendar, ids, reload, added }) => {
   const texts = useTexts();
   const { people: { calendar: t } } = texts;
   const { id, name, host, color, problem, parts } = calendar;
   return (
     <>
       <Row id={id} lead={<Dot color={color} />} title={name} sub={problem ? whyOf(problem, texts) : t.account(parts.length, host)} isAmber={Boolean(problem)}>
+        {id === added && <IsAdded name={name} />}
         <FieldPair>
           <TextField path={`${sourcePath(id)}/name`} />
           <ColorSelect path={colorPath(id)} standard={texts.shell.colors.standard} help={t.ofAll} />
@@ -303,6 +310,7 @@ export const Calendars = () => {
   const { saved, draft, secrets, names } = useSettings();
   const { answer, problem, reload } = useCalendars();
   const [isAdding, setIsAdding] = useState(false);
+  const [added, setAdded] = useState(null); // the last one, so that a person sees that it worked
   const calendars = listCalendars({ saved, draft, secrets, names, answer });
   const ids = calendars.flatMap(({ id, parts }) => [id, ...parts.map((part) => part.id)]);
   const hidden = calendars.filter(({ wasOn }) => !wasOn);
@@ -311,7 +319,7 @@ export const Calendars = () => {
   return (
     <Card title={t.title} action={<AddButton onClick={() => setIsAdding(true)} what={labels.calendar} />}>
       {answer && !calendars.length && <p className="pb-2 text-soft">{t.none}</p>}
-      <List label={t.title}>{calendars.filter(({ wasOn }) => wasOn).map((calendar) => <Entry key={calendar.id} {...{ calendar, ids, reload }} />)}</List>
+      <List label={t.title}>{calendars.filter(({ wasOn }) => wasOn).map((calendar) => <Entry key={calendar.id} {...{ calendar, ids, reload, added }} />)}</List>
       {hidden.length > 0 && <NotShown calendars={hidden} ids={ids} reload={reload} />}
       {answer && !hasGoogle && <div className="border-t border-line py-2"><Button kind="quiet" icon={Plus} to={GOOGLE}>{t.connectGoogle}</Button></div>}
       {(calendars.length > 0 || problem) && <LastRead {...{ answer, problem, reload }} />}
@@ -321,6 +329,7 @@ export const Calendars = () => {
           onClose={close}
           onAdded={(id) => {
             close();
+            setAdded(id);
             goTo(`people/${id}`);
           }}
         />

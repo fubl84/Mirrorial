@@ -9,7 +9,7 @@ import { TEXTS } from '../../src/texts/index.js';
 import { contract } from '../helpers/contract.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, comesIntoView, openBrowser, openPage } from '../helpers/site.js';
 
 // The page People and calendars, with the backend itself and the invented family of the contract.
 
@@ -247,12 +247,36 @@ test('a person can be added, changed and removed, and kept before the save', asy
   assert.deepEqual(page.problems, []);
 });
 
+test('a person or a place without a name is not saved, and the page goes to the field', async () => {
+  for (const [what, list] of [[t.settings.person, 'members'], [t.settings.savedPlace, 'savedPlaces']]) {
+    const page = await open({ size: 'phone' });
+    const before = (await stored(`/household/${list}`)).length;
+    await add(page, what);
+    await page.waitForFunction(() => document.activeElement.closest('[data-setting$="/name"]'));
+    await page.keyboard.type(' ');
+    await bar(page).getByRole('button', { name: en.shell.save }).click();
+    await seen(bar(page).getByText(en.shell.bar.refused(1)));
+    await page.waitForFunction((text) => document.activeElement.closest('[data-setting$="/name"]')?.textContent.includes(text), en.shell.codes.missing);
+    assert.equal((await stored(`/household/${list}`)).length, before);
+    await page.keyboard.type('Oma');
+    await save(page);
+    assert.equal((await stored(`/household/${list}`)).at(-1).name.trim(), 'Oma');
+    await page.context().close();
+  }
+});
+
+test('from the birthday of a person it is one step to the celebrations', async () => {
+  const page = await open({ address: 'people/member_3' });
+  await page.getByRole('link', { name: t.person.toCelebrations }).click();
+  await seen(page.getByRole('heading', { level: 1, name: en.mirror.celebrations.title }));
+});
+
 test('what a person is about stands in the row: school or work, the way there, and an address that is not on the map', async () => {
   await mirror.edit((tree) => setAt(setAt(tree, '/household/members/member_1/birthdate', ''), '/household/members/member_4/birthdate', `${new Date().getFullYear() - 3}-01-01`));
   const page = await open();
   await seen(row(page, 'Jonas').getByText('Work: Hafenbüro. Goes by car.'));
   await seen(row(page, 'Mia').getByText('School: Lindenschule.'));
-  await seen(row(page, 'Ben').getByText('3 years. Nursery: Regenbogen. Not on the map.'));
+  await seen(row(page, 'Ben').getByText('3 years. Nursery: Regenbogen. Address not found.'));
   // A school gets another name, and none is the usual one again.
   await row(page, 'Mia').click();
   await page.locator('summary').filter({ hasText: t.person.more }).click();
@@ -402,6 +426,24 @@ test('a new calendar is asked first, and gets its owner, a free colour and its o
   assert.deepEqual(page.problems, []);
 });
 
+test('on a phone a person sees that a new calendar is there, and that a new link is saved', async () => {
+  const page = await open({ size: 'phone' });
+  await add(page, t.settings.calendar);
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill(LINK);
+  await sheet(page).getByRole('button', { name: 'Mia' }).tap();
+  await sheet(page).getByRole('button', { name: t.sheet.testAndAdd }).tap();
+  await gone(sheet(page));
+  const note = page.getByRole('main').getByText(t.sheet.isAdded('Turnen Halle 2'), { exact: true });
+  await seen(note);
+  await comesIntoView(note, 'that it is added');
+  const { id } = (await stored('/sources')).at(-1);
+  await field(page, `/secrets/calendar.${id}`).getByRole('button', { name: t.calendar.replace }).tap();
+  await sheet(page).getByLabel(t.sheet.link, { exact: true }).fill(LINK.replace('turnen', 'neu'));
+  await sheet(page).getByRole('button', { name: t.sheet.testAndSave }).tap();
+  await gone(sheet(page));
+  await comesIntoView(field(page, `/secrets/calendar.${id}`).getByText(t.sheet.isSaved, { exact: true }), 'that the link is saved');
+});
+
 test('a calendar is added once, also when the answer gets lost', async () => {
   const page = await open();
   await add(page, t.settings.calendar);
@@ -454,7 +496,7 @@ test('what goes wrong with a link is said in the language of the page', async ()
   await say(LINK, words.notAdded(why.incomplete));
   mirror.services['club.example.org'] = () => '<html>Willkommen</html>';
   await say(LINK, words.notAdded(why.format));
-  await say('club.example.org/turnen.ics', `${words.notAdded(why.address)} ${words.linkStarts}`);
+  await say('ftp://club.example.org/turnen.ics', `${words.notAdded(why.address)} ${words.linkStarts}`);
   assert.equal((await stored('/sources')).length, 5);
 });
 

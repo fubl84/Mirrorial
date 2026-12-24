@@ -374,8 +374,13 @@ describe('the backup file', () => {
     assert.ok(!(await sheet(page).innerHTML()).includes('secret-path'), 'the link itself is a key');
     assert.deepEqual(mirror.inFile('secrets').secrets.homeAssistant, before.homeAssistant);
 
+    const asked = () => mirror.requests.filter(({ path }) => path === '/state').length;
+    const askedBefore = asked();
     await button(sheet(page), t.backup.open.load).click();
     await seen(sheet(page).getByText(t.backup.open.done));
+    // Else the page says for half a minute that these keys are missing.
+    await page.waitForTimeout(1000);
+    assert.ok(asked() > askedBefore, 'how the services are doing is asked for at once');
     const now = mirror.inFile('secrets').secrets;
     assert.deepEqual(now.homeAssistant, other.homeAssistant);
     assert.deepEqual(now['routes.google'], before['routes.google']);

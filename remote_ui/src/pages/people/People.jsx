@@ -1,4 +1,5 @@
-import { goToSetting } from '../../app/route.js';
+import { Cake } from 'lucide-react';
+import { goToSetting, hrefOf } from '../../app/route.js';
 import { settings, useSetting, useSettings } from '../../settings/index.js';
 import { getAt, newId, pathTo, rowsOf, setAt } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
@@ -69,7 +70,8 @@ const Person = ({ id, place }) => {
         <TextField path={`${path}/name`} />
         <DateField path={`${path}/birthdate`} />
       </FieldPair>
-      <TextField path={`${path}/nickname`} help={t.namesHelp(name)} />
+      <a href={hrefOf('mirror/celebrations')} className="-mt-3 inline-flex min-h-[44px] w-fit items-center gap-2 rounded-lg text-label font-semibold text-pink"><Cake size={18} aria-hidden />{t.toCelebrations}</a>
+      <TextField path={`${path}/nickname`} help={t.namesHelp} />
       <More label={t.more}>
         {kinds.map((kind) => (
           <div key={kind} className="grid gap-4">

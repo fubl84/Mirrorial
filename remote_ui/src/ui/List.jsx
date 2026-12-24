@@ -33,12 +33,17 @@ export const Row = ({ id, lead, isWideLead, title, sub, isAmber, state, end, act
   const isAimed = id !== undefined && (current === address || current.startsWith(`${address}/`));
   const isChanged = useIsChangedAt(address) && id !== undefined;
   const [isOpen, setIsOpen] = useState(isAimed);
-  const button = useRef(null);
+  const [button, row] = [useRef(null), useRef(null)];
 
   useEffect(() => { if (isAimed) setIsOpen(true); }, [isAimed, wanted]);
-  // A link to the row, not to a field in it. The field has already taken the focus.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (isAimed && !wanted) button.current?.focus(); }, [isAimed]);
+  // A link to the row, not to a field in it. The field has already taken the focus. What is in the row is seen too: a high one
+  // begins at the top of the screen.
+  useEffect(() => {
+    if (!isAimed || wanted || !button.current) return;
+    button.current.focus({ preventScroll: true });
+    row.current.scrollIntoView({ block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAimed, isOpen]);
 
   const words = (
     <span className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 ${isWideLead ? 'basis-36' : ''}`}>
@@ -53,7 +58,7 @@ export const Row = ({ id, lead, isWideLead, title, sub, isAmber, state, end, act
   if (to) return <li><a href={hrefOf(to)} className={layout}>{inside}<ChevronRight size={20} aria-hidden className="shrink-0" /></a></li>;
   if (!children) return <li className={layout}>{inside}{action}</li>;
   return (
-    <li>
+    <li ref={row}>
       <h3>
         <button ref={button} type="button" aria-expanded={isOpen} aria-controls={isOpen ? panelId : undefined} onClick={() => setIsOpen(!isOpen)} className={layout}>
           {inside}

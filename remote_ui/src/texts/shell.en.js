@@ -173,7 +173,7 @@ export default {
     howAddress: 'Write the street with its number and the town, for example Lindenweg 4, Bremen.',
     howTown: 'Write the name of the town.',
     asItIs: 'Use it anyway',
-    notOnMap: 'Not on the map, so no route can be worked out.',
+    notOnMap: 'This address is not on the map, so no route can be worked out. Search for it, and choose it from the list.',
     notChosen: 'Nothing is changed yet. Search, and choose a place from the list.',
     searchIsOff: 'The search is off, because nothing may leave the house.',
   },

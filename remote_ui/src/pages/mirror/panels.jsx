@@ -1,4 +1,4 @@
-import { LayoutTemplate, Minus, Palette, Plus, Rows3, Trash2 } from 'lucide-react';
+import { LayoutTemplate, Minus, Palette, PartyPopper, Plus, Rows3, Trash2 } from 'lucide-react';
 import { contrastBetween, isColor } from '../../modules/homeassistant/tileColors.js';
 import { MODULES } from '../../modules/index.js';
 import { Offer, OffersTitle } from '../../modules/Offer.jsx';
@@ -42,6 +42,7 @@ export const LookPanel = ({ now }) => {
       </div>
       <SelectField path="/theme/fontFamily" />
       {Object.keys(COLORS).map((name) => <MirrorColor key={name} {...{ name, texts }} />)}
+      <Button icon={PartyPopper} to="mirror/celebrations">{texts.celebrations.title}</Button>
     </SidePanel>
   );
 };

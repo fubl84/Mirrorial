@@ -6,7 +6,7 @@ import { TEXTS } from '../../src/texts/index.js';
 import { contract } from '../helpers/contract.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
+import { SIZES, buildSite, comesIntoView, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The page Home, with the backend itself and the invented family of the contract. Every reason alone is in test/reasons.test.js.
 
@@ -157,6 +157,17 @@ describe('every reason leads to where it is put right', () => {
     await button(reason(page, look.berlin.title), look.berlin.button).click();
     await page.waitForFunction(() => document.activeElement?.closest('[data-setting="/modules/weather_1/config/location"]'));
     assert.equal(await addressOf(page), 'mirror/weather_1');
+  });
+
+  test('on a phone the question whose a calendar is stands on the screen', async () => {
+    await mirror.edit((tree) => setAt(tree, '/household/calendarRoles/calendar_source_3', undefined));
+    const page = await open({ size: 'phone' });
+    const leads = reason(page, look.whose.title(1));
+    await leads.getByRole('link', { name: look.whose.button }).or(button(leads, look.whose.button)).tap();
+    const question = page.locator('[data-setting="/household/calendarRoles/calendar_source_3"]');
+    await question.waitFor();
+    await comesIntoView(question, 'the question');
+    assert.equal(await question.evaluate((element) => element.contains(document.activeElement)), true);
   });
 
   test('a picture that stands still is started again from here', async () => {

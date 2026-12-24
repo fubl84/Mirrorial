@@ -6,6 +6,7 @@ import { settings, useSettings } from '../settings/index.js';
 import { useTexts } from '../texts/index.js';
 import { announce } from './announce.js';
 import { Button } from './Button.jsx';
+import { Done } from './Notice.jsx';
 import { SecretInput } from './SecretInput.jsx';
 import { Sheet } from './Sheet.jsx';
 import { TextField } from './fields.jsx';
@@ -142,7 +143,12 @@ export const Secret = ({ name, service, title, enter, where, fields = [], isRefu
   const enterText = enter ?? secret.enter;
   const stored = useSettings().secrets[name] || null;
   const [open, setOpen] = useState('');
+  const [isJustSaved, setIsJustSaved] = useState(false);
   const close = () => setOpen('');
+  const show = (sheet) => {
+    setIsJustSaved(false);
+    setOpen(sheet);
+  };
   const box = useRef(null);
   const wasOpen = useRef('');
   // When a key came or went, the button that opened the sheet is gone. The keyboard goes on at the one in its place.
@@ -163,13 +169,23 @@ export const Secret = ({ name, service, title, enter, where, fields = [], isRefu
               <span className="block text-small text-soft">{about && <span className="block break-all">{about}</span>}{secret.neverShown}</span>
             </p>
             <span className="flex flex-wrap gap-2 max-md:w-full max-md:pb-1 max-md:pr-1.5 md:gap-1">
-              <Button onClick={() => setOpen('replace')} aria-label={`${secret.replace}: ${service}`} className="max-md:flex-1">{secret.replace}</Button>
-              {canRemove && <Button kind="quiet" onClick={() => setOpen('remove')} aria-label={`${remove}: ${service}`} className="max-md:flex-1 max-md:border-control max-md:text-ink">{remove}</Button>}
+              <Button onClick={() => show('replace')} aria-label={`${secret.replace}: ${service}`} className="max-md:flex-1">{secret.replace}</Button>
+              {canRemove && <Button kind="quiet" onClick={() => show('remove')} aria-label={`${remove}: ${service}`} className="max-md:flex-1 max-md:border-control max-md:text-ink">{remove}</Button>}
             </span>
           </div>
         )
-        : <><Button onClick={() => setOpen('replace')} aria-label={`${enterText}: ${service}`}>{enterText}</Button>{where && <p className="mt-1.5 text-small text-soft">{where}</p>}</>}
-      {open === 'replace' && <SecretSheet {...{ name, title, where, fields, stored, canBeEmpty, onSaved }} onClose={close} />}
+        : <><Button onClick={() => show('replace')} aria-label={`${enterText}: ${service}`}>{enterText}</Button>{where && <p className="mt-1.5 text-small text-soft">{where}</p>}</>}
+      {stored && isJustSaved && <Done>{secret.isSaved}</Done>}
+      {open === 'replace' && (
+        <SecretSheet
+          {...{ name, title, where, fields, stored, canBeEmpty }}
+          onClose={close}
+          onSaved={() => {
+            setIsJustSaved(true);
+            onSaved?.();
+          }}
+        />
+      )}
       {open === 'remove' && <RemoveSheet name={name} service={service} onClose={close} />}
     </div>
   );

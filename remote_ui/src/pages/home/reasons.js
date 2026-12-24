@@ -99,7 +99,7 @@ const ofCalendars = ({ tree, secrets, names, calendars, answer, now }, texts) =>
     silent.length > 1 && { id: 'unreadTogether', icon: CalendarX2, title: look.unread.together(silent.length), text: `${listed(silent)}. ${because('network')}.`, button: look.unread.button, to: 'people' },
     ...single.map((calendar) => ({ id: `unread ${calendar.id}`, icon: CalendarX2, title: look.unread.title(calendar.name), text: look.unread.text(because(calendar.problem), when(readAt(calendar.kind === 'google' ? 'google' : calendar.id))), button: look.unread.button, to: placeOf(calendar) })),
     withoutLink.length > 0 && { id: 'noLink', icon: Link, title: look.noLink.title(withoutLink.length), text: look.noLink.text(listed(withoutLink)), button: look.noLink.button, to: placeOf(withoutLink[0]) },
-    open.length > 0 && { id: 'whose', icon: CircleHelp, title: look.whose.title(open.length), text: look.whose.text(listed(open)), button: look.whose.button, to: placeOf(open[0]) },
+    open.length > 0 && { id: 'whose', icon: CircleHelp, title: look.whose.title(open.length), text: look.whose.text(listed(open)), button: look.whose.button, setting: `/household/calendarRoles${pathTo(open[0].id)}` },
   ].filter(Boolean);
 };
 

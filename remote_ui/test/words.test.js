@@ -56,6 +56,14 @@ for (const { name, language } of FILES) {
   });
 }
 
+// "Off: nothing leaves the house" under a switch that is on reads as if it were off.
+test('the help at a switch does not sound like how it stands now', () => {
+  for (const { name } of FILES) {
+    const sentences = sentencesOf(parseAst(readFileSync(new URL(`texts/${name}`, SRC), 'utf8')));
+    assert.deepEqual(sentences.filter(({ text }) => /(?:^|\. )(?:Aus|An|Off|On): /.test(text)).map(({ key }) => `${name} ${key}`), []);
+  }
+});
+
 test('the words on the wall are the same', () => {
   const [english, german] = readFileSync(new URL('../../display_app/lib/services/display_preferences.dart', SRC), 'utf8').split("'de': {");
   const wordsOf = (part) => [...part.matchAll(/'\w+': '([^']+)'/g)].map(([, text]) => text);

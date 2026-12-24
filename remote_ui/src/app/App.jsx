@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from '../settings/createStore.js';
 import { settings, useSettings } from '../settings/index.js';
 import { useTexts } from '../texts/index.js';
@@ -12,7 +12,7 @@ import { GoBackSheet } from './GoBackSheet.jsx';
 import { AppGuard, PageGuard } from './Guard.jsx';
 import { LoginPage, LoginWhenNeeded } from './Login.jsx';
 import { BottomMenu, SideMenu } from './Menu.jsx';
-import { mirror, watchMirror } from './mirror.js';
+import { checkMirror, mirror, watchMirror } from './mirror.js';
 import { PAGES } from './pages.js';
 import { problemOf } from './problem.js';
 import { route } from './route.js';
@@ -33,6 +33,7 @@ const Start = ({ problem }) => {
 // What goes on while somebody works on the page.
 const useWatch = (isReady, hasChanges) => {
   const { shell } = useTexts();
+  const { savedTimes, secrets } = useSettings();
   const { status } = useStore(mirror);
 
   useEffect(() => {
@@ -55,6 +56,13 @@ const useWatch = (isReady, hasChanges) => {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasChanges]);
+  // After a save, another key or a backup file the mirror is asked again how its services are doing, whatever page is open.
+  const isFirst = useRef(true);
+  useEffect(() => {
+    if (!isReady) return;
+    if (!isFirst.current) checkMirror();
+    isFirst.current = false;
+  }, [isReady, savedTimes, secrets]);
   // After a save the bar says it.
   useEffect(() => { if (status === 'silent' && settings.get().save.step !== 'unreached') announce(shell.problems.silent); }, [status, shell]);
 };

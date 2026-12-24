@@ -32,7 +32,9 @@ const number = (usual, { from, to, isWhole = true }) => leaf(usual, Number.isFin
   value < from || value > to || (isWhole && !Number.isInteger(value)) ? 'out_of_range' : null
 ));
 
-const text = (usual = '', { most = MOST_CHARACTERS, isReadable = () => true } = {}) => leaf(usual, (value) => typeof value === 'string', (value) => {
+//   isNeeded  a thing without it is not finished, for example a person without a name
+const text = (usual = '', { most = MOST_CHARACTERS, isNeeded = false, isReadable = () => true } = {}) => leaf(usual, (value) => typeof value === 'string', (value) => {
+  if (isNeeded && !value.trim()) return 'missing';
   if ([...value].length > most) return 'too_long';
   return isReadable(value) ? null : 'unreadable';
 });

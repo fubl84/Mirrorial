@@ -170,8 +170,8 @@ describe('a calendar', () => {
     assert.match(to, /^people\/calendar_source_[12]$/);
   });
   test('without an owner', () => {
-    const { title, to } = only(withTree(['/household/calendarRoles/calendar_source_3', undefined]));
-    assert.deepEqual([title, to], ['Whose calendar is this?', 'people/calendar_source_3']);
+    const { title, setting } = only(withTree(['/household/calendarRoles/calendar_source_3', undefined]));
+    assert.deepEqual([title, setting], ['Whose calendar is this?', '/household/calendarRoles/calendar_source_3']);
   });
 });
 

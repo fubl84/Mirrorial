@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react';
+
 const TONES = { amber: 'border-amber/50 bg-amber/10', green: 'border-green/50 bg-green/5', red: 'border-red/50 bg-red/10', plain: 'border-transparent bg-raised' };
 
 // Something to know, at the place that it is about.
@@ -12,4 +14,9 @@ export const Notice = ({ tone = 'plain', icon: Icon, title, action, children }) 
     </div>
     {action}
   </div>
+);
+
+// What has just worked, at the place where it was done.
+export const Done = ({ children }) => (
+  <p className="mt-1.5 flex items-start gap-2 text-small font-semibold text-green"><CircleCheck size={18} aria-hidden className="mt-px shrink-0" /><span className="min-w-0">{children}</span></p>
 );

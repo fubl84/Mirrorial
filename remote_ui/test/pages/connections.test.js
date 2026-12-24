@@ -304,6 +304,7 @@ test('a key is replaced only when the service takes the new one', async () => {
   assert.equal(await field(page, `${TRAVEL}/googleRoutesEnabled`).getByRole('switch').isChecked(), true);
   assert.equal(await bar(page).count() ? await bar(page).isVisible() : false, false, 'nothing is left to save');
   assert.ok(await isAt(button), 'the keyboard is where it was');
+  await seen(field(page, '/secrets/routes.google').getByText(secret.isSaved, { exact: true }));
 });
 
 test('a key is replaced while the page asks how the services are: the answer from before does not stay', async () => {

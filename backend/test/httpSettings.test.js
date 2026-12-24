@@ -178,6 +178,24 @@ test('a value that cannot be is refused with its place, and everything that came
   assert.deepEqual(allFiles(), before);
 });
 
+test('a person and a place need a name, and one without from an older version stops nobody', async () => {
+  const refused = await mirror.save('people', ({ household }) => {
+    household.members[1].name = ' ';
+    household.savedPlaces[0].name = '';
+  });
+  assert.equal(refused.status, 422);
+  assert.deepEqual(refused.json, [
+    { path: '/household/members/member_2/name', code: 'missing' },
+    { path: '/household/savedPlaces/place_1/name', code: 'missing' },
+  ]);
+  const old = mirror.inFile('household');
+  old.members[1].name = '';
+  fs.writeFileSync(mirror.dataFile('household.json'), JSON.stringify(old));
+  const saved = await mirror.save('people', ({ household }) => { household.members[0].nickname = 'Nanni'; });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(mirror.inFile('household').members.slice(0, 2).map(({ name, nickname }) => [name, nickname]), [['Jonas', 'Nanni'], ['', 'Leni']]);
+});
+
 test('a part that is not there cannot stand on the mirror, and a part that takes turns is no page', async () => {
   const refused = await mirror.save('mirror', ({ modules, layouts }) => {
     delete modules.clock_1;

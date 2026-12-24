@@ -40,6 +40,20 @@ export const withoutPicture = (browser) => ({
   },
 });
 
+// Whether a person sees it: inside of the window, and not under the bars at its lower edge.
+export const isInView = (locator) => locator.evaluate((element) => {
+  const { top, bottom } = element.getBoundingClientRect();
+  const edges = [...document.querySelectorAll('nav, [data-over-page]')].filter((bar) => bar.checkVisibility() && getComputedStyle(bar).position === 'fixed').map((bar) => bar.getBoundingClientRect().top).filter((edge) => edge > innerHeight / 2);
+  return top >= 0 && bottom <= Math.min(innerHeight, ...edges);
+});
+export const comesIntoView = async (locator, what) => {
+  for (let turn = 0; turn < 40; turn += 1) {
+    if (await isInView(locator)) return;
+    await locator.page().waitForTimeout(50);
+  }
+  throw new Error(`It is out of sight: ${what}`);
+};
+
 // Opens the page of a mirror like a new device.
 //   problems  what the browser complained about
 export const openPage = async (browser, mirror, { size = 'computer', language = 'en', address = '', token = mirror.token, ...more } = {}) => {

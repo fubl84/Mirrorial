@@ -116,7 +116,7 @@ const household = group({
   home: placeFor('Home'),
   members: list(group({
     id,
-    name: text(),
+    name: text('', { isNeeded: true }),
     nickname: text(),
     birthdate: text('', { isReadable: (value) => !value || isDate(value) }),
     emails,
@@ -128,7 +128,7 @@ const household = group({
     places: group({ work: placeFor('Work'), school: placeFor('School') }),
   })),
   savedPlaces: list(group({
-    id, name: text(), address: text(), category: filled('general'), indoor: flag(false), tags: texts, location: spot,
+    id, name: text('', { isNeeded: true }), address: text(), category: filled('general'), indoor: flag(false), tags: texts, location: spot,
   })),
   calendarRoles: table(group({ role: choice('ignore', ROLES), info: maybe(choice('other', INFO)), work: flag(false), mayLeave: flag(false) }, {
     also: ({ role, info }, path) => ((role === 'info') === (info !== null) ? [] : [{ path: `${path}/info`, code: 'not_a_choice', value: info }]),

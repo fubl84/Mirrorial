@@ -172,7 +172,7 @@ export default {
     howAddress: 'Schreib die Straße mit Hausnummer und den Ort, zum Beispiel Lindenweg 4, Bremen.',
     howTown: 'Schreib den Namen des Ortes.',
     asItIs: 'So übernehmen',
-    notOnMap: 'Nicht auf der Karte. Deshalb lässt sich kein Weg berechnen.',
+    notOnMap: 'Diese Adresse steht auf keiner Landkarte. Deshalb lässt sich kein Weg berechnen. Such sie, und wähl sie aus der Liste.',
     notChosen: 'Noch ist nichts geändert. Such, und wähl einen Ort aus der Liste.',
     searchIsOff: 'Die Suche ist aus, weil nichts das Haus verlassen darf.',
   },
