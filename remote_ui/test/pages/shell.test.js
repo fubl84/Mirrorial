@@ -295,20 +295,6 @@ test('the browser asks before a tab with changes closes, and only then', async (
   assert.deepEqual(asked, ['beforeunload']);
 });
 
-// ---- S4 ----
-test('S4: an answer that gets lost is sent again by itself, and makes one state', async () => {
-  const page = await open({ address: 'people/member_4' });
-  const { length } = await mirror.states();
-  await input(page, `${BEN}/name`).fill('Benno');
-  mirror.trouble.losesAnswers = 1;
-  await save(page);
-  // The page asks whether the mirror is there, finds it, and saves again.
-  await seen(bar(page).getByText(en.shell.bar.saved));
-  assert.equal((await mirror.states()).length, length + 1);
-  assert.equal(await stored(`${BEN}/name`), 'Benno');
-});
-
-test('S4: the mirror goes away during a save, and everything goes on when it is back', async () => {
 // ---- A fault in the program ----
 test('a fault in one page leaves the menu and what is not saved, and Discard brings the page back', async () => {
   const page = await open({ address: 'people/member_4' });
@@ -348,6 +334,35 @@ test('a draft that nothing can be shown with does not lock anybody out', async (
   assert.equal(await page.evaluate(() => sessionStorage.getItem('mirrorial.draft')), null);
 });
 
+// ---- S4 ----
+test('S4: an answer that gets lost is sent again by itself, and makes one state', async () => {
+  const page = await open({ address: 'people/member_4' });
+  const { length } = await mirror.states();
+  await input(page, `${BEN}/name`).fill('Benno');
+  mirror.trouble.losesAnswers = 1;
+  await save(page);
+  // The page asks whether the mirror is there, finds it, and saves again.
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  assert.equal((await mirror.states()).length, length + 1);
+  assert.equal(await stored(`${BEN}/name`), 'Benno');
+});
+
+test('S4: an answer that is cut off in its first letters is no answer, and the save goes on by itself', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  let isCut = true;
+  await page.route('**/api/settings', async (route) => {
+    if (route.request().method() !== 'PUT' || !isCut) return route.fallback();
+    isCut = false;
+    await route.fetch();
+    return route.fulfill({ status: 200, headers: {}, body: '' });
+  });
+  await save(page);
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  assert.equal(await stored(`${BEN}/name`), 'Benno');
+});
+
+test('S4: the mirror goes away during a save, and everything goes on when it is back', async () => {
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
   mirror.trouble.isDown = true;

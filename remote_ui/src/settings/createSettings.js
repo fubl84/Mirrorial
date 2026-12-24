@@ -3,8 +3,8 @@ import { createStore } from './createStore.js';
 import { homeOf } from './homes.js';
 import { isSame } from './merge.js';
 import { isOpen, mergeSettings, takeTheirs } from './mergeSettings.js';
-import { setAt } from './paths.js';
-import { changedSections, sectionOf, treeOf } from './sections.js';
+import { bringBack, getAt, setAt } from './paths.js';
+import { changedSections, treeOf } from './sections.js';
 
 const KEPT = 'mirrorial.draft';
 const MOST_TURNS = 5;
@@ -31,7 +31,8 @@ export const createSettings = ({ api, storage }) => {
     step: 'loading', problem: null, version: null, sections: null, saved: null, draft: null, changes: [], both: [], errors: [],
     save: IDLE, back: null, history: null, savedTimes: 0, secrets: {}, moduleTypes: {}, names: {},
   });
-  // What was sent when no answer came. The mirror may have it, and then it is no change of somebody else.
+  // What was sent and has no answer, [{ path, value }]. The mirror may have it, and then it is no change of somebody else. It is
+  // kept with the draft: a phone can throw the page away before the answer comes.
   let unanswered = [];
   // How often the save went on by itself. A mirror that never answers to it must not be asked forever.
   let triesAlone = 0;
@@ -41,14 +42,16 @@ export const createSettings = ({ api, storage }) => {
   // The draft survives a reload, together with the values and revisions that it started from. No secret is in it.
   const keep = ({ version, sections, draft, both, changes }) => {
     try {
-      if (changes.length) storage.setItem(KEPT, JSON.stringify({ version, sections, draft, both }));
+      if (changes.length) storage.setItem(KEPT, JSON.stringify({ version, sections, draft, both, unanswered }));
       else storage.removeItem(KEPT);
     } catch { /* a private window can have no storage */ }
   };
   const readKept = (version) => {
     try {
-      const { version: ofKept, sections, draft, both } = JSON.parse(storage.getItem(KEPT));
-      return ofKept === version && draft && both ? { sections, saved: treeOf(sections), draft, both } : {};
+      const { version: ofKept, sections, draft, both, unanswered: sent = [] } = JSON.parse(storage.getItem(KEPT));
+      if (ofKept !== version || !draft || !both) return {};
+      unanswered = sent;
+      return { sections, saved: treeOf(sections), draft, both };
     } catch {
       return {};
     }
@@ -73,11 +76,19 @@ export const createSettings = ({ api, storage }) => {
     return all;
   });
 
-  const baseFor = ({ sections, saved }, news) => {
-    if (!unanswered.length) return saved;
-    const own = Object.keys(news).filter((name) => unanswered.some((tree) => isSame(sectionOf(sections, name, tree), news[name].value)));
-    return treeOf({ ...sections, ...Object.fromEntries(own.map((name) => [name, news[name]])) });
+  // `saved`, with what this page has sent itself and the mirror now has.
+  const baseFor = ({ saved }, stored) => unanswered
+    .filter(({ path, value }) => isSame(getAt(stored, path), value))
+    .reduce((base, { path }) => bringBack(base, stored, path), saved);
+  const wait = (sent) => {
+    unanswered = sent;
+    keep(store.get());
   };
+  const withSent = ({ saved, draft }) => {
+    const sent = differences(saved, draft).map(({ path }) => ({ path, value: getAt(draft, path) }));
+    return [...unanswered, ...sent.filter(({ path, value }) => !unanswered.some((each) => each.path === path && isSame(each.value, value)))];
+  };
+
   // The mirror has something new. What was changed on this page stays.
   //   more   what else changes in the state
   //   base   what the draft was made from, when that is not `saved`
@@ -85,7 +96,7 @@ export const createSettings = ({ api, storage }) => {
     const sections = { ...state.sections, ...news };
     const saved = treeOf(sections);
     if (!state.saved) return { sections, saved, draft: saved, ...more };
-    const { merged, both } = mergeSettings(base ?? baseFor(state, news), state.draft, saved);
+    const { merged, both } = mergeSettings(base ?? baseFor(state, saved), state.draft, saved);
     const open = state.both.filter(({ path }) => !both.some((each) => path === each.path || path.startsWith(`${each.path}/`)));
     return { sections, saved, draft: merged, both: [...open, ...both], ...more };
   });
@@ -124,7 +135,7 @@ export const createSettings = ({ api, storage }) => {
     try {
       const { sections, secrets, moduleTypes } = await api.get('/settings');
       adopt(sections, { secrets, moduleTypes });
-      unanswered = [];
+      wait([]);
       return null;
     } catch (error) {
       return error;
@@ -134,18 +145,20 @@ export const createSettings = ({ api, storage }) => {
     put({ save: { step: 'saving' }, errors: [] });
     const done = (newest) => ({ save: { step: 'saved', newest }, savedTimes: store.get().savedTimes + 1 });
     for (let count = 0; count < MOST_TURNS; count += 1) {
-      const { sections, draft, both } = store.get();
+      const { saved, sections, draft, both } = store.get();
       if (both.length) return put({ save: { step: 'asking' } });
       const body = changedSections(sections, draft);
       // Somebody has saved the same, or the first try had arrived.
       if (!Object.keys(body).length) return put(done(null));
+      const before = unanswered;
+      wait(withSent({ saved, draft }));
       try {
         const answer = await api.put('/settings', body);
         unanswered = [];
         return adopt(answer.sections, done(answer.newest), draft);
       } catch (error) {
+        if (!error.isSilent) wait(before);
         if (error.status === 422) return put({ save: { step: 'refused' }, errors: error.body });
-        if (error.isSilent) unanswered.push(draft);
         const problem = error.status === 409 ? await catchUp() : error;
         if (problem) return put({ save: problem.isSilent ? { step: 'unreached' } : { step: 'failed', error: problem } });
       }

@@ -37,7 +37,10 @@ const ask = async (method, path, body, token, patience) => {
     // The text belongs to it: the connection can break in the middle.
     const text = await answer.text();
     let data = null;
-    try { data = JSON.parse(text); } catch { /* a page and not an answer */ }
+    try { data = JSON.parse(text); } catch {
+      // A page and not an answer: this version of the mirror does not know the address. Anything else was cut off on its way.
+      if (answer.ok && !answer.headers.get('Content-Type')?.includes('text/html')) return { status: 0 };
+    }
     return { status: answer.status, ok: answer.ok, data, date: answer.headers.get('Date') };
   } catch {
     return { status: 0 };

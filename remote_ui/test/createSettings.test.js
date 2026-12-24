@@ -196,6 +196,48 @@ test('S4: what was typed on after a lost answer is no question about the own ear
   assert.deepEqual([await stored(NAME), await stored(FONT)], ['Benno', 20]);
 });
 
+test('S4: after a lost answer the own earlier value is no question, also after a reload and when another device has saved something beside it', async () => {
+  const storage = storageOf();
+  const before = await open(storage);
+  before.set(NAME, 'Benjamin');
+  mirror.trouble.losesAnswers = 1;
+  await before.save();
+  before.set(NAME, 'Benno');
+  await mirror.edit((tree) => setAt(tree, BIRTHDATE, '2021-05-05')); // in the same section
+  const after = await open(storage);
+  await after.save();
+  assert.deepEqual([after.get().save.step, after.get().both], ['saved', []]);
+  assert.deepEqual([await stored(NAME), await stored(BIRTHDATE)], ['Benno', '2021-05-05']);
+});
+
+test('S4: a page that is thrown away during a save knows its own value again', async () => {
+  const storage = storageOf();
+  const before = await open(storage);
+  before.set(NAME, 'Benjamin');
+  let arrived;
+  const isStored = new Promise((resolve) => { arrived = resolve; });
+  const hanging = { ...apiOf(mirror), put: async (path, body) => { await apiOf(mirror).put(path, body); arrived(); return new Promise(() => {}); } };
+  const page = createSettings({ api: hanging, storage });
+  await page.load();
+  page.save();
+  await isStored;
+  page.set(NAME, 'Benno');
+  const after = await open(storage);
+  await after.save();
+  assert.deepEqual([after.get().save.step, after.get().both, await stored(NAME)], ['saved', [], 'Benno']);
+});
+
+test('S2: what somebody else saved after a lost answer is a question all the same', async () => {
+  const page = await open();
+  page.set(NAME, 'Benjamin');
+  mirror.trouble.losesAnswers = 1;
+  await page.save();
+  await mirror.edit((tree) => setAt(tree, NAME, 'Bennet'));
+  page.set(NAME, 'Benno');
+  await page.save();
+  assert.equal(page.get().save.step, 'asking');
+});
+
 test('S4: the save goes on by itself when the mirror is back, but does not ask forever', async () => {
   const page = await open();
   const before = await states();

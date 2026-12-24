@@ -16,7 +16,7 @@ const cut = (tree, value, others) => Object.fromEntries(Object.keys(value).map((
   const sharing = others.map((other) => other[key]).filter(isObject);
   return [key, isObject(value[key]) && sharing.length ? cut(tree[key], value[key], sharing) : tree[key]];
 }));
-export const sectionOf = (sections, name, tree) => cut(tree, sections[name].value, Object.keys(sections).filter((other) => other !== name).map((other) => sections[other].value));
+const sectionOf = (sections, name, tree) => cut(tree, sections[name].value, Object.keys(sections).filter((other) => other !== name).map((other) => sections[other].value));
 
 // -> what PUT /api/settings gets: the sections that `tree` changes, with the revisions that they are based on
 export const changedSections = (sections, tree) => Object.fromEntries(Object.entries(sections)
