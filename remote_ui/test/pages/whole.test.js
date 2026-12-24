@@ -163,6 +163,29 @@ test('S3: opening everything changes nothing, and a save changes only what someb
   assert.deepEqual(page.problems, []);
 });
 
+// ---- Two devices ----
+
+test('S2: a tile that went to the Slides here and is removed for good on another device is a question', async () => {
+  const WEATHER = '/modules/weather_1';
+  const SIDEWAYS = '/layouts/landscape/places/weather_1';
+  await mirror.edit((tree) => setAt(tree, SIDEWAYS, undefined));
+  const page = await openPage(withoutPicture(browser), mirror, { address: 'mirror/weather_1' });
+  await page.getByRole('button', { name: en.mirror.takeOff('Weather') }).click();
+  await go(page, 'mirror/rotator_1');
+  await button(page, `${en.shell.add}: ${en.modules.turns.slide}`).click();
+  await sheet(page).getByRole('button', { name: /Bremen/ }).click();
+  await mirror.edit((tree) => ['/layouts/portrait/places/weather_1', WEATHER].reduce((next, path) => setAt(next, path, undefined), tree));
+
+  await button(bar(page), en.shell.save).click();
+  await sheet(page).getByText(en.shell.both.goneThere('Weather')).waitFor();
+  await button(sheet(page), en.shell.both.bringBack).click();
+  await bar(page).getByText(en.shell.bar.saved, { exact: true }).waitFor();
+  assert.ok(await stored(WEATHER));
+  assert.ok((await stored('/modules/rotator_1/config/pages')).some(({ id }) => id === 'weather_1'));
+  await row(page, 'Weather').first().waitFor();
+  assert.deepEqual(page.problems, []);
+});
+
 // ---- A4: the eight journeys. Each begins at Home, and nobody has a mouse ----
 
 const start = async () => {

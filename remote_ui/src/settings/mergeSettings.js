@@ -21,19 +21,26 @@ const changesIn = (saved, now) => differences(saved, now).map(({ path, kind }) =
 });
 
 // What one side removed and the other side changed: a question about everything that went with it. When it was removed on the
-// other device, what was changed here is only worth something together with it.
+// other device, what was changed here is only worth something together with it. When it was removed here, it cannot stand at the
+// place that it got there.
+//   there  the settings of the side that did not remove it
 //   -> [[key, { gone, paths }]]
-const removals = (changes, others, both, areOthersHere) => {
+const removals = (changes, others, there, both, areOthersHere) => {
   const below = (list, thing) => list.filter(({ address }) => address === thing || address.startsWith(`${thing}/`));
-  return changes
+  // Lists are together already. What the other side put into a tile stays in it, but a new place of the tile goes with it.
+  const withIt = (thing) => (areOthersHere ? ({ label }) => label !== 'order' : ({ address, label, kind }) => address === thing && THINGS.includes(label) && kind === 'added');
+  const removed = changes
     .filter(({ label, kind }) => THINGS.includes(label) && kind === 'removed')
     .filter(({ path, address }) => both.includes(path) || below(others, address).length > 0)
-    .filter(({ address }) => !changes.some((each) => each.kind === 'added' && each.address === address)) // it only stands somewhere else
-    .map(({ path, address }) => {
-      const away = below(changes, address).filter(({ kind }) => kind === 'removed');
-      const withIt = areOthersHere ? below(others, address).filter(({ label }) => label !== 'order') : []; // lists are together already
-      return [`gone ${address}`, { gone: path, paths: [...new Set([...away, ...withIt].map((each) => each.path))] }];
-    });
+    .filter(({ address }) => !changes.some((each) => each.kind === 'added' && each.address === address)); // it only stands somewhere else
+  return [...new Set(removed.map(({ address }) => address))].flatMap((address) => {
+    // A tile goes together with its places, and the other side can have taken it from one of them as well. The shortest path is
+    // the tile itself.
+    const [gone] = removed.filter((each) => each.address === address && getAt(there, each.path) !== undefined).map(({ path }) => path).sort((a, b) => a.length - b.length);
+    if (!gone) return [];
+    const away = below(changes, address).filter(({ kind }) => kind === 'removed');
+    return [[`gone ${address}`, { gone, paths: [...new Set([...away, ...below(others, address).filter(withIt(address))].map(({ path }) => path))] }]];
+  });
 };
 
 // The same address on both sides is no question, one of them can only know its spot. And the mirror looks up the spot of an
@@ -76,7 +83,7 @@ export const mergeSettings = (before, draft, stored) => {
   const saved = withNewOnBoth(before, draft, stored);
   const { merged, both } = mergeChanges(saved, draft, stored);
   const [mine, theirs] = [changesIn(saved, draft), changesIn(saved, stored)];
-  const gone = new Map([...removals(mine, theirs, both, false), ...removals(theirs, mine, both, true)]);
+  const gone = new Map([...removals(mine, theirs, stored, both, false), ...removals(theirs, mine, draft, both, true)]);
   const isInGone = new Set([...gone.values()].flatMap(({ paths }) => paths));
 
   const choices = new Map();
