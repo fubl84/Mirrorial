@@ -26,7 +26,9 @@ export const Sheet = ({ title, isBusy = false, isTouched = false, onClose, foote
     (element.querySelector('input, select, textarea') ?? heading.current).focus();
     return () => {
       element.close();
-      if (before?.isConnected) before.focus();
+      // What had it can be gone. Then a sheet that is still open below this one gets it.
+      const below = [...document.querySelectorAll('dialog[open] h2')].at(-1);
+      (before?.isConnected ? before : below)?.focus();
     };
   }, []);
 
@@ -49,6 +51,7 @@ export const Sheet = ({ title, isBusy = false, isTouched = false, onClose, foote
       ref={dialog}
       aria-labelledby={titleId}
       onCancel={(event) => {
+        if (event.target !== dialog.current) return; // it was for a sheet on top of this one
         event.preventDefault();
         wantToClose();
       }}

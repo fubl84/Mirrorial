@@ -8,8 +8,11 @@ const {
 const { createRateLimiter } = require('./limits');
 
 // Mounted with app.use('/api', ...), so req.path is relative to /api.
+//   getToken      -> the access code
+//   getDeviceKey  -> what a device keeps in its place
 const createAuthMiddleware = ({
   getToken,
+  getDeviceKey = () => '',
   publicPaths = [],
   trustLocal = true,
   failureLimiter = createRateLimiter({ windowMs: 5 * 60000, max: 10 }),
@@ -21,7 +24,11 @@ const createAuthMiddleware = ({
     const presented = extractBearerToken(req);
     req.auth = { authenticated: false, method: null };
 
-    if (presented) {
+    if (tokensMatch(presented, getDeviceKey())) {
+      // Wrong tries do not count here: behind a proxy everybody has the same address, and nobody guesses this key. Being right
+      // does not set them back either. Else somebody with this key could try access codes without an end.
+      req.auth = { authenticated: true, method: 'device' };
+    } else if (presented) {
       if (failureLimiter.isBlocked(clientKey)) {
         res.set('Retry-After', '300');
         return res.status(429).json({ error: 'Too many failed attempts. Try again later.', code: 'too_many_tries' });

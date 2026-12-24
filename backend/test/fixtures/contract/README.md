@@ -52,6 +52,32 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - `PUT /api/secrets/:name` with a new `address` and no `value` is refused with `key_missing`. `value: ''` says that the new address needs no key.
 - PUT and DELETE answer `{ secrets: { [name]: false | { host, user } } }`, so the page can lay it over what it has.
 
+## The login
+
+A person types the PIN of the family or the access code of the mirror. A device keeps neither of them. It keeps a key that the mirror makes from the access code (`deviceKeyOf` in `security/access.js`), so somebody who finds a device that is logged in cannot read them there. The key is never made from the PIN, because six digits could be guessed from it. Scripts and a display on another device go on with the access code. It and the key are sent as `Authorization: Bearer ...`. The PIN is not taken there.
+
+- The key opens every route. Only where a `code` is asked for in the body, it does not count. **`code` is always the PIN or the access code**: at the login, for a new device, for the PIN itself, and for the backup file with keys.
+- `GET /api/security/status` answers `{ authenticated, method, authRequired, hasPin }`, also to a stranger. `method` is `token` for the access code, `device` for the key, `local` for the mirror itself, otherwise `null`. For `token` and `device` the answer has `deviceKey` too. It is the same key each time, so a device that has lost the answer asks again. A device that still keeps the access code gets its key like this.
+- `POST /api/security/login` with `{ code }` answers `{ deviceKey }`. It is the one of these routes that needs no login.
+- `POST /api/security/device-key` with `{ code }` answers `{ deviceKey }`, for the picture that a new phone scans.
+- `POST /api/security/pin` with `{ code, pin }` answers `{ hasPin: true }`. It is for the first PIN and for another one. A PIN has 6 to 12 digits, and spaces are left out. 422 is `pin_short`, `pin_long`, `pin_digits`, `pin_simple` or `pin_birthday`.
+- The mirror stores nothing for the key. Another access code makes another key, so all devices have to log in again, and the PIN stays. One device alone cannot be logged out.
+- The address in the picture is `<mirror>/#access=<key>`. The page also takes the access code there.
+
+**A `code` that is refused.** Never 401, because that means that the login has ended.
+
+| Status, `code` | Meaning |
+|---|---|
+| 403 `code_wrong` | Wrong. For six to twelve digits the answer has `triesLeft`, and `waitSeconds` when it was the last one |
+| 403 `code_short` | Fewer than six digits. That is no try |
+| 429 `pin_locked` | Not checked, because there were too many wrong PINs. `waitSeconds` says how long. The access code works |
+| 403 `no_pin` | The mirror has no PIN, or cannot read it. That is no try |
+| 429 `too_many_tries` | Ten wrong access codes from this address within five minutes. The PIN works |
+| 503 `cannot_write` | The mirror cannot write the try down, so it does not check the PIN. The access code works |
+
+- After five wrong PINs in a row the next one waits 15 minutes, then 30, then 1, 2, 4, 8 and 24 hours. The right one sets the count back, and so does the access code. Devices that are logged in have a count of their own (`home`), and all others share one (`strangers`).
+- The count is in `pin-tries`, and `security/pinTries.js` says how it outlives a restart, a power cut, a full disk and a wrong clock. The hash is in `pin.json`. Neither is in a backup, an earlier state or an answer.
+
 ## Two functions
 
 ```js
@@ -77,7 +103,7 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 - The mirror keeps the last 20 states, and of the days before them the last state of each, seven at most.
 - 200 of a save has the sections that were sent and every other one that changed with them: a calendar that is removed also goes from its people. 409 has the sections that were sent. After going back it is the sections that changed. A calendar in them can be one that the page has not seen yet: then its name is missing in `secrets`, and the page reads the settings again.
 - **Show it now.** `POST /api/festive/try-out` with `{ mode, look }` shows a festive mode on the wall for two minutes. `mode` is one of `TRY_OUT_MODES` in `config/festive.js`, `look` can be left out. The answer is `{ success, until }`, and 400 `not_a_choice` for anything else. It is no save: it makes no state, and no revision changes.
-- Every other error is `{ error, details, code }`. 401 is only about the login: `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route, and so can `card_full` (507): the memory card has no room, and nothing was changed.
+- Every other error is `{ error, details, code }`. 401 is only about the login (see there): `code_missing`, `code_wrong`. `too_many_requests` (429) can come from any route that is limited, `failed` (500) from every route, and so can `card_full` (507): the memory card has no room, and nothing was changed.
 - **Codes of a refused key** (422 of `PUT /api/secrets/:name` and `POST /api/calendars`): `key_missing`, `model_missing` (AI without a model), `address`, `wrong_type`, `too_long`, `unknown` (this key has no address), and what the service says: `auth`, `limit`, `network`, `format`, `not_found`, `too_large`. 404 is `no_such_key`, 409 `changed`: somebody else changed the key during the test. `{ untested: true }` in the body stores it without asking the service. Line breaks and invisible characters that came along with a copied key are left out.
 
 ## Old copies
@@ -92,10 +118,10 @@ A removed key is gone from the settings, and older copies of them can still hold
 
 The normal file has all settings and no key, no link and no login. A page loads it with `GET /api/backup`.
 
-The file with keys is made only for somebody who types the access code of the mirror again. Being logged in is not enough.
-- `POST /api/backup/with-keys` with `{ code }`. The code is in the body, because an address is written to the log. A wrong one is 403 `code_wrong`, never 401: 401 means that the login has ended. After five wrong ones everybody waits 15 minutes, 429 `too_many_tries`. An empty field is no try.
+The file with keys is made only for somebody who types the PIN or the access code. Being logged in is not enough.
+- `POST /api/backup/with-keys` with `{ code }`. The code is in the body, because an address is written to the log. What happens with a wrong one stands under "The login". An empty field is no try.
 - The name of the file ends in `-with-keys.json`. It stands in `Content-Disposition`.
-- Each key is in the file together with its address, as in `secrets.json`. The access code itself is never in a file, and neither is the sign-in at Google: after loading, Google is connected again.
+- Each key is in the file together with its address, as in `secrets.json`. The access code and the PIN are never in a file, and neither is the sign-in at Google: after loading, Google is connected again.
 
 Loading has two steps, both `POST /api/backup`.
 1. `{ file, check: true }` changes nothing. `changes` is as in the history. `secrets` says for each key in the file `new`, `replaced` or `same`.
@@ -141,6 +167,7 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 - The question for the card arrives in `display/http.js`, and `state/http.js` answers with it. Both get the memory for it from 1A as `things.signs`: `note({ shown })`, `last() -> { lastSeenAt, shown }`. It is kept in memory only. `registerDisplayRoutes` runs before the brief, so it can note the question and pass it on with `next()`.
 - `things.weather` says how the weather service is doing: `state() -> Promise<{ state, code, lastAnswerAt }>` for the row, and `test()` asks for a public place now and gives the same. `weather/http.js` adds it, and it is registered before `state/http.js`.
 - `versions.backend` is the commit that the backend was started from, `admin` and `display` are the ones in their `version.json`. `null` when nobody knows it. `name` is the version in `backend/package.json`.
+- `hasPin` says whether the family has chosen a PIN.
 - The wall sends the `shown` of the settings that it has drawn. After a change it asks at once, so the page need not wait for the next minute.
 
 ## Weather

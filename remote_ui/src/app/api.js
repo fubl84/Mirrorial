@@ -1,4 +1,4 @@
-import { access, wantLogin } from './access.js';
+import { access, signIn, wantLogin } from './access.js';
 
 // The one way to the mirror.
 
@@ -49,6 +49,26 @@ const ask = async (method, path, body, token, patience) => {
   }
 };
 
+//   code  the PIN or the access token
+// -> the key for this device. Throws a MirrorError
+export const logIn = async (code) => {
+  const { status, ok, data } = await ask('POST', '/security/login', { code }, '', PATIENCE_MS);
+  if (ok && data?.deviceKey) return data.deviceKey;
+  throw new MirrorError(status, data);
+};
+
+// Changes the access token for a key as soon as the mirror has taken it. When this answer gets lost, the device stays in and the
+// next question tries it again. Two tabs do no harm, because they get the same key.
+let isChanging = false;
+const changeToken = async () => {
+  const { token, isToChange } = access.get();
+  if (!isToChange || isChanging) return;
+  isChanging = true;
+  const { data } = await ask('GET', '/security/status', undefined, token, PATIENCE_MS);
+  isChanging = false;
+  if (data?.deviceKey && access.get().token === token) signIn(data.deviceKey);
+};
+
 //   params      what goes behind the "?"
 //   patience    in milliseconds, for what takes long on the mirror
 //   isByItself  nobody pressed anything for this
@@ -64,6 +84,7 @@ export const request = async (method, path, { body, params, patience = PATIENCE_
   // An address that this version of the mirror does not know can answer with the page itself.
   if (answer.ok && answer.data === null) throw new MirrorError(404, { code: 'no_such_address' });
   if (!answer.ok) throw new MirrorError(answer.status, answer.data);
+  changeToken();
   return answer.data;
 };
 
@@ -72,12 +93,4 @@ export const api = {
   put: (path, body, options) => request('PUT', path, { ...options, body }),
   post: (path, body = {}, options = undefined) => request('POST', path, { ...options, body }),
   delete: (path, options) => request('DELETE', path, options),
-};
-
-// Asks whether the mirror accepts this token. -> 'ok', 'refused', 'too_often' or 'silent'
-export const tryToken = async (token) => {
-  const { status, data } = await ask('GET', '/security/status', undefined, token, PATIENCE_MS);
-  if (status === 429) return 'too_often';
-  if (!data) return 'silent';
-  return data.authenticated ? 'ok' : 'refused';
 };

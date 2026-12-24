@@ -15,6 +15,8 @@ const readPaths = () => {
     publicUi: path.join(PROJECT_ROOT, 'remote_ui', 'dist'),
     dataRoot,
     secrets: inData('secrets.json'),
+    pin: inData('pin.json'),
+    pinTries: inData('pin-tries'),
     household: inData('household.json'),
     calendarSources: inData('calendar-sources.json'),
     history: inData('history'),

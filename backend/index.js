@@ -7,7 +7,9 @@ const {
   buildCorsOptions,
   createAuthMiddleware,
   createCodeCheck,
+  createPin,
   createRateLimiter,
+  deviceKeyOf,
   loadOrCreateAccessToken,
   rateLimitMiddleware,
   securityHeaders,
@@ -31,6 +33,7 @@ const { createFiles } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
 const { createSigns, startedAt } = require('./src/runtime/signs');
+const { registerSecurityRoutes } = require('./src/security/http');
 const { registerSettingsRoutes } = require('./src/settings/http');
 const { carryOver } = require('./src/settings/migrate');
 const { createOldCopies } = require('./src/settings/oldCopies');
@@ -57,14 +60,23 @@ const getAccessToken = () => {
   }
   return accessToken;
 };
+let deviceKey = null;
+const getDeviceKey = () => {
+  if (!deviceKey) {
+    deviceKey = deviceKeyOf(getAccessToken());
+  }
+  return deviceKey;
+};
 
 const PUBLIC_API_PATHS = [
   '/auth/google/callback', // protected by the one-time OAuth `state`
   '/auth/google/start', // protected by a one-time ticket issued by the authenticated /auth/google/init
   '/security/status', // lets the remote UI decide whether to show the login screen
+  '/security/login', // asks for the PIN or the access code itself
 ];
 const expensiveLimiter = createRateLimiter({ windowMs: 60000, max: 60 });
 const limitExpensive = rateLimitMiddleware(expensiveLimiter);
+const wrongCodes = createRateLimiter({ windowMs: 5 * 60000, max: 10 });
 
 app.disable('x-powered-by');
 app.use(securityHeaders);
@@ -73,19 +85,13 @@ app.use(morgan('dev'));
 app.use(bodyParser.json({ limit: '2mb' }));
 app.use('/api', createAuthMiddleware({
   getToken: getAccessToken,
+  getDeviceKey,
   publicPaths: PUBLIC_API_PATHS,
+  failureLimiter: wrongCodes,
   trustLocal: process.env.MIRRORIAL_TRUST_LOCAL !== 'false',
 }));
 registerPreviewRoutes(app, { paths });
 app.use(express.static(paths.publicUi));
-
-app.get('/api/security/status', (req, res) => {
-  res.json({
-    authenticated: Boolean(req.auth?.authenticated),
-    method: req.auth?.method || null,
-    authRequired: !req.auth?.authenticated,
-  });
-});
 
 const files = createFiles(paths);
 const geocodeCache = createGeocodeCache({ paths, ...files });
@@ -113,10 +119,13 @@ const briefService = createBriefService({
 });
 
 // Every part of the API is offered the same things and takes what it needs. So a part that needs one more does not change this file.
+const pin = createPin({ paths, ...store });
 const things = {
   paths,
   limitExpensive,
-  checkAccessCode: createCodeCheck({ getToken: getAccessToken }),
+  pin,
+  checkCode: createCodeCheck({ getToken: getAccessToken, pin, wrongCodes }),
+  getDeviceKey,
   signs: createSigns(),
   startedAt,
   briefService,
@@ -133,6 +142,7 @@ const things = {
   ...travelTimes,
 };
 [
+  registerSecurityRoutes,
   registerSettingsRoutes,
   registerFestiveRoutes,
   registerSystemRoutes,
@@ -176,9 +186,11 @@ const start = async () => {
   await removeOldCacheFiles(paths.cache);
   // Carries the settings of an older version over, and puts a damaged file right. Before that nobody may ask for them.
   await settings.start();
+  await pin.start();
   app.listen(PORT, () => {
     // Create (and log, on first run) the remote access token at startup so the owner can find it.
     getAccessToken();
+    getDeviceKey(); // slow to make, so nobody waits for it later
     console.log(`Remote access token file: ${path.join(paths.dataRoot, 'access-token')}`);
     startPowerManager(store);
     calendarSync.startCalendarSyncLoop();

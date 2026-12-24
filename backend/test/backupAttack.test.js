@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startFamilyMirror } = require('./helpers/familyMirror');
 const { TOKEN } = require('./helpers/server');
+const { deviceKeyOf } = require('../src/security');
 
 // Somebody holds a phone that is logged in, does not know the access code, and wants the keys of the house. Or somebody loads
 // a file that was made by another person or another mirror. What the backup file does in daily use is in httpBackup.test.js.
@@ -11,15 +12,16 @@ test.beforeEach(async () => { mirror = await startFamilyMirror(); });
 test.afterEach(() => mirror.close());
 
 const WITH_KEYS = '/api/backup/with-keys';
-const askKeys = (body, headers) => mirror.request('POST', WITH_KEYS, { token: mirror.token, body, headers });
-const load = (file, more) => mirror.ask('POST', '/api/backup', { file, code: TOKEN, ...more });
+const asDevice = { token: deviceKeyOf(TOKEN) };
+const askKeys = (body, headers) => mirror.request('POST', WITH_KEYS, { ...asDevice, body, headers });
+const load = (file, more) => mirror.request('POST', '/api/backup', { ...asDevice, body: { file, code: TOKEN, ...more } });
 const secretsNow = () => mirror.inFile('secrets').secrets;
 
-test('many wrong codes at the same moment are not more tries than five', async () => {
+test('many wrong codes at the same moment are not more tries than ten', async () => {
   const file = { ...(await mirror.ask('GET', '/api/backup')).json, secrets: {} };
   const answers = await Promise.all(Array.from({ length: 40 }, (_, index) => (index % 4 ? askKeys({ code: `guess-${index}` }) : load(file, { check: true, code: `guess-${index}` }))));
   const count = (code) => answers.filter(({ json }) => json.code === code).length;
-  assert.deepEqual([count('code_wrong'), count('too_many_tries')], [5, 35]);
+  assert.deepEqual([count('code_wrong'), count('too_many_tries')], [10, 30]);
   assert.equal((await askKeys({ code: TOKEN }, { 'X-Forwarded-For': '10.1.2.3' })).status, 429, 'and another address in the headers is no way around it');
 });
 

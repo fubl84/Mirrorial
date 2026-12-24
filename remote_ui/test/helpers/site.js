@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { keyOf } from './mirror.js';
 
 export { openBrowser } from './browser.js';
 
@@ -54,12 +55,12 @@ export const comesIntoView = async (locator, what) => {
   throw new Error(`It is out of sight: ${what}`);
 };
 
-// Opens the page of a mirror like a new device.
+// Opens the page of a mirror like a new device, or like one that is in: with the key for `token`.
 //   problems  what the browser complained about
 export const openPage = async (browser, mirror, { size = 'computer', language = 'en', address = '', token = mirror.token, ...more } = {}) => {
   const isPhone = size === 'phone';
   const context = await browser.newContext({ viewport: SIZES[size] ?? size, locale: language === 'de' ? 'de-DE' : 'en-GB', timezoneId: 'Europe/Berlin', hasTouch: isPhone, isMobile: isPhone, proxy: ONLY_HERE, ...more });
-  if (token) await context.addInitScript((value) => { localStorage.setItem('mirrorial.accessToken', value); }, token);
+  if (token) await context.addInitScript((key) => { localStorage.setItem('mirrorial.deviceKey', key); }, keyOf(token));
   context.setDefaultTimeout(8000);
   const page = await context.newPage();
   const problems = [];
@@ -67,4 +68,20 @@ export const openPage = async (browser, mirror, { size = 'computer', language = 
   page.on('console', (message) => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) problems.push(message.text()); });
   await page.goto(`${mirror.url}#/${address}`);
   return Object.assign(page, { problems });
+};
+
+// The mirror under a name, as a phone in the Wi-Fi sees it. At `localhost` the page takes itself for the mirror and shows no code.
+export const HOST = 'http://mirror.example:3000';
+export const openByName = async (browser, mirror, address, options) => {
+  const context = await browser.newContext({ viewport: SIZES.computer, locale: 'en-GB', ...options });
+  context.setDefaultTimeout(8000);
+  await context.route('**/*', async (route) => {
+    const url = route.request().url();
+    if (!url.startsWith(`${HOST}/`)) return route.abort();
+    return route.fulfill({ response: await route.fetch({ url: url.replace(`${HOST}/`, mirror.url) }) });
+  });
+  const page = await context.newPage();
+  page.problems = [];
+  await page.goto(`${HOST}/${address}`);
+  return page;
 };

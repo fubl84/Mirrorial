@@ -36,7 +36,7 @@ const routesOf = ({ app }) => app._router.stack.filter(({ route }) => route?.pat
   .flatMap(({ route }) => Object.keys(route.methods).map((method) => [method.toUpperCase(), route.path]));
 
 test('every route but the public ones refuses a request without a token', async () => {
-  const PUBLIC = ['/api/security/status', '/api/auth/google/start', '/api/auth/google/callback'];
+  const PUBLIC = ['/api/security/status', '/api/security/login', '/api/auth/google/start', '/api/auth/google/callback'];
   const routes = routesOf(require('../index')).filter(([, route]) => !PUBLIC.includes(route));
   assert.ok(routes.length > 30, `${routes.length} routes`);
   for (const [method, route] of routes) {
@@ -45,7 +45,7 @@ test('every route but the public ones refuses a request without a token', async 
   }
 });
 
-test('only the security status and the two OAuth browser steps are public', async () => {
+test('only the security status, the login and the two OAuth browser steps are public', async () => {
   const status = await server.request('GET', '/api/security/status');
   assert.equal(status.status, 200);
   assert.equal(status.json.authenticated, false);
@@ -54,6 +54,9 @@ test('only the security status and the two OAuth browser steps are public', asyn
   const authed = await server.request('GET', '/api/security/status', { token: server.token });
   assert.equal(authed.json.authenticated, true);
   assert.equal(authed.json.method, 'token');
+
+  const login = await server.request('POST', '/api/security/login', { body: {} });
+  assert.deepEqual([login.status, login.json.code], [403, 'code_wrong'], 'nobody gets in without the PIN or the token');
 
   // Public paths are reachable without a token (they have their own one-time protection) ...
   const callback = await server.request('GET', '/api/auth/google/callback');

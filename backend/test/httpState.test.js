@@ -140,10 +140,11 @@ test('the example of the contract', async (t) => {
   await readState();
   t.mock.timers.setTime(Date.parse('2026-03-18T06:01:42.000Z'));
   await mirror.ask('GET', `/api/display/context?shown=${example.mirror.shown}`);
-  const { mirror: { startedAt, ...wall }, connections, versions } = await readState();
+  const { mirror: { startedAt, ...wall }, connections, versions, hasPin } = await readState();
   assert.deepEqual([wall, connections], [{ lastSeenAt: example.mirror.lastSeenAt, shown: example.mirror.shown, width: 1920, height: 1080 }, expected]);
   assert.ok(Date.parse(startedAt) <= Date.now());
   assert.deepEqual(Object.keys(versions), Object.keys(example.versions));
+  assert.equal(typeof hasPin, typeof example.hasPin);
   assert.match(versions.backend, /^[0-9a-f]{12}$/);
 });
 

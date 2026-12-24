@@ -1,7 +1,6 @@
 // The backup file on this device: saving it, reading it, and what the keys in it are for.
 
 import { MirrorError } from '../../app/api.js';
-import { problemOf } from '../../app/problem.js';
 
 const MOST_BYTES = 2 * 1024 * 1024; // more the mirror does not take
 
@@ -30,10 +29,6 @@ export const readFile = async (upload) => {
     return refuse('not_a_backup');
   }
 };
-
-export const isAboutCode = (error) => ['code_wrong', 'too_many_tries'].includes(error?.code);
-// After too many wrong codes the usual "Wait a minute" is not true.
-export const reasonOf = (error, { codes }) => (error.code === 'too_many_tries' ? codes.too_many_tries : problemOf(error, codes));
 
 const hostOf = (link) => {
   try { return new URL(link).host; } catch { return ''; }

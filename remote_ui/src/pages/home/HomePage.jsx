@@ -32,7 +32,7 @@ const HIDDEN = 'mirrorial.hiddenCopies';
 const readHidden = () => {
   try { return JSON.parse(window.localStorage.getItem(HIDDEN)) ?? []; } catch { return []; }
 };
-// Names of damaged files that somebody has seen. Every device says it once.
+// Names of damaged files that somebody has seen, and 'pin' for somebody who wants none. Every device says it once.
 const useHidden = () => {
   const [hidden, setHidden] = useState(readHidden);
   const hide = (names) => {

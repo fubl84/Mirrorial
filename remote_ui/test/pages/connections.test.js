@@ -70,7 +70,7 @@ const save = async (page) => {
 };
 const typeKey = async (page, key, address) => {
   if (address !== undefined) await sheet(page).getByLabel(secret.address, { exact: true }).fill(address);
-  await sheet(page).locator('input[type=password]').fill(key);
+  await sheet(page).locator('input').last().fill(key);
   await sheet(page).getByRole('button', { name: secret.testAndSave }).click();
 };
 const until = async (isSo) => {
@@ -699,11 +699,11 @@ for (const [size, language] of [['computer', 'en'], ['computer', 'de'], ['phone'
     await checkRules(page, 'open');
     await checkCalm(page, 'open');
     await page.getByRole('button', { name: `${words.shell.secret.replace}: ${words.connections.names.homeAssistant}` }).click();
-    await sheet(page).locator('input[type=password]').fill('geheim');
+    await sheet(page).locator('input').last().fill('geheim');
     await sheet(page).getByRole('button', { name: words.shell.secret.testAndSave }).click();
     await seen(sheet(page).getByText(words.shell.secret.codes.auth));
     await checkRules(page, 'the sheet of a key');
-    await sheet(page).locator('input[type=password]').fill('');
+    await sheet(page).locator('input').last().fill('');
     await sheet(page).getByRole('button', { name: words.shell.cancel }).click();
     await page.getByRole('button', { name: words.connections.google.signOut }).click();
     await seen(sheet(page).getByText(words.connections.google.signOutText));

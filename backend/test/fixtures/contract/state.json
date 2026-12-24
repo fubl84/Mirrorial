@@ -73,5 +73,6 @@
     "backend": "3f2c1ab",
     "admin": "3f2c1ab",
     "display": "3f2c1ab"
-  }
+  },
+  "hasPin": true
 }

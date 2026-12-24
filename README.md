@@ -26,7 +26,11 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## The settings page
 
-Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. It asks for the access code once ([Security model](#security-model)). The page starts in the language of the browser, and **System** has the switch.
+Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The page starts in the language of the browser, and **System** has the switch.
+
+**The first device** needs the long access code of the mirror once. It is in the log of the first start and in a file on the mirror ([Security model](#security-model)). The page then offers to choose a PIN of at least six digits. You can put that off, and **Home** reminds you of it.
+
+**Every other device** needs only the PIN. Or it scans the code under **System > Add a phone or tablet**. **System > PIN of your family** changes the PIN. If nobody remembers it, press *Forgotten the PIN?* and enter the access code.
 
 | Menu | What is there |
 |---|---|
@@ -50,9 +54,9 @@ A tile is one thing on the mirror, for example the clock. What takes turns in on
 **System > Backup file** puts all settings into one file, and loads such a file again. There are two kinds.
 
 - **Without keys.** It has no keys, no passwords and no calendar links. When you load it on the same mirror, the stored ones stay. On another mirror you enter them again, and **Home** says which are missing.
-- **With keys and passwords.** Whoever has this file can use your accounts. Keep it like a key to your house. The mirror asks for the access code again before it makes or loads such a file, also when you are logged in. After five wrong tries it waits 15 minutes. The name of the file ends with `-with-keys`. When you load it, each key comes back together with the address it belongs to.
+- **With keys and passwords.** Whoever has this file can use your accounts. Keep it like a key to your house. The mirror asks for the PIN or the access code before it makes or loads such a file, also when you are logged in. The name of the file ends with `-with-keys`. When you load it, each key comes back together with the address it belongs to.
 
-The access code of the mirror and the sign-in at Google are in neither of them. Before anything is loaded, the page shows what the file would change. Afterwards you can go back under *Earlier settings*. Keys that the file has replaced do not come back that way.
+The access code, the PIN and the sign-in at Google are in neither of them. Before anything is loaded, the page shows what the file would change. Afterwards you can go back under *Earlier settings*. Keys that the file has replaced do not come back that way.
 
 ### Coming from version 1
 
@@ -138,6 +142,8 @@ The settings page writes all of these files. You do not have to touch them. When
 | `~/.config/mirrorial/calendar-sources.json` | The calendars, without their links |
 | `~/.config/mirrorial/secrets.json` | Keys, passwords and calendar links (mode 600) |
 | `~/.config/mirrorial/access-token` | The access token of the settings page (mode 600) |
+| `~/.config/mirrorial/pin.json` | A hash of the PIN, not the PIN itself (mode 600) |
+| `~/.config/mirrorial/pin-tries` | How many wrong PINs there were, and how long the next try has to wait |
 | `~/.config/mirrorial/accounts/google-account.json` | The sign-in at Google |
 | `~/.config/mirrorial/history/` | The last 20 states, and the last one of each of seven days before them |
 | `~/.config/mirrorial/before-admin/` | The files of version 1 |
@@ -389,17 +395,21 @@ It prints how much the model found, what it got wrong, how long it took and what
 
 ## Security model
 
-The backend API is protected by an access token. The settings page calls it the access code.
+The backend API is protected by an access token. The settings page calls it the access code, and people at home use a PIN in its place.
 
 - **Where the token is.** On first start the backend creates `~/.config/mirrorial/access-token` (mode 600) and prints it in the log. You can also set your own with the `MIRRORIAL_ACCESS_TOKEN` environment variable (at least 16 characters).
-- **Settings page.** On another device the page asks for the token. It is kept in the local storage of that browser. **System > Add a phone or tablet** brings another device in with a code for its camera.
+- **The PIN.** A family chooses it on the page. It opens the login of a new device, a backup file with keys, **System > Add a phone or tablet**, and a change of the PIN. The access token still works in the same fields. The first PIN needs the access token, so nobody in the Wi-Fi can choose one before you. Easy ones like `123456` and birthdays from **People and calendars** are refused. The API takes the PIN only in these places and never as a token.
+- **Wrong PINs.** After five wrong ones in a row the next try waits 15 minutes, then 30, then 1, 2, 4, 8 and 24 hours. The access token works all the time and ends the wait. Devices that are logged in are counted apart from all others, so a stranger in the Wi-Fi cannot lock you out. Such a person can only make new devices wait, and **System > Add a phone or tablet** brings those in all the same. A restart, a power cut or a wrong clock gives no new tries.
+- **Where the PIN is.** The mirror keeps a slow salted hash of it in `~/.config/mirrorial/pin.json`. It is in no backup file and in no earlier state. To remove the PIN, delete that file.
+- **Settings page.** The browser keeps neither the PIN nor the token. It keeps a key that the mirror derives from the token, which opens the page but not what asks for the PIN. The fields for the PIN and the token are no password fields, so that the browser does not offer to save them. One may have saved it at the page of an earlier version: delete that entry, or make a new token.
+- **A lost phone or laptop.** It stays logged in, and it cannot be logged out alone. Make a new token (see below), and every device has to log in again. The PIN stays the same, so change it too if somebody could know it.
 - **The mirror itself.** Requests from the same machine (the Flutter display on `127.0.0.1`) work without a token. They are only trusted when there is no proxy header and neither `Host` nor `Origin` is a DNS name. Set `MIRRORIAL_TRUST_LOCAL=false` to disable this.
 - **Reverse proxy.** A proxy on the same machine is never treated as local, because it adds `X-Forwarded-*` headers, so clients behind it always need the token. If the settings page is served from a hostname, list it in `MIRRORIAL_ALLOWED_ORIGINS` (comma separated) so the browser may call the API.
-- **Lost token.** Read the file on the Pi, or delete it and restart the backend to generate a new one.
-- **Stored keys.** The backend never sends a key, a password or a calendar link to the browser. The page only shows that one is stored and for which server. Each one goes only to the address it was entered for. With another address you enter it again. The one way out is a backup file *With keys and passwords*, which needs the access token once more.
+- **Lost token.** No device shows it. Read the file on the Pi, or delete it and restart the backend to generate a new one.
+- **Stored keys.** The backend never sends a key, a password or a calendar link to the browser. The page only shows that one is stored and for which server. Each one goes only to the address it was entered for. With another address you enter it again. The one way out is a backup file *With keys and passwords*, which needs the PIN or the access token once more.
 - **Removed keys.** Files that the mirror has put aside can still hold a removed key. The page says so when you remove one, and **System > Old copies** deletes them.
 - **Outbound URLs.** LLM, Home Assistant and calendar URLs must be `http(s)`, may not contain credentials, and may not point to link-local/cloud-metadata addresses.
-- **Wrong tokens.** After 10 wrong tokens from one address within 5 minutes that address is blocked for a while, even with the right token.
+- **Wrong tokens.** After 10 wrong tokens from one address within 5 minutes the token is blocked for that address for a while, even the right one. A device that is logged in goes on, and the PIN works.
 - **Errors.** A request that cannot be read (broken JSON, too large) is answered with a short JSON message, never with a stack trace.
 - **A display on another device.** It needs the token: build it with `--dart-define=DISPLAY_ACCESS_TOKEN=...` or start it with `MIRRORIAL_ACCESS_TOKEN` set. The token is deliberately not read from `config.json`, which the settings page can read.
 

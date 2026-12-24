@@ -343,7 +343,7 @@ test('A4: a new key in the place of the old one', async () => {
   await page.to(replace);
   page.tookAtMost(2);
   await page.press(replace);
-  await page.type(sheet(page).locator('input[type=password]'), 'geheim-neu');
+  await page.type(sheet(page).locator('input').last(), 'geheim-neu');
   await page.press(button(sheet(page), en.shell.secret.testAndSave));
   await sheet(page).waitFor({ state: 'hidden' });
   assert.equal(mirror.inFile('secrets').secrets['routes.google'].value, 'geheim-neu');

@@ -4,5 +4,6 @@ module.exports = {
   ...require('./errors'),
   ...require('./limits'),
   ...require('./middleware'),
+  ...require('./pin'),
   ...require('./urlGuard'),
 };

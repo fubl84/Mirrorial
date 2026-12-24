@@ -1,5 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { api } from '../../app/api.js';
+import { CodeField, OtherProblem } from '../../app/CodeField.jsx';
+import { useHasPin } from '../../app/pin.js';
+import { PinOffer } from '../../app/PinSheet.jsx';
+import { isAboutCode, problemOf } from '../../app/problem.js';
 import { useNames } from '../../app/useNames.js';
 import { groupChanges } from '../../settings/changes.js';
 import { settings, useSettings } from '../../settings/index.js';
@@ -10,8 +14,7 @@ import { Button } from '../../ui/Button.jsx';
 import { More } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
-import { CodeField, FileProblem } from './CodeField.jsx';
-import { isAboutCode, keysIn, linksTaken, readFile, reasonOf } from './backupFile.js';
+import { keysIn, linksTaken, readFile } from './backupFile.js';
 
 const SHOWN = 8;
 const PATIENCE = 90_000; // after loading the mirror works out its day anew before it answers
@@ -52,6 +55,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
   const { shell, system: { backup }, format } = texts;
   const { open: words } = backup;
   const { secrets: stored, saved } = useSettings();
+  const hasPin = useHasPin();
   const [file, setFile] = useState(null);
   const [code, setCode] = useState('');
   const [found, setFound] = useState(null); // the answer to a look
@@ -69,7 +73,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
       await action();
     } catch (problem) {
       setError(problem);
-      announce(reasonOf(problem, backup));
+      announce(problemOf(problem, backup.codes));
       if (isAboutCode(problem)) setFound(null);
     }
     setBusy('');
@@ -98,7 +102,6 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
       return;
     }
     setIsDone(true);
-    setCode('');
     announce(words.done);
     // The answer has no word about a calendar that is here again without its link, and none about the earlier states.
     await Promise.all([settings.loadHistory(), settings.load({ isByItself: true })].map((step) => step.catch(() => {})));
@@ -126,6 +129,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
     >
       <p className="text-soft [overflow-wrap:anywhere]">{upload.name}{file?.madeAt && !Number.isNaN(Date.parse(file.madeAt)) && <span className="block text-small">{words.from(format.when(file.madeAt))}</span>}</p>
       {isDone && <Notice tone="green" title={words.done}>{words.next}</Notice>}
+      {isDone && hasKeys && <PinOffer code={code} />}
       {busy && !found && <p role="status">{busy}</p>}
       {wantsCode && (
         <form
@@ -135,7 +139,17 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
             if (code && !busy) attempt(words.looking, () => look(file, code));
           }}
         >
-          <CodeField autoFocus help={words.hasKeys} value={code} onChange={setCode} error={error} />
+          <CodeField
+            autoFocus
+            hasPin={hasPin}
+            help={words.hasKeys}
+            value={code}
+            error={error}
+            onChange={(text) => {
+              setCode(text);
+              setError(null);
+            }}
+          />
         </form>
       )}
       {isNothing && !isDone && <Notice>{words.nothing}</Notice>}
@@ -154,7 +168,7 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
           <p className="text-small text-soft">{[hasKeys ? words.otherKeysStay : words.keysStay, replaced.length ? words.noWayBack : words.wayBack].join(' ')}</p>
         </>
       )}
-      <FileProblem error={error} />
+      <OtherProblem error={error} words={backup.codes} />
     </Sheet>
   );
 };

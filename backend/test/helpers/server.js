@@ -13,6 +13,7 @@ const axios = require('axios');
 //
 //   const server = await startServer({ trustLocal: false });
 //   const res = await server.request('GET', '/api/settings', { headers });   -> as a stranger, or with { token: server.token }
+//                                                                               `from` is another address, for example 127.0.0.9
 //   const res = await server.ask('GET', '/api/settings');                    -> with the access token
 //   await server.save('system', ({ system }) => { system.rotation = 90; });  -> one section, as the page saves it
 //   await server.close();
@@ -70,10 +71,11 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
 
   // http.request instead of fetch: fetch does not let a test choose the Host header, which is exactly what the
   // DNS-rebinding checks need to vary.
-  const request = (method, urlPath, { token = '', headers = {}, body = undefined } = {}) => new Promise((resolve, reject) => {
+  const request = (method, urlPath, { token = '', headers = {}, body = undefined, from = undefined } = {}) => new Promise((resolve, reject) => {
     const payload = body === undefined ? null : (typeof body === 'string' ? body : JSON.stringify(body));
     const req = http.request({
       host: '127.0.0.1',
+      localAddress: from,
       port: server.address().port,
       method,
       path: urlPath,
