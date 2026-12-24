@@ -165,6 +165,20 @@ test('S2: somebody removed what was changed here', async () => {
   assert.equal(await stored('/household/members/member_3/birthdate'), '2016-09-15');
 });
 
+test('S2: the AI service and its model are asked about together', async () => {
+  const LLM = '/services/llm';
+  const page = await open();
+  await setAll(page, { [`${LLM}/provider`]: 'openai', [`${LLM}/model`]: 'gpt-6-luna' });
+  await mirror.edit((tree) => setAt(tree, `${LLM}/model`, 'claude-sonnet-5-5'));
+  await save(page);
+  const sheet = page.getByRole('dialog', { name: en.shell.both.title });
+  await seen(sheet.getByText('OpenAI, gpt-6-luna', { exact: true }));
+  await seen(sheet.getByText('Anthropic, claude-sonnet-5-5', { exact: true }));
+  await sheet.getByRole('button', { name: en.shell.both.takeOther }).click();
+  await gone(sheet);
+  assert.deepEqual([await stored(`${LLM}/provider`), await stored(`${LLM}/model`)], ['anthropic', 'claude-sonnet-5-5']);
+});
+
 test('S2: a colour is asked about as a colour, and one set back to Standard is no removed calendar', async () => {
   const COLOR = '/services/calendars/colors/calendar_source_3';
   await mirror.edit((tree) => setAt(tree, COLOR, '#EF4444'));

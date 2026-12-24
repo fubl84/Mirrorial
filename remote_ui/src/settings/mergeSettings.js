@@ -10,13 +10,14 @@ import { isSame, mergeChanges } from './merge.js';
 import { bringBack, getAt, idOf, inOrder, isListWithIds, isObject, setAt, weave } from './paths.js';
 
 const STANDS = /^\/layouts\/([^/]+)\/places\/[^/]+\/[xywh]$/;
+const AI = /^\/services\/llm\/(provider|model)$/; // a model of one service is none of another one
 const ADDRESSES = ['address', 'work', 'school'];
-const AT_SEVERAL_PLACES = [...ADDRESSES, 'place', 'owner', 'stands'];
+const AT_SEVERAL_PLACES = [...ADDRESSES, 'place', 'owner', 'stands', 'model'];
 
 const changesIn = (saved, now) => differences(saved, now).map(({ path, kind }) => {
   const [, side] = path.match(STANDS) ?? [];
   const home = homeOf(path, typeAt(now, path) ?? typeAt(saved, path));
-  const own = (side && { key: `stands ${side}`, label: 'stands' }) || (home.label === 'order' && { key: path });
+  const own = (side && { key: `stands ${side}`, label: 'stands' }) || (AI.test(path) && { key: 'model', label: 'model' }) || (home.label === 'order' && { key: path });
   return { ...home, ...own, path: path.replace(/(\/location)\/.+$/, '$1'), kind };
 });
 

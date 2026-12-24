@@ -71,6 +71,17 @@ test('whose a calendar is, is one question about the people and the kind', () =>
   }
 });
 
+test('the AI service and its model are one question: a model of one service is none of another one', () => {
+  const ai = (now) => [getAt(now, '/services/llm/provider'), getAt(now, '/services/llm/model')];
+  const service = change({ '/services/llm/provider': 'openai', '/services/llm/model': 'gpt-6-luna' });
+  const model = change({ '/services/llm/model': 'claude-sonnet-5-5' });
+  for (const [mine, theirs] of [[service, model], [model, service]]) {
+    const found = mergeSettings(tree, mine, theirs);
+    assert.equal(keysIn(found.both).length, 1);
+    assert.deepEqual([ai(answer(found, 'mine', theirs)), ai(answer(found, 'theirs', theirs))], [ai(mine), ai(theirs)]);
+  }
+});
+
 test('two devices that move parts in the same layout are one question, and in two layouts none', () => {
   const [mine, theirs] = [change({ [`${STANDS}/x`]: 0 }), change({ [`${STANDS}/y`]: 9 })];
   const found = mergeSettings(tree, mine, theirs);

@@ -44,6 +44,10 @@ const ownerText = (tree, id, texts) => {
 // What one side has: the settings of this page or of the mirror.
 const Side = ({ tree, home, paths, names }) => {
   const texts = useTexts();
+  if (home.address === 'connections/ai' && ['provider', 'model'].includes(home.label)) {
+    const { provider, model } = tree.services.llm;
+    return [texts.connections.choices.provider[provider], model].filter(Boolean).join(', ');
+  }
   if (home.label === 'owner') return ownerText(tree, home.thing, texts);
   // A place has a name and its coordinates.
   const values = paths.map((path) => getAt(tree, path));
