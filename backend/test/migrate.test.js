@@ -92,6 +92,9 @@ test('every setting of the old files is in the new ones or in the list of what g
     assert.deepEqual(lostSettings(before, carry(before)), [], name);
   });
   HOMES.forEach(([name, before]) => assert.deepEqual(lostSettings(before, carry(before)), [], name));
+  // The example settings came with an address of Home Assistant that nobody typed.
+  const example = home(JSON.parse(fs.readFileSync(path.join(__dirname, '../../configs/config.json.example'), 'utf8')));
+  assert.deepEqual(lostSettings(example, carry(example)), []);
 });
 
 test('two weather parts and two calendars keep their own settings, also with the same name in both layouts', () => {

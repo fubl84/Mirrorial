@@ -13,7 +13,7 @@ BUILT="$PROJECT_ROOT/display_app/build/web"
 TARGET="$PROJECT_ROOT/remote_ui/dist/preview"
 
 cd "$PROJECT_ROOT/display_app"
-export FLUTTER_WEB=true # also where build_display.sh has switched it off
+"$FLUTTER" config --enable-web > /dev/null # build_display.sh switches it off, and a variable does not win over that
 "$FLUTTER" pub get --enforce-lockfile > /dev/null
 "$FLUTTER" build web --release --target lib/preview_main.dart --no-web-resources-cdn --pwa-strategy=none --csp --no-wasm-dry-run
 
