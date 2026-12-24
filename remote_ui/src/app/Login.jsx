@@ -15,7 +15,7 @@ const askStatus = () => api.get('/security/status', { isByItself: true });
 
 //   onIn  gets what was typed, and whether the family has a PIN
 const useLogin = (onIn) => {
-  const { shell: { login } } = useTexts();
+  const { shell: { login, start } } = useTexts();
   const { data, loading } = useLoaded(askStatus);
   const [code, setCode] = useState('');
   const [error, setError] = useState(null);
@@ -34,7 +34,8 @@ const useLogin = (onIn) => {
       setIsBusy(false);
     }
   };
-  const field = !(loading && !data) && (
+  const isLoading = loading && !data;
+  const field = !isLoading && (
     <>
       <CodeField
         autoFocus
@@ -47,10 +48,11 @@ const useLogin = (onIn) => {
         }}
       />
       <OtherProblem error={error} />
-      <p className="text-small text-soft">{login.fromOther}</p>
     </>
   );
-  return { login, field, submit, isBusy, hasPin: data?.hasPin };
+  const hint = !isLoading && <p className="text-small text-soft">{login.fromOther}</p>;
+  const text = (isLoading && start.loading) || (data?.hasPin === false ? login.textToken : login.text);
+  return { login, text, field, hint, submit, isBusy };
 };
 
 const Frame = ({ title, children }) => {
@@ -69,13 +71,14 @@ const Frame = ({ title, children }) => {
 // The first thing on a new device.
 export const LoginPage = () => {
   // Whoever had to type the access token is asked for a PIN next.
-  const { login, field, submit, isBusy, hasPin } = useLogin((code, had) => { if (!isPin(code)) access.set({ typed: { code, hadPin: had } }); });
+  const { login, text, field, hint, submit, isBusy } = useLogin((code, had) => { if (!isPin(code)) access.set({ typed: { code, hadPin: had } }); });
   return (
     <Frame title={login.title}>
-      <p className="text-soft">{hasPin === false ? login.textToken : login.text}</p>
+      <p className="text-soft">{text}</p>
       <form onSubmit={submit} className="grid gap-5">
         {field}
         <Button kind="main" type="submit" isWaiting={isBusy}>{isBusy ? login.checking : login.enter}</Button>
+        {hint}
       </form>
     </Frame>
   );
@@ -102,7 +105,7 @@ export const PinPage = () => {
 
 // Later, when the mirror refuses the key of this device. The page behind it keeps what is not saved, and what was asked goes on.
 const LoginSheet = () => {
-  const { login, field, submit, isBusy } = useLogin();
+  const { login, field, hint, submit, isBusy } = useLogin();
   return (
     <Sheet
       title={login.again}
@@ -116,7 +119,7 @@ const LoginSheet = () => {
       )}
     >
       <p className="text-soft">{login.sheetText}</p>
-      <form id="login" onSubmit={submit} className="grid gap-4">{field}</form>
+      <form id="login" onSubmit={submit} className="grid gap-4">{field}{hint}</form>
     </Sheet>
   );
 };

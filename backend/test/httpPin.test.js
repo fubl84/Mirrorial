@@ -83,7 +83,7 @@ test('an easy PIN is refused with the reason, also the birthday of somebody who 
 
 test('digits that are too few for a PIN are no try', async () => {
   await setPin();
-  for (let count = 1; count <= 12; count += 1) assert.deepEqual(said(await login('48291')), [403, 'code_short']);
+  for (let count = 1; count <= 12; count += 1) assert.deepEqual(said(await login(count % 2 ? '48291' : '482 91')), [403, 'code_short']);
   for (const code of [PIN, TOKEN]) assert.equal((await login(code)).status, 200);
 });
 

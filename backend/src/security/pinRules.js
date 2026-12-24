@@ -6,12 +6,12 @@ const SHORTEST = 6;
 const LONGEST = 12;
 const IS_PIN = new RegExp(`^\\d{${SHORTEST},${LONGEST}}$`);
 
-// People write "482 913". An access code has at least 16 characters, so it never looks like this.
+// People write "482 913".
+const bare = (typed) => (typeof typed === 'string' ? typed.replace(/\s/g, '') : '');
+
+// An access code has at least 16 characters, so it never looks like this.
 //   -> the digits, or '' when it is no PIN
-const pinIn = (typed) => {
-  const digits = typeof typed === 'string' ? typed.replace(/\s/g, '') : '';
-  return IS_PIN.test(digits) ? digits : '';
-};
+const pinIn = (typed) => (IS_PIN.test(bare(typed)) ? bare(typed) : '');
 
 // From the lists of what people really choose, as far as the rules below do not find them.
 const POPULAR = ['112233', '445566', '778899', '123321', '147258', '159357', '159753', '456123', '789456', '112358', '314159'];
@@ -33,7 +33,7 @@ const waysToWrite = (birthdate) => {
 // -> the PIN, or throws with the reason
 const checkNewPin = (typed, birthdates) => {
   const refuse = (message, code) => { throw new PublicError(message, 422, code); };
-  const text = typeof typed === 'string' ? typed.replace(/\s/g, '') : '';
+  const text = bare(typed);
   if (!/^\d*$/.test(text)) refuse('A PIN has only digits.', 'pin_digits');
   if (text.length < SHORTEST) refuse(`A PIN has at least ${SHORTEST} digits.`, 'pin_short');
   if (text.length > LONGEST) refuse(`A PIN has at most ${LONGEST} digits.`, 'pin_long');
@@ -43,6 +43,6 @@ const checkNewPin = (typed, birthdates) => {
 };
 
 // Too few digits for a PIN. That is a slip of the finger and no try.
-const isTooShort = (typed) => new RegExp(`^\\d{1,${SHORTEST - 1}}$`).test(typed);
+const isTooShort = (typed) => new RegExp(`^\\d{1,${SHORTEST - 1}}$`).test(bare(typed));
 
 module.exports = { checkNewPin, isTooShort, pinIn };

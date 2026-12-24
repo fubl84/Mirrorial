@@ -93,6 +93,17 @@ describe('a new mirror', () => {
     await isHome(phone);
   });
 
+  test('asks for nothing before the mirror has said whether there is a PIN', async () => {
+    let answer;
+    mirror.trouble.holds = (method, path) => (path === '/security/status' ? new Promise((resolve) => { answer = resolve; }) : undefined);
+    const page = await openNew();
+    await seen(page.getByText(en.shell.start.loading));
+    assert.equal(await page.getByText(login.text).count(), 0);
+    delete mirror.trouble.holds;
+    answer();
+    await seen(page.getByText(login.textToken));
+  });
+
   test('takes another PIN than the ones that are guessed first, and the same one twice', async () => {
     const page = await openNew();
     await enter(page, words.token, CODE);
