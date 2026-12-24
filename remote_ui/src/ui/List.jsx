@@ -11,8 +11,8 @@ import { PlaceContext, useAddressOf } from './place.js';
 
 export const List = ({ label, children }) => <ul aria-label={label} className="divide-y divide-line">{children}</ul>;
 
-const Text = ({ title, sub, state, isAmber }) => (
-  <span className="min-w-0 flex-1 basis-28">
+const Text = ({ title, sub, state, isAmber, isChanged }) => (
+  <span className={`min-w-0 flex-1 ${isChanged ? 'basis-40' : 'basis-28'}`}>
     <span className="block font-semibold leading-snug">{title}</span>
     {sub && <span className={`block text-small ${isAmber ? 'text-amber' : 'text-soft'}`}>{sub}</span>}
     {state && <span className="mt-0.5 block md:hidden">{state}</span>}
@@ -42,7 +42,7 @@ export const Row = ({ id, lead, isWideLead, title, sub, isAmber, state, end, act
 
   const words = (
     <span className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 ${isWideLead ? 'basis-36' : ''}`}>
-      <Text {...{ title, sub, state, isAmber }} />
+      <Text {...{ title, sub, state, isAmber, isChanged }} />
       {isChanged && <NotSaved />}
       {end && <span className="flex max-w-full items-center gap-2 text-soft">{end}</span>}
       {state && <span className="hidden max-w-full md:block">{state}</span>}

@@ -538,6 +538,17 @@ test('Back closes a rule, and typed words are not thrown away without a question
   assert.equal((await storedRule('Papiertonne')).remind, 'Am Abend an die Strasse stellen');
 });
 
+test('a rule that somebody thought better of is not saved', async () => {
+  const page = await open();
+  const before = await storedRules();
+  await press(rules(page), `${en.shell.add}: ${t.rules.rule}`);
+  await sheet(page).getByLabel(t.sheet.words).fill('Klavier');
+  await sheet(page).getByLabel(t.sheet.bring).fill('Noten');
+  await press(sheet(page), en.shell.cancel);
+  await gone(sheet(page));
+  assert.deepEqual(await storedRules(), before);
+});
+
 test('own words are read, and a place that is only typed is not lost', async () => {
   const page = await open();
   await press(rules(page), `${en.shell.add}: ${t.rules.rule}`);
