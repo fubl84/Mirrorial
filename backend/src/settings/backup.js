@@ -39,7 +39,9 @@ const secretsIn = (secrets, sources) => {
   return Object.fromEntries(names.map((name) => [name, recordOf(secrets[name])]));
 };
 
-// -> { sections, secrets }, secrets is null for a file without keys. Throws when the file cannot be loaded.
+const timeOf = (text) => (Number.isNaN(Date.parse(text)) ? null : new Date(text).toISOString());
+
+// -> { madeAt, sections, secrets }, secrets is null for a file without keys. Throws when the file cannot be loaded.
 const unpack = (file, version) => {
   if (!isObject(file) || file.format !== FORMAT || !Number.isInteger(file.version)) {
     throw new PublicError('This is not a backup file of a mirror.', 422, 'not_a_backup');
@@ -50,7 +52,7 @@ const unpack = (file, version) => {
   if (problems.length) throw damaged(problems);
   if (file.secrets !== undefined && !isObject(file.secrets)) throw damaged([{ path: '/secrets', code: 'wrong_type' }]);
   const { sources } = file.sections.calendars;
-  return { sections: file.sections, secrets: file.secrets ? secretsIn(file.secrets, sources) : null };
+  return { madeAt: timeOf(file.madeAt), sections: file.sections, secrets: file.secrets ? secretsIn(file.secrets, sources) : null };
 };
 
 module.exports = { pack, unpack };

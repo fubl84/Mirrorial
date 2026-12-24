@@ -36,8 +36,14 @@ export const groupChanges = (changes) => {
   });
   // What somebody set in a new part goes with the part.
   const isNew = new Set([...groups.values()].filter(({ isThing, kind }) => isThing && kind === 'added').map(({ address }) => address));
-  return [...groups.values()].filter(({ address, isThing }) => isThing || !isNew.has(address)).sort((a, b) => a.rank - b.rank);
+  // The new clock is what somebody did, and what moved to make room for it comes after. What no page has comes last.
+  const place = ({ address, isThing, rank }) => (isThing ? 0 : (address ? 1 : 2)) * 1000 + rank;
+  return [...groups.values()].filter(({ address, isThing }) => isThing || !isNew.has(address)).sort((a, b) => place(a) - place(b));
 };
+
+// How many things that is about: a tile that was moved and got larger is one.
+//   changes  of groupChanges()
+export const countThings = (changes) => new Set(changes.map(({ address, key, thing }) => (thing ? address : key))).size;
 
 export const listChanges = (before, now) => groupChanges(
   differences(before, now).map((change) => ({ ...change, module: typeAt(now, change.path) ?? typeAt(before, change.path) })),

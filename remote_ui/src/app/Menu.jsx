@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Ellipsis } from 'lucide-react';
+import { countThings } from '../settings/changes.js';
 import { useStore } from '../settings/createStore.js';
 import { useSettings } from '../settings/index.js';
 import { useTexts } from '../texts/index.js';
@@ -20,7 +21,7 @@ const useCounts = () => {
   const waiting = useStore(attention);
   const { shell } = useTexts();
   return (ids) => {
-    const unsaved = changes.filter(({ page }) => ids.includes(page)).length;
+    const unsaved = countThings(changes.filter(({ page }) => ids.includes(page)));
     const count = unsaved || ids.reduce((sum, id) => sum + (waiting[id] ?? 0), 0);
     if (!count) return null;
     return { count, isUnsaved: unsaved > 0, words: unsaved ? shell.unsaved(unsaved) : shell.waiting(count) };

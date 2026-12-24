@@ -139,7 +139,7 @@ The settings page writes all of these files. You do not have to touch them. When
 | `~/.config/mirrorial/secrets.json` | Keys, passwords and calendar links (mode 600) |
 | `~/.config/mirrorial/access-token` | The access token of the settings page (mode 600) |
 | `~/.config/mirrorial/accounts/google-account.json` | The sign-in at Google |
-| `~/.config/mirrorial/history/` | The last 20 states |
+| `~/.config/mirrorial/history/` | The last 20 states, and the last one of each of seven days before them |
 | `~/.config/mirrorial/before-admin/` | The files of version 1 |
 | `~/.config/mirrorial/cache/` | What the calendars and services have answered, and what the brief remembers |
 

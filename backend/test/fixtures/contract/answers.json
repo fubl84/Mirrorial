@@ -158,6 +158,7 @@
               "module": "weather"
             }
           ],
+          "cause": null,
           "secrets": []
         },
         {
@@ -171,6 +172,7 @@
               "module": ""
             }
           ],
+          "cause": null,
           "secrets": [
             "routes.google"
           ]
@@ -192,6 +194,7 @@
               "module": "home_assistant"
             }
           ],
+          "cause": null,
           "secrets": []
         }
       ]
@@ -532,6 +535,7 @@
               "module": "weather"
             }
           ],
+          "cause": null,
           "secrets": []
         },
         {
@@ -545,6 +549,7 @@
               "module": ""
             }
           ],
+          "cause": null,
           "secrets": [
             "routes.google"
           ]
@@ -566,6 +571,7 @@
               "module": "home_assistant"
             }
           ],
+          "cause": null,
           "secrets": []
         }
       ]

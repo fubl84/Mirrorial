@@ -1,9 +1,11 @@
 // The earlier states of the settings, each complete in a file of its own: history/<number>.json.
 //
-//   State = { id, at, changes, secrets, isAnswer, values }
+//   State = { id, at, changes, cause, secrets, isAnswer, values }
 //     id        counts up and is never used twice. The highest one is the present state
 //     at        when it was made. The clock of a mirror can be wrong after a power cut, so this is only shown
 //     changes   what made it (settings/changes.js)
+//     cause     { kind: 'backup' | 'restore', at } when all settings were replaced at once: by a backup file that was made then,
+//               or by the state from then. Otherwise null
 //     secrets   names of the keys that were replaced or removed since. Going back does not bring them back
 //     isAnswer  it holds only answers and rules of the brief
 //     values    all sections, as settings/sections.js cuts them. No secret is in them
@@ -11,12 +13,21 @@
 const fs = require('fs');
 const path = require('path');
 const { isDeepStrictEqual } = require('node:util');
+const { getLocalDateKey, resolveTimeZone } = require('../time/zone');
 const { joinChanges } = require('./changes');
 const { writeOwn } = require('./files');
 
 const MOST_STATES = 20;
+// And of the days before them the last state of each. Somebody who saves after every little thing makes twenty states in an
+// hour, and still finds yesterday's mirror.
+const MOST_DAYS = 7;
 // Twenty answers in one evening would push out everything else.
 const ANSWERS_TOGETHER_MS = 30 * 60 * 1000;
+
+const dayOf = (state) => {
+  const at = Date.parse(state?.at);
+  return Number.isNaN(at) ? null : getLocalDateKey(at, resolveTimeZone(state.values.system?.system?.timezone));
+};
 
 const createHistory = ({ dir, now = () => Date.now() }) => {
   const fileOf = (id) => path.join(dir, `${id}.json`);
@@ -72,20 +83,35 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
     return all;
   };
 
-  // The present one first, also when its file is not there or broken -> [{ id, at, changes, secrets }]
+  // The present one first, also when its file is not there or broken -> [{ id, at, changes, cause, secrets }]
   const list = async () => {
-    const outline = ({ id, at, changes, secrets }) => ({ id, at, changes, secrets });
+    const outline = ({ id, at, changes, cause = null, secrets }) => ({ id, at, changes, cause, secrets });
     const [now, states] = [outline(await present()), await readAll(outline)];
     return [now, ...states.filter(({ id }) => id !== now.id)];
   };
 
+  const forgetOld = async () => {
+    const [last, ...older] = (await ids()).slice(MOST_STATES - 1);
+    if (!older.length) return;
+    const days = new Set([dayOf(await read(last))]);
+    for (const id of older) {
+      const day = dayOf(await read(id));
+      if (day && !days.has(day) && days.size <= MOST_DAYS) days.add(day);
+      else await remove(id);
+    }
+  };
+
   // Is called before the settings are written. When the power fails in between, the state before is complete here.
   //   -> { undo(), finish() }, for a save that failed and for one that is stored
-  const add = async ({ before, after, changes, isAnswer = false }) => {
+  const add = async ({
+    before, after, changes, cause = null, isAnswer = false,
+  }) => {
     const last = await present();
     const age = now() - Date.parse(last.at);
     const isTogether = isAnswer && last.isAnswer && age >= 0 && age < ANSWERS_TOGETHER_MS;
-    const next = { id: last.id + 1, at: new Date(now()).toISOString(), changes, secrets: [], isAnswer, values: after };
+    const next = {
+      id: last.id + 1, at: new Date(now()).toISOString(), changes, cause, secrets: [], isAnswer, values: after,
+    };
     if (isTogether) {
       Object.assign(next, { at: last.at, changes: joinChanges(last.changes, changes), secrets: last.secrets });
     } else if (!isDeepStrictEqual(last.values, before)) {
@@ -97,7 +123,7 @@ const createHistory = ({ dir, now = () => Date.now() }) => {
       undo: () => remove(next.id),
       finish: async () => {
         if (isTogether) await remove(last.id);
-        for (const id of (await ids()).slice(MOST_STATES)) await remove(id);
+        await forgetOld();
       },
     };
   };

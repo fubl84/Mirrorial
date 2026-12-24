@@ -75,6 +75,12 @@ const valuesOf = (sections) => {
   return cutAll(completed(pasteAll({}, whole)));
 };
 
+// Where the display finds the backend belongs to the device. With the address of another mirror the wall would show that one's
+// calendars, or nothing.
+const forThisMirror = (sections, { system: { system: { backendUrl } } }) => (
+  { ...sections, system: { ...sections.system, system: { ...sections.system.system, backendUrl } } }
+);
+
 const idsOf = ({ calendars }) => calendars.sources.map(({ id }) => id);
 
 // A calendar that is gone leaves no number behind, neither its own nor the ones of an account with several calendars.
@@ -196,13 +202,14 @@ const createSettings = ({
   };
 
   // The only way to change something.
-  //   change     (Stored) -> { values?, secrets? } with what is new, or { stop } to leave everything as it is
+  //   change     (Stored) -> { values?, secrets?, cause? } with what is new, or { stop } to leave everything as it is. For cause see
+  //              settings/history.js
   //   isAnswer   it is an answer or a rule of the brief. Several of them make one state
   //   isQuiet    the mirror chose it by itself. It makes no state
   //   -> { changed: [section], values, secrets, newest } or { stop }
   const commit = (change, { isAnswer = false, isQuiet = false } = {}) => inTurn(async () => {
     const stored = await read();
-    const { stop, values: newValues, secrets = stored.secrets } = await change(stored);
+    const { stop, values: newValues, secrets = stored.secrets, cause } = await change(stored);
     if (stop) return { stop };
     const values = { ...stored.values, ...newValues };
     const changed = NAMES.filter((name) => !isDeepStrictEqual(values[name], stored.values[name]));
@@ -211,7 +218,9 @@ const createSettings = ({
 
     const { id: before } = await history.present();
     const state = isState
-      ? await history.add({ before: stored.values, after: values, changes: await listChanges(stored.values, values), isAnswer })
+      ? await history.add({
+        before: stored.values, after: values, changes: await listChanges(stored.values, values), cause, isAnswer,
+      })
       : null;
     try {
       await write(stored, { values, secrets });
@@ -284,13 +293,13 @@ const createSettings = ({
   // Another complete state takes the place of the present one. `newest` is the number of the state that the page took for the
   // present one: what somebody else saved in the meantime must not go unseen. When all of it is there already nothing can get
   // lost. Then the answer to the same question was lost on its way, or two people have pressed at the same moment.
-  //   readWanted  () -> Promise of { sections, secrets? }, or of null when it is not there any more
+  //   readWanted  (Stored) -> Promise of { sections, secrets?, cause }, or of null when it is not there any more
   const replaceAll = async (newest, readWanted) => {
     let changedSecrets = [];
     let isThere = false;
     const result = await commit(async (stored) => {
-      const wanted = await readWanted();
-      const { sections = {}, secrets = {} } = wanted ?? {};
+      const wanted = await readWanted(stored);
+      const { sections = {}, secrets = {}, cause } = wanted ?? {};
       const values = valuesOf(sections);
       changedSecrets = Object.keys(secrets).filter((name) => !isDeepStrictEqual(secrets[name], stored.secrets[name]));
       if ((await history.present()).id !== newest) {
@@ -299,7 +308,7 @@ const createSettings = ({
         changedSecrets = Object.keys(secrets);
       }
       if (!wanted) throw new PublicError('This state is not there any more.', 404, 'no_such_state');
-      return { values, secrets: { ...stored.secrets, ...secrets } };
+      return { values, secrets: { ...stored.secrets, ...secrets }, cause };
     });
     if (result.stop) return result.stop;
     const { values, changed, secrets, newest: id } = result;
@@ -309,12 +318,14 @@ const createSettings = ({
   // Back to an earlier state.
   const restore = (id, newest) => replaceAll(newest, async () => {
     const state = await history.read(id);
-    return state && { sections: state.values };
+    return state && { sections: state.values, cause: { kind: 'restore', at: state.at } };
   });
 
   // What is in a backup file, as unpack() gives it. Its keys take the place of the stored ones, and the others stay.
-  const load = async ({ sections, secrets }, newest) => {
-    const loaded = await replaceAll(newest, async () => ({ sections, secrets: secrets ?? {} }));
+  const load = async ({ madeAt, sections, secrets }, newest) => {
+    const loaded = await replaceAll(newest, async ({ values }) => (
+      { sections: forThisMirror(sections, values), secrets: secrets ?? {}, cause: { kind: 'backup', at: madeAt } }
+    ));
     if (loaded.status !== 200) return loaded;
     const outlines = Object.fromEntries(loaded.changedSecrets.map((name) => [name, outlineOf(name, loaded.secrets[name])]));
     return { ...loaded, answer: { ...loaded.answer, secrets: outlines } };
@@ -329,7 +340,7 @@ const createSettings = ({
     };
     return {
       newest: (await history.present()).id,
-      changes: await listChanges(stored.values, valuesOf(sections)),
+      changes: await listChanges(stored.values, valuesOf(forThisMirror(sections, stored.values))),
       secrets: Object.fromEntries(Object.entries(secrets ?? {}).map(fateOf)),
     };
   });

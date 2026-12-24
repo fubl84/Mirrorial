@@ -52,6 +52,28 @@ test('the file comes back in: everything is as it was, and that is one state', a
   assert.equal((await mirror.readSettings()).sections.mirror.value.theme.accentColor, '#123456');
 });
 
+test('the state after loading says that a file made it, and when the file was made', async () => {
+  const file = await download();
+  await change();
+  await load({ file: { ...file, madeAt: '2026-03-01T18:00:00.000Z' }, newest: 3 });
+  await mirror.save('mirror', ({ theme }) => { theme.accentColor = '#654321'; });
+  await load({ file: { ...file, madeAt: 'neulich' }, newest: 5 });
+  const causes = (await mirror.states()).states.map(({ cause }) => cause);
+  assert.deepEqual(causes, [{ kind: 'backup', at: null }, null, { kind: 'backup', at: '2026-03-01T18:00:00.000Z' }, null, null, null]);
+});
+
+test('the file of another mirror does not send the wall to that mirror', async () => {
+  const file = await download();
+  const own = file.sections.system.system.backendUrl;
+  file.sections.system.system.backendUrl = 'http://192.0.2.1:3000';
+  file.sections.system.system.displayLocale = 'en';
+  const looked = await load({ file, check: true });
+  assert.deepEqual(looked.json.changes.map((each) => each.path), ['/system/displayLocale'], 'and it does not say that it would');
+  assert.equal((await load({ file, newest: 1 })).status, 200);
+  const { system } = (await mirror.readSettings()).sections.system.value;
+  assert.deepEqual([system.backendUrl, system.displayLocale, mirror.inFile('config').system.backendUrl], [own, 'en', own]);
+});
+
 test('a file is not loaded over what somebody has saved since the look', async () => {
   const file = await download();
   await change();

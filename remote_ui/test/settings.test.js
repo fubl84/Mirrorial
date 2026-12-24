@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listChanges } from '../src/settings/changes.js';
+import { countThings, groupChanges, listChanges } from '../src/settings/changes.js';
 import { bringBack, getAt, rowsOf, setAt } from '../src/settings/paths.js';
 import { changedSections, treeOf } from '../src/settings/sections.js';
 import { changeTexts, namesFor } from '../src/settings/words.js';
@@ -52,7 +52,33 @@ test('a new thing is one change, whatever is already set in it', () => {
   const ben = getAt(tree, BEN);
   assert.deepEqual(wordsOf(setAt(tree, '/household/members/member_9', { ...ben, id: 'member_9', name: 'Ida' })), ['Ida is new']);
   const calendar = setAt(tree, '/sources/calendar_source_9', { id: 'calendar_source_9', type: 'ics', name: 'Chor', enabled: true, ownerEmails: [] });
-  assert.deepEqual(wordsOf(setAt(calendar, '/services/calendars/colors/calendar_source_9', '#ef4444')), ['Chor is new']);
+  assert.deepEqual(wordsOf(setAt(calendar, '/services/calendars/colors/calendar_source_9', '#ef4444')), ['New: Chor']);
+});
+
+test('one tile that is moved and gets larger is one thing, and a new one stands before what made room for it', () => {
+  const SPOT = '/layouts/portrait/places/weather_1';
+  const moved = setAt(setAt(setAt(tree, `${SPOT}/x`, 7), `${SPOT}/y`, 9), `${SPOT}/w`, 6);
+  assert.equal(countThings(listChanges(tree, moved)), 1);
+  const places = '/layouts/portrait/places';
+  const withClock = setAt(setAt(moved, '/modules/clock_9', { type: 'clock', config: { showSeconds: false } }), places, [...getAt(moved, places), { id: 'clock_9', x: 0, y: 40, w: 4, h: 4, align: 'stretch' }]);
+  assert.deepEqual(wordsOf(withClock), ['New: Clock', 'Weather: moved, size']);
+  assert.equal(countThings(listChanges(tree, withClock)), 2);
+  // Settings of a whole page have no thing, so each of them counts.
+  assert.equal(countThings(listChanges(tree, setAt(setAt(tree, '/theme/fontSizeBase', 20), '/theme/accentColor', '#123456'))), 2);
+});
+
+test('whose a calendar was and is says so of the people too, and a question in the middle needs no full stop', () => {
+  const texts = TEXTS.de;
+  const words = changeTexts(groupChanges([
+    { path: '/household/members/member_1/calendarIds', kind: 'changed', name: 'Lena', module: '' },
+    { path: '/household/calendarRoles/nobody', kind: 'added', name: '', module: '' },
+    { path: '/services/calendars/colors/nobody', kind: 'added', name: '', module: '' },
+    { path: '/system/backendUrl', kind: 'changed', name: '', module: '' },
+    { path: '/services/context/tripLookaheadDays', kind: 'changed', name: '', module: '' },
+    { path: '/services/context/eventHintRules/answer-1', kind: 'added', name: 'Schwimmen', module: '' },
+  ]), {}, texts);
+  assert.deepEqual(words, ['Schwimmen: Regel', 'Lena: Kalender', 'Wem gehört er?', 'Farbe', 'Eine andere Einstellung']);
+  assert.equal(inOneLine(words), 'Schwimmen: Regel. Lena: Kalender. Wem gehört er? Farbe. Eine andere Einstellung');
 });
 
 test('a place and its spot on the map are one change', () => {

@@ -2,8 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { readPaths } = require('../src/runtime/paths');
-const { createSettings } = require('../src/settings/store');
 const { contract, startFamilyMirror } = require('./helpers/familyMirror');
 
 // The earlier states: GET /api/history and the way back.
@@ -52,6 +50,14 @@ test('a state says whether something was added, removed or changed', async () =>
   assert.deepEqual(await kinds(), { '/household/members': 'changed' });
 });
 
+test('an answer to the brief is called like what it is about', async () => {
+  const answer = (id, match) => mirror.ask('POST', '/api/brief/rules', { rule: { id, origin: 'answer', match, hide: true } });
+  await answer('answer-1', { scope: 'words', words: ['Turnen', 'Yoga'] });
+  await answer('answer-2', { scope: 'series', uid: 'chor', title: 'Chorprobe' });
+  const { states: [{ changes }] } = await mirror.states();
+  assert.deepEqual(changes.map(({ name }) => name), ['Turnen, Yoga', 'Chorprobe']);
+});
+
 test('undo brings back exactly what was there, as a new state, and can be undone', async () => {
   const before = await mirror.readSettings();
   await setColor('#123456');
@@ -83,6 +89,39 @@ test('the same way back a second time does nothing and is no save of somebody el
   const { rules, ...sections } = answers[2].json.sections;
   assert.deepEqual(sections, before.sections, 'a page that heard nothing gets all of it');
   assert.equal((await mirror.states()).newest, 3);
+});
+
+// As if the states until now had been made so many days earlier.
+const makeOlder = (days) => files().forEach((name) => {
+  const file = mirror.dataFile(`history/${name}`);
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, JSON.stringify({ ...state, at: new Date(Date.parse(state.at) - days * 86400000).toISOString() }));
+});
+
+test('after an evening with many saves the mirror of the days before is still there', async () => {
+  const colorOf = (day, count) => `#0000${day}${count}`;
+  for (let day = 9; day >= 1; day -= 1) {
+    for (let count = 1; count <= 2; count += 1) await setColor(colorOf(day, count));
+    makeOlder(1);
+  }
+  const before = (await mirror.states()).newest;
+  for (let count = 1; count <= 20; count += 1) await setColor(`#1111${`${count}`.padStart(2, '0')}`);
+  const { newest, states } = await mirror.states();
+  assert.equal(states.length, 20 + 7);
+  const older = states.slice(20).map(({ id }) => id);
+  assert.deepEqual(older, [0, 1, 2, 3, 4, 5, 6].map((day) => before - 2 * day), 'the last state of each of the seven days');
+  assert.equal((await goBack(older[0], newest)).json.sections.mirror.value.theme.accentColor, colorOf(1, 2));
+});
+
+test('a state says that it is an earlier one again, and which', async () => {
+  await setColor('#123456');
+  const [{ cause, at }, { at: first }] = (await mirror.states()).states;
+  assert.equal(cause, null);
+  await goBack(1, 2);
+  const { states } = await mirror.states();
+  assert.deepEqual(states.map((state) => state.cause), [{ kind: 'restore', at: first }, null, null]);
+  await goBack(2, 3);
+  assert.deepEqual((await mirror.states()).states[0].cause, { kind: 'restore', at });
 });
 
 test('the 21st state pushes out the first, which can then not come back', async () => {
