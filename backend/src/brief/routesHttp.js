@@ -18,7 +18,7 @@ const readTime = (at) => {
   return time;
 };
 
-const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => {
+const registerBriefRoutes = (app, { briefService: service, limitExpensive, nameDisplayEvents }) => {
   const answer = (failure, handler) => async (req, res) => {
     try {
       res.json(await handler(req, res));
@@ -28,9 +28,9 @@ const registerBriefRoutes = (app, { briefService: service, limitExpensive }) => 
   };
 
   app.get('/api/display/context', answer('Failed to build the brief', async (req, res) => {
-    const { card, birthdays } = await service.card(req.query.locale);
+    const [{ card, birthdays }, events] = await Promise.all([service.card(req.query.locale), nameDisplayEvents()]);
     // `brief` and `activeTrip` are for a display of the last release: backend and display are updated one after the other.
-    const payload = { schema: 2, card, birthdays, brief: toLegacyBrief(card), activeTrip: null };
+    const payload = { schema: 2, card, birthdays, events, brief: toLegacyBrief(card), activeTrip: null };
     res.set('ETag', `"${createHash('sha1').update(JSON.stringify(payload)).digest('hex')}"`);
     return { ...payload, generatedAt: new Date().toISOString() };
   }));

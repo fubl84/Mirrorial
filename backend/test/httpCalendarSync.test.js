@@ -87,6 +87,19 @@ test('a feed that arrives cut short is a failed read: no event is lost, and the 
   assert.deepEqual((await displayEvents()).map((event) => event.title), ['Neuer Termin', 'Noch ein Termin']);
 });
 
+test('the display hears with its brief that there are other events, and of nothing when they are the same', async () => {
+  const nameOf = async () => (await app.ask('GET', '/api/display/context')).json.events;
+  const before = await nameOf();
+  assert.match(before, /^[0-9a-f]{8}$/);
+  await readCalendars();
+  assert.equal(await nameOf(), before, 'the same events, read once more');
+  await app.setCalendars([{ id: 'fam', url: calendar.feedUrl, enabled: false }]);
+  assert.deepEqual(await displayEvents(), []);
+  assert.notEqual(await nameOf(), before);
+  await app.setCalendars([{ id: 'fam', url: calendar.feedUrl }]);
+  assert.equal(await nameOf(), before);
+});
+
 test('a damaged calendar cache counts as an empty one, and the next sync repairs it', async () => {
   for (const damaged of [null, 7, [], { events: null, sources: null, calendars: null }, { events: [null], sources: [null], calendars: [null] }]) {
     fs.writeFileSync(app.dataFile('cache/calendar-events.json'), JSON.stringify(damaged));

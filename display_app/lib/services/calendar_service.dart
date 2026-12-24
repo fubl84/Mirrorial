@@ -73,7 +73,14 @@ class CalendarService {
         .toList();
   }
 
-  Stream<PollResult<List<CalendarEvent>>> watchEvents() {
+  String? _version;
+
+  /// [version] is what the backend calls the events now. Null when it does not say so.
+  Stream<PollResult<List<CalendarEvent>>> watchEvents({String? version}) {
+    if (version != null && _version != null && version != _version) {
+      _memory.askNow();
+    }
+    _version = version ?? _version;
     return pollWithLastGood<List<CalendarEvent>>(
       fetch: fetchEvents,
       interval: () => const Duration(minutes: 5),
@@ -89,7 +96,8 @@ final calendarServiceProvider = Provider((ref) => CalendarService(ref));
 /// Events plus, when the backend has been unreachable for a while, the mark "these are old".
 final calendarEventsProvider = StreamProvider.autoDispose<PollResult<List<CalendarEvent>>>((ref) {
   final service = ref.watch(calendarServiceProvider);
-  return service.watchEvents();
+  final version = ref.watch(contextSnapshotProvider.select((snapshot) => snapshot.value?.events));
+  return service.watchEvents(version: version);
 });
 
 final calendarNowProvider = StreamProvider.autoDispose<DateTime>((ref) async* {

@@ -13,21 +13,25 @@ class ContextSnapshot {
   final BriefCard card;
   final List<Birthday> birthdays;
 
+  /// Changes with the events of the calendars, so that the module asks for them at once and not some minutes later.
+  final String? events;
+
   /// When the backend last confirmed this, be it only with "nothing has changed".
   final DateTime answeredAt;
 
-  ContextSnapshot({required this.card, this.birthdays = const [], required this.answeredAt});
+  ContextSnapshot({required this.card, this.birthdays = const [], this.events, required this.answeredAt});
 
   factory ContextSnapshot.fromJson(Map<String, dynamic> json, {required DateTime answeredAt}) {
     return ContextSnapshot(
       card: BriefCard.fromJson(json['card']),
       birthdays: birthdaysFrom(json['birthdays']),
+      events: json['events']?.toString(),
       answeredAt: answeredAt,
     );
   }
 
   ContextSnapshot confirmedAt(DateTime time) =>
-      ContextSnapshot(card: card, birthdays: birthdays, answeredAt: time);
+      ContextSnapshot(card: card, birthdays: birthdays, events: events, answeredAt: time);
 }
 
 /// The clock of the mirror: for the time, the brief and the festive days. Tests set it.

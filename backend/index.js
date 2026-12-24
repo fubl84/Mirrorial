@@ -15,6 +15,7 @@ const {
 const { registerBriefRoutes } = require('./src/brief/routesHttp');
 const { createBriefService } = require('./src/brief/service');
 const { registerCalendarRoutes } = require('./src/calendar/http');
+const { createDisplayEvents } = require('./src/calendar/onDisplay');
 const { createCalendarSources } = require('./src/calendar/sources');
 const { createCalendarSync } = require('./src/calendar/sync');
 const { registerFestiveRoutes } = require('./src/config/festiveHttp');
@@ -98,6 +99,7 @@ const googleCalendars = createGoogleCalendars({ settings, ...store, ...googleAcc
 const calendarSync = createCalendarSync({
   paths, ...files, ...store, ...calendarSources, ...googleCalendars, onSynced: () => briefService.build('sync'),
 });
+const displayEvents = createDisplayEvents({ ...store, ...calendarSync });
 const travelTimes = createTravelTimes({ paths, ...files, ...store, ...geocodeCache });
 const briefService = createBriefService({
   paths: { seen: paths.briefSeen, live: paths.briefLive, places: paths.places, readings: paths.briefReadings },
@@ -125,6 +127,7 @@ const things = {
   ...store,
   ...calendarSources,
   ...calendarSync,
+  ...displayEvents,
   ...googleAccount,
   ...googleCalendars,
   ...travelTimes,

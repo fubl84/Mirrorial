@@ -1,10 +1,9 @@
 // What only the display asks for or reports. Its brief is in brief/routesHttp.js, its ways are in travel/http.js.
 
 const { answerWithError } = require('../security');
-const { isShown } = require('../calendar/window');
 const { readRuntimeJsonIfExists } = require('../runtime/files');
 
-const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, signs, writeJsonAtomic }) => {
+const registerDisplayRoutes = (app, { paths, readDisplayEvents, signs, writeJsonAtomic }) => {
   // The wall names the settings that it shows. The live picture asks for the same card without them, and is no sign of life.
   app.get('/api/display/context', (req, res, next) => {
     const { shown } = req.query;
@@ -25,18 +24,7 @@ const registerDisplayRoutes = (app, { loadCalendarCache, paths, readConfig, sign
 
   app.get('/api/display/calendar/events', async (req, res) => {
     try {
-      const cache = await loadCalendarCache();
-      const config = await readConfig();
-      const colors = config.moduleSettings.calendar.calendarColors;
-      res.json({
-        syncedAt: cache.syncedAt,
-        // Events the owner declined (known from the source's own addresses) are not shown on the mirror either.
-        events: cache.events.filter((event) => !event.declined && isShown(event, cache.syncedAt)).map((event) => ({
-          ...event,
-          // An account can bring several calendars. Its colour counts for each that has none of its own.
-          calendarColor: colors[event.calendarId] || colors[event.sourceId] || event.calendarColor || '',
-        })),
-      });
+      res.json(await readDisplayEvents());
     } catch (error) {
       answerWithError(res, 'Failed to read calendar cache', error);
     }

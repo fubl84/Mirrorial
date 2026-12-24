@@ -32,7 +32,8 @@ const membersOf = async () => (await mirror.readSettings()).sections.people.valu
 test('what the display gets', async () => {
   await goTo('07:00');
   await mirror.shows(MORNING);
-  const { generatedAt, card, ...rest } = await mirror.context();
+  const { generatedAt, card, events, ...rest } = await mirror.context();
+  assert.match(events, /^[0-9a-f]{8}$/);
   assert.equal(generatedAt, '2026-03-17T06:00:00.000Z');
   assert.deepEqual(card.lines[1], {
     key: card.lines[1].key, tone: 'normal', when: { day: '', time: '15:00' }, main: 'Kinderarzt Ben U8', detail: ['Los gegen 14:30'],

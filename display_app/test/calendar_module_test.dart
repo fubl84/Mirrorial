@@ -4,6 +4,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/display.dart';
 
 void main() {
+  testMirror('a calendar that is switched off leaves the wall with the next answer about the brief, not five minutes later', (tester) async {
+    final day = DateTime(2026, 3, 18, 7);
+    final backend = FakeBackend(
+      card: {'lines': []},
+      events: [
+        {'id': 'a', 'title': 'Schwimmen', 'start': '2026-03-18T15:00:00.000', 'end': '2026-03-18T16:00:00.000', 'isAllDay': false, 'calendarSummary': 'Sport'},
+      ],
+      eventsName: 'aaaaaaaa',
+    );
+    final config = {
+      'system': {'displayLocale': 'de'},
+      'gridLayout': {
+        'columns': 1, 'rows': 1, 'gap': 0, //
+        'modules': [
+          {'type': 'calendar', 'x': 0, 'y': 0, 'w': 1, 'h': 1, 'config': {}},
+        ],
+      },
+    };
+    await pumpMirror(tester, backend, config: config, size: const Size(1080, 800), clock: clockFrom(tester, day));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.textContaining('Schwimmen'), findsWidgets);
+    backend
+      ..events = []
+      ..eventsName = 'bbbbbbbb';
+    for (var second = 0; second < 65; second += 1) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.textContaining('Schwimmen'), findsNothing);
+  });
+
   setUpAll(prepareDisplay);
 
   final now = DateTime(2026, 3, 19, 13);
