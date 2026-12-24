@@ -67,13 +67,15 @@ export default {
   more: 'Mehr',
 
   otherSetting: 'Eine andere Einstellung',
-  changes: { added: (name) => `${name} ist neu`, removed: (name) => `${name} ist entfernt` },
+  changes: { added: (name) => `Neu: ${name}`, removed: (name) => `Entfernt: ${name}` },
   last: {
     title: 'Letzte Änderungen',
     unsaved: 'Noch nicht gespeichert',
     saved: 'Schon gespeichert',
     none: 'Es wurde noch nichts geändert.',
     first: 'Der Anfang',
+    loaded: (when) => (when ? `Sicherungsdatei geladen (${when})` : 'Sicherungsdatei geladen'),
+    wentBack: (when) => `Zurück zu: ${when}`,
     all: 'Alle früheren Stände',
     saveFirst: 'Speichere oder verwirf zuerst. Dann kannst du rückgängig machen, was vorher gespeichert wurde.',
     keysStay: (names) => `Rückgängig bringt nicht zurück: ${names}.`,

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { History, Undo2 } from 'lucide-react';
 import { groupChanges } from '../settings/changes.js';
 import { settings, useSettings } from '../settings/index.js';
-import { changeText, changeTexts } from '../settings/words.js';
+import { changeText, changeTexts, inOneLine } from '../settings/words.js';
 import { useTexts } from '../texts/index.js';
 import { Button } from '../ui/Button.jsx';
 import { useRun } from '../ui/useRun.js';
@@ -10,6 +10,7 @@ import { goToSetting, hrefOf } from './route.js';
 import { useNames } from './useNames.js';
 
 const SHOWN = 3;
+const NAMED = 3; // things of one save
 
 //   onDiscard  on a phone the bar for saving has no room for it when a value was refused
 const Unsaved = ({ changes, names, draft, onLeave, onDiscard }) => {
@@ -40,15 +41,27 @@ const Unsaved = ({ changes, names, draft, onLeave, onDiscard }) => {
   );
 };
 
+// What made an earlier state. A backup file and going back can change everything at once.
+const titleOf = ({ cause }, { shell: { last }, format }) => {
+  const when = cause?.at ? format.when(cause.at) : '';
+  if (cause?.kind === 'restore') return last.wentBack(when);
+  return cause?.kind === 'backup' ? last.loaded(when) : '';
+};
 // One earlier save: when it was, and what it changed.
 export const StateText = ({ state, names }) => {
   const texts = useTexts();
-  const words = changeTexts(groupChanges(state.changes), names, texts).join('. ');
+  const { shell } = texts;
+  const all = changeTexts(groupChanges(state.changes), names, texts);
+  const title = titleOf(state, texts);
+  const words = inOneLine([...all.slice(0, NAMED), ...(all.length > NAMED ? [shell.bar.andMore(all.length - NAMED)] : [])]);
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
       <p className="text-small text-soft">{texts.format.when(state.at)}</p>
-      <p className="font-semibold leading-snug">{words || texts.shell.last.first}</p>
-      {state.secrets?.length > 0 && <p className="mt-0.5 text-small text-soft">{texts.shell.last.keysStay(texts.format.list(state.secrets.map((name) => texts.connections.secrets[name] ?? texts.connections.secrets.calendar)))}</p>}
+      <div>
+        <p className="font-semibold leading-snug">{title || words || shell.last.first}</p>
+        {state.cause?.kind === 'backup' && words && <p className="mt-0.5 text-small text-soft">{words}</p>}
+      </div>
+      {state.secrets?.length > 0 && <p className="mt-0.5 text-small text-soft">{shell.last.keysStay(texts.format.list(state.secrets.map((name) => texts.connections.secrets[name] ?? texts.connections.secrets.calendar)))}</p>}
     </div>
   );
 };

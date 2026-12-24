@@ -67,13 +67,15 @@ export default {
   more: 'More',
 
   otherSetting: 'Another setting',
-  changes: { added: (name) => `${name} is new`, removed: (name) => `${name} is removed` },
+  changes: { added: (name) => `New: ${name}`, removed: (name) => `Removed: ${name}` },
   last: {
     title: 'Last changes',
     unsaved: 'Not saved yet',
     saved: 'Already saved',
     none: 'Nothing has been changed yet.',
     first: 'The beginning',
+    loaded: (when) => (when ? `Backup file loaded (${when})` : 'Backup file loaded'),
+    wentBack: (when) => `Back to: ${when}`,
     all: 'All earlier settings',
     saveFirst: 'Save or discard first. Then you can undo what is already saved.',
     keysStay: (names) => `Undo does not bring back: ${names}.`,

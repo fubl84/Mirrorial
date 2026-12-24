@@ -112,7 +112,7 @@ test('S1: a removed person stays in view with a way back, and a new order is a c
   const page = await open({ address: 'people/member_3' });
   await page.getByRole('button', { name: en.shell.remove, exact: true }).click();
   await seen(page.getByText('Mia is removed when you save'));
-  await seen(bar(page).getByText('Mia is removed'));
+  await seen(bar(page).getByText('Removed: Mia'));
   await page.getByRole('button', { name: 'Keep Mia' }).click();
   await gone(bar(page));
 
@@ -236,7 +236,7 @@ test('S2: the same tile on two devices is asked about by its name, and what only
   const add = (more) => (tree) => setAt(tree, TILES, [...getAt(tree, TILES), tile(more)]);
   const page = await open({ address: 'people' });
   await setAll(page, { [TILES]: [...await stored(TILES), tile({ name: 'Garten', color: '#22c55e' })] });
-  await seen(bar(page).getByText('Garten is new'));
+  await seen(bar(page).getByText('New: Garten'));
   await mirror.edit(add({ name: 'Terrasse', icon: 'light' }));
   await save(page);
   const sheet = page.getByRole('dialog', { name: en.shell.both.title });
@@ -637,8 +637,8 @@ test('Last changes says who is new and who is gone', async () => {
   await mirror.edit((tree) => ({ ...tree, household: { ...tree.household, savedPlaces: [...tree.household.savedPlaces, { ...tree.household.savedPlaces[0], id: 'place_new', name: 'Schwimmbad' }] } }));
   const page = await open({ address: 'people' });
   await page.getByRole('button', { name: en.shell.last.title }).click();
-  await seen(page.getByText('Schwimmbad is new', { exact: true }));
-  await seen(page.getByText('Mia is removed', { exact: true }));
+  await seen(page.getByText('New: Schwimmbad', { exact: true }));
+  await seen(page.getByText('Removed: Mia', { exact: true }));
 });
 
 test('Undo right after a save asks when somebody else has saved after it', async () => {

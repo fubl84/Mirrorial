@@ -21,6 +21,7 @@ export default {
     mayLeave: { full: 'Everything in an event', 'cloud-redacted': 'Titles only', off: 'Only your own places', 'local-only': 'Nothing' },
     travelBy: { car: 'By car', bike: 'By bike', walk: 'On foot', public_transport: 'By bus and train' },
   },
+  short: { rules: 'rule' },
   names: {},
 
   // ---- Questions ----

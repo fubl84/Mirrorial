@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { countThings, groupChanges, listChanges } from '../src/settings/changes.js';
 import { bringBack, getAt, rowsOf, setAt } from '../src/settings/paths.js';
 import { changedSections, treeOf } from '../src/settings/sections.js';
-import { changeTexts, namesFor } from '../src/settings/words.js';
+import { changeTexts, inOneLine, namesFor } from '../src/settings/words.js';
 import { TEXTS } from '../src/texts/index.js';
 import { contract, revisionOf } from './helpers/contract.js';
 
@@ -45,12 +45,12 @@ test('changes are named as a person would name them', () => {
   assert.deepEqual(wordsOf(setAt(tree, '/theme/fontSizeBase', 20)), ['Text size']);
   assert.deepEqual(wordsOf(setAt(tree, '/modules/weather_1/config/lat', 1)), ['Weather: place']);
   assert.deepEqual(wordsOf(setAt(tree, '/services/travel/homeAirport', 'BRE')), ['Stops near us: airport']);
-  assert.deepEqual(wordsOf(setAt(tree, BEN, undefined)), ['Ben is removed']);
+  assert.deepEqual(wordsOf(setAt(tree, BEN, undefined)), ['Removed: Ben']);
 });
 
 test('a new thing is one change, whatever is already set in it', () => {
   const ben = getAt(tree, BEN);
-  assert.deepEqual(wordsOf(setAt(tree, '/household/members/member_9', { ...ben, id: 'member_9', name: 'Ida' })), ['Ida is new']);
+  assert.deepEqual(wordsOf(setAt(tree, '/household/members/member_9', { ...ben, id: 'member_9', name: 'Ida' })), ['New: Ida']);
   const calendar = setAt(tree, '/sources/calendar_source_9', { id: 'calendar_source_9', type: 'ics', name: 'Chor', enabled: true, ownerEmails: [] });
   assert.deepEqual(wordsOf(setAt(calendar, '/services/calendars/colors/calendar_source_9', '#ef4444')), ['New: Chor']);
 });

@@ -1,7 +1,7 @@
 // What is different between two states of the settings, for the list of the last changes.
 //
 //   -> [{ path, kind, name, module }]   kind: 'added', 'removed' or 'changed'. name: of the person, place, calendar or tile that
-//                                       it is about. module: the type of the part. Both are '' when there is none. The page
+//                                       it is about, of a rule of the brief its words. module: the type of the part. Both are '' when there is none. The page
 //                                       makes the words
 
 const { isDeepStrictEqual } = require('node:util');
@@ -40,6 +40,7 @@ const nameIn = (tree, keys, calendarName) => {
     const inList = Array.isArray(part);
     part = at(part, key);
     if (inList && typeof part?.name === 'string') name = part.name;
+    if (inList && isObject(part?.match)) name = part.match.words?.join(', ') ?? part.match.title ?? '';
   });
   return name;
 };

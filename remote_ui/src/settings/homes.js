@@ -100,7 +100,7 @@ export const HOMES = [
   ['/household/members/*/emails**', 'people/$1', 'emails'],
   ['/household/members/*/shareInBrief', 'people/$1', 'named'],
   ['/household/members/*/allowAgeReveal', 'people/$1', 'ageShown'],
-  ['/household/members/*/calendarIds', 'people', 'owner'],
+  ['/household/members/*/calendarIds', 'people', 'calendars'],
   ['/household/members/*/calendarIds/*', 'people/$2', 'owner'],
   ['/household/calendarRoles', 'people', 'owner'],
   ['/household/calendarRoles/*', 'people/$1', 'owner'],

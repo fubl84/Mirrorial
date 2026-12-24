@@ -21,6 +21,7 @@ export default {
     mayLeave: { full: 'Alles aus einem Termin', 'cloud-redacted': 'Nur Titel', off: 'Nur eure eigenen Orte', 'local-only': 'Nichts' },
     travelBy: { car: 'Mit dem Auto', bike: 'Mit dem Rad', walk: 'Zu Fuß', public_transport: 'Mit Bus und Bahn' },
   },
+  short: { rules: 'Regel' },
   names: {},
 
   // ---- Questions ----

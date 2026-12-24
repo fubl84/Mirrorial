@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Check, CircleCheck, CircleDot, Undo2, WifiOff, X } from 'lucide-react';
 import { useStore } from '../settings/createStore.js';
 import { settings, useSettings } from '../settings/index.js';
-import { changeTexts } from '../settings/words.js';
+import { changeTexts, inOneLine } from '../settings/words.js';
 import { useTexts } from '../texts/index.js';
 import { announce } from '../ui/announce.js';
 import { Button, IconButton } from '../ui/Button.jsx';
@@ -39,7 +39,7 @@ const Bar = ({ look }) => {
   const { changes, draft, errors, save } = useSettings();
   const bar = useRoom('--bar');
   const all = changeTexts(changes, useNames(), texts);
-  const what = [...all.slice(0, NAMED), ...(all.length > NAMED ? [shell.bar.andMore(all.length - NAMED)] : [])].join('. ');
+  const what = inOneLine([...all.slice(0, NAMED), ...(all.length > NAMED ? [shell.bar.andMore(all.length - NAMED)] : [])]);
 
   // The first field that needs a look takes the focus, and a person who uses a screen reader hears how it ended.
   useEffect(() => {

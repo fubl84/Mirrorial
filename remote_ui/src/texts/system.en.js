@@ -56,7 +56,7 @@ export default {
   },
   earlier: {
     title: 'Earlier settings',
-    help: 'The mirror keeps your last 20 changes. You can go back and forth.',
+    help: 'The mirror keeps your last 20 changes, and from the time before them the last settings of seven days. "Go back to these" makes it as it was after that change. You can go forward again too.',
     now: 'Now on the mirror',
     goBack: 'Go back to these',
     goBackTo: (when) => `Go back to these: ${when}`,

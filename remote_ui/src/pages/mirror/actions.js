@@ -7,7 +7,7 @@ import { listChanges } from '../../settings/changes.js';
 import { createStore, useStore } from '../../settings/createStore.js';
 import { settings, useSettings } from '../../settings/index.js';
 import { isSame } from '../../settings/merge.js';
-import { changeTexts, namesFor } from '../../settings/words.js';
+import { changeTexts, inOneLine, namesFor } from '../../settings/words.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { GRID, drop, moveBy, moveTo, resize, setSize, swap, tidy } from './layout.js';
@@ -229,7 +229,7 @@ export const useSteps = () => {
     const touched = SIDES.filter((each) => step.paths.some((path) => path.startsWith(`/layouts/${each}/`)));
     designer.set({ note: '', ...(touched.length && !touched.includes(side) ? { side: touched[0] } : {}) });
     const names = namesFor({ saved: step.before, draft: step.after, names: settings.get().names }, texts);
-    announce(said(changeTexts(listChanges(step.before, step.after), names, texts).join('. ')));
+    announce(said(inOneLine(changeTexts(listChanges(step.before, step.after), names, texts))));
     keepFocus();
   };
   return {

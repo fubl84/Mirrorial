@@ -17,6 +17,7 @@ export default {
     named: 'The name may be on the mirror',
     ageShown: 'Show the age on the birthday',
     owner: 'Whose is it?',
+    calendars: 'Calendars of this person',
     workCalendar: 'Work calendar',
     workForAi: 'The AI may read it',
     calendar: 'Calendar',
@@ -30,7 +31,7 @@ export default {
     busStation: 'Bus stop',
     tubeStation: 'Tram or underground stop',
   },
-  short: { owner: 'owner', otherNames: 'other names', words: 'words', named: 'name on the mirror', ageShown: 'age', emails: 'email addresses', work: 'work', workName: 'name of the workplace', school: 'school', schoolName: 'name of the school', usualWay: 'means of travel', onMirror: 'on the mirror' },
+  short: { owner: 'owner', calendars: 'calendars', otherNames: 'other names', words: 'words', named: 'name on the mirror', ageShown: 'age', emails: 'email addresses', work: 'work', workName: 'name of the workplace', school: 'school', schoolName: 'name of the school', usualWay: 'means of travel', onMirror: 'on the mirror' },
   choices: {
     owner: { shared: 'Everybody', info: 'Information', ignore: 'Not in the daily brief' },
     information: { birthdays: 'Birthdays', holidays: 'Public holidays', school_holidays: 'School holidays', bins: 'Bins', other: 'Other information' },

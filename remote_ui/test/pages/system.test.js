@@ -190,6 +190,8 @@ describe('earlier states', () => {
     await seen(bar(page).getByText(en.shell.bar.restored));
     assert.equal(await stored('/modules/weather_1/config/location'), 'Delmenhorst, Deutschland');
     await seen(list(page).nth(2).getByText('Mia: school')); // the list has been read again
+    await seen(list(page).nth(0).getByText(/^Back to: Today, \d\d:\d\d$/));
+    assert.equal(await list(page).nth(0).getByText('Weather: place').count(), 0, 'what going back changed is no change of its own');
     await list(page).nth(1).getByRole('button').click();
     await assert.doesNotReject(async () => {
       for (let tries = 0; tries < 40 && await stored('/modules/weather_1/config/location') !== 'Bremen, Deutschland'; tries += 1) await page.waitForTimeout(100);
@@ -282,6 +284,16 @@ describe('the backup file', () => {
     await states.nth(1).getByRole('button').click();
     await seen(bar(page).getByText(en.shell.bar.restored));
     assert.equal(await stored(ACCENT), '#EF4444', 'loading a file can be undone');
+  });
+
+  test('that changes a lot is one short entry in the earlier settings', async () => {
+    const file = await backupOf(false);
+    await mirror.edit((tree) => tree.household.members.reduce((next, { id }) => setAt(next, `/household/members/${id}/name`, `Falsch ${id}`), setAt(tree, ACCENT, '#EF4444')));
+    await mirror.ask('POST', '/api/backup', { file: { ...file, madeAt: '2026-03-01T18:00:00.000Z' }, newest: (await mirror.states())[0].id });
+    const page = await open();
+    const entry = page.getByRole('list', { name: t.earlier.title }).getByRole('listitem').nth(0);
+    await seen(entry.getByText('Backup file loaded (1 March, 19:00)', { exact: true }));
+    await seen(entry.getByText('Colour for important things. Jonas: name. Lena: name. And 2 more', { exact: true }));
   });
 
   test('with keys needs a clear warning and the access token of the mirror, for this very file', async () => {

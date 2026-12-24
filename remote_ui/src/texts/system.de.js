@@ -55,7 +55,7 @@ export default {
   },
   earlier: {
     title: 'Frühere Stände',
-    help: 'Der Spiegel merkt sich die letzten 20 Änderungen. Du kannst vor und zurück.',
+    help: 'Der Spiegel merkt sich die letzten 20 Änderungen, und aus der Zeit davor den letzten Stand von sieben Tagen. "Hierhin zurück" macht ihn wieder so, wie er nach dieser Änderung war. Danach kannst du auch wieder vor.',
     now: 'Jetzt auf dem Spiegel',
     goBack: 'Hierhin zurück',
     goBackTo: (when) => `Hierhin zurück: ${when}`,

@@ -17,6 +17,7 @@ export default {
     named: 'Der Name darf auf dem Spiegel stehen',
     ageShown: 'Am Geburtstag das Alter zeigen',
     owner: 'Wem gehört er?',
+    calendars: 'Kalender dieses Menschen',
     workCalendar: 'Arbeitskalender',
     workForAi: 'Die KI darf ihn lesen',
     calendar: 'Kalender',
@@ -30,7 +31,7 @@ export default {
     busStation: 'Bushaltestelle',
     tubeStation: 'Haltestelle für Tram oder U-Bahn',
   },
-  short: { owner: 'wem er gehört', otherNames: 'andere Namen', words: 'Wörter', named: 'Name auf dem Spiegel', ageShown: 'Alter', work: 'Arbeit', workName: 'Name der Arbeit', school: 'Schule', schoolName: 'Name der Schule', usualWay: 'Verkehrsmittel', onMirror: 'auf dem Spiegel', tubeStation: 'Haltestelle' },
+  short: { owner: 'wem er gehört', calendars: 'Kalender', otherNames: 'andere Namen', words: 'Wörter', named: 'Name auf dem Spiegel', ageShown: 'Alter', work: 'Arbeit', workName: 'Name der Arbeit', school: 'Schule', schoolName: 'Name der Schule', usualWay: 'Verkehrsmittel', onMirror: 'auf dem Spiegel', tubeStation: 'Haltestelle' },
   choices: {
     owner: { shared: 'Alle', info: 'Information', ignore: 'Nicht im Tagesüberblick' },
     information: { birthdays: 'Geburtstage', holidays: 'Feiertage', school_holidays: 'Schulferien', bins: 'Müll', other: 'Andere Hinweise' },

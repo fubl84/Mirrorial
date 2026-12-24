@@ -41,13 +41,17 @@ const byThing = (changes) => changes.reduce((groups, change) => {
   return groups.set(key, [...(groups.get(key) ?? []), change]);
 }, new Map());
 
+//   sentences  of changeTexts(). One of them can be a question: "Whose is it?"
+export const inOneLine = (sentences) => sentences.map((sentence, index) => (index === sentences.length - 1 || /[.?!]$/.test(sentence) ? sentence : `${sentence}.`)).join(' ');
+
 //   changes  of groupChanges()
 // -> one sentence for each thing: ['Ben: name, birthday', 'Mia is removed']
 export const changeTexts = (changes, names, texts) => {
   const things = byThing(changes);
-  return [...things.values()].flatMap((all) => {
+  const sentences = [...things.values()].flatMap((all) => {
     const name = nameOf(all[0], names, texts);
     if (all[0].isThing || !name) return all.map((change) => changeText(change, names, texts));
     return [`${name}: ${[...new Set(all.map((change) => shortOf(change, texts)))].join(', ')}`];
   });
+  return [...new Set(sentences)];
 };
