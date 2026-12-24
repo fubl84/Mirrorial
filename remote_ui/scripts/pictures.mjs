@@ -404,13 +404,14 @@ for (const language of LANGUAGES) {
   Object.assign(process.env, { de: { LANGUAGE: 'de', LC_ALL: 'de_DE.UTF-8' }, en: { LANGUAGE: 'en_GB', LC_ALL: 'en_GB.UTF-8' } }[language]);
   const browser = await openBrowser();
   mkdirSync(join(folder, language), { recursive: true });
-  let shared = null;
   for (const name of names) {
     const { mirror: change, ...view } = VIEWS[name];
+    // A mirror lets nobody ask for the weather or a route more than 60 times in a minute, and here the minute never ends:
+    // each view gets a mirror of its own, and one that is changed gets one for each size. Two at the same time are not
+    // possible, they share the environment of this program.
+    let shared = null;
     for (const [size, window] of SIZES) {
-      // The one before may have been changed. Two at the same time are not possible, they share the environment of this program.
-      if (change || !shared) {
-        await shared?.close();
+      if (!shared) {
         shared = await makeMirror(site, language, change);
         shared.token = TOKEN;
       }
@@ -429,8 +430,8 @@ for (const language of LANGUAGES) {
         shared = null;
       }
     }
+    await shared?.close();
   }
-  await shared?.close();
   await browser.close();
 }
 await google.close();
