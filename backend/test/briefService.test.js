@@ -33,6 +33,7 @@ const setup = ({ events = [], household = { ...households.assigned, home: HOME }
     now: at(TODAY, '07:00'), events, household, http: fakeHttp((...asked) => (typeof world.answer === 'function' ? world.answer(...asked) : world.answer)), answer, log: [], sources: [], config, model, questions: [],
   };
   const load = (value) => async () => {
+    await world.slowDisk;
     const loaded = value();
     if (loaded instanceof Error) throw loaded;
     return loaded;
@@ -100,6 +101,19 @@ test('every entry of today and tomorrow that is not shown is explained, whatever
   assert.deepEqual(left.map(({ title, why }) => `${title}: ${why}`), [
     'Messe: began on an earlier day', 'Nachtwanderung: began on an earlier day', 'LH 2091 MUC - HAM: speaks from 17:00 the evening before',
   ]);
+});
+
+test('after a save the page gets the new card and not the one from before, and the display does not wait', async () => {
+  const { world, sync, service, text } = setup();
+  await sync([timed(TODAY, '17:00', '17:30', 'Friseur', 'lena'), timed(TODAY, '18:00', '18:30', 'Yoga', 'lena')]);
+  const disk = {};
+  world.slowDisk = new Promise((resolve) => { disk.isRead = resolve; });
+  world.config = { services: { context: { maxLines: 1 } } };
+  service().build('settings');
+  const explained = service().explain({});
+  assert.equal((await text()).length, 2);
+  disk.isRead();
+  assert.equal((await explained).card.lines.length, 1);
 });
 
 test('an entry has moved when two reads of the calendar say so, also over a restart', async () => {

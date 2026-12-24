@@ -153,12 +153,21 @@ const createBriefService = ({
   });
 
   // Never fails: without a new state the old one stays.
-  const build = (reason) => builds.request().catch(complain(`could not build (${reason})`));
+  let newestBuild = null;
+  const build = (reason) => {
+    newestBuild = builds.request().catch(complain(`could not build (${reason})`));
+    return newestBuild;
+  };
 
   const ready = async () => {
     if (!state) await build('first request');
     if (!state) throw new PublicError('The calendar or the settings could not be read. See the backend log.', 503, 'brief_unread');
     return state;
+  };
+  // For the page: somebody has just saved something there and wants to see what comes of it. The display never waits.
+  const readyForPage = async () => {
+    await newestBuild;
+    return ready();
   };
 
   // ---- serve ----
@@ -204,7 +213,7 @@ const createBriefService = ({
   const calendarNameOf = (id) => state.events.find((event) => event.id === id)?.calendarSummary || '';
 
   const explain = async ({ at = now(), locale }) => {
-    const { settings: { timeZone, locale: ownLocale } } = await ready();
+    const { settings: { timeZone, locale: ownLocale } } = await readyForPage();
     const { card: shown, left, basis, entries, live } = look(state, at, localeOf(locale, ownLocale));
     const today = getLocalDateKey(at, timeZone);
     const isSoon = (entry) => getLocalDateKey(entry.end - 1, timeZone) >= today && getLocalDateKey(entry.start, timeZone) <= addDaysToKey(today, 1);
@@ -224,7 +233,7 @@ const createBriefService = ({
 
   // Worked out when somebody looks, because it takes many cards.
   const questions = async () => {
-    const { settings, events, entries, readings: read } = await ready();
+    const { settings, events, entries, readings: read } = await readyForPage();
     const { household, rules, isOff, routineIsSingle, timeZone } = settings;
     const known = new Set(entries.flatMap(({ ids }) => ids));
     state.questions ??= buildQuestions({ events: events.filter(({ id }) => known.has(id)), household, rules, readings: read, isOff, routineIsSingle, now: now(), timeZone });
@@ -244,7 +253,7 @@ const createBriefService = ({
   };
 
   const rules = async () => {
-    const from = await ready();
+    const from = await readyForPage();
     return from.settings.rules.map((rule) => ({ ...rule, hits: eventsHitBy(rule, from).length }));
   };
 
