@@ -57,7 +57,7 @@ const useRule = ({ event, rule, about = [] }) => {
 //   about  { kind: 'who' | 'trip' | 'wrong' | 'edit' | 'add', event?, shown?: the line on the mirror, rule?: the one to change,
 //            question?: id of the one that is answered here, about?: [member id] whom it is about already }
 export const RuleSheet = ({ about: { kind, event: given, rule, shown, question, about } }) => {
-  const { brief: { sheet: t } } = useTexts();
+  const { shell, brief: { sheet: t } } = useTexts();
   const { family, events, answers, words, setAnswered, closeSheet } = useBrief();
   const event = given ?? (rule && rule.match.scope !== 'words' ? events.find((each) => isHitBy(rule.match, each)) : undefined);
   const { match, known, values, who, changes, scope, change, isTouched } = useRule({ event, rule, about });
@@ -95,8 +95,9 @@ export const RuleSheet = ({ about: { kind, event: given, rule, shown, question, 
       onClose={closeSheet}
       footer={(
         <>
-          {rule && <Button kind="danger" className="md:mr-auto" isWaiting={isBusy} onClick={() => run('delete', () => answers.remove(rule))}>{busy === 'delete' ? t.isDeleting : t.delete}</Button>}
-          <Button kind="main" isWaiting={isBusy} onClick={save}>{busy === 'save' ? t.isSaving : t.save}</Button>
+          {rule && <Button kind="danger" className="max-md:!basis-auto md:mr-auto" isWaiting={isBusy} onClick={() => run('delete', () => answers.remove(rule))}>{busy === 'delete' ? t.isDeleting : t.delete}</Button>}
+          <Button kind="quiet" className="max-md:!basis-auto" isWaiting={isBusy} onClick={closeSheet}>{shell.cancel}</Button>
+          <Button kind="main" className="max-md:!basis-auto" isWaiting={isBusy} onClick={save}>{busy === 'save' ? t.isSaving : t.save}</Button>
         </>
       )}
     >

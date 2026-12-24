@@ -6,6 +6,8 @@ const testPages = process.env.MIRRORIAL_TEST_PAGES ? ['./test/helpers/*.jsx'] : 
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  // A finger does not hover. Without this the last thing that was tapped stays lit.
+  future: { hoverOnlyWhenSupported: true },
   content: ['./index.html', './src/**/*.{js,jsx}', ...testPages],
   theme: {
     extend: {
