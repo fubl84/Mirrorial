@@ -123,11 +123,11 @@ const Parts = ({ tree, side, about }) => {
           const { type } = tree.modules[id];
           return (
             <li key={id}>
-              <a href={hrefOf(`mirror/${id}`)} className="flex min-h-[58px] items-center gap-3.5 rounded-lg py-2">
+              <a href={hrefOf(`mirror/${id}`)} className="flex min-h-[64px] items-center gap-3.5 rounded-lg py-2.5">
                 <IconTile icon={iconOf(type)} />
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5">
                   <span className="w-[7.5rem] font-semibold">{modules.types[type] ?? type}</span>
-                  <span className="min-w-0 flex-1 basis-28 text-soft [overflow-wrap:anywhere]">{factOf(tree.modules[id], about, texts)}</span>
+                  <span className="min-w-0 flex-1 basis-28 text-small text-soft [overflow-wrap:anywhere]">{factOf(tree.modules[id], about, texts)}</span>
                 </span>
                 <ChevronRight size={20} aria-hidden className="shrink-0" />
               </a>

@@ -204,7 +204,9 @@ export default {
     },
   },
   order: {
-    hint: 'Drag the grip to change the order. With the keyboard: go to the grip, then use the arrow keys.',
+    hint: 'Drag the grip to change the order.',
+    // Not shown where people only have their fingers
+    hintKeys: 'With the keyboard: go to the grip, then use the arrow keys.',
     grip: (name, place, count) => `Move ${name}, number ${place} of ${count}`,
     moved: (name, place, count) => `${name} is number ${place} of ${count} now.`,
     up: 'Move up',

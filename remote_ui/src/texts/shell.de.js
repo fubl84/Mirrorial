@@ -203,7 +203,8 @@ export default {
     },
   },
   order: {
-    hint: 'Zieh am Griff, um die Reihenfolge zu ändern. Mit der Tastatur: zum Griff, dann die Pfeiltasten.',
+    hint: 'Zieh am Griff, um die Reihenfolge zu ändern.',
+    hintKeys: 'Mit der Tastatur: zum Griff, dann die Pfeiltasten.',
     grip: (name, place, count) => `${name} verschieben, Nummer ${place} von ${count}`,
     moved: (name, place, count) => `${name} ist jetzt Nummer ${place} von ${count}.`,
     up: 'Nach oben',

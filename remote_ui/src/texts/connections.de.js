@@ -74,7 +74,7 @@ export default {
   testing: 'Wird getestet',
   itWorks: 'Es läuft.',
   saveFirst: 'Speichere zuerst. Getestet wird, was auf dem Spiegel gespeichert ist.',
-  lastAnswerAt: (time) => `Letzte Antwort ${time}`,
+  lastAnswerAt: (time) => `Letzte Antwort um ${time} Uhr`,
   lastAnswer: (when) => `Letzte Antwort: ${when}`,
   noAnswerYet: 'Noch nicht gefragt',
   dataFrom: 'Daten von',
