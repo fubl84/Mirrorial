@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
-import { placesOf } from '../../mirror/bridge.js';
+import { asDrawn, placesOf } from '../../mirror/bridge.js';
 import { iconOf } from '../../modules/index.js';
 import { isSame } from '../../settings/merge.js';
 import { choose, designer } from './actions.js';
@@ -14,6 +14,7 @@ import { usePull } from './usePull.js';
 
 const SIDES_OF = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], w: [0, 0.5], e: [1, 0.5], sw: [0, 1], s: [0.5, 1], se: [1, 1] };
 const INSIDE = 10; // px of a handle that lie on the part at most, so that the part itself can be taken too
+const LABEL = 220; // px, how wide it can get
 
 const inPercent = ({ x, y, w, h }, { width, height }) => ({ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%`, width: `${(w / width) * 100}%`, height: `${(h / height) * 100}%` });
 const holds = ({ x, y, w, h }, at) => at.x >= x && at.x <= x + w && at.y >= y && at.y <= y + h;
@@ -63,8 +64,25 @@ const Handles = ({ rect, scale, onPress }) => {
   ));
 };
 
-// The part under the pointer, and what would happen.
-const Flying = ({ move, name, icon: Icon, label, size }) => {
+const clamp = (value, least, most) => Math.min(Math.max(value, least), most);
+
+// What would happen, below the part under the pointer. It begins at its left or ends at its right edge, and stays on the picture.
+const Label = ({ rect, by, scale, width, isQuiet, children }) => {
+  const [left, right] = [rect.x * scale + by.x, width - (rect.x + rect.w) * scale - by.x];
+  const [side, place] = left > right ? ['right', right] : ['left', left];
+  const most = Math.min(LABEL, width);
+  return (
+    <p
+      className={`pointer-events-none absolute z-20 w-max rounded-lg px-2.5 py-1 text-small font-bold ${isQuiet ? 'bg-raised text-ink' : 'bg-pink text-onpink'}`}
+      style={{ maxWidth: most, top: (rect.y + rect.h) * scale + by.y + 6, [side]: clamp(place, 0, width - most) }}
+    >
+      {children}
+    </p>
+  );
+};
+
+// The part under the pointer.
+const Flying = ({ move, name, icon: Icon, size }) => {
   const box = useRef(null);
   const { photo, rect, by } = move;
   useEffect(() => {
@@ -72,13 +90,11 @@ const Flying = ({ move, name, icon: Icon, label, size }) => {
     photo.className = 'h-full w-full';
     box.current.replaceChildren(photo);
   }, [photo]);
-  const isRight = rect.x + rect.w / 2 > size.width / 2;
   return (
     <div className="pointer-events-none absolute z-20" style={{ ...inPercent(rect, size), transform: `translate(${by.x}px, ${by.y}px)` }}>
       <div className="relative grid h-full place-content-center justify-items-center gap-1 overflow-hidden rounded-xl border-2 border-pink bg-black text-small shadow-[0_18px_40px_#000]">
         {photo ? <div ref={box} className="absolute inset-0 overflow-hidden rounded-[10px]" data-photo /> : <><Icon size={20} aria-hidden />{name}</>}
       </div>
-      {label && <p className={`absolute top-full mt-1.5 w-max max-w-[220px] rounded-lg px-2.5 py-1 text-small font-bold ${move.result.kind === 'none' ? 'bg-raised text-ink' : 'bg-pink text-onpink'} ${isRight ? 'right-0' : 'left-0'}`}>{label}</p>}
     </div>
   );
 };
@@ -97,10 +113,14 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
   const [pulled, setPulled] = useState(null); // { id, rect, photo, by, result, places }, `places` as they were when it began
   const move = pulled && isSame(pulled.places, places) ? pulled : null;
   const active = chosen && (places.some(({ id }) => id === chosen) ? chosen : ownerOf(tree, chosen));
+  // On a phone the picture is as wide as the page. A thumb that wants to scroll begins on it, so a finger moves only what it has
+  // chosen with a tap before.
+  const canPull = ({ pointerType }, id) => pointerType === 'mouse' || id === active;
   const cellsIn = ({ x, y }) => ({ x: Math.round((x / width) * grid.columns), y: Math.round((y / width) * (size.width / size.height) * grid.rows) });
 
   const press = (event, part) => {
     const { id } = part;
+    if (!canPull(event, id)) return;
     const rect = rectOf(id);
     let result = null;
     let photo = null;
@@ -186,7 +206,7 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
           onPointerDown={(event) => press(event, part)}
           onKeyDown={(event) => pressKey(event, part.id)}
           onClick={(event) => click(event, part.id)}
-          className={`absolute cursor-grab touch-none rounded-[3px] ${active === part.id ? 'z-10' : ''} ${move?.id === part.id ? 'border-2 border-dashed border-soft bg-black/65' : 'hover:shadow-[inset_0_0_0_1.5px_theme(colors.pink)]'}`}
+          className={`absolute cursor-grab rounded-[3px] ${active === part.id ? 'z-10 touch-none' : 'touch-manipulation'} ${move?.id === part.id ? 'border-2 border-dashed border-soft bg-black/65' : 'hover:shadow-[inset_0_0_0_1.5px_theme(colors.pink)]'}`}
           style={inPercent(rectOf(part.id), size)}
         />
       ))}
@@ -196,7 +216,8 @@ const Parts = ({ now, actions, rectOf, rectsFor, frameOf, size, onPull }) => {
         </div>
       )}
       {target && <div className="pointer-events-none absolute z-10 rounded-lg border-2 border-pink bg-pink/10" style={inPercent(target, size)} />}
-      {move && <Flying {...{ move, label, size }} name={nameOf(move.id)} icon={iconOf(typeOf(move.id))} />}
+      {move && <Flying {...{ move, size }} name={nameOf(move.id)} icon={iconOf(typeOf(move.id))} />}
+      {label && <Label {...{ scale, width }} rect={move.rect} by={move.by} isQuiet={move.result.kind === 'none'}>{label}</Label>}
     </div>
   );
 };
@@ -217,8 +238,12 @@ export const Stage = ({ now, actions }) => {
   const picture = useMemo(() => <LiveMirror settings={shown} size={size} onRects={setDrawn} />, [shown, size]);
 
   const calculated = (list) => placesOf({ gridLayouts: { [side]: { ...grid, gap, modules: list } } }, size);
-  const rectsFor = (list, id) => calculated(list).find((each) => each.id === id);
-  // What is drawn counts, because at Christmas the display moves the parts a little. While something is pulled the hand is faster.
+  // What is drawn counts, because at Christmas the display moves the parts a little. While something is pulled the hand is faster,
+  // and then it is worked out from what was drawn before.
+  const before = useRef(null);
+  if (!stretched) before.current = asDrawn(drawn, calculated(places));
+  const toDrawn = before.current;
+  const rectsFor = (list, id) => toDrawn(calculated(list).find((each) => each.id === id));
   const rectOf = (id) => (stretched ? null : drawn.find((each) => each.id === id)) ?? rectsFor(stretched ?? places, id);
   return (
     <div className="mx-auto w-full" style={{ maxWidth: `calc(max(240px, (100dvh - 320px) * ${width / height}) + 16px)` }}>

@@ -1,5 +1,6 @@
 import { bringBack, getAt, newId, pathTo } from '../../settings/paths.js';
 import { isSame } from '../../settings/merge.js';
+import { firstConfig } from '../../modules/firstConfig.js';
 import { GRID, add, byPosition, place } from './layout.js';
 
 // What hangs on the mirror and what is only set up, in the tree of all settings. Pure functions, except for new ids.
@@ -52,7 +53,7 @@ export const hangUp = (tree, moduleTypes, side, id) => {
 // -> { tree, id }, or null when there is no room
 export const hangUpNew = (tree, moduleTypes, side, type) => {
   const id = newId(type);
-  const next = hangUp({ ...tree, modules: { ...tree.modules, [id]: { type, config: moduleTypes[type].config } } }, moduleTypes, side, id);
+  const next = hangUp({ ...tree, modules: { ...tree.modules, [id]: { type, config: firstConfig(tree, type, moduleTypes) } } }, moduleTypes, side, id);
   return next && { tree: next, id };
 };
 
@@ -60,7 +61,7 @@ export const hangUpNew = (tree, moduleTypes, side, type) => {
 export const takeOff = (tree, moduleTypes, side, id) => {
   const next = withPlaces(tree, side, placesAt(tree, side).filter((each) => each.id !== id));
   const { type, config } = tree.modules[id];
-  const isUntouched = isSame(config, moduleTypes[type]?.config);
+  const isUntouched = moduleTypes[type] && isSame(config, firstConfig(tree, type, moduleTypes));
   return isUntouched && !isAt(next, otherSide(side), id) ? withoutModule(next, id) : next;
 };
 

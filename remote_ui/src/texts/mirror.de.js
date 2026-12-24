@@ -1,6 +1,6 @@
 export default {
   title: 'Spiegel',
-  sub: 'Zieh ein Tile, um es zu verschieben. Zieh an einer Ecke, um die Größe zu ändern.',
+  sub: 'Wähl ein Tile und zieh es an seinen Platz. Zieh an einer Ecke, um die Größe zu ändern.',
   settings: {
     mainColor: 'Hauptfarbe',
     softColor: 'Farbe der kleinen Texte',

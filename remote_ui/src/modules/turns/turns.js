@@ -1,4 +1,5 @@
 import { isSame } from '../../settings/merge.js';
+import { firstConfig } from '../firstConfig.js';
 import { bringBack, getAt, newId, pathTo, setAt } from '../../settings/paths.js';
 
 // A part that takes turns shows other parts, one after the other. They are parts of their own, in `modules` like all others,
@@ -24,14 +25,14 @@ const pagesAt = (id) => `${pathTo('modules', id)}/config/pages`;
 export const addPage = (tree, turningId, id) => setAt(tree, `${pagesAt(turningId)}${pathTo(id)}`, { id, align: 'stretch' });
 export const addNewPage = (tree, turningId, type, moduleTypes) => {
   const id = newId(type);
-  return addPage(setAt(tree, pathTo('modules', id), { type, config: moduleTypes[type].config }), turningId, id);
+  return addPage(setAt(tree, pathTo('modules', id), { type, config: firstConfig(tree, type, moduleTypes) }), turningId, id);
 };
 
 // Its settings stay for another time, when somebody has set something.
 export const takeOut = (tree, turningId, id, moduleTypes) => {
   const next = setAt(tree, `${pagesAt(turningId)}${pathTo(id)}`, undefined);
   const { type, config } = tree.modules[id];
-  return isSame(config, moduleTypes[type]?.config) ? setAt(next, pathTo('modules', id), undefined) : next;
+  return moduleTypes[type] && isSame(config, firstConfig(tree, type, moduleTypes)) ? setAt(next, pathTo('modules', id), undefined) : next;
 };
 export const putBack = (tree, saved, turningId, id) => {
   const module = pathTo('modules', id);

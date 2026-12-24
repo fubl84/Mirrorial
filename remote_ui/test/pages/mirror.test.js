@@ -155,7 +155,10 @@ test('Undo or another device during a drag: what they did stays, and the drag co
 
 test('A7: finger, mouse, keyboard and buttons do the same', async () => {
   const ways = {
-    finger: async (page) => dragWithFinger(page, 'weather_1', await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'ha_1'))),
+    'a finger, after a tap': async (page) => {
+      await part(page, 'weather_1').tap();
+      await dragWithFinger(page, 'weather_1', await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'ha_1')));
+    },
     mouse: async (page) => dragWithMouse(page, await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'ha_1'))),
     'the button Swap and a tap on the picture': async (page) => {
       await inList(page, 'weather_1').click();
@@ -176,6 +179,26 @@ test('A7: finger, mouse, keyboard and buttons do the same', async () => {
       assert.deepEqual(await shown(page), SWAPPED, `${name}, ${JSON.stringify(size)}`);
       await page.context().close();
     }
+  }
+});
+
+test('a thumb that scrolls over the picture of a phone moves nothing', async () => {
+  const page = await open({ size: 'phone' });
+  const from = await middleOf(part(page, 'calendar_1'));
+  await dragWithFinger(page, 'calendar_1', from, [from[0], from[1] - 250]);
+  assert.deepEqual(await shown(page), AT_START);
+  assert.equal(await bar(page).count(), 0);
+  if (browser.browserType().name() === 'chromium') assert.ok(await page.evaluate(() => window.scrollY) > 100, 'the page scrolls');
+});
+
+test('what happens with a part that is dragged stands on the picture, also on a phone', async () => {
+  const page = await open({ size: 'phone', language: 'de' });
+  for (const [id, over, name] of [['weather_1', 'brief_1', 'Tagesüberblick'], ['clock_1', 'brief_1', 'Tagesüberblick'], ['ha_1', 'travel_1', 'Wege']]) {
+    await dragWithMouse(page, await middleOf(part(page, id)), await middleOf(part(page, over)), { letsGo: false });
+    const label = await page.locator('p:not(.sr-only)', { hasText: de.mirror.swapWith(name) }).boundingBox();
+    assert.ok(label.x >= 0 && label.x + label.width <= SIZES.phone.width, `${id}: from ${label.x} to ${label.x + label.width}`);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
   }
 });
 
@@ -725,4 +748,32 @@ test('the frame of every part stands where the picture draws it, and a part that
   });
   assert.ok(colors > 50, `${colors} colours`);
   await page.mouse.up();
+});
+
+test('on a festive day the frame stays on the part while its corner is pulled', pictureOptions, async () => {
+  await mirror.edit((tree) => ['from', 'to'].reduce((next, edge) => setAt(next, `/festive/christmas/${edge}`, { from: '01-01', to: '12-31' }[edge]), setAt(tree, '/festive/christmas/enabled', true)));
+  const page = await open({ withPicture: true });
+  await isDrawn(page);
+  await part(page, 'calendar_1').click();
+  const frame = page.locator('[data-frame="calendar_1"]');
+  // Until the picture stands still: it is drawn again with the celebration.
+  const before = await frame.evaluate((element) => new Promise((resolve) => {
+    let [last, since] = [null, performance.now()];
+    const look = () => {
+      const { top, bottom } = element.getBoundingClientRect();
+      if (last !== `${top} ${bottom}`) [last, since] = [`${top} ${bottom}`, performance.now()];
+      if (performance.now() - since > 2000) resolve({ top, bottom });
+      else requestAnimationFrame(look);
+    };
+    look();
+  }));
+  const usual = await page.evaluate(() => { const { top, height } = document.querySelector('[data-frame]').parentElement.getBoundingClientRect(); return { bottom: top + height, height }; });
+  assert.ok(usual.bottom - before.bottom > usual.height / 10, 'the calendar ends above the landscape');
+  const [x, y] = await middleOf(page.locator('[data-handle="se"] > span'));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - usual.height / 60, y, { steps: 5 });
+  const held = await frame.evaluate((element) => { const { top, bottom } = element.getBoundingClientRect(); return { top, bottom }; });
+  await page.mouse.up();
+  assert.ok(Math.abs(held.top - before.top) < 2 && Math.abs(held.bottom - before.bottom) < 2, JSON.stringify({ before, held }));
 });

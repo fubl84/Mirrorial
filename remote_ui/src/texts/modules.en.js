@@ -19,8 +19,8 @@ export default {
   clock: { seconds: 'Hours, minutes and seconds', noSeconds: 'Hours and minutes' },
   weather: { onlyTowns: 'The name of a town. Streets are not looked up.', emptyName: 'Leave it empty to show the name of the place.', none: 'No place yet' },
   calendar: {
-    inList: 'Used in the list.',
-    inCards: 'Used in the cards.',
+    inList: 'Only counts in the list.',
+    inCards: 'Only counts in the cards.',
     list: (count) => (count === 1 ? '1 event' : `${count} events`),
     cards: (count) => (count === 1 ? '1 day' : `${count} days`),
     which: 'You choose with the calendars which of them are on the mirror.',

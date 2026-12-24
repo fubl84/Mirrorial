@@ -6,7 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
+import { buildSite, comesIntoView, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 import { addGoogle, addHouse } from '../modules/house.js';
 
 // The settings of every part in a real browser, with the real backend behind them. Home Assistant and Google are invented
@@ -299,6 +299,17 @@ test('a new tile is found by its name or its kind, and stands at the end', async
   await button(sheet, TILE.search.done).click();
   await save(page);
   assert.deepEqual((await stored(TILES)).at(-1), { entityId: 'lock.haustuer', icon: 'auto', displayType: 'small', name: '', color: '' });
+});
+
+test('on a phone a new tile is in view after the search, with the keyboard at it', async () => {
+  const page = await openTiles({ size: 'phone' });
+  await button(page, ADD.tile).tap();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel(TILE.search.label).fill('haustur');
+  await button(sheet, TILE.search.addIt('Haustür')).tap();
+  await button(sheet, TILE.search.done).tap();
+  await page.waitForFunction(() => document.activeElement?.closest('[data-thing="lock.haustuer"]'));
+  await comesIntoView(page.locator('[data-thing="lock.haustuer"] h3'), 'the new tile');
 });
 
 test('a tile without a value says why', async () => {

@@ -136,6 +136,30 @@ export const placesOf = (display, size) => {
   }));
 };
 
+// On a festive day the display needs room at the bottom (display_app/lib/festive/room.dart): it cuts off what reaches into it, or
+// moves everything up. It does the same with all that is at one height, so from where the parts are drawn follows where any other
+// place would be drawn.
+//   drawn, calculated  [{ id, x, y, w, h }] of the same picture
+//   -> (rect) => rect
+export const asDrawn = (drawn, calculated) => {
+  const heights = calculated.flatMap(({ id, y, h }) => {
+    const seen = drawn.find((each) => each.id === id);
+    return seen ? [[y, seen.y], [y + h, seen.y + seen.h]] : [];
+  }).sort(([a], [b]) => a - b);
+  const isNear = (a, b) => Math.abs(a - b) < 1;
+  const lowest = Math.max(...heights.map(([, to]) => to));
+  const known = [[0, 0], ...heights];
+  const moved = (y) => {
+    const next = known.findIndex(([from]) => from >= y);
+    const [[y0, to0], [y1, to1]] = next > 0 ? [known[next - 1], known[next]] : [known[0], known.at(-1)];
+    return y1 === y0 ? to1 : to0 + ((y - y0) * (to1 - to0)) / (y1 - y0);
+  };
+  const isUsual = heights.every(([from, to]) => isNear(from, to));
+  const isCut = heights.every(([from, to]) => isNear(from, to) || isNear(to, lowest));
+  const heightOf = (isUsual && ((y) => y)) || (isCut && ((y) => Math.min(y, lowest))) || moved;
+  return ({ y, h, ...rest }) => ({ ...rest, y: heightOf(y), h: heightOf(y + h) - heightOf(y) });
+};
+
 const isPlaceOf = (id) => (module) => module.id === id || (module.config.modules || []).some((page) => page.id === id);
 
 // The part on the mirror that shows the module `id`: the module itself, or the part that takes turns and has it as a page.

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { mirror } from '../../app/mirror.js';
 import { useStore } from '../../settings/createStore.js';
 import { settings, useSettings } from '../../settings/index.js';
@@ -60,6 +60,7 @@ export const TilesPage = ({ id, path }) => {
   const { shell, modules: { tiles: texts }, mirror: { settings: labels } } = useTexts();
   const { saved, draft } = useSettings();
   const [isAdding, setIsAdding] = useState(false);
+  const newest = useRef(null);
   const list = `${path}/entityCards`;
   const tiles = getAt(draft, list);
   // Also the removed ones, because their rows have a name.
@@ -72,6 +73,18 @@ export const TilesPage = ({ id, path }) => {
   const closePicker = () => {
     setIsAdding(false);
     if (problem) reload();
+    // It stands at the end, on a phone below the edge and under the bar for saving.
+    const id = newest.current;
+    newest.current = null;
+    requestAnimationFrame(() => {
+      const row = id && document.querySelector(`[data-thing="${CSS.escape(id)}"] h3 button`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  const add = (thing) => {
+    newest.current = thing.id;
+    settings.change((tree) => setAt(tree, list, addTile(getAt(tree, list), thing)));
   };
   return (
     <div style={{ '--mirror-font': `"${draft.theme.fontFamily}"` }}>
@@ -87,7 +100,7 @@ export const TilesPage = ({ id, path }) => {
           </SortableThings>
         </Card>
       </Beside>
-      {isAdding && <ThingPicker chosenIds={tiles.map(({ entityId }) => entityId)} onAdd={(thing) => settings.change((tree) => setAt(tree, list, addTile(getAt(tree, list), thing)))} onClose={closePicker} />}
+      {isAdding && <ThingPicker chosenIds={tiles.map(({ entityId }) => entityId)} onAdd={add} onClose={closePicker} />}
     </div>
   );
 };

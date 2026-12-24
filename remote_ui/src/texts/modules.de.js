@@ -17,8 +17,8 @@ export default {
   clock: { seconds: 'Stunden, Minuten und Sekunden', noSeconds: 'Stunden und Minuten' },
   weather: { onlyTowns: 'Der Name eines Ortes. Eine Straße wird nicht gesucht.', emptyName: 'Lass es leer, dann steht der Name des Ortes da.', none: 'Noch kein Ort' },
   calendar: {
-    inList: 'Gilt für die Liste.',
-    inCards: 'Gilt für die Karten.',
+    inList: 'Zählt nur in der Liste.',
+    inCards: 'Zählt nur in den Karten.',
     list: (count) => (count === 1 ? '1 Termin' : `${count} Termine`),
     cards: (count) => (count === 1 ? '1 Tag' : `${count} Tage`),
     which: 'Welche Kalender auf dem Spiegel sind, wählst du bei den Kalendern.',

@@ -1,6 +1,6 @@
 export default {
   title: 'Mirror',
-  sub: 'Drag a tile to move it. Pull a corner to change its size.',
+  sub: 'Choose a tile and drag it to its place. Pull a corner to change its size.',
   settings: {
     mainColor: 'Main colour',
     softColor: 'Colour of small text',

@@ -4,7 +4,7 @@ import {
   afterEach, beforeEach, mock, test,
 } from 'node:test';
 import {
-  connectPicture, findPart, placesOf, readQuestion, uprightSize, withPageHeld,
+  asDrawn, connectPicture, findPart, placesOf, readQuestion, uprightSize, withPageHeld,
 } from '../src/mirror/bridge.js';
 
 const display = JSON.parse(readFileSync(new URL('../../backend/test/fixtures/contract/display.json', import.meta.url)));
@@ -52,6 +52,22 @@ test('the places of the parts in points of the mirror', () => {
   assert.deepEqual([clock.id, clock.x, clock.y, Math.round(clock.w), Math.round(clock.h)], ['clock_1', 8, 8, 528, 351]);
   assert.deepEqual([weather.id, Math.round(weather.x), weather.y], ['weather_1', 544, 8]);
   assert.deepEqual(placesOf(display, sideways).map(({ id }) => id), ['clock_1', 'weather_1', 'brief_1', 'calendar_1', 'rotator_1']);
+});
+
+test('on a festive day any place is found where the picture would draw it', () => {
+  const calculated = [{ id: 'clock', x: 0, y: 10, w: 90, h: 90 }, { id: 'calendar', x: 0, y: 110, w: 90, h: 290 }];
+  const other = { x: 5, y: 200, w: 40, h: 100 };
+  const usual = asDrawn(calculated, calculated);
+  assert.deepEqual(usual(other), other);
+  assert.deepEqual(usual({ ...other, h: 300 }), { ...other, h: 300 }, 'also below the last one');
+  assert.deepEqual(asDrawn([], calculated)(other), other, 'before anything is drawn');
+  // What reaches into the scene is cut off.
+  const cut = asDrawn([calculated[0], { ...calculated[1], h: 240 }], calculated);
+  assert.deepEqual([cut(other), cut({ ...other, h: 190 })], [other, { ...other, h: 150 }]);
+  // Everything below the clock moves up.
+  const moved = asDrawn([calculated[0], { ...calculated[1], y: 105, h: 232 }], calculated);
+  assert.deepEqual([moved(calculated[1]), moved(calculated[0])], [{ ...calculated[1], y: 105, h: 232 }, calculated[0]]);
+  assert.deepEqual(moved({ ...other, y: 255, h: 145 }), { ...other, y: 221, h: 116 });
 });
 
 test('a page of a part that takes turns is found in it, and can be held', () => {

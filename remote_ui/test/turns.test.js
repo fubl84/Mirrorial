@@ -23,6 +23,16 @@ test('a new page is a part of its own, with the settings that a new one has', ()
   assert.equal(MOST_PAGES, 3);
 });
 
+test('a new weather begins at home, within a kilometre, and goes away like any other that nobody has touched', () => {
+  const next = addNewPage(tree, 'rotator_1', 'weather', moduleTypes);
+  const added = pagesOf(next).at(-1);
+  assert.deepEqual(next.modules[added].config, { displayName: '', location: 'Bremen, Deutschland', lat: 53.08, lon: 8.83 });
+  assert.deepEqual(takeOut(next, 'rotator_1', added, moduleTypes), tree);
+  const config = (change) => { const other = addNewPage(change(structuredClone(tree)), 'rotator_1', 'weather', moduleTypes); return other.modules[pagesOf(other).at(-1)].config; };
+  assert.deepEqual(config((now) => { now.household.home.location = null; return now; }), moduleTypes.weather.config);
+  assert.deepEqual(config((now) => { now.services.llm.privacyMode = 'local-only'; return now; }), moduleTypes.weather.config, 'nothing about the house goes out');
+});
+
 test('what somebody has set up stays when it is taken out, and can be put in again', () => {
   const without = takeOut(tree, 'rotator_1', WEATHER, moduleTypes);
   assert.deepEqual(pagesOf(without), pagesOf(tree).filter((id) => id !== WEATHER));
