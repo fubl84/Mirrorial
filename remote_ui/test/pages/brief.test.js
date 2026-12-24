@@ -154,7 +154,7 @@ test('a question is asked as people ask it', () => {
   assert.equal(ask('en', { ...mia, label: 'Elternabend 3b' }, single), 'Who goes to "Elternabend 3b" on Saturday?');
   assert.equal(ask('de', { ...mia, label: 'Elternabend 3b' }, single), 'Wer geht am Samstag zu "Elternabend 3b"?');
   assert.equal(ask('de', {}, thursday), 'Für wen ist "Schwimmen" morgen?');
-  assert.equal(ask('en', {}, thursday), 'Who is "Schwimmen" for tomorrow?');
+  assert.equal(ask('en', {}, thursday), 'Who is "Schwimmen" tomorrow for?');
   assert.equal(ask('de', { kind: 'trip', label: 'Messe' }, far), 'Ist "Messe" am 2. April eine Reise?');
   assert.equal(ask('en', { kind: 'trip', label: 'Messe' }, far), 'Is "Messe" on 2 April a trip away from home?');
 });

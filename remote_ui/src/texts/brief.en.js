@@ -33,7 +33,7 @@ export default {
     // `when` is "on Wednesdays", "on Wednesday" or "tomorrow".
     takes: (person, title, when) => `Who takes ${person} to "${title}" ${when}?`,
     goes: (title, when) => `Who goes to "${title}" ${when}?`,
-    forWhom: (title, when) => `Who is "${title}" for ${when}?`,
+    forWhom: (title, when) => `Who is "${title}" ${when} for?`,
     trip: (title, when) => `Is "${title}" ${when} a trip away from home?`,
     alone: (person) => `${person} goes alone`,
     differs: 'Different each time',

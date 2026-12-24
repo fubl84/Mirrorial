@@ -401,7 +401,7 @@ const names = Object.keys(VIEWS).filter((name) => !wanted.length || wanted.some(
 let failed = 0;
 for (const language of LANGUAGES) {
   // A date field is written the way of the browser, not of the page.
-  Object.assign(process.env, { LANGUAGE: language, LC_ALL: { de: 'de_DE.UTF-8', en: 'en_GB.UTF-8' }[language] });
+  Object.assign(process.env, { de: { LANGUAGE: 'de', LC_ALL: 'de_DE.UTF-8' }, en: { LANGUAGE: 'en_GB', LC_ALL: 'en_GB.UTF-8' } }[language]);
   const browser = await openBrowser();
   mkdirSync(join(folder, language), { recursive: true });
   let shared = null;
