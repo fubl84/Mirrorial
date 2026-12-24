@@ -4,6 +4,7 @@
 //   page  -> frame  { to: 'mirror', type: 'show', seq, width, height, cut, config }     cut: { x, y, w, h }, or null for all
 //   frame -> page   { from: 'mirror', type: 'ready' }
 //   frame -> page   { from: 'mirror', type: 'shown', seq, rects: [{ id, x, y, w, h }] }
+//   frame -> page   { from: 'mirror', type: 'moved', rects }                            later, when a party begins or is over
 //   frame -> page   { from: 'mirror', type: 'ask', id, method, path, body }
 //   page  -> frame  { to: 'mirror', type: 'answer', id, status, body }                  status 0: the mirror does not answer
 //
@@ -37,7 +38,7 @@ const PATIENCE = 20000;
 
 // A new picture goes out only when the last one is drawn.
 //   ask(method, path, body)  resolves with { status, body }
-//   onShown(rects)           a picture is drawn
+//   onShown(rects)           a picture is drawn, or everything in it has moved
 //   onLate()                 one is not drawn after 20 seconds: its files do not come, or the frame has died, as it can on a phone
 //                            that runs out of memory
 export const connectPicture = ({ getFrame, ask, onShown, onLate }) => {
@@ -87,6 +88,8 @@ export const connectPicture = ({ getFrame, ask, onShown, onLate }) => {
         expect();
         send();
       }
+    } else if (data.type === 'moved' && !drawing && !isNew) {
+      onShown(data.rects); // the same settings, but a party has begun or is over
     } else if (data.type === 'ask') {
       answer(data);
     }

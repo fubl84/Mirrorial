@@ -777,3 +777,28 @@ test('on a festive day the frame stays on the part while its corner is pulled', 
   await page.mouse.up();
   assert.ok(Math.abs(held.top - before.top) < 2 && Math.abs(held.bottom - before.bottom) < 2, JSON.stringify({ before, held }));
 });
+
+test('a party that begins after the picture was drawn moves the areas that can be touched too', pictureOptions, async () => {
+  const always = (tree) => ['from', 'to'].reduce((next, edge) => setAt(next, `/festive/christmas/${edge}`, { from: '01-01', to: '12-31' }[edge]), setAt(tree, '/festive/christmas/enabled', true));
+  const lowest = async (page) => {
+    await isDrawn(page);
+    let [last, since] = ['', Date.now()];
+    // The party comes with the answer about the brief, some time after the settings.
+    while (Date.now() - since < 5000) {
+      const now = JSON.stringify(await page.locator('[data-part]').evaluateAll((all) => all.map((element) => element.getBoundingClientRect().bottom)));
+      if (now !== last) [last, since] = [now, Date.now()];
+      await page.waitForTimeout(200);
+    }
+    return Math.max(...JSON.parse(last));
+  };
+  const today = new Date();
+  const born = (year, day) => `${year}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const far = new Date(today.getTime() + 150 * 24 * 3600000);
+  const withBirthday = (day) => (tree) => ({ ...always(tree), household: { ...tree.household, members: tree.household.members.map((member, at) => ({ ...member, birthdate: at ? '' : born(1984, day) })) } });
+
+  await mirror.edit(withBirthday(far));
+  const alone = await lowest(await open({ withPicture: true }));
+  await mirror.edit(withBirthday(today));
+  const both = await lowest(await open({ withPicture: true }));
+  assert.ok(both < alone - 5, `with a party the lowest tile ends at ${both}, without one at ${alone}`);
+});

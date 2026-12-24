@@ -121,6 +121,18 @@ test('the next picture waits until the last one is drawn, and only the newest go
   assert.equal(received.length, 2);
 });
 
+test('a party that begins later moves everything, and the page hears of it', () => {
+  const drawn = [];
+  const picture = connect({ onShown: (rects) => drawn.push(rects) });
+  fromFrame({ type: 'ready' });
+  picture.show({ config: 'a' });
+  fromFrame({ type: 'moved', rects: ['of the one before'] });
+  assert.deepEqual(drawn, [], 'the picture that is waited for says it itself');
+  fromFrame({ type: 'shown', seq: 1, rects: ['usual'] });
+  fromFrame({ type: 'moved', rects: ['with the party'] });
+  assert.deepEqual(drawn, [['usual'], ['with the party']]);
+});
+
 test('the same picture goes out once, and again when the frame starts anew', () => {
   const picture = connect();
   fromFrame({ type: 'ready' });

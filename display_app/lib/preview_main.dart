@@ -56,7 +56,10 @@ Future<void> main() async {
       child: const _Frame(),
     ),
   );
-  WidgetsBinding.instance.addPostFrameCallback((_) => _tell({'type': 'ready'}));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _tell({'type': 'ready'});
+    WidgetsBinding.instance.addPersistentFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _tellWhereThingsAre()));
+  });
 }
 
 class _Frame extends StatelessWidget {
@@ -114,17 +117,30 @@ Rect? _readRect(Object? json) => switch (json) {
       _ => null,
     };
 
+Object? _drawing; // the picture that the page waits for
+List<Rect> _told = const [];
+
 void _show(Object? seq, _Picture picture) {
   _picture.value = picture;
   _configs.add(picture.config);
-  WidgetsBinding.instance
-    ..addPostFrameCallback((_) => _tell({'type': 'shown', 'seq': seq, 'rects': _drawnRects()}))
-    ..scheduleFrame();
+  _drawing = seq;
+  WidgetsBinding.instance.scheduleFrame();
+}
+
+/// After each frame. A party, or the landscape at Christmas, comes some time after the settings and moves everything.
+void _tellWhereThingsAre() {
+  final rects = _drawnRects();
+  final seq = _drawing;
+  if (seq == null && listEquals(rects, _told)) {
+    return;
+  }
+  _drawing = null;
+  _told = rects;
+  _tell({'type': seq == null ? 'moved' : 'shown', if (seq != null) 'seq': seq, 'rects': _named(rects)});
 }
 
 /// Where the parts really are, and not where the settings want them.
-List<Map<String, Object>> _drawnRects() {
-  final (:config, :size, cut: _) = _picture.value;
+List<Rect> _drawnRects() {
   final mirror = _mirror.currentContext!.findRenderObject();
   final rects = <Rect>[];
   void visit(Element element, {required bool isInGrid}) {
@@ -137,6 +153,11 @@ List<Map<String, Object>> _drawnRects() {
   }
 
   visit(_mirror.currentContext! as Element, isInGrid: false);
+  return rects;
+}
+
+List<Map<String, Object>> _named(List<Rect> rects) {
+  final (:config, :size, cut: _) = _picture.value;
   if (rects.isEmpty) {
     return const []; // also for settings that the display cannot draw, and that cannot be read here either
   }
