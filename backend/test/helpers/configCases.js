@@ -7,6 +7,12 @@ const path = require('path');
 // that cannot exist.
 const shipped = fs.readFileSync(path.join(__dirname, '../../../configs/config.json.example'), 'utf8');
 const example = JSON.parse(shipped.replaceAll('homeassistant.local', 'ha.example'));
+// Until version 2 it had two invented tiles, so many mirrors have them.
+const TILES = {
+  entities: ['sensor.temperature', 'light.living_room'],
+  entityCards: [{ entityId: 'sensor.temperature', icon: 'thermometer', displayType: 'medium' }, { entityId: 'light.living_room', icon: 'lightbulb', displayType: 'small' }],
+};
+[example.moduleSettings.home_assistant, example.gridLayout.modules.find(({ type }) => type === 'home_assistant').config].forEach((settings) => Object.assign(settings, structuredClone(TILES)));
 
 const cases = {
   empty: {},

@@ -144,22 +144,8 @@
         "config": {
           "url": "http://homeassistant.local:8123",
           "token": "",
-          "entities": [
-            "sensor.temperature",
-            "light.living_room"
-          ],
-          "entityCards": [
-            {
-              "entityId": "sensor.temperature",
-              "icon": "thermometer",
-              "displayType": "medium"
-            },
-            {
-              "entityId": "light.living_room",
-              "icon": "lightbulb",
-              "displayType": "small"
-            }
-          ]
+          "entities": [],
+          "entityCards": []
         }
       }
     ]
@@ -181,22 +167,8 @@
       "enabled": true,
       "url": "http://homeassistant.local:8123",
       "token": "",
-      "entities": [
-        "sensor.temperature",
-        "light.living_room"
-      ],
-      "entityCards": [
-        {
-          "entityId": "sensor.temperature",
-          "icon": "thermometer",
-          "displayType": "medium"
-        },
-        {
-          "entityId": "light.living_room",
-          "icon": "lightbulb",
-          "displayType": "small"
-        }
-      ]
+      "entities": [],
+      "entityCards": []
     },
     "calendar": {
       "maxItems": 5,

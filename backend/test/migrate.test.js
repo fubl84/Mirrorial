@@ -177,6 +177,12 @@ test('the address of Home Assistant that every new mirror brings along is none t
   assert.equal(carry(home(shipped)).secrets.secrets.homeAssistant, undefined);
 });
 
+test('a new mirror has no tiles of things that nobody has at home', () => {
+  const { modules } = carry(home(JSON.parse(fs.readFileSync(path.join(__dirname, '../../configs/config.json.example'), 'utf8')))).config;
+  const { config } = Object.values(modules).find(({ type }) => type === 'home_assistant');
+  assert.deepEqual(config.entityCards, []);
+});
+
 test('a rotator with a fourth page keeps it as a part that stands nowhere', () => {
   const pages = ['clock', 'daily_brief', 'calendar', 'calendar'].map((type, index) => ({ id: `page_${index + 1}`, type, config: type === 'calendar' ? { maxItems: index + 4 } : {} }));
   const modules = modulesOf({ gridLayout: { modules: [{ id: 'rotator_1', type: 'module_rotator', x: 0, y: 0, w: 1, h: 1, config: { modules: pages } }] } });
