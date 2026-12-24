@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../layout/layout_helpers.dart';
 import '../../services/display_preferences.dart';
 import '../../services/travel_time_service.dart';
+import '../more_label.dart';
 import '../stale_badge.dart';
 
 class TravelTimeModule extends ConsumerWidget {
@@ -88,7 +89,7 @@ class TravelTimeModule extends ConsumerWidget {
                     child: Wrap(
                       spacing: gridPlan.spacing,
                       runSpacing: gridPlan.spacing,
-                      children: routes.map((route) => SizedBox(
+                      children: routes.take(gridPlan.shown).map((route) => SizedBox(
                         width: gridPlan.cardWidth,
                         height: gridPlan.cardHeight,
                         child: _TravelTimeCompactCard(
@@ -101,6 +102,11 @@ class TravelTimeModule extends ConsumerWidget {
                       )).toList(),
                     ),
                   ),
+                  if (gridPlan.shown < routes.length && gridPlan.moreHeight > 0)
+                    SizedBox(
+                      height: gridPlan.moreHeight,
+                      child: Align(alignment: Alignment.bottomLeft, child: MoreLabel(count: routes.length - gridPlan.shown, locale: locale)),
+                    ),
                 ],
               ),
             );
@@ -119,6 +125,8 @@ class _TravelGridPlan {
   final double cardHeight;
   final double labelSpacing;
   final double timestampFontSize;
+  final int shown;
+  final double moreHeight; // for how many are not shown, 0 without room for it
 
   const _TravelGridPlan({
     required this.spacing,
@@ -128,8 +136,12 @@ class _TravelGridPlan {
     required this.cardHeight,
     required this.labelSpacing,
     required this.timestampFontSize,
+    required this.shown,
+    this.moreHeight = 0,
   });
 }
+
+const _smallestCard = 48.0;
 
 _TravelGridPlan _resolveGridPlan({
   required double width,
@@ -138,16 +150,20 @@ _TravelGridPlan _resolveGridPlan({
   required ModuleVisualDensity density,
   required bool hasUpdatedLabel,
 }) {
-  final safeCount = itemCount.clamp(1, 12);
   final spacing = density == ModuleVisualDensity.compact ? 8.0 : 12.0;
   final labelHeight = hasUpdatedLabel ? (density == ModuleVisualDensity.compact ? 14.0 : 16.0) : 0.0;
   final labelSpacing = hasUpdatedLabel ? (density == ModuleVisualDensity.compact ? 6.0 : 10.0) : 0.0;
-  final usableHeight = math.max(1.0, height - labelHeight - labelSpacing);
+  final roomBelowLabel = math.max(1.0, height - labelHeight - labelSpacing);
   final maxColumns = density == ModuleVisualDensity.expanded
       ? (width >= 900 ? 4 : width >= 600 ? 3 : 2)
       : (density == ModuleVisualDensity.medium
           ? (width >= 620 ? 3 : width >= 320 ? 2 : 1)
           : (width >= 320 ? 2 : 1));
+  // What finds no room would lie over the next module.
+  int fitting(double height) => itemCount.clamp(1, math.max(1, ((height + spacing) / (_smallestCard + spacing)).floor()) * maxColumns).toInt();
+  final moreHeight = fitting(roomBelowLabel) < itemCount && roomBelowLabel >= _smallestCard + 24 ? 24.0 : 0.0;
+  final usableHeight = roomBelowLabel - moreHeight;
+  final safeCount = fitting(usableHeight);
   final minCardWidth = density == ModuleVisualDensity.compact ? 120.0 : 140.0;
   final minCardHeight = usableHeight < 110 ? 54.0 : 72.0;
 
@@ -156,7 +172,7 @@ _TravelGridPlan _resolveGridPlan({
   for (var columns = maxColumns.clamp(1, safeCount); columns >= 1; columns--) {
     final rows = (safeCount / columns).ceil();
     final cardWidth = ((width - (spacing * (columns - 1))) / columns).clamp(96.0, width).toDouble();
-    final cardHeight = math.min(usableHeight, math.max(48.0, (usableHeight - (spacing * (rows - 1))) / rows));
+    final cardHeight = math.min(usableHeight, math.max(_smallestCard, (usableHeight - (spacing * (rows - 1))) / rows));
     final candidate = _TravelGridPlan(
       spacing: spacing,
       columns: columns,
@@ -165,6 +181,8 @@ _TravelGridPlan _resolveGridPlan({
       cardHeight: cardHeight,
       labelSpacing: labelSpacing,
       timestampFontSize: density == ModuleVisualDensity.compact ? 10 : 11,
+      shown: safeCount,
+      moreHeight: moreHeight,
     );
 
     if (cardWidth >= minCardWidth && cardHeight >= minCardHeight) {
@@ -180,9 +198,11 @@ _TravelGridPlan _resolveGridPlan({
         columns: 1,
         rows: safeCount,
         cardWidth: width,
-        cardHeight: math.min(usableHeight, math.max(48.0, usableHeight / safeCount)),
+        cardHeight: math.min(usableHeight, math.max(_smallestCard, usableHeight / safeCount)),
         labelSpacing: labelSpacing,
         timestampFontSize: density == ModuleVisualDensity.compact ? 10 : 11,
+        shown: safeCount,
+        moreHeight: moreHeight,
       );
 }
 
