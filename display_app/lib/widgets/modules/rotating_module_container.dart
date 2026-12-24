@@ -68,17 +68,6 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
         .map((entry) => entry.cast<String, dynamic>())
         .toList();
 
-    if (rawPages.isEmpty) {
-      return const [
-        {
-          'id': 'rotator_clock_fallback',
-          'type': 'clock',
-          'align': 'stretch',
-          'config': <String, dynamic>{},
-        },
-      ];
-    }
-
     return rawPages
         .take(3)
         .map((page) => {
@@ -107,6 +96,9 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
   @override
   Widget build(BuildContext context) {
     final pages = _pages;
+    if (pages.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final activePage = pages[_activeIndex % pages.length];
     final childLayoutData = widget.layoutData?.copyWith(
       align: activePage['align']?.toString() ?? 'stretch',

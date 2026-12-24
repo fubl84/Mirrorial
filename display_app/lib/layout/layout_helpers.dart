@@ -43,9 +43,7 @@ Map<String, dynamic> _normalizeRotatorConfig(Map<String, dynamic>? config) {
       'none' => 'none',
       _ => 'swipe',
     },
-    'modules': normalizedChildren.isNotEmpty
-        ? normalizedChildren
-        : <Map<String, dynamic>>[_normalizeRotatorChildModule(const {'type': 'clock'})],
+    'modules': normalizedChildren,
   };
 }
 
@@ -76,6 +74,10 @@ Map<String, dynamic> normalizeGridModuleData(Map<String, dynamic> module) {
     },
   };
 }
+
+/// Whether [module] takes turns and has nothing yet that could: then the mirror shows nothing there, and no frame either.
+bool isEmptyRotator(Map<String, dynamic> module) =>
+    module['type'] == 'module_rotator' && ((module['config'] as Map?)?['modules'] as List? ?? const []).isEmpty;
 
 /// [module] while the daily brief has nothing to say. A rotator goes on without that page, so that nobody looks at an
 /// empty one. Null when nothing is left to show.

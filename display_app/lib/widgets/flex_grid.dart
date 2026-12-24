@@ -42,7 +42,7 @@ class FlexGrid extends ConsumerWidget {
               key: ref.watch(wordPlacesProvider).grid,
               children: modules.indexed.map((entry) {
                 final (index, configured) = entry;
-                final shown = isBriefEmpty ? withoutBrief(configured) : configured;
+                final shown = isEmptyRotator(configured) ? null : (isBriefEmpty ? withoutBrief(configured) : configured);
                 final module = shown ?? configured;
                 final place = festive?.modules[index] ?? everyday[index];
                 final w = math.max(1, (module['w'] as num?)?.toInt() ?? 1);

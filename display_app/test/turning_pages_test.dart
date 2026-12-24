@@ -105,6 +105,14 @@ void main() {
     expect(find.text('12m'), findsOneWidget);
   });
 
+  testMirror('without a page there is nothing, and above all no second clock', (tester) async {
+    final config = turning([]);
+    config['gridLayout']['modules'][0]['config']['modules'] = <Map<String, dynamic>>[];
+    await pumpMirror(tester, CountingBackend(), config: config, size: size, clock: clockFrom(tester, morning));
+    expect(find.byType(ClockModule), findsNothing);
+    expect(tester.takeException(), null);
+  });
+
   testMirror('a part of any kind can take turns, and none becomes a clock', (tester) async {
     await pumpMirror(tester, CountingBackend(), config: turning([way('Schule')], second: 'greeting'), size: size, clock: clockFrom(tester, morning));
     await pass(tester, const Duration(seconds: 12));
