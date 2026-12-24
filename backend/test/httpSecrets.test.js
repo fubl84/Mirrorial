@@ -89,10 +89,27 @@ test('Home Assistant moves with a new key: the wall gets both, and the old key n
   assert.deepEqual(stored('homeAssistant'), { value: 'geheim-neuer', address: 'http://192.168.0.20:8123', user: '' });
 });
 
-test('an address inside the mirror or without http is refused', async () => {
+test('an address that somebody typed without http:// gets it', async () => {
+  mirror.network.answer = () => ({ message: 'API running.' });
+  const addressFor = async (typed) => {
+    const { status, json } = await mirror.ask('PUT', '/api/secrets/homeAssistant', { address: typed, value: 'geheim-neu', untested: true });
+    return status === 200 ? json.secrets.homeAssistant.host : json.code;
+  };
+  assert.equal(await addressFor('192.168.0.20:8123'), 'http://192.168.0.20:8123');
+  assert.equal(await addressFor(' homeassistant.local:8123/ '), 'http://homeassistant.local:8123');
+  assert.equal(await addressFor('homeassistant'), 'http://homeassistant');
+  assert.equal(await addressFor('zuhause.example.org'), 'https://zuhause.example.org');
+  assert.equal(await addressFor('169.254.169.254/latest'), 'address');
+  assert.equal(await addressFor('mailto:lena@example.org'), 'address');
+  const { json } = await mirror.ask('PUT', '/api/secrets/calendar.calendar_source_1', { address: 'kalender.example.org/geheim.ics', value: '', untested: true });
+  assert.equal(json.secrets['calendar.calendar_source_1'].host, 'kalender.example.org');
+  assert.equal(stored('calendar.calendar_source_1').address, 'https://kalender.example.org/geheim.ics');
+});
+
+test('an address inside the mirror or of another kind is refused', async () => {
   const codes = await Promise.all([
     ['homeAssistant', 'http://169.254.169.254/latest'], ['homeAssistant', 'file:///etc/passwd'], ['homeAssistant', ''],
-    ['calendar.calendar_source_1', 'geheim'], ['calendar.calendar_source_1', ''],
+    ['calendar.calendar_source_1', 'http://'], ['calendar.calendar_source_1', ''],
   ].map(async ([name, address]) => (await mirror.ask('PUT', `/api/secrets/${name}`, { address, value: 'neu' })).json.code));
   assert.deepEqual(codes, Array(5).fill('address'));
   assert.equal((await mirror.ask('PUT', '/api/secrets/routes.google', { address: 'https://example.org', value: 'neu' })).json.code, 'unknown');

@@ -81,6 +81,11 @@ const assertAddress = (address) => {
 // yes to a key that the display cannot send. A password of a calendar can have any character.
 const typedValue = (name, value) => (calendarOf(name) ? value.trim() : value.replace(/[^\x21-\x7e]/g, ''));
 
+// "homeassistant.local:8123" is what people type and what the bar of a browser shows. A thing at home seldom speaks https, a
+// service in the internet always does.
+const AT_HOME = /^(\[[0-9a-f:]+\]|[^/:.]+|[^/:]+\.(local|lan|home|box|internal|arpa)|\d+(\.\d+){3})(:|\/|$)|^[^/]+:\d+(\/|$)/i;
+const wholeAddress = (typed) => (!typed || /^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `${AT_HOME.test(typed) ? 'http' : 'https'}://${typed}`);
+
 // What somebody entered -> the secret to store. The stored key goes on only when its address stays the same.
 //   asked  { value?, address?, user? }
 const nextSecret = (name, asked, stored) => {
@@ -91,7 +96,7 @@ const nextSecret = (name, asked, stored) => {
   });
   if (asked.address !== undefined && !kind.hasAddress) refuse('This key always goes to the same address.', 'unknown');
 
-  const typed = (asked.address ?? stored?.address ?? '').trim();
+  const typed = wholeAddress((asked.address ?? stored?.address ?? '').trim());
   const address = calendarOf(name) ? typed : typed.replace(/\/+$/, '');
   const isNewAddress = address !== (stored?.address ?? '');
   if (isNewAddress && asked.value === undefined) refuse('A new address needs its key.', 'key_missing');

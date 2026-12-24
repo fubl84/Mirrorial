@@ -48,6 +48,7 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 
 - `address` belongs to `homeAssistant`, `routes.openrouteservice` (`''` is the public server), `ai.custom` and `calendar.<source>`. For a calendar the `address` is the link, `user` and `value` are the login.
 - `GET /api/settings` says `false` or `{ host, user }` for each name of section 12 of the design and for each calendar source. `host` is the whole address, for a calendar only the host.
+- An `address` without `http://` or `https://` gets it: `http` for a thing at home (a name without a dot, `.local`, a number, a port), else `https`.
 - `PUT /api/secrets/:name` with a new `address` and no `value` is refused with `key_missing`. `value: ''` says that the new address needs no key.
 - PUT and DELETE answer `{ secrets: { [name]: false | { host, user } } }`, so the page can lay it over what it has.
 
