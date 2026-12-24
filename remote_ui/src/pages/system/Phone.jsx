@@ -2,7 +2,10 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Check, Copy, QrCode } from 'lucide-react';
 import { addressWithKey } from '../../app/access.js';
 import { api } from '../../app/api.js';
-import { WhereToken } from '../../app/WhereToken.jsx';
+import { CodeField, OtherProblem, WhereToken } from '../../app/CodeField.jsx';
+import { useHasPin } from '../../app/pin.js';
+import { PinOffer } from '../../app/PinOffer.jsx';
+import { problemOf } from '../../app/problem.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
@@ -10,8 +13,6 @@ import { Field } from '../../ui/Field.jsx';
 import { More } from '../../ui/List.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
-import { reasonOf } from './backupFile.js';
-import { CodeField, FileProblem } from './CodeField.jsx';
 import { Line } from './Line.jsx';
 import { qrOf } from './qr.js';
 
@@ -59,34 +60,38 @@ const isAtMirror = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.loc
 
 const NoCode = () => {
   const { system: { phone: texts } } = useTexts();
+  const hasPin = useHasPin() !== false;
   return (
     <>
       <p className="font-semibold">{texts.noCode}</p>
-      <p>{texts.noCodeText}</p>
-      <WhereToken />
+      <p>{texts.noCodeText} {hasPin ? texts.asksPin : texts.asksToken}</p>
+      {!hasPin && <WhereToken />}
     </>
   );
 };
 
-// The picture holds the key of a device. The access token is what somebody has typed here, and both are gone with the sheet.
-const NewDevice = ({ deviceKey, token }) => {
+// The picture holds the key of a device. It and what somebody has typed here are gone with the sheet.
+const NewDevice = ({ deviceKey, code }) => {
   const { system: { phone: texts } } = useTexts();
+  const hasPin = useHasPin() !== false;
   return (
     <>
       <p>{texts.steps}</p>
       <Code text={addressWithKey(deviceKey)} label={texts.code} />
       <Notice tone="amber">{texts.careful}</Notice>
       <More label={texts.byHand}>
+        <p className="text-soft">{texts.open} {hasPin ? texts.asksPin : texts.asksToken}</p>
         <CopyField label={texts.address} value={window.location.origin} />
-        <CopyField label={texts.token} value={token} />
       </More>
+      <PinOffer code={code} />
     </>
   );
 };
 
 const PhoneSheet = ({ onClose }) => {
-  const { system: { phone: texts, backup }, shell } = useTexts();
-  const [token, setToken] = useState('');
+  const { system: { phone: texts }, shell } = useTexts();
+  const hasPin = useHasPin();
+  const [code, setCode] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState(null);
   const [deviceKey, setDeviceKey] = useState('');
@@ -95,18 +100,18 @@ const PhoneSheet = ({ onClose }) => {
   const show = async (event) => {
     event.preventDefault();
     if (isBusy) return;
-    if (!token) {
+    if (!code) {
       event.currentTarget.querySelector('input').focus();
       return;
     }
     setIsBusy(true);
     setError(null);
     try {
-      setDeviceKey((await api.post('/security/device-key', { code: token })).deviceKey);
+      setDeviceKey((await api.post('/security/device-key', { code })).deviceKey);
       announce(texts.steps);
     } catch (problem) {
       setError(problem);
-      announce(reasonOf(problem, backup));
+      announce(problemOf(problem));
     }
     setIsBusy(false);
   };
@@ -114,7 +119,7 @@ const PhoneSheet = ({ onClose }) => {
   if (deviceKey || isAtMirror()) {
     return (
       <Sheet title={texts.title} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{shell.close}</Button>}>
-        {deviceKey ? <NewDevice deviceKey={deviceKey} token={token.trim()} /> : <NoCode />}
+        {deviceKey ? <NewDevice deviceKey={deviceKey} code={code} /> : <NoCode />}
       </Sheet>
     );
   }
@@ -131,8 +136,8 @@ const PhoneSheet = ({ onClose }) => {
       )}
     >
       <form id={formId} onSubmit={show} className="grid grid-cols-1 gap-4">
-        <CodeField help={texts.tokenHelp} value={token} onChange={setToken} error={error} />
-        <FileProblem error={error} />
+        <CodeField hasPin={hasPin} help={texts.codeHelp} value={code} onChange={setCode} error={error} />
+        <OtherProblem error={error} />
       </form>
     </Sheet>
   );

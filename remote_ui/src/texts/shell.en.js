@@ -1,4 +1,9 @@
 const changes = (count) => (count === 1 ? '1 change' : `${count} changes`);
+const time = (seconds) => {
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 90) return minutes === 1 ? '1 minute' : `${minutes} minutes`;
+  return `${Math.ceil(minutes / 60)} hours`;
+};
 
 export default {
   menuLabel: 'Pages',
@@ -10,21 +15,58 @@ export default {
   start: { loading: 'Asking the mirror', failed: 'The settings cannot be read' },
   login: {
     title: 'Your mirror',
-    text: 'This device is new here. Enter the access token of your mirror once.',
-    again: 'The mirror asks for its access token again',
+    text: 'This device is new here. Enter your PIN once.',
+    textToken: 'This device is new here. Enter the access token of your mirror once. After that you can choose a PIN that is easier to remember.',
+    again: 'Please log in again',
     sheetText: 'What you have not saved yet is still here. It goes on as soon as you are in.',
-    token: 'Access token',
-    where: 'It is stored on the mirror itself. This command shows it there:',
-    fromOther: 'Or scan instead of typing here: on a device that is already in, open System, "Add a phone or tablet". It asks for the access token and then shows the code for the camera.',
+    fromOther: 'Or scan instead of typing here: on a device that is already in, open System, "Add a phone or tablet". It shows a code for the camera.',
     enter: 'Open',
     checking: 'Checking',
     later: 'Not now',
-    refused: 'The mirror does not know this access token.',
-    too_often: 'That was wrong too often. Wait five minutes, then try again.',
-    silent: 'The mirror does not answer. Is it switched on, and is this device in the same Wi-Fi?',
-    isOut: 'The mirror asks for its access token.',
-    isOutText: 'Until then you see the settings of before, and nothing can be saved.',
-    now: 'Enter it',
+    isOut: 'You are logged out.',
+    isOutText: 'Until you log in again you see the settings of before, and nothing can be saved.',
+    now: 'Log in',
+  },
+  // The field that takes the PIN and the access token.
+  code: {
+    pin: 'PIN',
+    token: 'Access token',
+    where: 'It is stored on the mirror itself. This command shows it there:',
+    forgotten: 'Forgotten the PIN?',
+    instead: 'It opens everything that the PIN opens. After that you can choose a new PIN.',
+    toPin: 'Enter the PIN after all',
+    wrongPin: (left) => `This is not the PIN. You have ${left === 1 ? '1 more try' : `${left} more tries`}.`,
+    wrongToken: 'The mirror does not know this access token.',
+    tooShort: 'A PIN has at least 6 digits.',
+    locked: (seconds) => `There were too many wrong PINs. The PIN works again in ${time(seconds)}. The access token works right now.`,
+    noPin: 'This mirror has no PIN yet. Enter its access token.',
+    tooOften: 'That was wrong too often. Wait five minutes, then try again.',
+  },
+  pin: {
+    choose: 'Choose a PIN',
+    chooseNew: 'Choose a new PIN',
+    text: 'It opens this page on every new device. Then nobody has to look up the long access token any more.',
+    textForgotten: 'You have entered the access token. If nobody remembers the PIN, choose a new one now. The old one stops working then.',
+    old: 'Current PIN',
+    pin: 'New PIN',
+    help: 'At least 6 digits that everybody at home remembers.',
+    again: 'The same PIN once more',
+    save: 'Save the PIN',
+    later: 'Later',
+    keep: 'Keep the old one',
+    none: 'You have no PIN yet',
+    offer: 'With a PIN of your own nobody has to look up the access token any more.',
+    saved: 'The PIN is saved.',
+    use: 'From now on it works wherever the mirror asks for it.',
+    codes: {
+      not_same: 'These are two different PINs. Enter the same one twice.',
+      pin_short: 'A PIN has at least 6 digits.',
+      pin_long: 'A PIN has at most 12 digits.',
+      pin_digits: 'A PIN has only digits.',
+      pin_simple: 'Many people choose this one, so it is guessed quickly. Take another one.',
+      pin_birthday: 'This is the birthday of somebody who lives here, so it is guessed quickly. Take another one.',
+      cannot_write: 'The PIN is not saved. The mirror cannot write anything down, its disk may be full.',
+    },
   },
 
   saved: 'Everything is saved',
@@ -139,11 +181,12 @@ export default {
     twice: 'This is here twice.',
     no_such: 'This belongs to something that is not there any more.',
     no_such_state: 'The mirror does not have this earlier state any more. It keeps the last 20.',
+    cannot_write: 'The mirror cannot write anything down, its disk may be full. The access token still works.',
     other: 'The mirror does not accept this.',
   },
   problems: {
     silent: 'The mirror does not answer. Check that it is switched on and in the same network, then try again.',
-    signedOut: 'The mirror asks for its access token first.',
+    signedOut: 'Log in first.',
     tooOften: 'That was too much in a short time. Wait a minute, then try again.',
     notInThisVersion: 'This version of the mirror cannot do that.',
     refused: 'The mirror did not accept this.',

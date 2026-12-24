@@ -323,10 +323,10 @@ test('S4: the access token is refused, the login comes, and the save goes on', a
   const login = page.getByRole('dialog', { name: en.shell.login.again });
   await seen(login);
   await checkRules(page, 'the login over the page');
-  await login.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-falsch');
+  await login.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-falsch');
   await page.keyboard.press('Enter');
-  await seen(login.getByText(en.shell.login.refused));
-  await login.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-zwei');
+  await seen(login.getByText(en.shell.code.wrongToken));
+  await login.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-zwei');
   await page.keyboard.press('Enter');
   await gone(login);
   await seen(bar(page).getByText(en.shell.bar.saved));
@@ -343,7 +343,7 @@ test('S4: somebody closes the login, keeps the changes, and signs in later', asy
   await seen(page.getByText(en.shell.login.isOut));
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Benno');
   await page.getByRole('button', { name: en.shell.login.now }).click();
-  await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-zwei');
+  await page.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-zwei');
   await page.keyboard.press('Enter');
   await gone(page.getByText(en.shell.login.isOut));
   await bar(page).getByRole('button', { name: en.shell.tryAgain }).click();
@@ -362,6 +362,8 @@ const keeps = async (page, wanted) => {
 // A device that has been here before, with what it keeps.
 const openWith = (kept, options) => open({ token: '', storageState: { cookies: [], origins: [{ origin: new URL(mirror.url).origin, localStorage: Object.entries(kept).map(([name, value]) => ({ name, value })) }] }, ...options });
 const isIn = (page) => seen(page.getByRole('heading', { name: en.home.title, exact: true }));
+// The page offers to choose a PIN after the access token was typed, and that can wait.
+const postponePin = (page) => page.getByRole('button', { name: en.shell.pin.later }).click();
 
 test('a device that is in from before stays in, and changes the access token for a key by itself', async () => {
   mirror.token = 'geheim-eins';
@@ -434,8 +436,9 @@ test('a device from before asks for the access token when the mirror has another
   const page = await openWith({ [FROM_BEFORE]: 'geheim-eins' });
   await seen(page.getByRole('heading', { name: en.shell.login.title }));
   assert.deepEqual(await keptBy(page), {});
-  await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-zwei');
+  await page.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-zwei');
   await page.keyboard.press('Enter');
+  await postponePin(page);
   await isIn(page);
   assert.deepEqual(await keptBy(page), { [KEY]: keyOf('geheim-zwei') });
 });
@@ -468,12 +471,13 @@ test('a new device asks for the access token once and keeps it', async () => {
     const page = await open({ token: '', size });
     await seen(page.getByRole('heading', { name: en.shell.login.title }));
     await checkRules(page, `login, ${size}`);
-    await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-falsch');
+    await page.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-falsch');
     await page.keyboard.press('Enter');
-    await seen(page.getByText(en.shell.login.refused));
+    await seen(page.getByText(en.shell.code.wrongToken));
     assert.match(await focused(page), /aria-invalid/);
-    await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-eins');
+    await page.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-eins');
     await page.getByRole('button', { name: en.shell.login.enter }).click();
+    await postponePin(page);
     await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
     await page.reload();
     await seen(page.getByRole('heading', { name: en.home.title, exact: true }));
@@ -483,7 +487,7 @@ test('a new device asks for the access token once and keeps it', async () => {
 test('what somebody types into the field for the access token is hidden until they press the eye', async () => {
   mirror.token = 'geheim-eins';
   const page = await open({ token: '' });
-  const field = page.getByRole('textbox', { name: en.shell.login.token });
+  const field = page.getByRole('textbox', { name: en.shell.code.token });
   const isHidden = () => field.evaluate((input) => getComputedStyle(input).webkitTextSecurity === 'disc');
   await field.fill('geheim-eins');
   assert.ok(await isHidden());
@@ -515,8 +519,9 @@ test('the code works in a tab that is open already, with every letter a token ca
 
 test('two tabs: the one with the old token takes the new one from the other tab, and asks nobody', async () => {
   const signIn = async (page) => {
-    await page.getByRole('textbox', { name: en.shell.login.token }).fill(mirror.token);
+    await page.getByRole('textbox', { name: en.shell.code.token }).fill(mirror.token);
     await page.keyboard.press('Enter');
+    await postponePin(page);
     await seen(page.locator('main header'));
   };
   mirror.token = 'geheim-eins';

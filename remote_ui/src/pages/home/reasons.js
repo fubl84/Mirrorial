@@ -1,7 +1,7 @@
 // What needs a look: only what a person can do something about, each with one button. What gets well by itself is no reason.
 // It works with the saved settings, with what the mirror says about itself, and with words in both languages.
 
-import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Link, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
+import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Link, LockKeyhole, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
 import { needOf } from '../../app/needs.js';
 import { listCalendars } from '../people/calendarList.js';
 import { readRole } from '../people/calendarRoles.js';
@@ -149,12 +149,12 @@ const ofDamaged = (facts, { home: { look: { damaged: words } }, format }) => {
 };
 
 //   facts  { tree, secrets, names, side, now, isPictureStill, questions,
-//            answer: GET /api/state, calendars: GET /api/calendars, copies: GET /api/settings/old-copies, hidden: names of copies },
+//            answer: GET /api/state, calendars: GET /api/calendars, copies: GET /api/settings/old-copies, hidden: what `hides` had },
 //          null for what is not there
 // -> { reasons: [{ id, icon, title, text, button, to | setting | what, hides? }], silent: names }
 //      setting  a path in the settings, its field takes the focus
 //      what     a command of pages/system/Power.jsx
-//      hides    names of copies that somebody does not want to see again
+//      hides    names of copies, or 'pin', that somebody does not want to see again
 export const reasonsOf = (facts, texts) => {
   const { home: { look }, shell } = texts;
   const { reasons, silent } = ofConnections(facts, texts);
@@ -174,6 +174,8 @@ export const reasonsOf = (facts, texts) => {
       ...ofAllCalendars,
       ...(isNew ? [] : ofHome),
       ...(facts.questions ? [{ id: 'questions', icon: MessageCircleQuestion, isFriendly: true, title: look.questions.title(facts.questions), text: look.questions.text, button: look.questions.button, to: 'brief' }] : []),
+      // The one place of the page that reminds of it.
+      ...(facts.answer?.hasPin === false && !facts.hidden.includes('pin') ? [{ id: 'pin', icon: LockKeyhole, isFriendly: true, ...look.pin, to: 'system/pin', hides: ['pin'] }] : []),
     ],
     silent: silent.filter(({ id }) => id !== 'googleCalendar' || !isGoogleSaid).map(({ name }) => name),
   };

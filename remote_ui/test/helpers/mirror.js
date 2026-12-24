@@ -56,6 +56,7 @@ const SERVICES = {
 // -> all that startFamilyMirror() gives (backend/test/helpers/familyMirror.js), and:
 //   url, port    what the browser opens
 //   token        can be changed: then the mirror wants another one
+//   ownToken     the one of the backend, for request(), which goes past the small server
 //   requests     [{ method, path, body }] of the page
 //   answers      { 'GET /calendars': () => [status, body] }, given in the place of the backend
 //   pretend      see below
@@ -82,6 +83,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
   const mirror = {
     ...family,
     token,
+    ownToken: family.token,
     requests: [],
     trouble: {},
     services,
@@ -151,14 +153,17 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     try { for await (const chunk of request) chunks.push(chunk); } catch { return undefined; } // the browser has left in the middle of it
     const text = Buffer.concat(chunks).toString();
     const [method, path] = [request.method, pathname.slice('/api'.length)];
-    mirror.requests.push({ method, path, body: text ? JSON.parse(text) : undefined });
+    const body = text ? JSON.parse(text) : undefined;
+    mirror.requests.push({ method, path, body });
     if (mirror.trouble.dropsSaves && method === 'PUT') return request.socket.destroy();
 
+    // It knows only its own.
+    const sent = mirror.token && body?.code?.trim?.() === mirror.token ? JSON.stringify({ ...body, code: family.token }) : text;
     const invented = await mirror.trouble.holds?.(method, path) ?? (loginOf(request) && mirror.answers[`${method} ${path}`]?.());
     const { origin } = request.headers;
     const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: loginOf(request) ? `Bearer ${loginOf(request)}` : request.headers.authorization ?? '' };
     const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) }
-      : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined }).catch((error) => {
+      : await family.request(method, `${pathname}${search}`, { headers, body: sent || undefined }).catch((error) => {
         if (request.socket.destroyed) return null; // the test is over, and the browser has left
         throw error;
       });

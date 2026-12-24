@@ -9,7 +9,7 @@ import { access } from './access.js';
 import { watchAttention } from './attention.js';
 import { ConflictSheet } from './ConflictSheet.jsx';
 import { GoBackSheet } from './GoBackSheet.jsx';
-import { LoginPage, LoginWhenNeeded } from './Login.jsx';
+import { LoginPage, LoginWhenNeeded, PinPage } from './Login.jsx';
 import { BottomMenu, SideMenu } from './Menu.jsx';
 import { mirror, watchMirror } from './mirror.js';
 import { PAGES } from './pages.js';
@@ -61,11 +61,12 @@ const useWatch = (isReady, hasChanges) => {
 export const App = () => {
   const { shell } = useTexts();
   const { step, problem, changes } = useSettings();
-  const { isAsking, isOut } = useStore(access);
+  const { isAsking, isOut, typed } = useStore(access);
   const { page } = useStore(route);
   useEffect(() => { settings.load(); }, []);
   useWatch(step === 'ready', changes.length > 0);
 
+  if (typed) return <PinPage />;
   if (step !== 'ready') return isAsking || isOut ? <LoginPage /> : <Start problem={problem} />;
   const Page = PAGES[page];
   return (

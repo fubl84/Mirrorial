@@ -11,6 +11,7 @@ import { LanguageAndTime } from './LanguageAndTime.jsx';
 import { Block } from './Line.jsx';
 import { OldCopies } from './OldCopies.jsx';
 import { Phone } from './Phone.jsx';
+import { Pin } from './Pin.jsx';
 import { Power } from './Power.jsx';
 
 const askDevice = () => api.get('/system/capabilities', { isByItself: true });
@@ -39,6 +40,7 @@ export const SystemPage = () => {
           <Block id="earlier"><EarlierStates /></Block>
           <Block id="backup"><Backup /></Block>
           <OldCopies />
+          <Block id="pin"><Pin /></Block>
           <Card>
             <Phone />
             <Version />

@@ -46,12 +46,12 @@ const ask = async (method, path, body, token, patience) => {
   }
 };
 
-// Asks whether the mirror accepts this token. -> { deviceKey } or { problem: 'refused', 'too_often' or 'silent' }
-export const tryToken = async (token) => {
-  const { status, data } = await ask('GET', '/security/status', undefined, token, PATIENCE_MS);
-  if (status === 429) return { problem: 'too_often' };
-  if (!data) return { problem: 'silent' };
-  return data.deviceKey ? { deviceKey: data.deviceKey } : { problem: 'refused' };
+//   code  the PIN or the access token
+// -> the key for this device. Throws a MirrorError
+export const logIn = async (code) => {
+  const { status, ok, data } = await ask('POST', '/security/login', { code }, '', PATIENCE_MS);
+  if (ok && data?.deviceKey) return data.deviceKey;
+  throw new MirrorError(status, data);
 };
 
 // Changes the access token for a key as soon as the mirror has taken it. When this answer gets lost, the device stays in and the
@@ -61,9 +61,9 @@ const changeToken = async () => {
   const { token, isToChange } = access.get();
   if (!isToChange || isChanging) return;
   isChanging = true;
-  const { deviceKey } = await tryToken(token);
+  const { data } = await ask('GET', '/security/status', undefined, token, PATIENCE_MS);
   isChanging = false;
-  if (deviceKey && access.get().token === token) signIn(deviceKey);
+  if (data?.deviceKey && access.get().token === token) signIn(data.deviceKey);
 };
 
 //   params      what goes behind the "?"

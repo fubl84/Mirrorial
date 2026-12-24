@@ -26,7 +26,8 @@ const readAny = () => read(TO_CHANGE) || read(KEY);
 //   isToChange  it can be the access token itself
 //   isAsking    the login is open
 //   isOut       the mirror wants the token, and somebody closed the login
-export const access = createStore({ token: readAny(), isToChange: Boolean(read(TO_CHANGE)), isAsking: false, isOut: false });
+//   typed       { code, hadPin } right after a login with the access token, until a PIN is chosen or put off. It is never stored
+export const access = createStore({ token: readAny(), isToChange: Boolean(read(TO_CHANGE)), isAsking: false, isOut: false, typed: null });
 
 let waiting = [];
 const answerAll = (isIn) => {

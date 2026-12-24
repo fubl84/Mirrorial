@@ -135,7 +135,7 @@ test('the picture asks for its data with the login of the page, and opens a clos
   assert.equal(await page.getByRole('dialog').count(), 0);
 
   await page.getByRole('button', { name: en.shell.login.now }).click();
-  await page.getByRole('textbox', { name: en.shell.login.token }).fill('geheim-zwei');
+  await page.getByRole('textbox', { name: en.shell.code.token }).fill('geheim-zwei');
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   const refused = asked();

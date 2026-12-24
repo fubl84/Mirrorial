@@ -1,18 +1,22 @@
 import { useEffect, useId, useState } from 'react';
 import { Download, TriangleAlert } from 'lucide-react';
 import { api } from '../../app/api.js';
+import { CodeField, OtherProblem } from '../../app/CodeField.jsx';
+import { useHasPin } from '../../app/pin.js';
+import { PinOffer } from '../../app/PinOffer.jsx';
+import { problemOf } from '../../app/problem.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
 import { Notice } from '../../ui/Notice.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { ChoiceField } from '../../ui/fields.jsx';
-import { CodeField, FileProblem } from './CodeField.jsx';
-import { offerFile, reasonOf } from './backupFile.js';
+import { offerFile } from './backupFile.js';
 
 export const SaveBackupSheet = ({ onClose }) => {
   const { system: { backup: texts }, shell } = useTexts();
   const { save: words } = texts;
+  const hasPin = useHasPin();
   const [what, setWhat] = useState('without');
   const [code, setCode] = useState('');
   const [isBusy, setIsBusy] = useState(false);
@@ -28,11 +32,10 @@ export const SaveBackupSheet = ({ onClose }) => {
     setError(null);
     try {
       setMade(offerFile(await (withKeys ? api.post('/backup/with-keys', { code }) : api.get('/backup'))));
-      setCode('');
       announce(words.done);
     } catch (problem) {
       setError(problem);
-      announce(reasonOf(problem, texts));
+      announce(problemOf(problem, texts.codes));
     }
     setIsBusy(false);
   };
@@ -41,6 +44,7 @@ export const SaveBackupSheet = ({ onClose }) => {
       <Sheet title={words.title} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{shell.close}</Button>}>
         <Notice tone="green" title={words.done}><span className="[overflow-wrap:anywhere]">{words.where(made.name)}</span></Notice>
         <a href={made.url} download={made.name} className="inline-flex min-h-[44px] w-fit items-center gap-2 rounded-lg font-semibold text-pink"><Download size={18} aria-hidden />{words.again}</a>
+        {withKeys && <PinOffer code={code} />}
       </Sheet>
     );
   }
@@ -79,9 +83,9 @@ export const SaveBackupSheet = ({ onClose }) => {
         />
         {!withKeys && <p className="text-soft">{words.withoutText}</p>}
         {withKeys && <Notice tone="red" icon={TriangleAlert} title={words.warning}>{words.warningText}</Notice>}
-        {withKeys && <CodeField help={words.tokenHelp} value={code} onChange={setCode} error={error} />}
+        {withKeys && <CodeField hasPin={hasPin} help={words.codeHelp} value={code} onChange={setCode} error={error} />}
         {withKeys && <p className="text-small text-soft">{words.google}</p>}
-        <FileProblem error={error} />
+        <OtherProblem error={error} words={texts.codes} />
       </form>
     </Sheet>
   );

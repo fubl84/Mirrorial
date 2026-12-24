@@ -55,3 +55,19 @@ export const openPage = async (browser, mirror, { size = 'computer', language = 
   await page.goto(`${mirror.url}#/${address}`);
   return Object.assign(page, { problems });
 };
+
+// The mirror under a name, as a phone in the Wi-Fi sees it. At `localhost` the page takes itself for the mirror and shows no code.
+export const HOST = 'http://mirror.example:3000';
+export const openByName = async (browser, mirror, address, options) => {
+  const context = await browser.newContext({ viewport: SIZES.computer, locale: 'en-GB', ...options });
+  context.setDefaultTimeout(8000);
+  await context.route('**/*', async (route) => {
+    const url = route.request().url();
+    if (!url.startsWith(`${HOST}/`)) return route.abort();
+    return route.fulfill({ response: await route.fetch({ url: url.replace(`${HOST}/`, mirror.url) }) });
+  });
+  const page = await context.newPage();
+  page.problems = [];
+  await page.goto(`${HOST}/${address}`);
+  return page;
+};
