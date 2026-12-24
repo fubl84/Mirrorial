@@ -119,7 +119,7 @@ test('H2: every setting is found, on one page only and only once', async () => {
   const stored = [...walk(tree), ...Object.keys(secrets).map((name) => `/secrets/${name}`)].map(homeAt).filter(({ page: where }) => where);
   const missing = [...new Set(stored.map((home) => home.key))].filter((key) => !pagesOf.has(key) && !THINGS.some((thing) => key.endsWith(` ${thing}`)));
   // A person, a calendar or a tile is a row of its own, and these are whole lists of them.
-  assert.deepEqual(missing.sort(), ['mirror order', 'people onMirror', 'people order', 'people owner']);
+  assert.deepEqual(missing.sort(), ['mirror order', 'people calendars', 'people onMirror', 'people order']);
 });
 
 // ---- One word that never ends ----

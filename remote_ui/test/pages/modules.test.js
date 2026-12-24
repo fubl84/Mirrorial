@@ -74,7 +74,7 @@ const open = async (address, options) => {
 };
 const openTiles = async (options) => {
   const page = await open('mirror/ha_1', options);
-  await seen(page.getByText('18.5°C').first());
+  await seen(page.getByText('18,5°C').first());
   return page;
 };
 const names = (page) => page.locator('h3 > button').evaluateAll((all) => all.map((each) => each.getAttribute('aria-label') ?? each.querySelector('.font-semibold').textContent));
@@ -207,7 +207,7 @@ test('an empty name is the one from Home Assistant, and blanks nobody sees are n
 test('the name of a tile can be read beside it, and a screen reader hears its value', async () => {
   const page = await openTiles({ size: 'phone' });
   await seen(rowOf(page, 'Bad'));
-  await seen(page.getByRole('button', { name: '21.4°C Bad In Home Assistant: Sonde Bad Temperatur', exact: true }));
+  await seen(page.getByRole('button', { name: '21,4°C Bad In Home Assistant: Sonde Bad Temperatur', exact: true }));
   await seen(page.getByRole('button', { name: /^ON Flur / }));
   await seen(page.getByText(TILE.isOrigin), 'the window has no name of its own');
 });
@@ -326,7 +326,7 @@ test('a tile without a value says why', async () => {
   assert.equal(await refused.getByText(TILE.noConnection, { exact: true }).count(), 2, 'on the tiles that have room for it');
   house.refuses = false;
   await button(refused, en.shell.tryAgain).click();
-  await seen(refused.getByText('18.5°C'));
+  await seen(refused.getByText('18,5°C'));
   await gone(refused.getByText(TILE.problems.auth));
 });
 
@@ -349,7 +349,7 @@ test('a tile keeps its name when Home Assistant goes silent, and the page goes o
   await button(sheet, en.shell.tryAgain).click();
   await seen(sheet.getByText(TILE.search.found(21)));
   await button(sheet, TILE.search.done).click();
-  await seen(page.getByText('18.5°C').first());
+  await seen(page.getByText('18,5°C').first());
   await gone(page.getByText(TILE.problems.network));
 });
 
