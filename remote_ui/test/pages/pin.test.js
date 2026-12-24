@@ -40,6 +40,7 @@ const openNew = (options) => open({ token: '', ...options });
 const button = (where, name) => where.getByRole('button', { name, exact: true });
 const field = (where, name) => where.getByRole('textbox', { name, exact: true });
 const sheet = (page) => page.getByRole('dialog');
+const topSheet = (page) => sheet(page).last(); // a PIN is chosen in a sheet of its own, also on top of another one
 const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).first().waitFor({ state: 'visible' });
 const gone = (locator) => locator.waitFor({ state: 'hidden' });
 const isHome = (page, texts = en) => seen(page.getByRole('heading', { level: 1, name: texts.home.title, exact: true }));
@@ -364,14 +365,63 @@ describe('the places that ask for it', () => {
     await seen(sheet(page).getByText(t.phone.asksToken));
     await seen(sheet(page).getByText(pin.none));
     await button(sheet(page), pin.choose).click();
-    assert.ok(await isFocused(field(sheet(page), pin.pin)));
-    await choose(sheet(page), PIN);
-    await seen(sheet(page).getByText(pin.saved));
-    await seen(sheet(page).getByText(t.phone.asksPin));
+    assert.ok(await isFocused(field(topSheet(page), pin.pin)));
+    await choose(topSheet(page), PIN);
+    await seen(topSheet(page).getByText(pin.saved));
     assert.deepEqual(posts('/security/pin'), [{ code: CODE, pin: PIN }]);
+    await page.keyboard.press('Escape');
+    await seen(sheet(page).getByText(t.phone.asksPin));
+    await seen(picture(page));
+    assert.equal(await button(sheet(page), pin.choose).count(), 0);
+    assert.ok(await isFocused(sheet(page).getByRole('heading', { name: t.phone.title })));
     await page.keyboard.press('Escape');
     await gone(sheet(page));
     for (const secret of [CODE, PIN]) assert.ok(!(await everythingOn(page)).includes(secret));
+  });
+
+  // The keys for digits of an iPhone have no Enter, so the button has to be there.
+  test('on a phone the button that saves the new PIN is in view, and what was typed is not lost by closing', async () => {
+    const page = await openPhone({ viewport: { width: 390, height: 664 } });
+    await enter(sheet(page), words.token, CODE);
+    await seen(picture(page));
+    await button(sheet(page), pin.choose).click();
+    await field(topSheet(page), pin.pin).fill(PIN);
+    await field(topSheet(page), pin.again).fill(PIN);
+    await button(topSheet(page), pin.save).click({ trial: true });
+    const { y, height } = await button(topSheet(page), pin.save).boundingBox();
+    assert.ok(y + height <= 664);
+    await page.keyboard.press('Escape');
+    await seen(topSheet(page).getByText(en.shell.throwAway));
+    assert.equal(await sheet(page).count(), 2);
+    await button(topSheet(page), en.shell.throwAwayButton).click();
+    await seen(picture(page));
+    assert.ok(await isFocused(button(sheet(page), pin.choose)));
+  });
+
+  test('what the mirror said about a wrong PIN is gone as soon as somebody types on or has forgotten it', async () => {
+    await setPin();
+    const page = await openPhone();
+    await enter(sheet(page), words.pin, WRONG);
+    await seen(sheet(page).getByText(words.wrongPin(4)));
+    await button(sheet(page), words.forgotten).click();
+    await seen(field(sheet(page), words.token));
+    assert.equal(await field(sheet(page), words.token).getAttribute('aria-invalid'), null);
+    await page.keyboard.press('Escape');
+
+    await askForFile(page);
+    await enter(sheet(page), words.pin, WRONG);
+    await seen(sheet(page).getByText(words.wrongPin(3)));
+    await page.keyboard.type('1');
+    await sheet(page).locator('input[aria-invalid]').waitFor({ state: 'detached' });
+  });
+
+  test('a page that somebody finds has no PIN in its memory: a field is empty when it goes away', async () => {
+    await setPin();
+    const page = await openPhone();
+    const kept = await field(sheet(page), words.pin).elementHandle();
+    await enter(sheet(page), words.pin, PIN);
+    await seen(picture(page));
+    assert.equal(await kept.evaluate((input) => input.isConnected || input.value), '');
   });
 
   test('the backup file with keys is made and loaded with the PIN', async () => {
@@ -399,8 +449,8 @@ describe('the places that ask for it', () => {
     await Promise.all([page.waitForEvent('download'), enter(sheet(page), words.token, CODE)]);
     await seen(sheet(page).getByText(pin.none));
     await button(sheet(page), pin.choose).click();
-    await choose(sheet(page), PIN);
-    await seen(sheet(page).getByText(pin.saved));
+    await choose(topSheet(page), PIN);
+    await seen(topSheet(page).getByText(pin.saved));
     assert.ok(await opens(PIN));
   });
 

@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { api } from '../../app/api.js';
 import { CodeField, OtherProblem } from '../../app/CodeField.jsx';
 import { useHasPin } from '../../app/pin.js';
-import { PinOffer } from '../../app/PinOffer.jsx';
+import { PinOffer } from '../../app/PinSheet.jsx';
 import { isAboutCode, problemOf } from '../../app/problem.js';
 import { useNames } from '../../app/useNames.js';
 import { groupChanges } from '../../settings/changes.js';
@@ -139,7 +139,17 @@ export const LoadBackupSheet = ({ upload, onClose }) => {
             if (code && !busy) attempt(words.looking, () => look(file, code));
           }}
         >
-          <CodeField autoFocus hasPin={hasPin} help={words.hasKeys} value={code} onChange={setCode} error={error} />
+          <CodeField
+            autoFocus
+            hasPin={hasPin}
+            help={words.hasKeys}
+            value={code}
+            error={error}
+            onChange={(text) => {
+              setCode(text);
+              setError(null);
+            }}
+          />
         </form>
       )}
       {isNothing && !isDone && <Notice>{words.nothing}</Notice>}

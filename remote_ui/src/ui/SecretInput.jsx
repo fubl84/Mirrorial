@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useTexts } from '../texts/index.js';
 import { Field } from './Field.jsx';
@@ -11,10 +11,16 @@ export const SecretInput = ({ label, help, error, value, onChange, ...input }) =
   const { shell } = useTexts();
   const [isShown, setIsShown] = useState(false);
   const Icon = isShown ? EyeOff : Eye;
+  const box = useRef(null);
+  // React keeps the last field that had the focus, with all that is in it, also when its sheet is closed long ago.
+  useEffect(() => {
+    const input = box.current.querySelector('input');
+    return () => { input.value = ''; };
+  }, []);
   return (
     <Field {...{ label, help, error, value, onChange }}>
       {(control) => (
-        <span className="relative block">
+        <span ref={box} className="relative block">
           <input
             autoComplete="off"
             autoCapitalize="none"

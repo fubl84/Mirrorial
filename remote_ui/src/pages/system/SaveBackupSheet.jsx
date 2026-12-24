@@ -3,7 +3,7 @@ import { Download, TriangleAlert } from 'lucide-react';
 import { api } from '../../app/api.js';
 import { CodeField, OtherProblem } from '../../app/CodeField.jsx';
 import { useHasPin } from '../../app/pin.js';
-import { PinOffer } from '../../app/PinOffer.jsx';
+import { PinOffer } from '../../app/PinSheet.jsx';
 import { problemOf } from '../../app/problem.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
@@ -83,7 +83,18 @@ export const SaveBackupSheet = ({ onClose }) => {
         />
         {!withKeys && <p className="text-soft">{words.withoutText}</p>}
         {withKeys && <Notice tone="red" icon={TriangleAlert} title={words.warning}>{words.warningText}</Notice>}
-        {withKeys && <CodeField hasPin={hasPin} help={words.codeHelp} value={code} onChange={setCode} error={error} />}
+        {withKeys && (
+          <CodeField
+            hasPin={hasPin}
+            help={words.codeHelp}
+            value={code}
+            error={error}
+            onChange={(text) => {
+              setCode(text);
+              setError(null);
+            }}
+          />
+        )}
         {withKeys && <p className="text-small text-soft">{words.google}</p>}
         <OtherProblem error={error} words={texts.codes} />
       </form>

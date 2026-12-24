@@ -4,7 +4,7 @@ import { addressWithKey } from '../../app/access.js';
 import { api } from '../../app/api.js';
 import { CodeField, OtherProblem, WhereToken } from '../../app/CodeField.jsx';
 import { useHasPin } from '../../app/pin.js';
-import { PinOffer } from '../../app/PinOffer.jsx';
+import { PinOffer } from '../../app/PinSheet.jsx';
 import { problemOf } from '../../app/problem.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
@@ -136,7 +136,16 @@ const PhoneSheet = ({ onClose }) => {
       )}
     >
       <form id={formId} onSubmit={show} className="grid grid-cols-1 gap-4">
-        <CodeField hasPin={hasPin} help={texts.codeHelp} value={code} onChange={setCode} error={error} />
+        <CodeField
+          hasPin={hasPin}
+          help={texts.codeHelp}
+          value={code}
+          error={error}
+          onChange={(text) => {
+            setCode(text);
+            setError(null);
+          }}
+        />
         <OtherProblem error={error} />
       </form>
     </Sheet>
