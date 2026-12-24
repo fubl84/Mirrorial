@@ -46,7 +46,7 @@ export const checkWidth = async (page, where) => {
         || (overflowY === 'hidden' && element.scrollHeight > element.clientHeight + 1);
     };
     return {
-      width: window.innerWidth,
+      width: document.documentElement.clientWidth, // innerWidth grows on a phone together with a page that is too wide
       content: document.documentElement.scrollWidth,
       cut: [...document.body.querySelectorAll('*')]
         .filter((element) => texts(element).length > 0 && element.checkVisibility() && !element.matches('.sr-only, select, script, style') && !element.closest('[data-may-cut]') && isCut(element))

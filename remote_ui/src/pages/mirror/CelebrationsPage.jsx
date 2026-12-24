@@ -150,7 +150,7 @@ export const CelebrationsPage = () => {
         </Stack>
         <Stack>
           <Card title={texts.birthdays} help={texts.birthdaysHelp} action={<Cake size={24} aria-hidden className="text-pink" />}>
-            <div className="grid gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <SwitchField path="/festive/birthday/enabled" />
               {birthday.enabled && <Birthdays />}
             </div>

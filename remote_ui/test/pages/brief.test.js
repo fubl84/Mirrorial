@@ -212,6 +212,23 @@ test('whoever takes a child is there together with it, and the mirror shows it b
   await seen(box.getByRole('heading', { name: 'Who goes to "Elternabend 3b" tomorrow?' }));
 });
 
+test('names and titles without a space, longer than any screen, break', async () => {
+  const LONG = 'Donaudampfschifffahrt'.repeat(12);
+  await mirror.edit((tree) => setAt(tree, '/household/members', tree.household.members.map((member) => ({ ...member, name: LONG + member.id }))));
+  const longer = (value) => JSON.parse(JSON.stringify(value).replace(/"(title|summary|text)":"[^"]+"/g, (_, key) => `"${key}":"${LONG}"`));
+  for (const path of ['questions', 'explain', 'rules']) {
+    const { json } = await mirror.ask('GET', `/api/brief/${path}`);
+    mirror.answers[`GET /brief/${path}`] = () => [200, longer(json)];
+  }
+  const page = await open({ size: 'phone' });
+  await seen(questions(page).getByRole('button').first());
+  await openAll(page);
+  await checkWidth(page, 'the daily brief');
+  const alone = questions(page).getByText(t.questions.alone(''));
+  while (!await alone.count()) await press(questions(page), t.questions.next);
+  await checkWidth(page, 'the question about a child');
+});
+
 test('on a phone the next question is on the screen after an answer', async () => {
   const page = await open({ size: 'phone' });
   const box = questions(page);

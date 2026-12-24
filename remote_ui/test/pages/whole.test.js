@@ -8,6 +8,7 @@ import { THINGS, homeOf } from '../../src/settings/homes.js';
 import { getAt, idOf, isListWithIds, isObject, pathTo, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
+import { checkWidth } from '../helpers/rules.js';
 import { buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // All pages together, as the mirror gives them to a browser, with the backend itself and the invented family of the contract.
@@ -62,14 +63,18 @@ const go = async (page, address) => {
   }));
 };
 
-// Goes to every view and opens every row in it. After each one it calls look(page of the menu).
-const visitAll = async (page, look) => {
+// Goes to every page and opens every row in it. After each one it calls look(page of the menu, address).
+const visitPages = async (page, look) => {
   const { modules } = await mirror.tree();
   for (const address of [...MENU.map(({ id }) => id), 'mirror/celebrations', ...Object.keys(modules).map((id) => `mirror/${id}`)]) {
     await go(page, address);
     await openAll(page);
-    await look(address.split('/')[0]);
+    await look(address.split('/')[0], address);
   }
+};
+// And to the views that only a large screen has.
+const visitAll = async (page, look) => {
+  await visitPages(page, look);
   await go(page, 'mirror');
   await button(page, en.mirror.menu).click();
   await page.getByRole('button', { name: new RegExp(en.mirror.settings.gap) }).click();
@@ -115,6 +120,22 @@ test('H2: every setting is found, on one page only and only once', async () => {
   const missing = [...new Set(stored.map((home) => home.key))].filter((key) => !pagesOf.has(key) && !THINGS.some((thing) => key.endsWith(` ${thing}`)));
   // A person, a calendar or a tile is a row of its own, and these are whole lists of them.
   assert.deepEqual(missing.sort(), ['mirror order', 'people onMirror', 'people order', 'people owner']);
+});
+
+// ---- One word that never ends ----
+
+test('a name without a space, longer than any screen, breaks on every page', async () => {
+  const LONG = 'Donaudampfschifffahrt'.repeat(12);
+  const named = (list, what = 'name') => list.map((one) => ({ ...one, [what]: LONG + one.id }));
+  await mirror.edit((tree) => ({
+    ...tree,
+    household: { ...tree.household, members: named(tree.household.members), savedPlaces: named(tree.household.savedPlaces) },
+    sources: named(tree.sources),
+  }));
+  const page = await openPage(withoutPicture(browser), mirror, { size: 'phone' });
+  const wide = [];
+  await visitPages(page, (_, address) => checkWidth(page, address).catch(({ message }) => wide.push(message)));
+  assert.deepEqual(wide, []);
 });
 
 // ---- Nothing changes by itself ----

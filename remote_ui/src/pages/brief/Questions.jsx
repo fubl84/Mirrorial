@@ -13,7 +13,7 @@ import { answerWho } from './rules.js';
 import { useBrief } from './useBrief.js';
 
 const Choice = ({ isBusy, onClick, children }) => (
-  <button type="button" aria-disabled={isBusy || undefined} onClick={isBusy ? undefined : onClick} className={`${chipClass(false)} max-w-full aria-disabled:opacity-40`}>{children}</button>
+  <button type="button" aria-disabled={isBusy || undefined} onClick={isBusy ? undefined : onClick} className={`${chipClass(false)} max-w-full [overflow-wrap:anywhere] aria-disabled:opacity-40`}>{children}</button>
 );
 
 //   onAnswer  (what the rule says) -> void
