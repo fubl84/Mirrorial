@@ -27,6 +27,8 @@ const GOES_AWAY = [
   /^config\.services\.(routing|transport)\./, // copies of services.travel
   /^config\.system\.(fps|units|previewResolution)$/, // nobody reads them
 ];
+// Came with the example settings. Without a key beside it nobody typed it.
+const EXAMPLE_ADDRESS = 'http://homeassistant.local:8123';
 // Other numbers in another grid.
 const MEASURED = /\.(x|y|w|h|align|gap|id|type)$/;
 const LINK = /(https?|webcals?):\/\/|^[^:]+:\//i;
@@ -77,6 +79,7 @@ const lostSettings = (before, after) => {
   };
   partsOf(before.config).forEach(([path, type, settings]) => leavesOf(settings).forEach(([keys, value]) => {
     if ((at(usual.moduleSettings[type], keys) ?? false) === value) return; // nobody chose it
+    if (type === 'home_assistant' && keys[0] === 'url' && value === EXAMPLE_ADDRESS && !settings.token) return;
     const isInList = Array.isArray(settings[keys[0]]);
     look(`${path}.own.${type}.${keys.join('.')}`, value, () => (elsewhere[`${type}.${keys[0]}`] ?? (() => partsNow(type).some((now) => (
       isInList ? now[keys[0]].some((entry) => at(entry, keys.slice(2)) === value) : at(now, keys) === value
