@@ -799,6 +799,11 @@ test('a party that begins after the picture was drawn moves the areas that can b
   await mirror.edit(withBirthday(far));
   const alone = await lowest(await open({ withPicture: true }));
   await mirror.edit(withBirthday(today));
-  const both = await lowest(await open({ withPicture: true }));
-  assert.ok(both < alone - 5, `with a party the lowest tile ends at ${both}, without one at ${alone}`);
+  const page = await open({ withPicture: true });
+  await isDrawn(page);
+  // The party moves everything up. Before it, the lowest tile ends where it ends without one.
+  await page.waitForFunction((usual) => {
+    const all = [...document.querySelectorAll('[data-part]')].map((element) => element.getBoundingClientRect().bottom);
+    return all.length > 0 && Math.max(...all) < usual - 5;
+  }, alone, { timeout: 45_000 });
 });
