@@ -55,11 +55,14 @@ const SERVICES = {
 };
 const SECRET = { value: 'geheim-neu', address: '', user: '' };
 
+// Between midnight and five the brief asks nobody by itself.
+const atNoon = (t) => t.mock.timers.enable({ apis: ['Date'], now: new Date().setUTCHours(11, 0, 0, 0) });
 // Without a network the first brief asks for warnings and holidays in vain.
 const firstBrief = () => eventually(async () => assert.equal((await stateOf('openHolidays')).state, 'problem'));
 
 for (const [id, { host, secret, answer, on, off, atFirst = 'not_asked' }] of Object.entries(SERVICES)) {
   test(`${id}: it works, it refuses, it is asked too often, it is silent`, async (t) => {
+    atNoon(t);
     await start(t, (files) => {
       on?.(files.config.services);
       if (secret) files.secrets.secrets[secret] = { ...SECRET, ...files.secrets.secrets[secret] };
@@ -158,7 +161,7 @@ test('a test, as in the examples of the contract', async (t) => {
 });
 
 test('looking at the state asks nobody but Home Assistant, and that every five minutes', async (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  atNoon(t);
   await start(t);
   await firstBrief();
   later(t, 5);
