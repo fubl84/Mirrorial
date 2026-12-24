@@ -31,7 +31,7 @@ export default {
   code: {
     pin: 'PIN',
     token: 'Access code',
-    where: 'It is stored on the mirror itself. This command shows it there:',
+    where: 'It is stored on the mirror. Whoever set the mirror up can see it there with this command:',
     forgotten: 'Forgotten the PIN?',
     instead: 'It opens everything that the PIN opens. After that you can choose a new PIN.',
     toPin: 'Enter the PIN after all',

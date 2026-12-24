@@ -83,7 +83,7 @@ export default {
       },
       hide: 'Got it',
     },
-    pin: { title: 'Choose a PIN for your family', text: 'Then a new phone needs only that, and nobody has to look up the long access code.', button: 'Choose a PIN' },
+    pin: { title: 'Choose a PIN for your family', text: 'Then a new phone needs only the PIN, and nobody has to look up the long access code.', button: 'Choose a PIN' },
     // What a new household does first.
     people: { title: 'Who lives here?', text: 'Then the mirror can say whose event it is.', button: 'Add people' },
     calendar: { title: 'Which calendars do you have?', text: 'Then the mirror shows what comes next.', button: 'Add a calendar' },

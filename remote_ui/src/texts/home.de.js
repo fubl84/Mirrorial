@@ -83,7 +83,7 @@ export default {
       },
       hide: 'Verstanden',
     },
-    pin: { title: 'Wählt eine PIN für die Familie', text: 'Dann braucht ein neues Handy nur sie, und niemand muss den langen Zugangscode heraussuchen.', button: 'PIN wählen' },
+    pin: { title: 'Wählt eine PIN für die Familie', text: 'Dann braucht ein neues Handy nur die PIN, und niemand muss den langen Zugangscode heraussuchen.', button: 'PIN wählen' },
     people: { title: 'Wer wohnt hier?', text: 'Dann kann der Spiegel sagen, wessen Termin es ist.', button: 'Menschen eintragen' },
     calendar: { title: 'Welche Kalender habt ihr?', text: 'Dann zeigt der Spiegel, was ansteht.', button: 'Neuer Kalender' },
     place: { title: 'Wo wohnt ihr?', text: 'Gerade zeigt der Spiegel das Wetter von Berlin.', button: 'Ort wählen' },

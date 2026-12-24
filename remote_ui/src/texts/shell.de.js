@@ -30,7 +30,7 @@ export default {
   code: {
     pin: 'PIN',
     token: 'Zugangscode',
-    where: 'Er steht auf dem Spiegel selbst. Dieser Befehl zeigt ihn dort:',
+    where: 'Er ist auf dem Spiegel gespeichert. Wer den Spiegel eingerichtet hat, sieht ihn dort mit diesem Befehl:',
     forgotten: 'PIN vergessen?',
     instead: 'Er öffnet alles, was die PIN öffnet. Danach kannst du eine neue PIN wählen.',
     toPin: 'Doch die PIN eingeben',
