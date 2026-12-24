@@ -375,7 +375,7 @@ test('a calendar that is information says what it tells, and "Not in the brief" 
   assert.equal(await field(page, `/household/calendarRoles/${SCHOOL}/work`).count(), 0, 'nobody goes to work there');
   await save(page);
   assert.deepEqual(await stored(`/household/calendarRoles/${SCHOOL}`), { role: 'info', info: 'school_holidays', work: false, mayLeave: false });
-  await chip(page, SCHOOL, 'Not in the brief').click();
+  await chip(page, SCHOOL, 'Not in the daily brief').click();
   await save(page);
   assert.equal((await stored(`/household/calendarRoles/${SCHOOL}`)).role, 'ignore');
 });

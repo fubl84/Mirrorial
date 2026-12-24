@@ -4,7 +4,7 @@ Mirrorial can use Google Routes for:
 
 - traffic-aware car ETAs
 - real public transport routes
-- optionally the ways by bike and on foot, if you switch on *Also use it for bike and foot*
+- optionally the routes by bike and on foot, if you switch on *Also use it for cycling and walking*
 
 ## What you need to enable
 
@@ -79,10 +79,10 @@ Official key security guidance:
 1. Open **Connections > Google Routes** on the settings page.
 2. Enter the key. The mirror stores it at once and never shows it again. You can only replace or remove it.
 3. Switch on *Use it*.
-4. Leave *Also use it for bike and foot* off if you have a key for OpenRouteService. Google then only answers for car, bus and train.
+4. Leave *Also use it for cycling and walking* off if you have a key for OpenRouteService. Google then only answers for car, bus and train.
 5. Press *Save*.
 
-*Ask for the ways again after* says how old an answer may get. The page works out from it how many questions the ways on the mirror ask in a month and what they cost.
+*Check the routes again after* says how old an answer may get. The page works out from it how many questions the routes on the mirror ask in a month and what they cost.
 
 ## Step 6: Check it
 
@@ -90,7 +90,7 @@ Press *Test now* under **Connections > Google Routes**. The page says that it wo
 
 ## Troubleshooting
 
-### Ways by bus and train have no time
+### Routes by bus and train have no time
 
 Only Google Routes knows them. Check that *Use it* is on, that a key is stored and that you have saved.
 
@@ -111,7 +111,7 @@ Mirrorial can send address strings directly to Google Routes for route calculati
 
 ## Notes
 
-- In a month Google answers 5,000 questions about ways by car for free, and 10,000 about all others. After that 1,000 more cost 10 and 5 dollars (as of December 2026). Check the current prices before you switch it on.
+- In a month Google answers 5,000 questions about routes by car for free, and 10,000 about all others. After that 1,000 more cost 10 and 5 dollars (as of December 2026). Check the current prices before you switch it on.
 - For Mirrorial, prefer a dedicated backend-only key for Google Routes rather than reusing a browser-side or unrelated Maps key.
 
 Official product references:

@@ -47,7 +47,7 @@ Set the following on the Web OAuth client:
 
 1. Open **Connections > Google Calendar** on the settings page.
 2. Enter the client ID and the client secret.
-3. Set *Address for the way back* to `http://localhost:3000/api/auth/google/callback` and press *Save*.
+3. Set *Redirect URI* to `http://localhost:3000/api/auth/google/callback` and press *Save*.
 4. Press *Sign in with Google* and agree in the window that opens.
 5. Choose under **People and calendars** which calendars are on the mirror.
 
@@ -73,7 +73,7 @@ In Google Cloud:
 
 In Mirrorial:
 
-- Set *Address for the way back* to the same HTTPS callback.
+- Set *Redirect URI* to the same HTTPS callback.
 
 This is the supported way for a mirror in use.
 
@@ -137,14 +137,14 @@ If `tokens.refresh_token_expires_in` is present and close to `604800`, the Googl
 
 ### `redirect_uri_mismatch`
 
-The callback in Google Cloud does not exactly match the *Address for the way back* saved in Mirrorial.
+The callback in Google Cloud does not exactly match the *Redirect URI* saved in Mirrorial.
 
 ### Popup opens but returns to an error page
 
 Check:
 
 - backend is reachable on the callback URL
-- the client ID, the client secret and the *Address for the way back* are saved in Mirrorial
+- the client ID, the client secret and the *Redirect URI* are saved in Mirrorial
 - the backend host matches the registered redirect URI exactly
 
 ### The page says connected but no calendars appear

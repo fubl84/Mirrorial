@@ -321,7 +321,7 @@ test('when the mirror is back, everything goes on by itself', async () => {
   await seen(questions(page).getByText(t.questions.notSaved(en.shell.problems.silent)));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   for (const box of [rules(page), onMirror(page)]) await seen(box.getByText(en.shell.problems.silent));
-  await seen(page.getByText(/^The mirror does not answer since/).first());
+  await seen(page.getByText(/^The mirror has not answered since/).first());
   mirror.trouble.isDown = false;
   for (const box of [rules(page), onMirror(page)]) await box.getByText(en.shell.problems.silent).waitFor({ state: 'hidden', timeout: 15000 });
   await press(questions(page), 'Lena');

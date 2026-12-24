@@ -90,7 +90,7 @@ const FIELDS = [
   ['mirror/clock_1', '/modules/clock_1/config/showSeconds', switchIt, true, switchIt],
   ['mirror/weather_1', '/modules/weather_1/config/location', pickTown('Delmen', 'Delmenhorst, Deutschland'), 'Delmenhorst, Deutschland', pickTown('Bremen', 'Bremen, Deutschland')],
   ['mirror/weather_1', '/modules/weather_1/config/displayName', fill('Bei uns'), 'Bei uns', fill('Bremen')],
-  ['mirror/calendar_1', '/modules/calendar_1/config/viewMode', press('List'), 'list', press('One card for each day')],
+  ['mirror/calendar_1', '/modules/calendar_1/config/viewMode', press('List'), 'list', press('One card per day')],
   ['mirror/calendar_1', '/modules/calendar_1/config/maxItems', fill('9'), 9, fill('6')],
   ['mirror/calendar_1', '/modules/calendar_1/config/daysToShow', fill('7'), 7, fill('4')],
   [`mirror/ha_1/${BEDROOM}`, `${TILES}/${BEDROOM}/name`, fill('Oben'), 'Oben', fill('Schlafzimmer')],
@@ -103,7 +103,7 @@ const FIELDS = [
   ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/label`, fill('Arbeit'), 'Arbeit', fill('Büro')],
   ['mirror/travel_1/travel_route_1', `${WAYS}/travel_route_1/enabled`, switchIt, false, switchIt],
   ['mirror/rotator_1', '/modules/rotator_1/config/rotationSeconds', fill('30'), 30, fill('15')],
-  ['mirror/rotator_1', '/modules/rotator_1/config/animation', press('Rise'), 'lift', press('Fade')],
+  ['mirror/rotator_1', '/modules/rotator_1/config/animation', press('Grow'), 'lift', press('Fade')],
 ];
 
 test('every field says that it is not saved, can be set back by hand, and is stored', async () => {
@@ -467,7 +467,7 @@ test('at most three parts take turns, and none of them takes turns itself', asyn
   const page = await open('mirror/rotator_1');
   await button(page, TURN.add).click();
   const sheet = page.getByRole('dialog');
-  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Smart Home', 'Ways']);
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Smart Home', 'Routes']);
   await button(sheet, 'Clock').click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));

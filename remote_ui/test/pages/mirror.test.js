@@ -120,7 +120,7 @@ test('a part that is dragged into the middle of another one changes places with 
 test('Undo or another device during a drag: what they did stays, and the drag counts for nothing', async () => {
   const page = await open();
   const hold = async () => dragWithMouse(page, await middleOf(part(page, 'weather_1')), await middleOf(part(page, 'travel_1')), { letsGo: false });
-  const swap = page.getByText(words.swapWith('Ways'));
+  const swap = page.getByText(words.swapWith('Routes'));
   await part(page, 'clock_1').focus();
   await page.keyboard.press('ArrowDown');
   await hold();
@@ -390,7 +390,7 @@ test('parts that lay on each other in an earlier version stay as they are until 
   await mirror.edit((tree) => setAt(tree, '/layouts/portrait/places/weather_1/h', 16));
   const page = await open();
   await page.getByText(words.overlap.title).waitFor();
-  await page.getByText(words.overlap.text('Weather and Ways')).waitFor();
+  await page.getByText(words.overlap.text('Weather and Routes')).waitFor();
   assert.equal(await bar(page).count(), 0, 'opening the page changes nothing');
   await button(page, words.overlap.tidy).click();
   await says(page, words.overlap.done);

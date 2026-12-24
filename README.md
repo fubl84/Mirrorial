@@ -8,7 +8,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## What is in it
 
-- Clock, weather, calendar, ways with travel times, Home Assistant and a daily brief for the family
+- Clock, weather, calendar, routes with travel times, Home Assistant and a daily brief for the family
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
@@ -26,22 +26,22 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## The settings page
 
-Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. It asks for the access token once ([Security model](#security-model)). The page starts in the language of the browser, and **System** has the switch.
+Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. It asks for the access code once ([Security model](#security-model)). The page starts in the language of the browser, and **System** has the switch.
 
 | Menu | What is there |
 |---|---|
-| **Home** | The mirror as it looks now, what needs a look, and what each tile shows |
+| **Home** | The mirror as it looks now, what needs your attention, and what each tile shows |
 | **Mirror** | The live picture. Move, swap and resize the tiles with a finger, the mouse or the arrow keys, add or remove them, and set each one up. Colours, text size, ready-made layouts and **Celebrations** are here too |
 | **Daily brief** | Questions of the mirror, the card now, in the evening and in the morning, why each line is there, your rules, and what may leave the house |
 | **People and calendars** | Who lives here, whose calendar is whose, the places you go to and the stops near you |
 | **Connections** | Every service with its key, and whether it works: Google Routes, OpenRouteService, Aviationstack, Google Calendar, Home Assistant, the weather and the AI |
-| **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, backup file, earlier states |
+| **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, backup file, earlier settings |
 
-A tile is one thing on the mirror, for example the clock. Tiles that take turns at one place are **Slides**. The lamps and sensors of Home Assistant are **Smart Home Tiles** inside one tile of the mirror.
+A tile is one thing on the mirror, for example the clock. What takes turns in one tile are **Slides**. The lamps and sensors of Home Assistant are **Smart Home Tiles** inside one tile of the mirror.
 
 **Saving.** A change waits until you press *Save*. Until then the field, the menu and a bar at the bottom say that it is not saved. A change also survives a reload. Three things are stored at once: an answer to a question or a rule, a key, and a new calendar with its link.
 
-**Going back.** *Last changes* at the top of every page shows the last three saves and has *Undo*. **System > Earlier states** has the last 20.
+**Going back.** *Last changes* at the top of every page shows the last three saves and has *Undo*. **System > Earlier settings** has the last 20.
 
 **Two devices.** When two people change different things, both are kept. When they change the same thing, the page asks which value is right.
 
@@ -50,15 +50,15 @@ A tile is one thing on the mirror, for example the clock. Tiles that take turns 
 **System > Backup file** puts all settings into one file, and loads such a file again. There are two kinds.
 
 - **Without keys.** It has no keys, no passwords and no calendar links. When you load it on the same mirror, the stored ones stay. On another mirror you enter them again, and **Home** says which are missing.
-- **With keys and passwords.** Whoever has this file can use your accounts. Keep it like a key to your house. The mirror asks for the access token again before it makes or loads such a file, also when you are logged in. After five wrong tries it waits 15 minutes. The name of the file ends with `-with-keys`. When you load it, each key comes back together with the address it belongs to.
+- **With keys and passwords.** Whoever has this file can use your accounts. Keep it like a key to your house. The mirror asks for the access code again before it makes or loads such a file, also when you are logged in. After five wrong tries it waits 15 minutes. The name of the file ends with `-with-keys`. When you load it, each key comes back together with the address it belongs to.
 
-The access token of the mirror and the sign-in at Google are in neither of them. Before anything is loaded, the page shows what the file would change. Afterwards you can go back under *Earlier states*. Keys that the file has replaced do not come back that way.
+The access code of the mirror and the sign-in at Google are in neither of them. Before anything is loaded, the page shows what the file would change. Afterwards you can go back under *Earlier settings*. Keys that the file has replaced do not come back that way.
 
 ### Coming from version 1
 
 The first start of version 2 carries all settings over. The old files stay in `before-admin/`, see [Going back to version 1](#going-back-to-version-1).
 
-One setting needs your decision. In version 1 the trains and ways of a work calendar were looked up on the internet. In version 2 nothing of a work calendar leaves the house until you allow it, see [Work calendars](#work-calendars). If you want the delays and ways back, switch on *The AI may read it* at that calendar under **People and calendars**.
+One setting needs your decision. In version 1 the trains and routes of a work calendar were looked up on the internet. In version 2 nothing of a work calendar leaves the house until you allow it, see [Work calendars](#work-calendars). If you want the delays and routes back, switch on *The AI may read it* at that calendar under **People and calendars**.
 
 ## Quick start for local development
 
@@ -143,7 +143,7 @@ The settings page writes all of these files. You do not have to touch them. When
 | `~/.config/mirrorial/before-admin/` | The files of version 1 |
 | `~/.config/mirrorial/cache/` | What the calendars and services have answered, and what the brief remembers |
 
-At every start the server deletes five files of earlier versions from its cache folder: `context.json`, `daily-brief-debug.json`, `transport-live.json`, `routing.json` and `travel-time-debug.json`. Nothing reads them any more, and they hold titles of calendar entries and addresses.
+At every start the server deletes five files of earlier versions from its cache folder: `context.json`, `daily-brief-debug.json`, `transport-live.json`, `routing.json` and `travel-time-debug.json`. Nothing reads them any more, and they hold titles of calendar events and addresses.
 
 ## Raspberry Pi and self-hosted deployment
 
@@ -275,7 +275,7 @@ The recommended way is a calendar subscription link. It works with any provider 
 
 1. In your calendar app, copy the subscription link. Google calls it "Secret address in iCal format". Apple, Outlook and Nextcloud have a link for a published or shared calendar. Links that start with `webcal://` work as they are.
 2. In **People and calendars**, press *Add* at the calendars, paste the link and say whose calendar it is. The mirror reads it once before it takes it.
-3. Optional: enter your own email addresses in the row of the calendar. Entries that you have declined are then hidden.
+3. Optional: enter your own email addresses in the row of the calendar. Events that you have declined are then hidden.
 
 CalDAV accounts (Nextcloud, iCloud, Fastmail and others) work in the same place with a user name and a password. A Google account can be connected directly under **Connections > Google Calendar**. That needs a client ID of your own: [GOOGLE_AUTH_SETUP.md](./GOOGLE_AUTH_SETUP.md).
 
@@ -287,11 +287,11 @@ A calendar can be marked as *Work calendar*. Next to it is the switch *The AI ma
 
 While it is off, nothing from this calendar leaves the house:
 
-- The AI does not get its entries. It does not get the copy of such an entry in another calendar either.
+- The AI does not get its events. It does not get the copy of such an event in another calendar either.
 - No map is asked for the way to its appointments.
 - No timetable is asked about its trains and flights.
 
-The entries are still on the mirror and in the daily brief, with the time and the place from the calendar. What is missing is the time to leave, the delay and the platform. An appointment that is also in a family calendar is looked up as if it were only there.
+The events are still on the mirror and in the daily brief, with the time and the place from the calendar. What is missing is the time to leave, the delay and the platform. An appointment that is also in a family calendar is looked up as if it were only there.
 
 With the switch on, the calendar is treated like the others. What may leave the house then depends on the choice under **Daily brief**.
 
@@ -317,19 +317,19 @@ It needs the birthday of a person under **People and calendars**, and *The mirro
 
 ## The daily brief
 
-The brief shows at most three lines and one dim note. Each line is one calendar entry that somebody has to act on: a single appointment, a clash, a pick-up that nobody is free for, a journey, the bins. What repeats every week is routine and stays silent until something about it changes. When there is nothing to say, the next entry within six days takes the place of a line. Without one the mirror shows no card at all, and Slides skip it.
+The brief shows at most three lines and one dim note. Each line is one calendar event that somebody has to act on: a single appointment, a clash, a pick-up that nobody is free for, a journey, the bins. What repeats every week is routine and stays silent until something about it changes. When there is nothing to say, the next event within six days takes the place of a line. Without one the mirror shows no card at all, and Slides skip it.
 
-Everything on it comes from the calendars, from an answer of the family, or from a live source whose answer is still fresh. Mirrorial does not guess. Whose entry it is, where it takes place and whether it is a journey is only said when the calendar, its owner or a rule says so. A time to leave appears only when the address was found with street and number, and an exact minute only with live data. A line disappears when it is over, and a delay or a countdown when it is too old. The display asks for the card once a minute. When the backend does not answer, it keeps the last lines for up to two hours, but not past midnight, and the note for five minutes.
+Everything on it comes from the calendars, from an answer of the family, or from a live source whose answer is still fresh. Mirrorial does not guess. Whose event it is, where it takes place and whether it is a journey is only said when the calendar, its owner or a rule says so. A time to leave appears only when the address was found with street and number, and an exact minute only with live data. A line disappears when it is over, and a delay or a countdown when it is too old. The display asks for the card once a minute. When the backend does not answer, it keeps the last lines for up to two hours, but not past midnight, and the note for five minutes.
 
 The card is built after every calendar sync and answered from memory, so a slow or missing source never delays it. After a restart without a network the last known calendar is shown, and when the calendars have not been read for six hours, or one of them never, the note says so.
 
-**Who an entry is about.** Say under **People and calendars** whose calendar is whose. In a calendar of everybody a name in the title counts. An entry in a calendar of nobody stays without a name. When an answer would change the card, the page **Daily brief** asks for it, and the menu shows how many questions are open. One tap answers, and every answer can be undone. A person can have other names in the calendar, with commas between them: with "Jonas, Joni" both name him, and the mirror prints the first. Words like *Physio* and the e-mail addresses of a person work in the same way.
+**Who an event is about.** Say under **People and calendars** whose calendar is whose. In a calendar of everybody a name in the title counts. An event in a calendar of nobody stays without a name. When an answer would change the card, the page **Daily brief** asks for it, and the menu shows how many questions are open. One tap answers, and every answer can be undone. A person can have other names in the calendar, with commas between them: with "Jonas, Joni" both name him, and the mirror prints the first. Words like *Physio* and the e-mail addresses of a person work in the same way.
 
-**Plans.** An entry with the status "tentative" in the calendar, or with a rule that says so, gets "(not fixed yet)" behind its title. It clashes with nothing, has no time to leave, is not looked up outside, and nobody is said to be away because of it. An invitation that somebody has not answered yet is no such plan, and neither is a title that only sounds like one.
+**Plans.** An event with the status "tentative" in the calendar, or with a rule that says so, gets "(not fixed yet)" behind its title. It clashes with nothing, has no time to leave, is not looked up outside, and nobody is said to be away because of it. An invitation that somebody has not answered yet is no such plan, and neither is a title that only sounds like one.
 
-**Rules.** An answer or a rule applies to one entry, to a series, or to words in the title. It can name the people, say that something is not fixed yet, hide or pin an entry, give a place, things to take along or a means of travel. It can also hold one sentence of your own with up to 50 characters, which the mirror shows word for word on the line of the entry. Things from a rule and things from the notes of the entry are shown together. The word lists of version 1 (always show, never show, routine) and the keywords in a profile are read as rules as well. A rule of version 1 may hold free text that was written for an AI. Only a short list of things and a reminder that was always to be shown go to the mirror. The rest is kept with the rule, and the list of rules shows it. *Your rules* on the page **Daily brief** shows where each one comes from and when it applies next, and changes, switches off or deletes it.
+**Rules.** An answer or a rule applies to one event, to a series, or to words in the title. It can name the people, say that something is not fixed yet, hide or pin an event, give a place, things to take along or a means of travel. It can also hold one sentence of your own with up to 50 characters, which the mirror shows word for word on the line of the event. Things from a rule and things from the notes of the event are shown together. The word lists of version 1 (always show, never show, routine) and the keywords in a profile are read as rules as well. A rule of version 1 may hold free text that was written for an AI. Only a short list of things and a reminder that was always to be shown go to the mirror. The rest is kept with the rule, and the list of rules shows it. *Your rules* on the page **Daily brief** shows where each one comes from and when it applies next, and changes, switches off or deletes it.
 
-**Why is this here?** The page draws the card as the mirror shows it now, this evening, tomorrow morning or at any other time. For each line it says what it rests on, and for every other entry of today and tomorrow why it is not shown. *Something is wrong* corrects an entry with the same form as a question.
+**Why is this here?** The page draws the card as the mirror shows it now, this evening, tomorrow morning or at any other time. For each line it says what it rests on, and for every other event of today and tomorrow why it is not shown. *Something is wrong* corrects an event with the same form as a question.
 
 ### What is asked outside
 
@@ -339,11 +339,11 @@ The card is built after every calendar sync and answered from memory, so a slow 
 |---|---|---|
 | Weather, official warnings, holidays | Open-Meteo or OpenWeatherMap, Bright Sky (DWD), OpenHolidays. The position of the home is rounded to about a kilometre | every choice |
 | The town of a weather tile, when you look for it | Open-Meteo, with the name as you typed it | every choice |
-| A way that you put on the mirror yourself, in the tile for ways | Google Routes or openrouteservice, with your key | every choice, also *Nothing*. Take the way off the mirror when you do not want that |
+| A route that you put on the mirror yourself, in the tile **Routes** | Google Routes or openrouteservice, with your key | every choice, also *Nothing*. Take the route off the mirror when you do not want that |
 | Where an address of the home, a member or a place is, when you save it or look for it | Open-Meteo and Transitous, with the address as you typed it | all but *Nothing* |
-| The way to the home or to a place of yours | Transitous, or Google Routes and openrouteservice with your key | all but *Nothing* |
-| Trains and flights by their number, and their stations | Transitous, or Aviationstack with your key | *Titles only*, *Everything in an entry* |
-| Addresses in calendar entries, and the way there | the same as for your own places | *Everything in an entry* |
+| The route to the home or to a place of yours | Transitous, or Google Routes and openrouteservice with your key | all but *Nothing* |
+| Trains and flights by their number, and their stations | Transitous, or Aviationstack with your key | *Titles only*, *Everything in an event* |
+| Addresses in calendar events, and the route there | the same as for your own places | *Everything in an event* |
 
 A [work calendar](#work-calendars) is left out of the last three until you allow it. Titles, notes and names are not sent to any of these services. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
 
@@ -351,18 +351,18 @@ The data comes from [Open-Meteo](https://open-meteo.com/), the [Deutscher Wetter
 
 ### What a language model may read
 
-This part is optional: without a model, or while it does not answer, the card is complete. If you switch it on (**Daily brief > AI and privacy**), it reads the entries of the next eight days for what software cannot find: things to take along ("Bitte Regenkleidung einpacken"), an earlier time to meet, and whether it takes place outside. It also guesses who has to go. That guess only comes first when the page asks you, and never reaches the mirror.
+This part is optional: without a model, or while it does not answer, the card is complete. If you switch it on (**Daily brief > AI and privacy**), it reads the events of the next eight days for what software cannot find: things to take along ("Bitte Regenkleidung einpacken"), an earlier time to meet, and whether it takes place outside. It also guesses who has to go. That guess only comes first when the page asks you, and never reaches the mirror.
 
-The model never writes for the mirror. It copies words, and only words that stand in the entry and really ask for a thing or name a meeting time are used, as the calendar has them. It has no say in which lines appear.
+The model never writes for the mirror. It copies words, and only words that stand in the event and really ask for a thing or name a meeting time are used, as the calendar has them. It has no say in which lines appear.
 
 | What may leave the house | What the model gets to read |
 |---|---|
-| *Everything in an entry* | Title, notes and place of an entry |
-| *Titles only* | Only the title of an entry in a calendar of everybody that names nobody of the household |
+| *Everything in an event* | Title, notes and place of an event |
+| *Titles only* | Only the title of an event in a calendar of everybody that names nobody of the household |
 | *Only your own places* | Nothing |
 | *Nothing* | Nothing |
 
-A model that runs on this device, or on a computer whose address ends with `.local`, reads title, notes and place of an entry. Only with *Only your own places* it reads nothing either.
+A model that runs on this device, or on a computer whose address ends with `.local`, reads title, notes and place of an event. Only with *Only your own places* it reads nothing either.
 
 With every choice:
 
@@ -371,7 +371,7 @@ With every choice:
 - Mail addresses, links, phone numbers, booking codes, passwords and numbers with five or more digits are cut out.
 - **Not covered:** the name of somebody else without such a word in front ("Party bei Karl", "Tante Rosi"), "Fr Kaiser" without a full stop (Fr is also Friday), a name of three letters that is glued to the end of an unusual word ("omamia"), and what a sentence says about your life. If that is too much, switch the model off or run one on this device.
 
-An entry is read once. What was found is kept in `cache/brief-readings.json` on the device (mode 600), so a restart asks nothing again. After an error the model is asked again after 15 minutes, then after an hour, then once a day. **Connections** says whether the model answers and what went wrong last.
+An event is read once. What was found is kept in `cache/brief-readings.json` on the device (mode 600), so a restart asks nothing again. After an error the model is asked again after 15 minutes, then after an hour, then once a day. **Connections** says whether the model answers and what went wrong last.
 
 ### Choosing an AI provider
 
@@ -379,7 +379,7 @@ Under **Connections > AI** pick OpenAI, Anthropic, Google or *Your own server*. 
 
 Mirrorial asks each provider for schema-checked JSON when it supports it and falls back to plain JSON when it does not (for example with older models or small local models).
 
-Whether a model reads well enough can be tried with your own key. All entries in this trial are invented:
+Whether a model reads well enough can be tried with your own key. All events in this trial are invented:
 
 ```bash
 node backend/scripts/briefTrial.js --read --provider anthropic --model claude-haiku-5-5 --key-file ~/anthropic.key
@@ -389,7 +389,7 @@ It prints how much the model found, what it got wrong, how long it took and what
 
 ## Security model
 
-The backend API is protected by an access token.
+The backend API is protected by an access token. The settings page calls it the access code.
 
 - **Where the token is.** On first start the backend creates `~/.config/mirrorial/access-token` (mode 600) and prints it in the log. You can also set your own with the `MIRRORIAL_ACCESS_TOKEN` environment variable (at least 16 characters).
 - **Settings page.** On another device the page asks for the token. It is kept in the local storage of that browser. **System > Add a phone or tablet** brings another device in with a code for its camera.

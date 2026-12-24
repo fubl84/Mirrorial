@@ -228,7 +228,7 @@ describe('earlier states', () => {
     const look = () => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
     mirror.trouble.isDown = true;
     await look();
-    await page.getByText(/^The mirror does not answer since/).waitFor({ timeout: 45_000 });
+    await page.getByText(/^The mirror has not answered since/).waitFor({ timeout: 45_000 });
     await mirror.edit((tree) => setAt(tree, '/household/members/member_1/name', 'Jonas Peter'));
     mirror.trouble.isDown = false;
     await look();
@@ -268,7 +268,7 @@ describe('the backup file', () => {
     await page.reload();
     await upload(page, content, name);
     await seen(sheet(page).getByText(name));
-    await seen(sheet(page).getByText('Colour of what matters'));
+    await seen(sheet(page).getByText('Colour for important things'));
     await seen(sheet(page).getByText('Jonas: name'));
     await seen(sheet(page).getByText(t.backup.open.keysStay));
     assert.equal(await stored(ACCENT), '#EF4444', 'a look changes nothing');
@@ -278,7 +278,7 @@ describe('the backup file', () => {
 
     await button(sheet(page), en.shell.close).last().click();
     const states = page.getByRole('list', { name: t.earlier.title }).getByRole('listitem');
-    await seen(states.nth(0).getByText('Colour of what matters'));
+    await seen(states.nth(0).getByText('Colour for important things'));
     await states.nth(1).getByRole('button').click();
     await seen(bar(page).getByText(en.shell.bar.restored));
     assert.equal(await stored(ACCENT), '#EF4444', 'loading a file can be undone');
@@ -402,7 +402,7 @@ describe('the backup file', () => {
     await mirror.edit((tree) => setAt(tree, ACCENT, '#EF4444'));
     const page = await open();
     await upload(page, file);
-    await seen(sheet(page).getByText('Colour of what matters'));
+    await seen(sheet(page).getByText('Colour for important things'));
     await mirror.edit((tree) => setAt(tree, '/household/members/member_1/name', 'Jonas Peter'));
     await button(sheet(page), t.backup.open.load).click();
     await seen(sheet(page).getByText(t.backup.open.changed));
@@ -418,7 +418,7 @@ describe('the backup file', () => {
     await mirror.edit((tree) => setAt(tree, ACCENT, '#EF4444'));
     const page = await open();
     await upload(page, file);
-    await seen(sheet(page).getByText('Colour of what matters'));
+    await seen(sheet(page).getByText('Colour for important things'));
     mirror.trouble.losesAnswers = 1;
     await button(sheet(page), t.backup.open.load).click();
     // Chrome asks again by itself, WebKit does not.

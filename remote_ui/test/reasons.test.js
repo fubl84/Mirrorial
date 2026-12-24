@@ -151,7 +151,7 @@ describe('a calendar', () => {
   test('that was not read for a day is a reason, one that failed an hour ago is none', () => {
     const { title, text, to } = only(withSource('calendar_source_2', { code: 'network', lastSuccessAt: '2026-03-16T17:11:00.000Z' }));
     assert.equal(title, 'The mirror cannot read Schule 3b');
-    assert.match(text, /^The server does not answer\. It was last read Monday, \d\d:11\.$/);
+    assert.match(text, /^The server does not answer\. It was last read on Monday at \d\d:11\.$/);
     assert.equal(to, 'people/calendar_source_2');
     assert.deepEqual(reasons(withSource('calendar_source_2', { code: 'network', lastSuccessAt: '2026-03-18T05:11:00.000Z' })), []);
   });
@@ -204,7 +204,7 @@ test('a new household sees what to do first: people, a calendar, the place for t
 test('a damaged file is said until somebody has seen it, and the one with the keys says what to do', () => {
   const copy = (name) => ({ name, kind: 'damaged', at: '2026-03-17T18:20:00.000Z' });
   const [settings, keys] = [copy('household.json.damaged-2026-03-17T18-20-00'), copy('secrets.json.damaged-2026-03-17T18-20-00')];
-  assert.match(only({ copies: { oldCopies: [settings] } }).text, /the last ones it had saved/);
+  assert.match(only({ copies: { oldCopies: [settings] } }).text, /the ones it had saved last/);
   const [first, ...others] = reasons({ copies: { oldCopies: [keys] }, secrets: {} });
   assert.match(first.text, /Load a backup file with keys/);
   assert.deepEqual(reasons({ copies: { oldCopies: [keys] }, hidden: [keys.name], secrets: {} }), others);

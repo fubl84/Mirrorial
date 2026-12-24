@@ -73,7 +73,7 @@ const FIELDS = [
   ['text', 'people/member_4', `${BEN}/name`, 'Ben', fill('Benjamin'), fill('Ben')],
   ['a day', 'people/member_4', `${BEN}/birthdate`, 'Ben', fill('2021-05-05'), fill('2021-05-04')],
   ['words', 'people/member_4', `${BEN}/tags`, 'Ben', fill('Keks, Krümel,'), fill('')],
-  ['one of a few', 'people/member_4', `${BEN}/commute/mode`, 'Ben', press('Car'), press('Different ways')],
+  ['one of a few', 'people/member_4', `${BEN}/commute/mode`, 'Ben', press('Car'), press('It varies')],
   ['an address', 'people/member_4', `${BEN}/places/school/address`, 'Ben', fill('Am Ufer 3'), fill('Kita Regenbogen, Gartenhof')],
   ['a switch', 'people/member_4', `${BEN}/allowAgeReveal`, 'Ben', (page, path) => input(page, path).uncheck(), (page, path) => input(page, path).check()],
   ['whose it is', 'people/calendar_source_3', '/household/calendarRoles/calendar_source_3', 'Müllabfuhr', press('Mia', 'button'), press('Information', 'button')],
@@ -301,7 +301,7 @@ test('S4: the mirror goes away during a save, and everything goes on when it is 
   await save(page);
   await seen(bar(page).getByText(en.shell.bar.silent));
   await says(page, en.shell.bar.silent);
-  await seen(page.getByText(/^The mirror does not answer since \d\d:\d\d\.$/));
+  await seen(page.getByText(/^The mirror has not answered since \d\d:\d\d\.$/));
   await seen(page.getByText(en.shell.silent.savesItself));
   await checkRules(page, 'the mirror is off');
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Benno');
