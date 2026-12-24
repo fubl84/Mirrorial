@@ -255,7 +255,7 @@ test('a removed tile stays in its place until somebody saves, and can be kept', 
   // Also the first and all of them.
   for (const name of ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']) await button(page, TILE.removeIt(name)).click();
   await seen(page.getByText(TILE.none));
-  const rows = await page.locator('p').filter({ hasText: /is removed when you save$/ }).allTextContents();
+  const rows = await page.locator('p:not([role=status])').filter({ hasText: /is removed when you save$/ }).allTextContents();
   assert.deepEqual(rows, ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche'].map(en.shell.isRemoved));
   for (const name of ['Flur', 'Schlafzimmer', 'Fenster Küche']) await button(page, en.shell.keepIt(name)).click();
   await save(page);
