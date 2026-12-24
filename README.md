@@ -235,7 +235,7 @@ npm run build
 npm test
 ```
 
-The tests open the page in Chrome or Chromium. They start the real backend with an invented family, so `npm ci` has to run in `backend/` first. The live picture is only tested after `npm run build` and `scripts/build_preview.sh`. `remote_ui/test/helpers/browser.js` says how the same tests run in WebKit, the engine of every browser on iPhone and iPad.
+The tests open the page in Chrome or Chromium. They start the real backend with an invented family, so `npm ci` has to run in `backend/` first. The live picture is only tested after `npm run build` and `scripts/build_preview.sh`. `remote_ui/test/helpers/browser.js` says how the same tests run in WebKit, the engine of every browser on iPhone and iPad. `npm run pictures -- <folder>` takes a picture of every page, in both languages and for phone, tablet and computer.
 
 ### Display and scripts
 
