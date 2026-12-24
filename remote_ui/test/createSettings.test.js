@@ -125,6 +125,16 @@ test('S2: a draft that nobody can read any more does not keep the page from open
   }
 });
 
+test('S2: a draft that does not fit the settings any more does not keep the page from opening', async () => {
+  const storage = storageOf();
+  (await open(storage)).set(NAME, 'Benno');
+  const kept = JSON.parse(storage.getItem('mirrorial.draft'));
+  kept.both = {};
+  storage.setItem('mirrorial.draft', JSON.stringify(kept));
+  const page = await open(storage);
+  assert.deepEqual([page.get().step, page.get().changes, storage.getItem('mirrorial.draft')], ['ready', [], null]);
+});
+
 test('S2: a draft survives a reload, and what another page saved in the meantime too', async () => {
   const storage = storageOf();
   const before = await open(storage);

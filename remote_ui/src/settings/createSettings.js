@@ -97,9 +97,17 @@ export const createSettings = ({ api, storage }) => {
     try {
       const { version, sections, secrets, moduleTypes } = await api.get('/settings', { isByItself });
       if (asked !== turn) return;
-      if (!store.get().saved) put(readKept(version));
-      adopt(sections, { step: 'ready', problem: null, version, secrets, moduleTypes });
-      unanswered = [];
+      const begin = () => adopt(sections, { step: 'ready', problem: null, version, secrets, moduleTypes });
+      const isFirst = !store.get().saved;
+      try {
+        if (isFirst) put(readKept(version));
+        begin();
+      } catch (error) {
+        if (!isFirst) throw error;
+        put({ sections: null, saved: null, draft: null, both: [] }); // a kept draft that fits nothing any more
+        begin();
+      }
+      wait([]);
     } catch (problem) {
       if (store.get().step !== 'ready') put({ step: 'failed', problem });
     }

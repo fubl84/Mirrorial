@@ -9,6 +9,7 @@ import { access } from './access.js';
 import { watchAttention } from './attention.js';
 import { ConflictSheet } from './ConflictSheet.jsx';
 import { GoBackSheet } from './GoBackSheet.jsx';
+import { AppGuard, PageGuard } from './Guard.jsx';
 import { LoginPage, LoginWhenNeeded } from './Login.jsx';
 import { BottomMenu, SideMenu } from './Menu.jsx';
 import { mirror, watchMirror } from './mirror.js';
@@ -58,11 +59,11 @@ const useWatch = (isReady, hasChanges) => {
   useEffect(() => { if (status === 'silent' && settings.get().save.step !== 'unreached') announce(shell.problems.silent); }, [status, shell]);
 };
 
-export const App = () => {
+const Everything = () => {
   const { shell } = useTexts();
   const { step, problem, changes } = useSettings();
   const { isAsking, isOut } = useStore(access);
-  const { page } = useStore(route);
+  const { page, address } = useStore(route);
   useEffect(() => { settings.load(); }, []);
   useWatch(step === 'ready', changes.length > 0);
 
@@ -72,7 +73,7 @@ export const App = () => {
     <div className="[--menu:min(14.75rem,32vw)] [--side:28px] md:grid md:grid-cols-[var(--menu)_minmax(0,1fr)] lg:[--menu:min(17.25rem,30vw)] lg:[--side:40px]">
       <button type="button" onClick={() => document.querySelector('h1').focus()} className="fixed left-3 top-3 z-40 min-h-[44px] -translate-y-24 rounded-control bg-pink px-4 font-semibold text-onpink focus:translate-y-0">{shell.skip}</button>
       <SideMenu />
-      <main className="mx-auto w-full max-w-[1360px] px-3.5 pb-[var(--below)] md:px-[var(--side)]"><Page /></main>
+      <main className="mx-auto w-full max-w-[1360px] px-3.5 pb-[var(--below)] md:px-[var(--side)]"><PageGuard address={address}><Page /></PageGuard></main>
       <BottomMenu />
       <SaveBar />
       <LoginWhenNeeded />
@@ -82,3 +83,5 @@ export const App = () => {
     </div>
   );
 };
+
+export const App = () => <AppGuard><Everything /></AppGuard>;

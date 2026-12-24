@@ -7,6 +7,13 @@ export default {
   waiting: (count) => (count === 1 ? '1 thing is waiting for you' : `${count} things are waiting for you`),
   skip: 'Skip the menu',
 
+  broken: {
+    page: 'This page cannot be shown right now',
+    pageText: 'Something went wrong in the program. Nothing is missing on the mirror, and what you have not saved yet is still here. Load the page again, or go on with another one.',
+    allText: 'Something went wrong in the program. Nothing is missing on the mirror, and what you have not saved yet is still here. Load the page again. If that does not help, discard what is not saved.',
+    reload: 'Load again',
+    discard: 'Discard and load again',
+  },
   start: { loading: 'Asking the mirror', failed: 'The settings cannot be read' },
   login: {
     title: 'Your mirror',

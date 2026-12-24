@@ -139,6 +139,9 @@ const TestPicture = () => {
 export const TestMirror = () => {
   const { mirror } = useTexts();
   const { parts } = useStore(route);
+  const { draft } = useSettings();
+  // A page with a fault: it cannot show this one size.
+  if (parts[0] === 'fault' && draft.theme.fontSizeBase === 13) throw new Error('A fault in the page');
   if (parts[0] === 'picture') return <TestPicture />;
   return (
     <Page address="mirror" title={mirror.title} sub={mirror.sub}>

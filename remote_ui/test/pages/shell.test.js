@@ -295,6 +295,45 @@ test('S4: an answer that gets lost is sent again by itself, and makes one state'
 });
 
 test('S4: the mirror goes away during a save, and everything goes on when it is back', async () => {
+// ---- A fault in the program ----
+test('a fault in one page leaves the menu and what is not saved, and Discard brings the page back', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  await setAll(page, { '/theme/fontSizeBase': 13 });
+  await page.evaluate(() => { window.location.hash = '#/mirror/fault'; });
+  const broken = page.getByRole('heading', { level: 1, name: en.shell.broken.page });
+  await seen(broken);
+  assert.match(await focused(page), new RegExp(en.shell.broken.page));
+  await seen(bar(page).getByText('Benno: name'));
+  assert.match(page.problems.splice(0).join(), /A fault in the page/);
+  await checkRules(page, 'a page that cannot be shown');
+
+  await menuItem(page, 'people').click();
+  await gone(broken);
+  await menuItem(page, 'mirror').click();
+  await page.evaluate(() => { window.location.hash = '#/mirror/fault'; });
+  await seen(broken);
+  await bar(page).getByRole('button', { name: en.shell.bar.discard }).click();
+  await gone(broken);
+  await seen(page.getByRole('heading', { level: 1, name: en.mirror.title }));
+});
+
+test('a draft that nothing can be shown with does not lock anybody out', async () => {
+  const page = await open();
+  page.on('dialog', (dialog) => dialog.accept());
+  await setAll(page, { [`${BEN}/name`]: 'Benno' });
+  await seen(bar(page));
+  await page.evaluate(() => {
+    const kept = JSON.parse(sessionStorage.getItem('mirrorial.draft'));
+    kept.draft.modules.ha_1.config.entityCards = [null];
+    sessionStorage.setItem('mirrorial.draft', JSON.stringify(kept));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: en.shell.broken.discard }).click();
+  await seen(menuItem(page, 'people'));
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('mirrorial.draft')), null);
+});
+
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
   mirror.trouble.isDown = true;

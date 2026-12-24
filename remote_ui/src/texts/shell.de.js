@@ -7,6 +7,13 @@ export default {
   waiting: (count) => (count === 1 ? '1 Sache wartet auf dich' : `${count} Sachen warten auf dich`),
   skip: 'Menü überspringen',
 
+  broken: {
+    page: 'Diese Seite lässt sich gerade nicht zeigen',
+    pageText: 'Im Programm ist etwas schiefgegangen. Auf dem Spiegel fehlt nichts, und was du noch nicht gespeichert hast, ist noch hier. Lade die Seite neu, oder mach auf einer anderen weiter.',
+    allText: 'Im Programm ist etwas schiefgegangen. Auf dem Spiegel fehlt nichts, und was du noch nicht gespeichert hast, ist noch hier. Lade die Seite neu. Hilft das nicht, verwirf, was nicht gespeichert ist.',
+    reload: 'Neu laden',
+    discard: 'Verwerfen und neu laden',
+  },
   start: { loading: 'Der Spiegel wird gefragt', failed: 'Die Einstellungen lassen sich nicht lesen' },
   login: {
     title: 'Dein Spiegel',
