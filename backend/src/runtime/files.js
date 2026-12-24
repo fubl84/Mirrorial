@@ -46,7 +46,6 @@ const createFiles = (paths) => {
     await fs.ensureDir(path.dirname(paths.calendarSources));
     await fs.ensureDir(path.dirname(paths.calendarCache));
     await fs.ensureDir(path.dirname(paths.geocodeCache));
-    await fs.ensureDir(path.dirname(paths.routingCache));
     await fs.ensureDir(path.dirname(paths.displayStatus));
   };
 

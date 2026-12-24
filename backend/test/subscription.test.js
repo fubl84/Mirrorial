@@ -56,23 +56,23 @@ test('fetchSubscriptionText refuses blocked targets before any request is made',
   await assert.rejects(fetchSubscriptionText({ url: '', request: async () => ICS }), /No calendar link/);
 });
 
-test('describeFetchError gives friendly, leak-free messages', () => {
-  const { describeFetchError } = require('../src/calendar/subscription');
+test('what went wrong is said in a friendly sentence that shows no address', () => {
+  const { explainFetchError } = require('../src/calendar/subscription');
   const { PublicError } = require('../src/security/errors');
-  assert.match(describeFetchError({ response: { status: 401 } }), /refused access/);
-  assert.match(describeFetchError({ response: { status: 404 } }), /not found/);
-  assert.match(describeFetchError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND secret.internal' }), /could not be found/);
-  assert.doesNotMatch(describeFetchError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND secret.internal' }), /secret\.internal/);
-  assert.match(describeFetchError({ code: 'ETIMEDOUT' }), /in time/);
-  assert.equal(describeFetchError(new PublicError('Calendar URL points to a blocked address.')), 'Calendar URL points to a blocked address.');
-  assert.equal(describeFetchError(new Error('boom with 10.0.0.5')), 'The calendar could not be loaded.');
+  assert.match(explainFetchError({ response: { status: 401 } }).message, /refused access/);
+  assert.match(explainFetchError({ response: { status: 404 } }).message, /not found/);
+  assert.match(explainFetchError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND secret.internal' }).message, /could not be found/);
+  assert.doesNotMatch(explainFetchError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND secret.internal' }).message, /secret\.internal/);
+  assert.match(explainFetchError({ code: 'ETIMEDOUT' }).message, /in time/);
+  assert.equal(explainFetchError(new PublicError('Calendar URL points to a blocked address.')).message, 'Calendar URL points to a blocked address.');
+  assert.equal(explainFetchError(new Error('boom with 10.0.0.5')).message, 'The calendar could not be loaded.');
 });
 
 test('a blocked redirect is reported clearly, using the error shape axios/follow-redirects really produce', async () => {
   // Real round trip instead of a hand-made error: a local server redirects to the cloud-metadata address.
   const http = require('http');
   const axios = require('axios');
-  const { describeFetchError, assertSafeRedirectTarget } = require('../src/calendar/subscription');
+  const { explainFetchError, assertSafeRedirectTarget } = require('../src/calendar/subscription');
 
   const server = http.createServer((req, res) => {
     res.writeHead(302, { location: 'http://169.254.169.254/latest/meta-data' });
@@ -89,8 +89,8 @@ test('a blocked redirect is reported clearly, using the error shape axios/follow
     }).catch((error) => { captured = error; });
 
     assert.ok(captured, 'the redirect must be refused');
-    assert.equal(describeFetchError(captured), 'The calendar link redirects to an address that is not allowed.');
-    assert.doesNotMatch(describeFetchError(captured), /169\.254/);
+    assert.equal(explainFetchError(captured).message, 'The calendar link redirects to an address that is not allowed.');
+    assert.doesNotMatch(explainFetchError(captured).message, /169\.254/);
   } finally {
     server.close();
   }

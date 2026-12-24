@@ -6,8 +6,8 @@ const path = require('path');
 
 const { removeOldCacheFiles } = require('../src/runtime/oldCacheFiles');
 
-const OLD = ['context.json', 'daily-brief-debug.json', 'transport-live.json'];
-const IN_USE = ['brief-live.json', 'brief-seen.json', 'calendar-events.json', 'geocode.json', 'places.json', 'routing.json'];
+const OLD = ['context.json', 'daily-brief-debug.json', 'routing.json', 'transport-live.json', 'travel-time-debug.json'];
+const IN_USE = ['brief-live.json', 'brief-seen.json', 'calendar-events.json', 'geocode.json', 'places.json'];
 
 const cacheWith = (t, names) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-old-cache-'));
@@ -16,7 +16,7 @@ const cacheWith = (t, names) => {
   return dir;
 };
 
-test('the files of the old brief go, everything else in the cache stays', async (t) => {
+test('the files of earlier versions go, everything else in the cache stays', async (t) => {
   const dir = cacheWith(t, [...OLD, ...IN_USE]);
   const log = [];
   await removeOldCacheFiles(dir, (text) => log.push(text));

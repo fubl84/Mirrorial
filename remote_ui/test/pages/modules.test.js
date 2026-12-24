@@ -6,8 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { openBrowser, openPage } from '../helpers/site.js';
-import { buildModules } from '../modules/buildModules.js';
+import { buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 import { addGoogle, addHouse } from '../modules/house.js';
 
 // The settings of every part in a real browser, with the real backend behind them. Home Assistant and Google are invented
@@ -27,7 +26,7 @@ let mirror;
 let house;
 let google;
 before(async () => {
-  site = await buildModules();
+  site = await buildSite('test/modules/site.html');
   browser = await openBrowser();
 });
 after(async () => {
@@ -44,7 +43,8 @@ beforeEach(async (t) => {
   });
 });
 
-const seen = (locator) => locator.waitFor({ state: 'visible', timeout: 6000 });
+// What is read out stands in the page a second time.
+const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).waitFor({ state: 'visible', timeout: 6000 });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 6000 });
 const removed = (page, name) => page.locator('p:not([role=status])').filter({ hasText: en.shell.isRemoved(name) }); // the same words are read out
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -62,16 +62,8 @@ const openAll = async (page) => {
   const closed = page.locator('h3 > button[aria-expanded=false]');
   while (await closed.count()) await closed.first().click();
 };
-// The live picture beside the tiles is a second app and has tests of its own (picture.test.js). Here a box stands for it.
-const withoutPicture = {
-  newContext: async (options) => {
-    const context = await browser.newContext(options);
-    await context.route('**/preview/**', (route) => route.fulfill({ status: 404 }));
-    return context;
-  },
-};
 const open = async (address, options) => {
-  const page = await openPage(withoutPicture, mirror, { address, ...options });
+  const page = await openPage(withoutPicture(browser), mirror, { address, ...options });
   await seen(page.locator('h1'));
   return page;
 };
@@ -263,7 +255,7 @@ test('a removed tile stays in its place until somebody saves, and can be kept', 
   // Also the first and all of them.
   for (const name of ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche']) await button(page, TILE.removeIt(name)).click();
   await seen(page.getByText(TILE.none));
-  const rows = await page.locator('p').filter({ hasText: /is removed when you save$/ }).allTextContents();
+  const rows = await page.locator('p:not([role=status])').filter({ hasText: /is removed when you save$/ }).allTextContents();
   assert.deepEqual(rows, ['Schlafzimmer', 'Bad', 'Flur', 'Fenster Küche'].map(en.shell.isRemoved));
   for (const name of ['Flur', 'Schlafzimmer', 'Fenster Küche']) await button(page, en.shell.keepIt(name)).click();
   await save(page);

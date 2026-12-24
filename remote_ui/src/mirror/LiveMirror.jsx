@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
 import { API_BASE, request } from '../app/api';
-import { iconOf } from '../modules/icons';
+import { iconOf } from '../modules/index.js';
 import { useTexts } from '../texts';
 import { connectPicture, findPart, placesOf, uprightSize, withPageHeld } from './bridge';
 

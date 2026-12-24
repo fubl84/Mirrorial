@@ -6,7 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The Mirror page in a real browser: moving parts with the mouse, a finger, the keyboard and the buttons, undo and redo, the
 // ready-made layouts and the celebrations. How the places are worked out is in test/layout.test.js. Without `withPicture` the
@@ -39,13 +39,7 @@ beforeEach(async (t) => {
   });
 });
 const open = async ({ withPicture = false, ...options } = {}) => {
-  const page = await openPage({
-    newContext: async (more) => {
-      const context = await browser.newContext(more);
-      if (!withPicture) await context.route('**/preview/**', (route) => route.fulfill({ status: 404 }));
-      return context;
-    },
-  }, mirror, { address: 'mirror', ...options });
+  const page = await openPage(withPicture ? browser : withoutPicture(browser), mirror, { address: 'mirror', ...options });
   await page.locator('[data-parts]').or(page.locator('h1')).first().waitFor();
   return page;
 };
@@ -357,14 +351,14 @@ test('a part that is taken off keeps its settings, also after a save, and can be
 test('a new part comes to a full mirror, everything else stays readable, and one Undo takes it away again', async () => {
   const page = await open();
   await button(page, words.addPart).click();
-  await panel(page).getByRole('button', { name: new RegExp(words.add.about.clock) }).click();
+  await panel(page).getByRole('button', { name: new RegExp(en.modules.about.clock) }).click();
   await says(page, words.add.added('Clock'));
   await panel(page).getByRole('heading', { name: 'Clock 2' }).waitFor();
   assert.equal(Object.keys(await shown(page)).length, 7);
   await save(page);
   assert.equal(Object.keys(await places()).length, 7);
   await button(page, words.addPart).click();
-  await panel(page).getByRole('button', { name: new RegExp(words.add.about.clock) }).click();
+  await panel(page).getByRole('button', { name: new RegExp(en.modules.about.clock) }).click();
   await panel(page).getByRole('heading', { name: 'Clock 3' }).waitFor();
   await page.keyboard.press('Control+z');
   assert.equal(Object.keys(await shown(page)).length, 7);
@@ -542,7 +536,7 @@ test('two parts of the same kind say in the list what is set there', async () =>
   assert.equal(await inList(page, 'clock_1').innerText(), 'Clock', 'one alone needs no more words');
   await inList(page, 'clock_1').click();
   await button(page, words.addPart).click();
-  await panel(page).getByRole('button', { name: new RegExp(words.add.about.clock) }).click();
+  await panel(page).getByRole('button', { name: new RegExp(en.modules.about.clock) }).click();
   await page.locator('[data-row]').getByText('Clock 2', { exact: true }).waitFor();
   assert.equal(await inList(page, 'clock_1').innerText(), 'Clock', 'nor do two that are the same');
 });

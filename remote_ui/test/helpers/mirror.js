@@ -148,7 +148,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     if (pathname.startsWith('/preview') || ['/api/auth/google/start', '/api/auth/google/callback'].includes(pathname)) return pass(request, response);
     if (!pathname.startsWith('/api/')) return sendFile(response, pathname);
     const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
+    try { for await (const chunk of request) chunks.push(chunk); } catch { return undefined; } // the browser has left in the middle of it
     const text = Buffer.concat(chunks).toString();
     const [method, path] = [request.method, pathname.slice('/api'.length)];
     mirror.requests.push({ method, path, body: text ? JSON.parse(text) : undefined });
@@ -157,7 +157,12 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
     const invented = await mirror.trouble.holds?.(method, path) ?? (loginOf(request) && mirror.answers[`${method} ${path}`]?.());
     const { origin } = request.headers;
     const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: loginOf(request) ? `Bearer ${loginOf(request)}` : request.headers.authorization ?? '' };
-    const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) } : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined });
+    const answer = invented ? { status: invented[0], text: JSON.stringify(invented[1]) }
+      : await family.request(method, `${pathname}${search}`, { headers, body: text || undefined }).catch((error) => {
+        if (request.socket.destroyed) return null; // the test is over, and the browser has left
+        throw error;
+      });
+    if (!answer) return undefined;
     // It has done what it was asked for, and the page never hears about it.
     if (mirror.trouble.losesAnswers && method !== 'GET') {
       mirror.trouble.losesAnswers -= 1;

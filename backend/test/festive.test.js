@@ -11,8 +11,7 @@ let server;
 test.before(async () => { server = await startServer(); });
 test.after(async () => { await server.close(); });
 
-const getConfig = async () => (await server.request('GET', '/api/config')).json;
-const saveConfig = async (config) => (await server.request('POST', '/api/config', { body: config })).json.config;
+const stored = async () => (await server.readSettings()).sections.mirror.value.festive;
 const inFile = () => JSON.parse(server.readFile('config.json')).festive;
 
 test('without settings, and with broken ones, both modes are on and Christmas is from 23 to 27 December', () => {
@@ -41,20 +40,13 @@ test('a look that does not exist is the usual one', () => {
 
 test('a config from before the update has the festive days, and what the family changes is kept', async () => {
   fs.writeFileSync(`${server.dir}/config.json`, JSON.stringify({ system: { displayLocale: 'de' } }));
-  const config = await getConfig();
-  assert.deepEqual(config.festive, USUAL);
+  assert.deepEqual(await stored(), USUAL);
 
   const wanted = { christmas: { enabled: true, from: '12-06', to: '01-06', look: 'paper' }, birthday: { enabled: false } };
-  assert.deepEqual((await saveConfig({ ...config, festive: wanted })).festive, wanted);
+  assert.equal((await server.save('mirror', (mirror) => { mirror.festive = wanted; })).status, 200);
   assert.deepEqual(inFile(), wanted);
   await server.restart();
-  assert.deepEqual((await getConfig()).festive, wanted);
-});
-
-test('a settings page from before the update does not reset the festive days', async () => {
-  const { festive, ...old } = await getConfig();
-  await saveConfig(old);
-  assert.deepEqual(inFile(), festive);
+  assert.deepEqual(await stored(), wanted);
 });
 
 test('"Show it now" stands in the file that the display watches, for two minutes, and changes nothing else', async () => {
@@ -79,8 +71,7 @@ test('"Show it now" without a look shows the one of the settings', async () => {
 
 test('a save of the settings during a try-out does not end it', async () => {
   const { tryOut } = inFile();
-  const config = await getConfig();
-  await saveConfig({ ...config, theme: { ...config.theme, accentColor: '#B58EC7' } });
+  assert.equal((await server.save('mirror', ({ theme }) => { theme.accentColor = '#B58EC7'; })).status, 200);
   assert.deepEqual(inFile().tryOut, tryOut);
 });
 

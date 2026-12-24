@@ -19,30 +19,33 @@ test('the display on this machine needs no token', async () => {
 });
 
 test('a DNS name in the Host header is refused (DNS rebinding)', async () => {
-  const res = await server.request('GET', '/api/config', { headers: { host: 'attacker.example.com:3000' } });
+  const res = await server.request('GET', '/api/settings', { headers: { host: 'attacker.example.com:3000' } });
   assert.equal(res.status, 401);
-  const withToken = await server.request('GET', '/api/config', { token: server.token, headers: { host: 'attacker.example.com:3000' } });
+  const withToken = await server.request('GET', '/api/settings', { token: server.token, headers: { host: 'attacker.example.com:3000' } });
   assert.equal(withToken.status, 200, 'the token still works from anywhere: it is the credential, the host is not');
 });
 
 test('a browser page on another origin cannot ride on the local trust (CSRF)', async () => {
-  const res = await server.request('POST', '/api/config', {
+  const before = await server.readSettings();
+  const { revision, value } = before.sections.system;
+  const res = await server.request('PUT', '/api/settings', {
     headers: { host: '127.0.0.1:3000', origin: 'https://evil.example.com' },
-    body: { system: { timezone: 'Mars/Base' } },
+    body: { system: { revision, value: { system: { ...value.system, rotation: 180 } } } },
   });
   assert.equal(res.status, 401);
-  const read = await server.request('GET', '/api/household', { headers: { origin: 'http://evil.example.com' } });
+  assert.deepEqual(await server.readSettings(), before);
+  const read = await server.request('GET', '/api/settings', { headers: { origin: 'http://evil.example.com' } });
   assert.equal(read.status, 401);
 });
 
 test('an origin that is an IP or localhost is still trusted (the remote UI dev server, the display)', async () => {
-  const res = await server.request('GET', '/api/household', { headers: { origin: 'http://127.0.0.1:5173' } });
+  const res = await server.request('GET', '/api/settings', { headers: { origin: 'http://127.0.0.1:5173' } });
   assert.equal(res.status, 200);
 });
 
 test('any proxy header makes the request untrusted: the peer is the proxy, not the user', async () => {
   for (const header of ['x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'forwarded', 'via']) {
-    const res = await server.request('GET', '/api/config', { headers: { [header]: '203.0.113.9' } });
+    const res = await server.request('GET', '/api/settings', { headers: { [header]: '203.0.113.9' } });
     assert.equal(res.status, 401, header);
   }
 });
@@ -55,8 +58,8 @@ test('CORS: no allow-origin for a strange site, one for an IP origin, and the pr
   assert.equal(ip.headers['access-control-allow-origin'], 'http://192.168.1.20:5173');
   assert.equal(ip.headers['access-control-allow-credentials'], undefined, 'credentials are a header, never a cookie');
 
-  const preflight = await server.request('OPTIONS', '/api/config', {
-    headers: { origin: 'http://192.168.1.20:5173', 'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization,content-type' },
+  const preflight = await server.request('OPTIONS', '/api/settings', {
+    headers: { origin: 'http://192.168.1.20:5173', 'access-control-request-method': 'PUT', 'access-control-request-headers': 'authorization,content-type' },
   });
   assert.equal(preflight.status, 204);
   assert.match(preflight.headers['access-control-allow-headers'], /Authorization/i);

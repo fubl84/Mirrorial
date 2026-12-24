@@ -74,10 +74,14 @@ test('an undo that comes after somebody else saved takes nothing back', async ()
   assert.deepEqual([sections.mirror.value.theme.accentColor, sections.system.value.system.displayLocale], ['#123456', 'en']);
 });
 
-test('two people go back at the same moment: one does, the other one gets the new list', async () => {
+test('the same way back a second time does nothing and is no save of somebody else', async () => {
+  const before = await mirror.readSettings();
   await setColor('#123456');
-  const statuses = (await Promise.all([goBack(1, 2), goBack(1, 2)])).map(({ status }) => status);
-  assert.deepEqual(statuses.sort(), [200, 409]);
+  // Two people press at the same moment, or the answer got lost and somebody presses again.
+  const answers = [...await Promise.all([goBack(1, 2), goBack(1, 2)]), await goBack(1, 2)];
+  assert.deepEqual(answers.map(({ status, json }) => [status, json.newest]), [[200, 3], [200, 3], [200, 3]]);
+  const { rules, ...sections } = answers[2].json.sections;
+  assert.deepEqual(sections, before.sections, 'a page that heard nothing gets all of it');
   assert.equal((await mirror.states()).newest, 3);
 });
 
@@ -177,6 +181,7 @@ test('when the file of the present state is broken, going back still works', asy
 
 test('no number, no body', async () => {
   for (const id of ['x', '../1', '1.5', '-1']) assert.ok([404, 409].includes((await mirror.ask('POST', `/api/history/${encodeURIComponent(id)}/restore`, { newest: 1 })).status), id);
+  await setColor('#123456');
   assert.equal((await mirror.ask('POST', '/api/history/1/restore')).status, 409);
 });
 

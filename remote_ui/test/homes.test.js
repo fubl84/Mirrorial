@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { MENU } from '../src/app/menu.js';
 import { HOMES, homeOf, rowsFor } from '../src/settings/homes.js';
@@ -9,9 +10,10 @@ import { contract } from './helpers/contract.js';
 
 // H1: every stored setting has a home. The settings come from the answer of a mirror. Every key is always in it, and
 // backend/test/contract.test.js holds it to the code. The rules of the brief have routes of their own, but they are in the
-// earlier states.
+// earlier states. The kinds of parts come from the mirror itself, so that a new one is missed here at once.
 
-const { sections, secrets, moduleTypes } = contract('settings');
+const { sections, secrets } = contract('settings');
+const { moduleTypes } = createRequire(import.meta.url)('../../backend/src/settings/moduleTypes.js');
 const { eventHintRules, rules } = contract('after').config.services.context;
 const stored = treeOf({ ...sections, rules: { value: { services: { context: { eventHintRules, rules } } } } });
 const tree = {
@@ -45,6 +47,19 @@ test('every home is on a page of the menu and has a name in both languages', () 
     assert.ok(MENU.some(({ id }) => id === page), path);
     for (const language of ['en', 'de']) assert.ok(TEXTS[language][page].settings[label], `${path}: ${label} in ${page}.${language}.js`);
   }
+});
+
+test('every kind of part has a name and a sentence about it in both languages', () => {
+  for (const [type, language] of Object.keys(moduleTypes).flatMap((each) => [[each, 'en'], [each, 'de']])) {
+    const { types, about } = TEXTS[language].modules;
+    assert.ok(types[type] && about[type], `${type} in modules.${language}.js`);
+  }
+});
+
+test('what a newer mirror stores for a part belongs to the part', () => {
+  const { address, page, label } = homeOf('/modules/clock_1/config/newThing', 'clock');
+  assert.deepEqual({ address, page, label }, { address: 'mirror/clock_1', page: 'mirror', label: 'other' });
+  assert.notEqual(homeOf('/modules/clock_1/config/newThing', 'clock').key, homeOf('/modules/clock_1/config/otherThing', 'clock').key);
 });
 
 test('what is one setting for a person has one home', () => {

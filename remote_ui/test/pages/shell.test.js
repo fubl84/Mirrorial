@@ -6,7 +6,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { keyOf, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The frame of the page in a real browser: what is not saved, saving, login, a mirror that is off, and the rules for every
 // part of ui/. The pages with the fields are test/helpers/TestPages.jsx.
@@ -18,7 +18,7 @@ let site;
 let browser;
 let mirror;
 before(async () => {
-  site = await buildSite({ withTestPages: true });
+  site = await buildSite('test/helpers/site.html');
   browser = await openBrowser();
 });
 after(async () => {
@@ -32,7 +32,7 @@ beforeEach(async (t) => {
     await mirror.close();
   });
 });
-const open = (options) => openPage(browser, mirror, options);
+const open = (options) => openPage(withoutPicture(browser), mirror, options);
 // Changes that no page of the tests has a field for.
 //   changes  { path: value }
 const setAll = async (page, changes) => {
@@ -49,7 +49,8 @@ const save = (page) => bar(page).getByRole('button', { name: en.shell.save }).cl
 const menuItem = (page, id) => page.locator(`nav a[href="#/${id}"]`).filter({ visible: true });
 const live = (page) => page.locator('[role=status]').last();
 const says = (page, text) => page.waitForFunction((wanted) => [...document.querySelectorAll('[role=status]')].some((element) => element.textContent.includes(wanted)), text);
-const seen = (locator) => locator.waitFor({ state: 'visible', timeout: 5000 });
+// What is read out stands in the page a second time.
+const seen = (locator) => locator.and(locator.page().locator(':not(p.sr-only)')).waitFor({ state: 'visible', timeout: 5000 });
 const gone = (locator) => locator.waitFor({ state: 'hidden', timeout: 5000 });
 const focused = (page) => page.evaluate(() => document.activeElement.outerHTML);
 // The locator changes with every row that opens.
@@ -638,6 +639,54 @@ test('Last changes leads to a field that is not saved, and takes the last save b
   await seen(bar(page).getByText(en.shell.bar.restored));
   assert.deepEqual([await stored(`${BEN}/name`), await stored('/theme/fontSizeBase')], ['Ben', 18]);
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Ben');
+});
+
+test('"All earlier states" leads to them', async () => {
+  const page = await open({ address: 'people' });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await page.getByRole('link', { name: en.shell.last.all }).click();
+  await page.waitForFunction((title) => document.activeElement.textContent.startsWith(title), en.system.earlier.title);
+});
+
+test('Undo whose answer got lost does not say that somebody else has saved', async () => {
+  const page = await open({ address: 'people/member_4' });
+  await input(page, `${BEN}/name`).fill('Benno');
+  await save(page);
+  await seen(bar(page).getByText(en.shell.bar.saved));
+  mirror.trouble.losesAnswers = 1;
+  const { length } = await mirror.states();
+  const last = page.getByRole('region', { name: en.shell.last.title });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await last.getByRole('button', { name: en.shell.undo }).click();
+  // Chrome asks again by itself, WebKit does not.
+  const failed = page.getByRole('dialog', { name: en.shell.back.failed });
+  await seen(bar(page).getByText(en.shell.bar.restored).or(failed));
+  if (await failed.count()) {
+    await failed.getByRole('button', { name: en.shell.close }).last().click();
+    assert.equal(await last.count(), 1, 'the list from before stands there still');
+    await last.getByRole('button', { name: en.shell.undo }).click();
+    await seen(bar(page).getByText(en.shell.bar.restored));
+  }
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal((await mirror.states()).length, length + 1);
+  assert.equal(await stored(`${BEN}/name`), 'Ben');
+});
+
+test('when going back has failed, the list is still there to try it again', async () => {
+  const page = await open({ address: 'people' });
+  mirror.trouble.losesAnswers = 9;
+  const last = page.getByRole('region', { name: en.shell.last.title });
+  await page.getByRole('button', { name: en.shell.last.title }).click();
+  await last.getByRole('button', { name: en.shell.undo }).click();
+  const failed = page.getByRole('dialog', { name: en.shell.back.failed });
+  await seen(failed);
+  mirror.trouble.losesAnswers = 0;
+  await failed.getByRole('button', { name: en.shell.close }).last().click();
+  await gone(failed);
+  await last.getByRole('button', { name: en.shell.undo }).click();
+  await seen(bar(page).getByText(en.shell.bar.restored));
+  await page.getByRole('heading', { level: 1 }).click();
+  await gone(last);
 });
 
 test('Last changes says who is new and who is gone', async () => {

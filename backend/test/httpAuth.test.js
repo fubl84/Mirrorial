@@ -11,40 +11,37 @@ test.before(async () => { server = await startServer({ trustLocal: false }); });
 test.after(async () => { await server.close(); });
 
 test('a request without a token is refused, with a hint for the remote UI', async () => {
-  const res = await server.request('GET', '/api/config');
+  const res = await server.request('GET', '/api/settings');
   assert.equal(res.status, 401);
   assert.equal(res.json.authRequired, true);
   assert.match(res.headers['www-authenticate'], /Bearer/);
 });
 
 test('a wrong token is refused and the answer does not echo it', async () => {
-  const res = await server.request('GET', '/api/config', { token: 'definitely-the-wrong-token' });
+  const res = await server.request('GET', '/api/settings', { token: 'definitely-the-wrong-token' });
   assert.equal(res.status, 401);
   assert.doesNotMatch(res.text, /definitely-the-wrong-token/);
 });
 
 test('the right token opens the API, and responses are never cached', async () => {
-  const res = await server.request('GET', '/api/config', { token: server.token });
+  const res = await server.request('GET', '/api/settings', { token: server.token });
   assert.equal(res.status, 200);
   assert.equal(res.headers['cache-control'], 'no-store');
   assert.equal(res.headers['x-content-type-options'], 'nosniff');
   assert.equal(res.headers['x-powered-by'], undefined);
 });
 
-test('every protected route refuses a request without a token', async () => {
-  const routes = [
-    ['GET', '/api/config'], ['POST', '/api/config'], ['GET', '/api/household'], ['POST', '/api/household'],
-    ['GET', '/api/calendars'], ['POST', '/api/calendars'], ['POST', '/api/calendars/read'], ['POST', '/api/calendars/calendar_source_1/test'],
-    ['GET', '/api/calendar-sources'], ['POST', '/api/calendar-sources'],
-    ['POST', '/api/calendar-sources/test'], ['GET', '/api/display/context'], ['GET', '/api/display/calendar/events'],
-    ['POST', '/api/display/travel-time'], ['GET', '/api/debug/travel-time'],
-    ['GET', '/api/llm/providers'], ['POST', '/api/llm/test'], ['POST', '/api/system/reboot'], ['GET', '/api/system/capabilities'],
-    ['POST', '/api/auth/google/init'], ['POST', '/api/auth/google/disconnect'], ['GET', '/api/google/calendars'],
-    ['GET', '/api/state'], ['POST', '/api/connections/googleRoutes/test'],
-  ];
+// Every route that the app has, so a new one cannot be forgotten here.
+const routesOf = ({ app }) => app._router.stack.filter(({ route }) => route?.path.startsWith?.('/api/'))
+  .flatMap(({ route }) => Object.keys(route.methods).map((method) => [method.toUpperCase(), route.path]));
+
+test('every route but the public ones refuses a request without a token', async () => {
+  const PUBLIC = ['/api/security/status', '/api/auth/google/start', '/api/auth/google/callback'];
+  const routes = routesOf(require('../index')).filter(([, route]) => !PUBLIC.includes(route));
+  assert.ok(routes.length > 30, `${routes.length} routes`);
   for (const [method, route] of routes) {
-    const res = await server.request(method, route, { body: method === 'POST' ? {} : undefined });
-    assert.equal(res.status, 401, `${method} ${route} must require authentication, got ${res.status}`);
+    const res = await server.request(method, route.replace(/:\w+/g, 'x'), { body: method === 'GET' ? undefined : {} });
+    assert.equal(res.status, 401, `${method} ${route}`);
   }
 });
 

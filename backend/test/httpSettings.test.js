@@ -192,6 +192,25 @@ test('an odd value from an older version stops nobody who changes something else
   assert.deepEqual(refused.json, [{ path: '/theme/fontSizeBase', code: 'out_of_range' }]);
 });
 
+test('files with broken parts still load, and a save repairs them', async () => {
+  const write = (name, content) => fs.writeFileSync(name === 'config' ? path.join(mirror.dir, 'config.json') : mirror.dataFile(`${name}.json`), JSON.stringify(content));
+  write('household', { home: null, members: [null, { name: 'Lena', tags: 'Physio' }], calendarRoles: 'none' });
+  write('calendar-sources', { sources: [null, 7, { id: 'club', type: 'weird', ownerEmails: 'mia@example.org, mia@example.org' }] });
+  write('secrets', { version: 2, secrets: { homeAssistant: null, 'routes.google': { value: 7 } } });
+  write('config', { version: 2, services: { context: null, llm: 'off' }, theme: null, modules: [], layouts: null });
+
+  const { sections, secrets } = await mirror.readSettings();
+  assert.deepEqual(sections.people.value.household.members.map(({ name, tags }) => [name, tags]), [['Lena', []]]);
+  assert.equal(sections.people.value.household.home.label, 'Home');
+  assert.deepEqual(sections.calendars.value.sources, [{ id: 'club', type: 'ics', name: '', enabled: true, ownerEmails: ['mia@example.org'] }]);
+  assert.deepEqual([secrets.homeAssistant, sections.brief.value.services.llm.enabled], [false, false]);
+  assert.equal((await mirror.save('mirror', ({ theme }) => { theme.accentColor = '#123456'; })).status, 200);
+  assert.deepEqual(mirror.inFile('config').services.context.eventHintRules, []);
+
+  write('secrets', null);
+  assert.equal((await mirror.readSettings()).secrets['routes.google'], false);
+});
+
 test('what is no save is refused: rules, unknown sections, no value, no object', async () => {
   const { sections } = await mirror.readSettings();
   const codes = async (body) => {

@@ -1,11 +1,11 @@
-// Everything that turns whatever is in config.json into a complete, safe config object:
-// the defaults, the module/layout normalization (including the Home Assistant entity cards and the module
-// rotator), the event hint rules, and the checks that run before a config is saved.
+// The reader of the settings of version 1: turns whatever is in an old config.json into a complete config object. That is the
+// defaults, the module/layout normalization (including the Home Assistant entity cards and the module rotator) and the event
+// hint rules.
 //
-// Pure functions and constants: no file access. Reading and writing config.json is in config/store.js.
+// Pure functions and constants: no file access. settings/migrate.js carries an old config.json over with it, and config/store.js
+// makes the old shape for the parts of the backend that still read it.
 // The exact results are pinned by test/configCharacterization.test.js against test/fixtures/normalizeConfig.snapshot.json.
 
-const { PublicError, assertSafeOutboundUrl } = require('../security');
 const { normalizeContextRules } = require('../brief/rules');
 const { normalizeEntryRule } = require('../config/entryRule');
 const { normalizeFestive } = require('../config/festive');
@@ -319,20 +319,6 @@ const normalizeHomeAssistantModuleConfig = (config = {}) => {
   };
 };
 
-// What a settings page sends, with the choices for the tiles that it does not mention. A page that was opened before an update
-// does not know names and colours, and would take them away from all tiles with whatever it saves.
-const withStoredTileChoices = (config, stored) => {
-  const settings = config?.moduleSettings?.home_assistant;
-  if (!Array.isArray(settings?.entityCards)) {
-    return config;
-  }
-  const known = new Map(stored.moduleSettings.home_assistant.entityCards.map(({ entityId, name, color }) => [entityId, { name, color }]));
-  const entityCards = settings.entityCards.map((card) => (
-    card && typeof card === 'object' ? { ...known.get(card.entityId), ...card } : card
-  ));
-  return { ...config, moduleSettings: { ...config.moduleSettings, home_assistant: { ...settings, entityCards } } };
-};
-
 const normalizeSharedModuleConfig = (type, config = {}) => {
   if (type === 'home_assistant') {
     return normalizeHomeAssistantModuleConfig(config);
@@ -457,36 +443,6 @@ const collectGridLayoutModules = (gridLayouts, fallbackGridLayout) => {
 };
 
 const sanitizeHomeAssistantUrl = (value = '') => value.toString().trim().replace(/\/+$/, '');
-
-const assertOptionalHttpUrl = (value, label) => {
-  const normalizedValue = typeof value === 'string' ? value.trim() : '';
-  if (!normalizedValue) {
-    return;
-  }
-
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(normalizedValue);
-  } catch (error) {
-    throw new PublicError(`${label} must be a full http:// or https:// URL, or empty.`, 400, 'address');
-  }
-
-  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    throw new PublicError(`${label} must use http:// or https://.`, 400, 'address');
-  }
-
-  try {
-    assertSafeOutboundUrl(normalizedValue, label);
-  } catch (error) {
-    throw new PublicError(error.message, 400, 'address');
-  }
-};
-
-const validateConfigForSave = (config) => {
-  assertOptionalHttpUrl(config?.services?.llm?.baseUrl, 'LLM Base URL');
-  assertOptionalHttpUrl(config?.services?.travel?.routingBaseUrl, 'OpenRouteService Base URL');
-  return config;
-};
 
 const normalizeConfig = (rawConfig = {}) => {
   const config = deepMerge(clone(DEFAULT_CONFIG), rawConfig);
@@ -718,14 +674,9 @@ const normalizeEventHintRules = (rawRules = []) => (Array.isArray(rawRules) ? ra
   .filter(Boolean);
 
 module.exports = {
-  assertOptionalHttpUrl,
-  clone,
-  getAllModules,
   normalizeConfig,
   normalizeEventHintRules,
   normalizeHomeAssistantModuleConfig,
   resolveLlmTimeoutMs,
   sanitizeHomeAssistantUrl,
-  validateConfigForSave,
-  withStoredTileChoices,
 };

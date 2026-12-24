@@ -189,9 +189,9 @@ describe('earlier states', () => {
     await seen(list(page).nth(0).getByText(t.earlier.now));
     await seen(list(page).nth(1).getByText('Mia: school'));
     await list(page).nth(1).getByRole('button').click();
-    await page.waitForFunction((count) => document.querySelectorAll('ul[aria-label="Earlier states"] li').length === count, 3);
     await seen(bar(page).getByText(en.shell.bar.restored));
     assert.equal(await stored('/modules/weather_1/config/location'), 'Delmenhorst, Deutschland');
+    await seen(list(page).nth(2).getByText('Mia: school')); // the list has been read again
     await list(page).nth(1).getByRole('button').click();
     await assert.doesNotReject(async () => {
       for (let tries = 0; tries < 40 && await stored('/modules/weather_1/config/location') !== 'Bremen, Deutschland'; tries += 1) await page.waitForTimeout(100);
@@ -424,10 +424,10 @@ describe('the backup file', () => {
     mirror.trouble.losesAnswers = 1;
     await button(sheet(page), t.backup.open.load).click();
     // Chrome asks again by itself, WebKit does not.
-    const [nothing, silent] = [t.backup.open.nothing, en.shell.problems.silent].map((words) => sheet(page).getByText(words));
-    await seen(nothing.or(silent));
+    const [done, silent] = [t.backup.open.done, en.shell.problems.silent].map((words) => sheet(page).getByText(words));
+    await seen(done.or(silent));
     if (await silent.count()) await button(sheet(page), t.backup.open.load).click();
-    await seen(nothing);
+    await seen(done);
     assert.equal((await mirror.states()).length, 5);
     assert.equal(await stored(ACCENT), file.sections.mirror.theme.accentColor);
   });

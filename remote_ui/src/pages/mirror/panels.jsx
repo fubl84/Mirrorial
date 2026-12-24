@@ -1,7 +1,6 @@
 import { LayoutTemplate, Minus, Palette, Plus, Rows3, Trash2 } from 'lucide-react';
 import { contrastBetween, isColor } from '../../modules/homeassistant/tileColors.js';
-import { iconOf } from '../../modules/icons.js';
-import { MODULES } from '../../modules/index.js';
+import { MODULES, iconOf } from '../../modules/index.js';
 import { useSetting } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
 import { Button, IconButton } from '../../ui/Button.jsx';
@@ -84,7 +83,7 @@ export const AddPanel = ({ now, actions }) => {
         </div>
       )}
       <ul className={`divide-y divide-line ${known.length ? '-mt-4' : ''}`}>
-        {Object.keys(moduleTypes).map((type) => <Offer key={type} type={type} title={typeName(type)} sub={texts.add.about[type]} onClick={() => actions.add(type)} />)}
+        {Object.keys(moduleTypes).filter((type) => MODULES[type]).map((type) => <Offer key={type} type={type} title={typeName(type)} sub={all.modules.about[type]} onClick={() => actions.add(type)} />)}
       </ul>
     </SidePanel>
   );

@@ -14,7 +14,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { normalizeContextRules } = require('../brief/rules');
 const { normalizeHousehold } = require('../config/household');
-const { normalizeCalendarSource } = require('../config/secrets');
+const { normalizeCalendarSource } = require('../calendar/source');
 const { parseFile, readJson, readJsonIfExists } = require('../runtime/files');
 const { isObject } = require('../runtime/jsonStore');
 const { createQueue } = require('../runtime/queue');
@@ -282,25 +282,34 @@ const createSettings = ({
   };
 
   // Another complete state takes the place of the present one. `newest` is the number of the state that the page took for the
-  // present one: what somebody else saved in the meantime must not go unseen.
-  const replaceAll = async (newest, content) => {
+  // present one: what somebody else saved in the meantime must not go unseen. When all of it is there already nothing can get
+  // lost. Then the answer to the same question was lost on its way, or two people have pressed at the same moment.
+  //   readWanted  () -> Promise of { sections, secrets? }, or of null when it is not there any more
+  const replaceAll = async (newest, readWanted) => {
     let changedSecrets = [];
+    let isThere = false;
     const result = await commit(async (stored) => {
-      if ((await history.present()).id !== newest) return { stop: { status: 409, answer: await listStates(), changed: [] } };
-      const { sections, secrets = {} } = await content();
+      const wanted = await readWanted();
+      const { sections = {}, secrets = {} } = wanted ?? {};
+      const values = valuesOf(sections);
       changedSecrets = Object.keys(secrets).filter((name) => !isDeepStrictEqual(secrets[name], stored.secrets[name]));
-      return { values: valuesOf(sections), secrets: { ...stored.secrets, ...secrets } };
+      if ((await history.present()).id !== newest) {
+        isThere = Boolean(wanted) && !changedSecrets.length && isDeepStrictEqual(values, stored.values);
+        if (!isThere) return { stop: { status: 409, answer: await listStates(), changed: [] } };
+        changedSecrets = Object.keys(secrets);
+      }
+      if (!wanted) throw new PublicError('This state is not there any more.', 404, 'no_such_state');
+      return { values, secrets: { ...stored.secrets, ...secrets } };
     });
     if (result.stop) return result.stop;
     const { values, changed, secrets, newest: id } = result;
-    return { status: 200, answer: { sections: outline(values, changed), newest: id }, changed, changedSecrets, secrets };
+    return { status: 200, answer: { sections: outline(values, isThere ? NAMES : changed), newest: id }, changed, changedSecrets, secrets };
   };
 
   // Back to an earlier state.
   const restore = (id, newest) => replaceAll(newest, async () => {
     const state = await history.read(id);
-    if (!state) throw new PublicError('This state is not there any more.', 404, 'no_such_state');
-    return { sections: state.values };
+    return state && { sections: state.values };
   });
 
   // What is in a backup file, as unpack() gives it. Its keys take the place of the stored ones, and the others stay.

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { normalizeConfig } = require('../src/settings/version1');
 const { normalizeHousehold } = require('../src/config/household');
-const { normalizeCalendarSource } = require('../src/config/secrets');
+const { normalizeCalendarSource } = require('../src/calendar/source');
 
 const read = (name) => structuredClone(require(`./fixtures/contract/${name}.json`));
 const [before, after, settings, display, state, answers] = ['before', 'after', 'settings', 'display', 'state', 'answers'].map(read);

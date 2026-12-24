@@ -3,8 +3,7 @@ import {
   ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Minus, Move, Plus, Scaling, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { forgetWanted, route } from '../../app/route.js';
-import { iconOf } from '../../modules/icons.js';
-import { MODULES } from '../../modules/index.js';
+import { MODULES, iconOf } from '../../modules/index.js';
 import { useStore } from '../../settings/createStore.js';
 import { pathTo } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';

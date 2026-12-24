@@ -102,9 +102,6 @@ export default {
     added: (name) => `${name} hangs on the mirror now`,
     throwAway: (name) => `Throw away the settings of ${name}`,
     thrownAway: (name) => `The settings of ${name} are thrown away`,
-    about: {
-      clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long the way takes', home_assistant: 'Lamps, doors and temperatures', daily_brief: 'What matters today', module_rotator: 'Several parts take turns at one place',
-    },
   },
 
   readyMade: {

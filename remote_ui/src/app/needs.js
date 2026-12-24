@@ -1,4 +1,4 @@
-// Whether a connection that does not work needs a person. Home names it with a button then.
+// Whether a connection that does not work needs a person. Home names it with a button then, and the menu counts it.
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

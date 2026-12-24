@@ -157,7 +157,7 @@ const createTravelTimes = ({ readConfig, readHousehold, readSecrets, now = Date.
     return { updatedAt, items: answers };
   };
 
-  // For the old page.
+  // What the mirror showed last, for the state of the services (state/connections.js).
   const readTravelTimeDebug = async () => last;
 
   return { computeTravelTimeItems, readTravelTimeDebug };

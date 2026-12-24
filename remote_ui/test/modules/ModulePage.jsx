@@ -1,6 +1,5 @@
 import { route } from '../../src/app/route.js';
-import { iconOf } from '../../src/modules/icons.js';
-import { MODULES } from '../../src/modules/index.js';
+import { MODULES, iconOf } from '../../src/modules/index.js';
 import { useStore } from '../../src/settings/createStore.js';
 import { useSettings } from '../../src/settings/index.js';
 import { pathTo } from '../../src/settings/paths.js';

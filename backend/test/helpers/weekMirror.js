@@ -3,6 +3,7 @@ const { mock } = require('node:test');
 const { at, textOf } = require('../briefCorpus/helper');
 const { households } = require('../briefCorpus/scenarios');
 const week = require('../briefCorpus/week');
+const { normalizeHousehold } = require('../../src/config/household');
 const { startCalendarServer } = require('./calendarServer');
 const { sample } = require('./live');
 const { startServer } = require('./server');
@@ -77,15 +78,25 @@ const startWeekMirror = async () => {
   };
   const post = (path, body) => request('POST', path, body);
 
+  const save = async (section, edit) => {
+    const answer = await server.save(section, edit);
+    assert.equal(answer.status, 200, `${section}: ${answer.text}`);
+    return answer.json;
+  };
+
   const { members, calendarRoles, travelMode } = households.assigned;
-  await post('/api/household', { home: { label: 'Zuhause', address: HOME_ADDRESS }, members, calendarRoles, travelMode });
-  const config = await request('GET', '/api/config');
-  await post('/api/config', {
-    ...config,
-    system: { ...config.system, displayLocale: 'de' },
-    services: { ...config.services, llm: { ...config.services.llm, privacyMode: 'full' } },
-  });
-  await post('/api/calendar-sources', { sources: names.map((name) => ({ id: name, type: 'ics', url: calendars.urlOf(name) })) });
+  await save('people', (people) => ({
+    ...people,
+    household: normalizeHousehold({
+      home: { label: 'Zuhause', address: HOME_ADDRESS },
+      members,
+      calendarRoles: Object.fromEntries(Object.entries(calendarRoles).map(([id, role]) => [id, { mayLeave: false, ...role }])),
+      travelMode,
+    }),
+  }));
+  await save('system', ({ system }) => { system.displayLocale = 'de'; });
+  await save('brief', ({ services }) => { services.llm.privacyMode = 'full'; });
+  await server.setCalendars(names.map((id) => ({ id, url: calendars.urlOf(id) })));
 
   const sync = () => request('POST', '/api/calendars/read');
   const context = (query = '') => request('GET', `/api/display/context${query}`);
@@ -95,6 +106,7 @@ const startWeekMirror = async () => {
     calendars,
     get: (path) => request('GET', path),
     post,
+    save,
     remove: (path) => request('DELETE', path),
     sync,
     context,

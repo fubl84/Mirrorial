@@ -1,10 +1,7 @@
 // The things of Home Assistant, for the choice of the tiles.
 
 const axios = require('axios');
-const {
-  PublicError, answerWithError, assertSafeOutboundUrl, sameUrlOrigin,
-} = require('../security');
-const { extractHomeAssistantToken } = require('../security/haToken');
+const { PublicError, answerWithError, assertSafeOutboundUrl } = require('../security');
 const { sanitizeHomeAssistantUrl } = require('../settings/version1');
 
 const codeOfStates = (status) => {
@@ -68,7 +65,7 @@ const fetchHomeAssistantEntities = async ({ url, token }, ids = null) => {
 
 const isId = (id) => /^\w+\.\w+$/.test(id);
 
-const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig, readSecret }) => {
+const registerHomeAssistantRoutes = (app, { readSecret }) => {
   // ?ids=light.hall,sensor.bath   the tiles on the mirror and on a page ask every 30 seconds, so they ask only for themselves
   app.get('/api/ha/entities', async (req, res) => {
     try {
@@ -76,30 +73,6 @@ const registerHomeAssistantRoutes = (app, { limitExpensive, readConfig, readSecr
       if (!address || !value) throw new PublicError('Home Assistant is not connected yet.', 400, 'not_connected');
       const ids = typeof req.query.ids === 'string' ? [...new Set(req.query.ids.split(','))].filter(isId) : null;
       return res.json({ entities: await fetchHomeAssistantEntities({ url: address, token: value }, ids) });
-    } catch (error) {
-      return answerWithError(res, 'Failed to fetch entities', error);
-    }
-  });
-
-  app.post('/api/ha/entities/discover', limitExpensive, async (req, res) => {
-    try {
-      const url = typeof req.body?.url === 'string' ? req.body.url : '';
-      let token = typeof req.body?.token === 'string' ? req.body.token : '';
-
-      if (!token.trim() && url.trim()) {
-        // The token is never sent to the browser. Re-use the stored one, but only for the URL it was saved with.
-        const stored = extractHomeAssistantToken(await readConfig());
-        if (stored.token && sameUrlOrigin(stored.url, url)) {
-          token = stored.token;
-        }
-      }
-
-      if (!url.trim() || !token.trim()) {
-        return res.status(400).json({ error: 'Home Assistant URL and token are required.', code: 'not_connected' });
-      }
-
-      const entities = await fetchHomeAssistantEntities({ url, token });
-      return res.json({ entities });
     } catch (error) {
       return answerWithError(res, 'Failed to fetch entities', error);
     }

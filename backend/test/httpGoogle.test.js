@@ -135,9 +135,9 @@ test('Google answers again: the test reads the calendars, and the row is right',
 
 test('looking at the page reads no calendar: the list is the stored one', async (t) => {
   await start(t, { stored: account(), source: READY });
-  const { status, json } = await mirror.ask('GET', '/api/google/calendars');
-  assert.deepEqual([status, json.calendars.map(({ id }) => id), json.lastSyncedAt], [200, ['jonas@example.com'], '2026-03-18T05:55:00.000Z']);
-  for (const url of ['/api/state', '/api/auth/google/status', '/api/calendars']) await mirror.ask('GET', url);
+  const { json } = await mirror.ask('GET', '/api/calendars');
+  assert.deepEqual([json.calendars.map(({ id }) => id).includes('jonas@example.com'), json.lastSyncedAt], [true, '2026-03-18T05:55:00.000Z']);
+  for (const url of ['/api/state', '/api/auth/google/status']) await mirror.ask('GET', url);
   assert.equal(google.requests.length, 0);
 });
 
@@ -145,7 +145,7 @@ test('disconnecting takes the account away, and is no problem afterwards', async
   await start(t, { stored: account(), source: READY });
   assert.equal((await mirror.ask('POST', '/api/auth/google/disconnect')).status, 200);
   assert.equal(isThere(), false);
-  assert.equal((await mirror.ask('GET', '/api/google/calendars')).status, 404);
+  assert.equal((await mirror.ask('GET', '/api/auth/google/status')).json.connected, false);
   assert.equal((await stateOf()).state, 'no_key');
 });
 

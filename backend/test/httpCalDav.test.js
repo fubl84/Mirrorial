@@ -18,17 +18,12 @@ test.after(async () => {
 const auth = () => ({ token: app.token });
 
 test('a CalDAV account is discovered (PROPFIND), queried (REPORT) and its events parsed', async () => {
-  const res = await app.request('POST', '/api/calendar-sources', {
-    ...auth(),
-    body: { sources: [{ id: 'dav', type: 'caldav', url: calendar.davUrl, username: 'anna', password: 'PW-DAV-SECRET-1' }] },
-  });
+  const res = await app.setCalendars([{ id: 'dav', type: 'caldav', url: calendar.davUrl, user: 'anna', password: 'PW-DAV-SECRET-1' }]);
   assert.equal(res.status, 200);
   const source = res.json.sources.find((entry) => entry.id === 'dav');
-  assert.equal(source.syncStatus, 'ready');
-  assert.equal(source.syncEventCount, 2);
-  assert.equal(calendar.stats.propfind, 1);
-  assert.equal(calendar.stats.report, 1);
-  assert.doesNotMatch(res.text, /PW-DAV-SECRET-1/, 'the password never comes back');
+  assert.deepEqual([source.status, source.eventCount], ['ready', 2]);
+  assert.ok(calendar.stats.propfind > 0 && calendar.stats.report > 0);
+  for (const { text } of [res, await app.ask('GET', '/api/settings')]) assert.doesNotMatch(text, /PW-DAV-SECRET-1/, 'the password never comes back');
 
   const events = (await app.request('GET', '/api/display/calendar/events', auth())).json.events;
   assert.deepEqual(events.map((event) => event.title).sort(), ['Elternabend', 'Zahnarzt Dr. Weber']);
@@ -54,15 +49,14 @@ test('a CalDAV server that answers with an error is reported, not crashed on', a
   assert.equal(source.stale, true, 'the events of the last good sync are kept');
 });
 
-test('a cloud-metadata address is refused when saving, with the reason, and nothing is stored', async () => {
-  const before = (await app.request('GET', '/api/calendar-sources', auth())).json.sources.length;
-  for (const type of ['caldav', 'ics']) {
-    const res = await app.request('POST', '/api/calendar-sources', {
-      ...auth(),
-      body: { sources: [{ id: `bad-${type}`, type, url: 'http://169.254.169.254/dav/' }] },
-    });
-    assert.equal(res.status, 400, type);
-    assert.match(res.json.details, /blocked address/i, type);
+test('a cloud-metadata address is refused, with a code for the page, and nothing is stored', async () => {
+  const before = app.readFile('data/secrets.json');
+  for (const body of [{ type: 'caldav' }, { type: 'ics' }, {}, { untested: true }]) {
+    const { status, json } = await app.ask('POST', '/api/calendars', { address: 'http://169.254.169.254/dav/', ...body });
+    assert.deepEqual([status, json.code], [422, 'address'], JSON.stringify(body));
+    assert.match(json.details, /blocked address/i);
   }
-  assert.equal((await app.request('GET', '/api/calendar-sources', auth())).json.sources.length, before);
+  assert.equal((await app.ask('PUT', '/api/secrets/calendar.dav', { address: 'http://169.254.169.254/dav/', value: '' })).json.code, 'address');
+  assert.equal(app.readFile('data/secrets.json'), before);
+  assert.deepEqual((await app.readSettings()).sections.calendars.value.sources.map(({ id }) => id), ['dav']);
 });

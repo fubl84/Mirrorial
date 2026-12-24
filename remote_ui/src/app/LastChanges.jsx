@@ -87,7 +87,8 @@ export const LastChanges = () => {
   useEffect(() => { if (isOpen) run('load', settings.loadHistory); }, [isOpen, run, savedTimes]);
   useEffect(() => {
     if (!isOpen) return undefined;
-    const leave = (event) => { if (!box.current?.contains(event.target)) setIsOpen(false); };
+    // A sheet is in front of the list and not beside it. When going back has failed, the list is still there to try it again.
+    const leave = (event) => { if (!box.current?.contains(event.target) && !document.querySelector('dialog[open]')) setIsOpen(false); };
     const escape = (event) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close(); };
     document.addEventListener('pointerdown', leave);
     document.addEventListener('focusin', leave);
@@ -125,7 +126,7 @@ export const LastChanges = () => {
           {history && <Saved history={history} names={names} canUndo={!changes.length} />}
           {changes.length > 0 && history?.states.length > 1 && <p className="text-small text-soft">{shell.last.saveFirst}</p>}
           {problem && !history && <p className="text-amber">{problem}</p>}
-          <a href={hrefOf('system')} onClick={() => setIsOpen(false)} className="mt-1 inline-flex min-h-[44px] items-center rounded-lg font-semibold text-pink">{shell.last.all}</a>
+          <a href={hrefOf('system/earlier')} onClick={() => setIsOpen(false)} className="mt-1 inline-flex min-h-[44px] items-center rounded-lg font-semibold text-pink">{shell.last.all}</a>
         </section>
       )}
     </div>

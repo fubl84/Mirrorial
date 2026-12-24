@@ -18,22 +18,22 @@ const { createBriefService } = require('./src/brief/service');
 const { registerCalendarRoutes } = require('./src/calendar/http');
 const { createCalendarSources } = require('./src/calendar/sources');
 const { createCalendarSync } = require('./src/calendar/sync');
-const { registerConfigRoutes } = require('./src/config/http');
+const { registerFestiveRoutes } = require('./src/config/festiveHttp');
 const { createConfigStore } = require('./src/config/store');
 const { registerDisplayRoutes } = require('./src/display/http');
-const { buildGoogleTokenStatus, createGoogleAccount } = require('./src/google/account');
-const { buildGoogleCalendarErrorSource, createGoogleCalendars } = require('./src/google/calendars');
+const { createGoogleAccount } = require('./src/google/account');
+const { createGoogleCalendars } = require('./src/google/calendars');
 const { registerGoogleRoutes } = require('./src/google/http');
 const { registerHomeAssistantRoutes } = require('./src/homeAssistant/http');
 const { registerLlmRoutes } = require('./src/llm/http');
 const { registerPreviewRoutes } = require('./src/preview');
-const { createFiles, readRuntimeJsonIfExists } = require('./src/runtime/files');
+const { createFiles } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
 const { createSigns, startedAt } = require('./src/runtime/signs');
 const { registerSecurityRoutes } = require('./src/security/http');
 const { registerSettingsRoutes } = require('./src/settings/http');
-const { carryOver, toVersion2 } = require('./src/settings/migrate');
+const { carryOver } = require('./src/settings/migrate');
 const { createOldCopies } = require('./src/settings/oldCopies');
 const { createSettings } = require('./src/settings/store');
 const { registerStateRoutes } = require('./src/state/http');
@@ -42,7 +42,6 @@ const { startPowerManager } = require('./src/system/power');
 const { createGeocodeCache } = require('./src/travel/geocode');
 const { registerTravelRoutes } = require('./src/travel/http');
 const { createTravelTimes } = require('./src/travel/items');
-const { estimateRouteFallback } = require('./src/travel/routes');
 const { registerWeatherRoutes } = require('./src/weather/http');
 
 // Puts the parts together. What a part does stands in its own folder under src/.
@@ -94,10 +93,10 @@ const geocodeCache = createGeocodeCache({ paths, ...files });
 // A module of its own kind, because the page uses the same file.
 const loadForDisplay = async () => (await import('./src/settings/forDisplay.mjs')).forDisplay;
 const settings = createSettings({ paths, ...files, ...geocodeCache, loadForDisplay, carryOver: () => carryOver({ paths }) });
-const store = createConfigStore({ settings, ...geocodeCache, loadForDisplay, toVersion2 });
+const store = createConfigStore({ settings, loadForDisplay });
 const calendarSources = createCalendarSources({ settings });
 const googleAccount = createGoogleAccount({ paths, ...files, ...store });
-const googleCalendars = createGoogleCalendars({ ...store, ...googleAccount });
+const googleCalendars = createGoogleCalendars({ settings, ...store, ...googleAccount });
 const calendarSync = createCalendarSync({
   paths, ...files, ...store, ...calendarSources, ...googleCalendars, onSynced: () => briefService.build('sync'),
 });
@@ -136,7 +135,7 @@ const things = {
 [
   registerSecurityRoutes,
   registerSettingsRoutes,
-  registerConfigRoutes,
+  registerFestiveRoutes,
   registerSystemRoutes,
   registerGoogleRoutes,
   registerCalendarRoutes,
@@ -149,7 +148,7 @@ const things = {
   registerStateRoutes,
 ].forEach((register) => register(app, things));
 
-// An old page that is still open would take the HTML of the new one for its settings.
+// A page from before an update that is still open would take the HTML of the new one for an answer.
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'There is no such address.', code: 'no_such_address' });
 });
@@ -199,10 +198,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
-  app,
-  buildGoogleCalendarErrorSource,
-  buildGoogleTokenStatus,
-  estimateRouteFallback,
-  readRuntimeJsonIfExists,
-};
+module.exports = { app };

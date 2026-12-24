@@ -14,8 +14,9 @@ const RESTART_TAKES_AT_MOST = 5 * MINUTE;
 //   status   'answers' | 'silent' | 'restarting'
 //   since    when it answered for the last time, in milliseconds
 //   answer   of GET /api/state, or null
+//   isUnknown  it answers, but not how it is
 //   isPictureStill  the picture on the wall has not asked for its card for five minutes
-export const mirror = createStore({ status: 'answers', since: Date.now(), answer: null, isPictureStill: false });
+export const mirror = createStore({ status: 'answers', since: Date.now(), answer: null, isUnknown: false, isPictureStill: false });
 
 let misses = 0; // of this question, one after the other
 let wasSilent = false; // any answer got lost
@@ -60,11 +61,14 @@ const check = async () => {
   try {
     const answer = await api.get('/state', { patience: 10 * SECOND, isByItself: true });
     if (isBackFromRestart(answer)) answered();
-    mirror.set({ answer, isPictureStill: isStill(answer, date) });
+    mirror.set({ answer, isUnknown: false, isPictureStill: isStill(answer, date) });
   } catch (error) {
     if (error.isSilent) missed();
-    // It answers, but not this question. After a restart that is enough.
-    else if (!restart || misses > 0) answered();
+    else {
+      mirror.set({ isUnknown: true });
+      // It answers, but not this question. After a restart that is enough.
+      if (!restart || misses > 0) answered();
+    }
   } finally {
     forget();
     isChecking = false;

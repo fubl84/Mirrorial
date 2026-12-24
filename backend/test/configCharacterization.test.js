@@ -3,14 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-// Characterization test: normalizeConfig() and validateConfigForSave() must keep giving exactly the results
-// recorded in test/fixtures/normalizeConfig.snapshot.json. It exists so the config code can be moved and cleaned
-// up without changing what an existing config.json turns into.
+// normalizeConfig() reads the settings of version 1. What an old config.json turns into is recorded in
+// test/fixtures/normalizeConfig.snapshot.json and must stay as it is.
 //
 // If a change is MEANT to alter the result, regenerate the snapshot on purpose and read the diff:
 //   UPDATE_SNAPSHOT=1 node --test test/configCharacterization.test.js
 
-const { normalizeConfig, validateConfigForSave } = require('../src/settings/version1');
+const { normalizeConfig } = require('../src/settings/version1');
 const { cases } = require('./helpers/configCases');
 
 const SNAPSHOT_PATH = path.join(__dirname, 'fixtures', 'normalizeConfig.snapshot.json');
@@ -23,12 +22,6 @@ const run = (input) => {
     return { throws: error.constructor.name };
   }
   result.idempotent = JSON.stringify(normalizeConfig(result.normalized)) === JSON.stringify(result.normalized);
-  try {
-    validateConfigForSave(result.normalized);
-    result.validate = 'ok';
-  } catch (error) {
-    result.validate = `error: ${error.message}`;
-  }
   return result;
 };
 

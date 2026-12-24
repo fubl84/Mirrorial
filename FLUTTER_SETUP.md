@@ -37,7 +37,7 @@ That runs:
 
 This starts:
 - backend
-- remote UI
+- settings page
 - Flutter macOS display app
 
 ## Notes

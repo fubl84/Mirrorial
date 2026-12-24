@@ -99,7 +99,6 @@ const explainFetchError = (error) => {
   }
   return { code: 'network', message: 'The calendar could not be loaded.' };
 };
-const describeFetchError = (error) => explainFetchError(error).message;
 
 // Fetches the first candidate that answers with a calendar. `request(url)` must return the response body text.
 const fetchSubscriptionText = async ({ url, request }) => {
@@ -136,7 +135,6 @@ module.exports = {
   MAX_ICS_BYTES,
   assertCalendarLink,
   assertSafeRedirectTarget,
-  describeFetchError,
   explainFetchError,
   fetchSubscriptionText,
   getSubscriptionUrlCandidates,

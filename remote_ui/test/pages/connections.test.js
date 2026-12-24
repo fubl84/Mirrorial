@@ -54,6 +54,9 @@ const row = (page, id, title) => page.locator('li').filter({ has: head(page, id,
 const says = async (page, id, text, title) => {
   await seen(head(page, id, title).getByText(text, { exact: true }));
 };
+// The brief asks for these by itself, but not between midnight and five.
+const OF_THE_BRIEF = ['api.brightsky.dev', 'openholidaysapi.org', 'api.open-meteo.com'];
+const askOnce = async (...ids) => { for (const id of ids) assert.equal((await mirror.ask('POST', `/api/connections/${id}/test`)).status, 200, id); };
 const testOf = (page, id, title = TITLES[id]) => page.getByRole('button', { name: `${t.test}: ${title}` });
 const field = (page, path) => page.locator(`[data-setting="${path}"]`);
 const sheet = (page) => page.getByRole('dialog');
@@ -121,6 +124,7 @@ test('a way that is switched off costs nothing', () => {
 // ---- The states ----
 
 test('every service has a row that says how it is doing', async () => {
+  await askOnce('brightSky', 'openHolidays');
   const page = await open();
   await says(page, 'googleRoutes', t.states.not_asked);
   await says(page, 'openRouteService', t.states.key_unused);
@@ -151,15 +155,17 @@ test('every setting and every key stands on the page once', async () => {
 
 test('opening the page asks no calendar, no way and no AI, and gets no key', async () => {
   const read = [];
+  await askOnce('openHolidays');
   const page = await open();
-  await says(page, 'openHolidays', t.states.works); // the wall and the brief have asked what they need
+  await says(page, 'openHolidays', t.states.works);
   mirror.network.requests.length = 0;
   page.on('response', async (response) => { if (response.url().includes('/api/')) read.push(await response.text().catch(() => '')); });
   await page.reload();
   await says(page, 'homeAssistant', t.states.works);
   await openAll(page);
   await page.waitForLoadState('networkidle');
-  assert.deepEqual(mirror.network.requests.map(({ url }) => new URL(url).hostname), []);
+  const asked = mirror.network.requests.map(({ url }) => new URL(url).hostname);
+  assert.deepEqual(asked.filter((host) => !OF_THE_BRIEF.includes(host)), []);
   // The link of a calendar is a key too.
   const values = Object.values(mirror.inFile('secrets').secrets).flatMap(({ value, address }) => [value, address]).filter((text) => /geheim/.test(text));
   assert.equal(values.length, 10);
@@ -228,15 +234,24 @@ test('with a change that is not saved the test waits, because the mirror would t
   await page.waitForFunction((name) => ![...document.querySelectorAll('button')].find((each) => each.getAttribute('aria-label') === name)?.disabled, `${t.test}: ${TITLES.googleRoutes}`);
 });
 
-test('the number in the menu goes away when the last problem is gone', async () => {
+test('the number in the menu follows what a person has to do', async () => {
   const page = await open('homeAssistant');
   const link = page.getByRole('link', { name: new RegExp(`^${t.title}`) }).first();
+  const number = async () => Number((await link.textContent()).match(/\d+/)?.[0] ?? 0);
   await says(page, 'homeAssistant', t.states.works);
-  assert.match(await link.textContent(), /1/);
+  const before = await number();
   mirror.services['ha.example'] = () => null;
   await testOf(page, 'homeAssistant').click();
   await says(page, 'homeAssistant', t.problems.network);
-  assert.match(await link.textContent(), /2/);
+  assert.equal(await number(), before, 'a server at home that only restarts needs nobody');
+  mirror.services['ha.example'] = () => refusal(401);
+  await testOf(page, 'homeAssistant').click();
+  await says(page, 'homeAssistant', t.problems.auth);
+  assert.equal(await number(), before + 1);
+  mirror.services['ha.example'] = () => ({ message: 'API running.' });
+  await testOf(page, 'homeAssistant').click();
+  await says(page, 'homeAssistant', t.states.works);
+  assert.equal(await number(), before);
 });
 
 // ---- Keys ----

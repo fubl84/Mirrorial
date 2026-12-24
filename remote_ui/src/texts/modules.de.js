@@ -1,5 +1,9 @@
 export default {
   types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', module_rotator: 'Teile im Wechsel' },
+  // What it shows, for somebody who looks for a new one.
+  about: {
+    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes kommt', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', module_rotator: 'Mehrere Teile wechseln sich an einer Stelle ab',
+  },
   sub: {
     home_assistant: 'Die Kacheln von Home Assistant mit ihren Werten von jetzt.',
     travel_time: 'Wie lange es gerade von hier nach dort dauert.',

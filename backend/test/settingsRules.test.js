@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { normalizeHousehold } = require('../src/config/household');
-const { normalizeCalendarSource } = require('../src/config/secrets');
+const { normalizeCalendarSource } = require('../src/calendar/source');
 const { SECTIONS } = require('../src/settings/sections');
 
 // A save that is accepted is stored just as it was sent. The household and the calendars have readers of their own, and what
