@@ -107,7 +107,8 @@ export const GapPanel = ({ now }) => {
   };
   return (
     <SidePanel now={now} icon={Rows3} title={texts.settings.gap}>
-      <ChoiceField path={path} value={gap} onChange={choose} asButtons options={sizes} />
+      {/* The title says it already. */}
+      <div className="[&_[id$=-label]]:sr-only"><ChoiceField path={path} value={gap} onChange={choose} asButtons options={sizes} /></div>
     </SidePanel>
   );
 };

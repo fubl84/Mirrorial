@@ -192,7 +192,7 @@ const VIEWS = {
     },
   },
   'mirror-size': { at: 'mirror/weather_1', does: async (page, { mirror: t }) => { await button(page, t.tools.size).click(); await button(page, t.sizes.large).click(); } },
-  'mirror-position': { at: 'mirror/clock_1', does: (page, { mirror: t }) => unfold(page, t.placeAndSize) },
+  'mirror-more': { at: 'mirror/clock_1', does: (page, { shell }) => unfold(page, shell.more) },
   'mirror-add': { at: 'mirror', does: (page, { mirror: t }) => page.getByRole('button', { name: new RegExp(`^(${t.addPart}|${t.addShort})$`) }).click() },
   'mirror-taken-off': { at: 'mirror/weather_1', does: (page, { mirror: t, modules }) => button(page, t.takeOff(modules.types.weather)).click() },
   'mirror-menu': { at: 'mirror', isScreen: true, does: (page, { mirror: t }) => button(page, t.menu).click() },
