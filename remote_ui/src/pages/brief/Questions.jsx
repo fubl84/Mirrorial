@@ -98,13 +98,13 @@ export const Questions = () => {
   const count = question && (
     <div className="flex items-center gap-1 text-small text-soft">
       {t.count(place + 1, data.length)}
-      {data.length > 1 && <IconButton icon={ChevronRight} label={t.next} isWaiting={busy !== ''} onClick={() => setTurn(place + 1)} className="-mr-3" />}
+      {data.length > 1 && <IconButton icon={ChevronRight} label={t.next} isWaiting={busy !== ''} onClick={() => { close(); setTurn(place + 1); }} className="-mr-3" />}
     </div>
   );
   return (
     <Card title={t.title} action={count} className={question ? '!border-pink/50' : ''}>
       <div tabIndex={-1} className="grid grid-cols-1 gap-4">
-        {outcome && <Outcome outcome={outcome} onClose={close} />}
+        {outcome && <Outcome outcome={outcome} next={question && t.next} onClose={close} />}
         {answerProblem && <ActionProblem text={t.notSaved(answerProblem)} />}
         {problem && <Problem text={problem} onRetry={reload} />}
         {!data && loading && <p className="text-small text-soft">{t.reading}</p>}

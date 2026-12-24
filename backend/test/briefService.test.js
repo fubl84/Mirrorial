@@ -103,6 +103,19 @@ test('every entry of today and tomorrow that is not shown is explained, whatever
   ]);
 });
 
+test('a train in a calendar of work that stays in the house: the line says why nobody is asked about it', async () => {
+  const train = timed(TODAY, '14:00', '16:00', 'ICE 905 nach Berlin', 'jonas_work');
+  const role = (more) => ({ ...households.assigned, home: HOME, calendarRoles: { ...households.assigned.calendarRoles, jonas_work: { role: 'person', info: null, work: true, ...more } } });
+  const unasked = async (household, llm = {}) => {
+    const { sync, service } = setup({ household, config: { services: { llm } } });
+    await sync([train]);
+    return (await service().explain({})).lines.flatMap(({ evidence }) => evidence).filter(({ what }) => what === 'unasked');
+  };
+  assert.deepEqual(await unasked(role({ mayLeave: false })), [{ what: 'unasked', value: 'train', evidence: 'calendar', calendar: 'Jonas Arbeit', calendarId: 'jonas_work' }]);
+  assert.deepEqual(await unasked(role({ mayLeave: true })), []);
+  assert.deepEqual(await unasked(role({ mayLeave: false }), { privacyMode: 'local-only' }), [], 'then nobody is asked about any train');
+});
+
 test('after a save the page gets the new card and not the one from before, and the display does not wait', async () => {
   const { world, sync, service, text } = setup();
   await sync([timed(TODAY, '17:00', '17:30', 'Friseur', 'lena'), timed(TODAY, '18:00', '18:30', 'Yoga', 'lena')]);

@@ -13,8 +13,9 @@ const isNow = (at) => Math.abs(new Date(at) - Date.now()) < 5 * 60000;
 
 // What was just done, what it changes on the mirror, and the way back.
 //   outcome  see useAnswers()
+//   next     the text of the button that closes it, when something comes after it
 //   onClose  () -> void. The box around it takes the focus, so it needs tabIndex={-1}
-export const Outcome = ({ outcome: { rule, isDeleted, at, before, after, undo }, onClose }) => {
+export const Outcome = ({ outcome: { rule, isDeleted, at, before, after, undo }, next, onClose }) => {
   const { brief: { outcome: t } } = useTexts();
   const { words } = useBrief();
   const { busy, problem, run } = useRun();
@@ -56,7 +57,7 @@ export const Outcome = ({ outcome: { rule, isDeleted, at, before, after, undo },
       {problem && <ActionProblem text={t.notUndone(problem)} />}
       <div className="flex flex-wrap gap-2">
         <Button icon={Undo2} isWaiting={busy !== ''} onClick={takeBack}>{busy ? t.undoing : t.undo}</Button>
-        <Button kind="quiet" isWaiting={busy !== ''} onClick={leave}>{t.done}</Button>
+        <Button kind="quiet" isWaiting={busy !== ''} onClick={leave}>{next ?? t.done}</Button>
       </div>
     </div>
   );

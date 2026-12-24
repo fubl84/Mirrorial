@@ -68,6 +68,7 @@ export default {
     untitled: 'Without a title',
     showAgain: 'Show it again',
     openCalendar: 'To the calendar',
+    letLeave: 'Allow this calendar',
   },
   whatIsWrong: {
     title: 'What is wrong?',
@@ -95,6 +96,12 @@ export default {
     journey: { user: (journey) => `Trip ${journey}: you said so.`, number: (journey) => `Trip ${journey}: the number is in the title.`, route: (journey) => `Trip ${journey}: the title names the airports.`, notes: (journey) => `Trip ${journey}: it is in the event.` },
     live: (what, source, time, isLive) => `${what}: ${source}, ${isLive ? 'live' : 'as planned'}, as of ${time}.`,
     sources: { openMeteo: 'Open-Meteo' },
+    // In a calendar of work that stays in the house.
+    unasked: {
+      train: (calendar) => `Delays: the calendar ${calendar} is one for work and stays in the house. So the mirror does not ask about this train.`,
+      flight: (calendar) => `Delays: the calendar ${calendar} is one for work and stays in the house. So the mirror does not ask about this flight.`,
+      route: (calendar) => `Travel time: the calendar ${calendar} is one for work and stays in the house. So the mirror does not ask about this route.`,
+    },
     roughly: 'Not every delay and not every traffic jam is known.',
     kinds: { route: 'The route there', train: 'The train', flight: 'The flight', hours: 'The weather', alerts: 'Official warnings', holidays: 'Holidays' },
   },
@@ -258,16 +265,16 @@ export default {
     aiOff: 'The AI is off.',
     noKey: 'The AI is on, but it has no key yet. It gets nothing.',
     aiGets: {
-      full: 'The AI is on. It gets titles, notes and places.',
-      'cloud-redacted': 'The AI is on. It gets titles, but no notes and no places.',
+      full: 'The AI is on. It gets titles, times, notes and places.',
+      'cloud-redacted': 'The AI is on. It gets titles and times, but no notes and no places.',
       off: 'The AI is on, but it gets nothing.',
       'local-only': 'Nothing leaves the house. The AI only works when it runs at home.',
     },
     useAiHelp: 'It finds out from the events what to take along and when to meet. The mirror also works without it.',
     // What each choice means. A map is asked for the route, a timetable for delays.
     means: {
-      full: 'The AI gets titles, notes and places. The names of your family are replaced. A map service gets the addresses for the route, a timetable service gets the trains and flights.',
-      'cloud-redacted': 'The AI gets the titles. The names of your family are replaced. A timetable service gets the trains and flights, a map service only gets your saved places.',
+      full: 'The AI gets the title, day, time, notes and place of each event, and how old the children are. The names of your family are replaced. A map service gets the addresses for the route, a timetable service gets the trains and flights.',
+      'cloud-redacted': 'The AI gets the title, day and time of each event, and how old the children are. The names of your family are replaced. A timetable service gets the trains and flights, a map service only gets your saved places.',
       off: 'The AI gets nothing. A map service only gets your saved places, for the route there.',
       'local-only': 'Nothing from your events leaves the house. So the daily brief gives no travel times and no delays. The mirror still asks for the weather of your town, and for the routes that you put on the mirror yourselves.',
     },

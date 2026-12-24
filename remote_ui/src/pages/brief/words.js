@@ -78,6 +78,7 @@ export const makeWords = ({ brief: t, connections, format }, { members, savedPla
     if (what === 'start') return says.start(isDate(value) ? capital(dayOf(value).text) : value, calendar);
     if (what === 'other') return says.other(value, calendar);
     if (what === 'remind') return says.remind(value);
+    if (what === 'unasked') return (says.unasked[value] ?? says.unasked.route)(calendar);
     if (what === 'live') {
       const name = says.sources[source] ?? connections.names[source] ?? source;
       return [says.live(says.kinds[value] ?? value, name, format.clock(observedAt), status === 'live'), approximate && says.roughly].filter(Boolean).join(' ');

@@ -211,6 +211,8 @@ const createBriefService = ({
   // ---- admin ----
 
   const calendarNameOf = (id) => state.events.find((event) => event.id === id)?.calendarSummary || '';
+  const calendarIdOf = (id) => state.events.find((event) => event.id === id)?.calendarId || '';
+  const isUnasked = (id) => state.settings.privacyMode !== 'local-only' && state.silent.some((entry) => entry.id === id);
 
   const explain = async ({ at = now(), locale }) => {
     const { settings: { timeZone, locale: ownLocale } } = await readyForPage();
@@ -219,7 +221,7 @@ const createBriefService = ({
     const isSoon = (entry) => getLocalDateKey(entry.end - 1, timeZone) >= today && getLocalDateKey(entry.start, timeZone) <= addDaysToKey(today, 1);
     return {
       card: shown,
-      lines: basis.map((line) => ({ key: line.key, evidence: evidenceOf(line, { entries, live, calendarNameOf, timeZone }) })),
+      lines: basis.map((line) => ({ key: line.key, evidence: evidenceOf(line, { entries, live, calendarNameOf, calendarIdOf, isUnasked, timeZone }) })),
       left: left
         .map(({ entryId, title, why, actAt }) => {
           const entry = entries.find(({ id }) => id === entryId);

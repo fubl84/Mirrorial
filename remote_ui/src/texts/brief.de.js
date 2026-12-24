@@ -68,6 +68,7 @@ export default {
     untitled: 'Ohne Titel',
     showAgain: 'Wieder zeigen',
     openCalendar: 'Zum Kalender',
+    letLeave: 'Kalender freigeben',
   },
   whatIsWrong: {
     title: 'Was stimmt nicht?',
@@ -95,6 +96,12 @@ export default {
     journey: { user: (journey) => `Reise ${journey}: Das hast du gesagt.`, number: (journey) => `Reise ${journey}: Die Nummer steht im Titel.`, route: (journey) => `Reise ${journey}: Der Titel nennt die Flughäfen.`, notes: (journey) => `Reise ${journey}: Das steht im Termin.` },
     live: (what, source, time, isLive) => `${what}: ${source}, ${isLive ? 'live' : 'nach Plan'}, Stand ${time} Uhr.`,
     sources: { openMeteo: 'Open-Meteo' },
+    // In a calendar of work that stays in the house.
+    unasked: {
+      train: (calendar) => `Pünktlichkeit: Der Kalender ${calendar} ist einer für die Arbeit und bleibt im Haus. Darum fragt der Spiegel nicht nach diesem Zug.`,
+      flight: (calendar) => `Pünktlichkeit: Der Kalender ${calendar} ist einer für die Arbeit und bleibt im Haus. Darum fragt der Spiegel nicht nach diesem Flug.`,
+      route: (calendar) => `Fahrzeit: Der Kalender ${calendar} ist einer für die Arbeit und bleibt im Haus. Darum fragt der Spiegel nicht nach diesem Weg.`,
+    },
     roughly: 'Nicht jede Verspätung und nicht jeder Stau ist bekannt.',
     kinds: { route: 'Der Weg dorthin', train: 'Der Zug', flight: 'Der Flug', hours: 'Das Wetter', alerts: 'Amtliche Warnungen', holidays: 'Ferien und Feiertage' },
   },
@@ -258,16 +265,16 @@ export default {
     aiOff: 'Die KI ist aus.',
     noKey: 'Die KI ist an, hat aber noch keinen Schlüssel. Sie bekommt nichts.',
     aiGets: {
-      full: 'Die KI ist an. Sie bekommt Titel, Notizen und Orte.',
-      'cloud-redacted': 'Die KI ist an. Sie bekommt Titel, aber keine Notizen und keine Orte.',
+      full: 'Die KI ist an. Sie bekommt Titel, Zeiten, Notizen und Orte.',
+      'cloud-redacted': 'Die KI ist an. Sie bekommt Titel und Zeiten, aber keine Notizen und keine Orte.',
       off: 'Die KI ist an, bekommt aber nichts.',
       'local-only': 'Nichts verlässt das Haus. Die KI arbeitet nur, wenn sie zu Hause läuft.',
     },
     useAiHelp: 'Sie findet in den Terminen, was ihr mitnehmen müsst und wann ihr euch trefft. Es geht auch ohne sie.',
     // What each choice means. A map is asked for the way, a timetable for delays.
     means: {
-      full: 'Die KI bekommt Titel, Notizen und Orte. Eure Namen werden ersetzt. Ein Kartendienst bekommt die Adressen für den Weg, ein Fahrplandienst die Züge und Flüge.',
-      'cloud-redacted': 'Die KI bekommt die Titel. Eure Namen werden ersetzt. Ein Fahrplandienst bekommt die Züge und Flüge, ein Kartendienst nur eure gespeicherten Orte.',
+      full: 'Die KI bekommt von jedem Termin Titel, Tag, Uhrzeit, Notizen und Ort, und das Alter der Kinder. Eure Namen werden ersetzt. Ein Kartendienst bekommt die Adressen für den Weg, ein Fahrplandienst die Züge und Flüge.',
+      'cloud-redacted': 'Die KI bekommt von jedem Termin Titel, Tag und Uhrzeit, und das Alter der Kinder. Eure Namen werden ersetzt. Ein Fahrplandienst bekommt die Züge und Flüge, ein Kartendienst nur eure gespeicherten Orte.',
       off: 'Die KI bekommt nichts. Ein Kartendienst bekommt nur eure gespeicherten Orte, für den Weg dorthin.',
       'local-only': 'Aus den Terminen verlässt nichts das Haus. Darum nennt der Tagesüberblick keine Fahrzeiten und keine Verspätungen. Nach dem Wetter in eurem Ort fragt der Spiegel weiter, und nach den Wegen, die ihr selbst auf den Spiegel gelegt habt.',
     },

@@ -8,7 +8,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTitle, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, comesIntoView, openBrowser, openPage } from '../helpers/site.js';
 
 // The page Daily brief, with the backend itself and the invented family of the contract. Both clocks stand at the morning for
 // which that family has its calendar.
@@ -125,6 +125,7 @@ test('every kind of evidence is a sentence', () => {
   const all = [
     ...['user', 'title', 'attendee', 'profile', 'calendar', 'notes'].map((evidence) => ({ what: 'person', value: 'Mia', evidence })),
     { what: 'start', value: '08:10', evidence: 'calendar', calendar: 'Familie' }, { what: 'start', value: '2026-03-19', evidence: 'calendar', calendar: 'Familie' },
+    ...['train', 'flight', 'route'].map((value) => ({ what: 'unasked', value, evidence: 'calendar', calendar: 'Jonas Arbeit', calendarId: 'work' })),
     { what: 'other', value: 'Klavier', evidence: 'calendar', calendar: 'Familie' },
     ...['user', 'calendar'].map((evidence) => ({ what: 'tentative', value: 'not fixed yet', evidence })),
     ...['user', 'notes', 'title'].flatMap((evidence) => ['place', 'bring', 'journey'].map((what) => ({ what, value: 'Bremen', evidence }))),
@@ -205,8 +206,36 @@ test('whoever takes a child is there together with it, and the mirror shows it b
   await seen(outcome.getByText('Benni: Training'));
   await seen(outcome.getByText('Jonas und Benni: Training'));
   assert.deepEqual((await storedRule('Training')).people, ['member_4', 'member_1']);
-  await press(outcome, t.outcome.done);
+  // One question is left. It stands below the answer, on a phone out of sight.
+  await press(outcome, t.questions.next);
   await gone(outcome);
+  await seen(box.getByRole('heading', { name: 'Who goes to "Elternabend 3b" tomorrow?' }));
+});
+
+test('on a phone the next question is on the screen after an answer', async () => {
+  const page = await open({ size: 'phone' });
+  const box = questions(page);
+  await press(box, 'Lena');
+  await press(saved(box), t.questions.next);
+  await gone(saved(box));
+  await comesIntoView(box.getByRole('heading', { name: 'Who takes Ben to "Training" on Friday?' }), 'the next question');
+  await press(box, 'Jonas');
+  await seen(saved(box));
+  // Nothing is left to ask, so the button does not promise it.
+  await press(saved(box), t.outcome.done);
+  await gone(saved(box));
+});
+
+test('a train of a calendar of work: the page says why its delay is missing, and leads to the switch', async () => {
+  const kept = { what: 'unasked', value: 'train', evidence: 'calendar', calendar: 'Jonas Arbeit', calendarId: 'calendar_source_1' };
+  const { json } = await mirror.ask('GET', '/api/brief/explain');
+  mirror.answers['GET /brief/explain'] = () => [200, { ...json, lines: json.lines.map((line, place) => (place ? line : { ...line, evidence: [...line.evidence, kept] })) }];
+  const page = await open();
+  const box = onMirror(page);
+  await press(box, t.card.why);
+  await seen(box.getByText(t.evidence.unasked.train('Jonas Arbeit')));
+  await box.getByRole('button', { name: `${t.card.letLeave}: Jonas Arbeit` }).click();
+  await page.waitForFunction(() => document.activeElement?.closest('[data-setting="/household/calendarRoles/calendar_source_1/mayLeave"]'));
 });
 
 test('a child can go alone, and then nobody is asked again', async () => {

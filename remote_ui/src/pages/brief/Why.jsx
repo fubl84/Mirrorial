@@ -1,3 +1,7 @@
+import { Fragment } from 'react';
+import { goToSetting } from '../../app/route.js';
+import { settings } from '../../settings/index.js';
+import { pathTo } from '../../settings/paths.js';
 import { useTexts } from '../../texts/index.js';
 import { Button } from '../../ui/Button.jsx';
 import { More } from '../../ui/List.jsx';
@@ -55,7 +59,12 @@ export const Why = ({ card: { card: { lines }, lines: basis, left } }) => {
       <ul className="divide-y divide-line">
         {lines.map(({ key, main }) => (
           <Reasons key={key} title={main}>
-            {basis.find((line) => line.key === key)?.evidence.map((item, place) => <p key={place}>{words.evidence(item)}</p>)}
+            {basis.find((line) => line.key === key)?.evidence.map((item, place) => (
+              <Fragment key={place}>
+                <p>{words.evidence(item)}</p>
+                {item.what === 'unasked' && <Button aria-label={`${t.letLeave}: ${item.calendar}`} className="mb-1 mt-2" onClick={() => goToSetting(`/household/calendarRoles${pathTo(item.calendarId)}/mayLeave`, settings.get().draft)}>{t.letLeave}</Button>}
+              </Fragment>
+            ))}
           </Reasons>
         ))}
       </ul>
