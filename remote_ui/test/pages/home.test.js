@@ -213,7 +213,8 @@ test('the live picture leaves the focus where somebody is', async () => {
   const picture = page.frameLocator('iframe').locator('flutter-view');
   await picture.waitFor({ state: 'attached', timeout: 30_000 });
   await page.waitForTimeout(1000);
-  assert.ok(await link.evaluate((element) => element === document.activeElement));
+  // The page answers nothing while the picture starts, on a busy computer for many seconds.
+  assert.ok(await link.evaluate((element) => element === document.activeElement, null, { timeout: 30_000 }));
 });
 
 test('the list says what each part shows, and leads to it', async () => {

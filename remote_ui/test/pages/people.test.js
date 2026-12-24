@@ -162,7 +162,7 @@ test('the list goes on by itself while the mirror reads', async () => {
 
 test('the calendars stand in the order of their people, and what is not shown is folded away', async () => {
   const page = await open();
-  await seen(row(page, 'Schule 3b'));
+  await seen(row(page, 'Training Bambini')); // the mirror has to say first which calendars an account has
   const names = () => page.getByRole('list', { name: t.calendar.title, exact: true }).locator('h3 span.font-semibold.leading-snug').allTextContents();
   assert.deepEqual(await names(), ['Familie', 'Jonas Arbeit', 'Lena', 'Schule 3b', 'Sportverein', 'Training Bambini', 'Vereinsfeste', 'Müllabfuhr']);
   await gone(row(page, 'Schulferien'));

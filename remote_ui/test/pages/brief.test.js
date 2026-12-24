@@ -415,7 +415,7 @@ test('the page says why something is there, why something is not, and shows it a
   await press(box, `${t.card.showAgain}: Teamrunde`);
   await seen(box.getByRole('group', { name: t.outcome.deleted }));
   assert.equal(await storedRule('Teamrunde'), undefined);
-  assert.equal(await rules(page).getByText('"Teamrunde"').count(), 0);
+  await gone(rules(page).getByText('"Teamrunde"'));
   await press(box, t.outcome.undo);
   await seen(box.getByText('Today, 09:30. Hidden by your rule.'));
   assert.equal((await storedRule('Teamrunde')).hide, true);
