@@ -22,18 +22,22 @@ Future<void> main() async {
   );
 }
 
-/// The colours, the font and the text size of the settings page.
+/// The colours, the font and the text size of the settings page. What cannot be read there, for example from a backup file that
+/// somebody has edited, gets its usual value: one wrong colour must not take everything off the wall.
 ThemeData buildDisplayTheme(Map theme) {
-  // Helper to convert hex to Color
-  Color parseColor(String hex) {
-    return Color(int.parse(hex.replaceFirst('#', '0xFF')));
+  Color colorOf(String name, Color usual) {
+    final text = theme[name];
+    return text is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(text) ? Color(int.parse(text.substring(1), radix: 16) | 0xFF000000) : usual;
   }
 
-  final primaryColor = parseColor(theme['primaryColor'] ?? '#FFFFFF');
-  final secondaryColor = parseColor(theme['secondaryColor'] ?? '#888888');
-  final accentColor = parseColor(theme['accentColor'] ?? '#00BCD4');
-  final fontSizeBase = (theme['fontSizeBase'] as num?)?.toDouble() ?? 16.0;
-  final fontFamily = theme['fontFamily'] ?? 'Roboto';
+  final primaryColor = colorOf('primaryColor', const Color(0xFFFFFFFF));
+  final secondaryColor = colorOf('secondaryColor', const Color(0xFF888888));
+  final accentColor = colorOf('accentColor', const Color(0xFF00BCD4));
+  final fontSizeBase = switch (theme['fontSizeBase']) {
+    final num size when size.isFinite => size.clamp(8, 64).toDouble(), // as in backend/src/settings/sections.js
+    _ => 16.0,
+  };
+  final fontFamily = GoogleFonts.asMap().containsKey(theme['fontFamily']) ? theme['fontFamily'] as String : 'Roboto';
 
   return ThemeData(
     brightness: Brightness.dark,
