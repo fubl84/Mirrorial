@@ -128,7 +128,7 @@ test('a storm is told when only a plan lies ahead', () => {
 test('"Why is this here?" tells who said that it is not fixed', () => {
   const says = (event, answers) => {
     const { entries } = look({ events: [event], household, now: at(DAY, '07:00'), answers });
-    return evidenceOf({ ids: [event.id], named: [], live: [] }, { entries, live: {}, calendarNameOf: () => 'Familie', timeZone: TIME_ZONE })
+    return evidenceOf({ ids: [event.id], named: [], live: [] }, { entries, live: {}, calendarNameOf: () => 'Familie', calendarIdOf: () => 'family', isUnasked: () => false, timeZone: TIME_ZONE })
       .filter(({ what }) => what === 'tentative').map(({ evidence }) => evidence);
   };
   const dinner = timed(DAY, '18:00', '19:00', 'Abendessen', 'family');

@@ -94,6 +94,6 @@ test('what is stored is one sentence of at most 50 characters', () => {
 test('"Why is this here?" says that the family wrote it', () => {
   const event = physio();
   const { entries } = look({ events: [event], household: households.assigned, now: at(DAY, '07:00'), answers: [answer(words('Physio'), { remind: TAXI })] });
-  const evidence = evidenceOf({ ids: [event.id], named: [], live: [] }, { entries, live: {}, calendarNameOf: () => 'Lena', timeZone: TIME_ZONE });
+  const evidence = evidenceOf({ ids: [event.id], named: [], live: [] }, { entries, live: {}, calendarNameOf: () => 'Lena', calendarIdOf: () => 'family', isUnasked: () => false, timeZone: TIME_ZONE });
   assert.deepEqual(evidence.filter(({ what }) => what === 'remind'), [{ what: 'remind', value: TAXI, evidence: 'user' }]);
 });

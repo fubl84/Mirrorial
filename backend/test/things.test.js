@@ -93,6 +93,6 @@ test('a working day names the things of all its entries once', () => {
 test('"Why is this here?" tells which things the family typed and which stand in the entry', () => {
   const event = swimming('Mitbringen: Badesachen');
   const { entries } = cardOf([event], { answers: takes('Taucherbrille') });
-  const evidence = evidenceOf({ ids: [event.id], named: [], live: [] }, { entries, live: {}, calendarNameOf: () => 'Familie', timeZone: TIME_ZONE });
+  const evidence = evidenceOf({ ids: [event.id], named: [], live: [] }, { entries, live: {}, calendarNameOf: () => 'Familie', calendarIdOf: () => 'family', isUnasked: () => false, timeZone: TIME_ZONE });
   assert.deepEqual(evidence.filter(({ what }) => what === 'bring').map(({ value, evidence: by }) => [value, by]), [['Taucherbrille', 'user'], ['Badesachen', 'notes']]);
 });
