@@ -12,7 +12,7 @@ import { PlaceContext, useAddressOf } from './place.js';
 export const List = ({ label, children }) => <ul aria-label={label} className="divide-y divide-line">{children}</ul>;
 
 const Text = ({ title, sub, state, isAmber, isChanged }) => (
-  <span className={`min-w-0 flex-1 ${isChanged ? 'basis-40' : 'basis-28'}`}>
+  <span className={`min-w-0 flex-1 hyphens-auto ${isChanged ? 'basis-40' : 'basis-28'}`}>
     <span className="block font-semibold leading-snug">{title}</span>
     {sub && <span className={`block text-small ${isAmber ? 'text-amber' : 'text-soft'}`}>{sub}</span>}
     {state && <span className="mt-0.5 block md:hidden">{state}</span>}
