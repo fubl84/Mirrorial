@@ -3,6 +3,7 @@ import { api } from '../../app/api.js';
 import { checkMirror, expectRestart, mirror } from '../../app/mirror.js';
 import { problemOf } from '../../app/problem.js';
 import { useSetting } from '../../settings/index.js';
+import { useStore } from '../../settings/createStore.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { Button } from '../../ui/Button.jsx';
@@ -67,6 +68,14 @@ export const CommandSheet = ({ what, onClose }) => {
     setStep(next);
     announce(texts[next]);
   };
+  // The page knows when the mirror is back, and when it has been away for too long.
+  const { status } = useStore(mirror);
+  useEffect(() => {
+    if (what !== 'mirror' || !['running', 'late'].includes(step)) return;
+    if (status === 'answers') go('done');
+    else if (status === 'silent') go('late');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
   const start = async () => {
     setStep('sending');
     setProblem('');
@@ -79,8 +88,7 @@ export const CommandSheet = ({ what, onClose }) => {
     }
     if (what === 'mirror') {
       expectRestart();
-      onClose();
-      announce(shell.restarting.title);
+      go('running');
     } else if (what === 'off') {
       go('done');
     } else {

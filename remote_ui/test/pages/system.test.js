@@ -130,13 +130,16 @@ describe('power', () => {
 
     await button(page, t.power.mirror.title).click();
     await button(sheet(page), t.power.mirror.button).click();
-    await gone(sheet(page));
     mirror.trouble.isDown = true;
+    // Behind the sheet it stands at the top of the page, where nobody who has pressed this button looks.
+    await seen(sheet(page).getByText(t.power.mirror.running));
     await seen(page.locator('main').getByText(en.shell.restarting.title));
     assert.equal(posts('/system/reboot').length, 1);
     mirror.trouble.isDown = false;
     state.mirror.startedAt = new Date().toISOString();
-    await page.locator('main').getByText(en.shell.restarting.title).waitFor({ state: 'hidden', timeout: 12_000 });
+    await sheet(page).getByText(t.power.mirror.done).first().waitFor({ timeout: 12_000 });
+    await button(sheet(page), en.shell.close).last().click();
+    await gone(page.locator('main').getByText(en.shell.restarting.title));
   });
 
   test('a mirror that takes its answer with it has restarted all the same', async () => {

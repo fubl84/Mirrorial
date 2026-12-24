@@ -43,6 +43,9 @@ export default {
       button: 'Restart',
       ask: 'Restart the mirror?',
       text: 'The mirror and this page are off for about two minutes. Nothing you have saved is lost, and the page comes back by itself.',
+      running: 'The mirror is restarting',
+      done: 'The mirror is back.',
+      late: 'The mirror is not back yet. Unplug it, wait ten seconds and plug it in again.',
     },
     off: {
       title: 'Switch off now',

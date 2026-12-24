@@ -42,6 +42,9 @@ export default {
       button: 'Neu starten',
       ask: 'Den Spiegel neu starten?',
       text: 'Der Spiegel und diese Seite sind etwa zwei Minuten weg. Nichts Gespeichertes geht verloren, und die Seite macht von selbst weiter.',
+      running: 'Der Spiegel startet neu',
+      done: 'Der Spiegel ist wieder da.',
+      late: 'Der Spiegel ist noch nicht wieder da. Zieh seinen Stecker, warte zehn Sekunden und steck ihn wieder ein.',
     },
     off: {
       title: 'Jetzt ausschalten',
