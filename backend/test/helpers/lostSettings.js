@@ -16,6 +16,7 @@ const { normalizeConfig } = require('../../src/settings/version1');
 
 // What the design of the admin lets go, each with its reason.
 const GOES_AWAY = [
+  /^config\.festive\.tryOut\./, // "Show it now" is over after two minutes
   /^config\.gridLayouts?\.(\w+\.)?(template|columns|rows)$/, // one grid for each side
   /\.own\.clock\.format$/, // the time format of the system counts
   /\.own\.daily_brief\.pageSeconds$/, // the brief has no pages any more
@@ -72,10 +73,14 @@ const lostSettings = (before, after) => {
     'home_assistant.url': (value) => isSecret(value, 'homeAssistant'),
     'home_assistant.token': (value) => isSecret(value, 'homeAssistant'),
     'daily_brief.maxItems': (value) => config.services.context.maxLines === value,
+    // The display never had room for more than ten, whatever number was typed.
+    'calendar.maxItems': (value) => partsNow('calendar').some(({ maxItems }) => maxItems === Math.min(10, value)),
     'calendar.googleClientId': (value) => config.services.google.clientId === value,
     'calendar.calendarIds': (value) => config.services.google.selectedCalendarIds.includes(value),
     'calendar.calendarColors': (value) => colors.includes(value),
-    ...Object.fromEntries(['city', 'postalCode', 'country', 'location'].map((key) => [`weather.${key}`, (value) => partsNow('weather').some(({ location }) => location.includes(value))])),
+    ...Object.fromEntries(['city', 'postalCode', 'country'].map((key) => [`weather.${key}`, (value) => partsNow('weather').some(({ location }) => location.includes(value))])),
+    // "Hamburg, Germany" is "Hamburg, 20095, Germany" when the postal code stands in a field of its own.
+    'weather.location': (value) => partsNow('weather').some(({ location }) => location.includes(value) || value.split(', ').every((word) => location.split(', ').includes(word))),
   };
   partsOf(before.config).forEach(([path, type, settings]) => leavesOf(settings).forEach(([keys, value]) => {
     if ((at(usual.moduleSettings[type], keys) ?? false) === value) return; // nobody chose it
@@ -89,6 +94,8 @@ const lostSettings = (before, after) => {
   const { gridLayout, gridLayouts, moduleSettings, ...rest } = before.config;
   leavesOf(rest).forEach(([keys, value]) => look(['config', ...keys].join('.'), value, () => {
     if (/(apiKey|clientSecret|baseUrl)$/i.test(keys.at(-1))) return isSecret(value);
+    // Travel had one switch above both. When it was off, none of them was asked.
+    if (/^services\.travel\.(transport|routing)Provider$/.test(keys.join('.')) && !rest.services.travel.enabled) return at(config, keys) === 'none';
     if (keys.at(-1) === 'provider' && rest.services.llm.baseUrl) return ['custom', value].includes(at(config, keys)); // an address of its own is an own server
     return at(config, keys) === value || isRenumbered(value) || (keys.at(-1) === 'timezone' && value === 'UTC'); // "UTC" always meant the zone of the mirror
   }));

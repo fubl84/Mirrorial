@@ -97,6 +97,22 @@ test('every setting of the old files is in the new ones or in the list of what g
   assert.deepEqual(lostSettings(example, carry(example)), []);
 });
 
+test('what is only written in another way is not lost, and what is really lost still is', () => {
+  const before = home({
+    festive: { tryOut: { mode: 'birthday', until: '2026-12-23T17:00:00.000Z' } },
+    services: { travel: { enabled: false, transportProvider: 'aviationstack', routingProvider: 'openrouteservice' } },
+    moduleSettings: { calendar: { maxItems: 90 }, weather: { city: 'Bremen', postalCode: '28195', country: 'Germany', location: 'Bremen, Germany' } },
+  });
+  const after = carry(before);
+  assert.deepEqual(lostSettings(before, after), []);
+  const partOf = (type) => Object.values(after.config.modules).filter((module) => module.type === type).map(({ config }) => config);
+  partOf('calendar').forEach((config) => { config.maxItems = 5; });
+  partOf('weather').forEach((config) => { config.location = 'Bremen, 28195'; });
+  after.config.services.travel.transportProvider = 'aviationstack';
+  const kinds = new Set(lostSettings(before, after).map((path) => path.split('.').slice(-2).join('.')));
+  assert.deepEqual([...kinds].sort(), ['calendar.maxItems', 'travel.transportProvider', 'weather.location']);
+});
+
 test('two weather parts and two calendars keep their own settings, also with the same name in both layouts', () => {
   const weather = (id, city, x) => ({ id, type: 'weather', x, y: 0, w: 2, h: 2, align: 'stretch', config: { provider: 'open-meteo', city, postalCode: '', country: '', location: '', displayName: city, lat: city.length, lon: 1.5 } });
   const calendar = (id, maxItems, x) => ({ id, type: 'calendar', x, y: 2, w: 2, h: 2, align: 'stretch', config: { viewMode: 'list', maxItems, daysToShow: 3 } });
