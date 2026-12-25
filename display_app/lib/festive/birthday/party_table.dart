@@ -191,8 +191,9 @@ class PartyTable {
     return written(0.8, 1);
   }
 
+  /// [still] is the second that is drawn when nothing moves. [seconds] go on: a word can still come too near.
   void paint(Canvas canvas, TableRoom room, double seconds,
-      {required DateTime now, required WordPlaces words, Line? line, required LineStyles styles, required Countdown countdown, Visit? visit, double shown = 1}) {
+      {double? still, required DateTime now, required WordPlaces words, Line? line, required LineStyles styles, required Countdown countdown, Visit? visit, double shown = 1}) {
     _measure(room, words, seconds);
     _write(line, styles);
     final heap = _heap;
@@ -213,7 +214,7 @@ class PartyTable {
       if (now.isBefore(_standsFrom[i]) && !hasLanded) continue;
       final foot = heap.presents[i].foot;
       _things!.add(batch, i, foot.dx, foot.dy, turn: stage?.looksAt == i ? (moment?.tipped ?? 0) * stage!.way : 0);
-      _glint(batch, heap, i, seconds);
+      _glint(batch, heap, i, still ?? seconds);
     }
     batch.draw(canvas, _things!.image, shown: shown);
 

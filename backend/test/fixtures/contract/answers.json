@@ -213,7 +213,7 @@
     "answer": {
       "sections": {
         "mirror": {
-          "revision": "349195a5ba3ef006",
+          "revision": "e962f7c92f0e0813",
           "value": {
             "theme": {
               "primaryColor": "#FFFFFF",
@@ -231,7 +231,8 @@
               },
               "birthday": {
                 "enabled": true
-              }
+              },
+              "animations": false
             },
             "modules": {
               "clock_1": {

@@ -7,6 +7,16 @@ typedef ChristmasSettings = ({bool isEnabled, String from, String to, LookName l
 /// "Show it now" for one of the looks, as on any day or as on Christmas Eve.
 typedef TryOut = ({LookName look, DateTime until, bool isEve});
 
+/// Whether the festive days move, as `config.festive.animations`, and what a try-out asks for. Off unless somebody switched it on:
+/// drawing the whole screen 15 times a second can hang the graphics chip of a small board.
+typedef Movement = ({bool moves, ({DateTime until, bool moves})? tryOut});
+
+Movement movementOf(Map<String, dynamic>? config) {
+  final festive = _map(config?['festive']), tryOut = _map(festive['tryOut']);
+  final moves = festive['animations'] == true, until = DateTime.tryParse('${tryOut['until']}');
+  return (moves: moves, tryOut: until == null ? null : (until: until, moves: tryOut['animations'] is bool ? tryOut['animations'] as bool : moves));
+}
+
 /// The looks in looks/.
 enum LookName { village, paper }
 

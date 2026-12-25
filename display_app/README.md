@@ -41,6 +41,8 @@ A birthday has its own provider and its own layer, because it can fall on Christ
 
 The birthday itself is `party_day.dart`. `decoration.dart` has the six decorations. `Kind.favourite` names the module that gets each one first, and `dress` gives every module another one. A decoration says what it `covers`, and with all its movements it stays inside (`test/festive/birthday/day_test.dart` looks at the pixels). `PartyDay` asks for the lines of all modules once a second. When a line comes near a decoration, that one fades and `dress` runs again. It remembers for ten minutes where words were, so a page that turns finds its place free. `hourly_show.dart` is the timetable of the full hour, `fireworks.dart` draws the rockets, and `wishes.dart` chooses the words and whose turn it is. All decorations are one kept picture and one draw call. `test/festive/birthday/cost_test.dart` counts calls and pixels, `test/birthday_party_test.dart` hangs the day on the nine layouts, with and without Christmas.
 
+Without `festive.animations` nothing of this moves, and that is the usual setting: the moving picture has hung the graphics chip of a Pi Zero 2 W. `festiveMovesProvider` in `festive.dart` decides it, also for a try-out. Then a look is drawn once, for the second `stillMoment`, and there is no snow. On Christmas Eve a timer changes the tree and the greeting. A birthday draws one picture in two seconds, because its decorations still have to make room for words. `test/festive_still_test.dart` counts the pictures.
+
 What moves on the mirror moves with `lib/services/slow_clock.dart` and not with an `AnimationController` that repeats: every picture is the whole screen, and `test/still_mirror_test.dart` counts them.
 
 ## macOS development

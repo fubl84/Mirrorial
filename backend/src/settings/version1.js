@@ -546,7 +546,8 @@ const normalizeConfig = (rawConfig = {}) => {
   config.services.routing.baseUrl = typeof config.services.routing.baseUrl === 'string'
     ? config.services.routing.baseUrl.trim()
     : '';
-  config.festive = normalizeFestive(rawConfig?.festive);
+  const { animations, ...festive } = normalizeFestive(rawConfig?.festive); // version 1 had no animations to switch off
+  config.festive = festive;
 
   return config;
 };

@@ -307,6 +307,8 @@ Until you have said whose a calendar is, it counts as a work calendar when a wor
 
 It comes and goes by itself. **Mirror > Celebrations** on the settings page switches it off, chooses one of two looks (a winter village in the moonlight or paper lanterns), changes the days (a range may go over New Year), and shows it for two minutes on any day. It never covers a word: what reaches into the landscape gets shorter for these days. The settings are `festive.christmas` in `config.json`.
 
+The picture stands still. **Animations** on the same page (`festive.animations`, for Christmas and birthdays) makes snow fall and the lights twinkle. It is off at first: on a Raspberry Pi Zero 2 W the moving picture has hung the graphics chip after some hours, and the mirror restarted or stayed dark. What follows is told with animations. Without them the tree is dark or lit, and the greeting is there at once.
+
 On 24 December the tree stands dark all day. At 18:00 by the clock of the mirror its lamps come on from the bottom to the top, then the star, and "Frohe Weihnachten" (or "Merry Christmas") is written in the free room of the mirror, or above the landscape when there is none. It stays until midnight. A mirror that is switched on later shows it at once. *Show it on the mirror now* plays it on any day. When 24 December is not one of the chosen days, nothing of this happens.
 
 ## Birthdays on the mirror
@@ -316,6 +318,8 @@ In the three days before a birthday, guests bring presents to the free space bes
 On the birthday all presents are there, and "Alles Gute, Mia!" is written in gold in the largest free room. Every tile wears something of its own: a cake with burning candles, a garland, balloons, paper streamers with confetti, gold glitter or a paper plane. Each of them keeps away from the words. When a line gets longer, the decoration beside it goes and comes back where there is room. At every full hour from 7 to 21, and at midnight, a mouse climbs on a present and blows out the candles, three small fireworks go up, and the greeting is written anew. That takes 17 seconds. At midnight the mirror is decorated and the greeting is written first, and the candles are blown out ten seconds later.
 
 The age is on the cake and below the name only when *Show the age on the birthday* is on for that person. Several people share one greeting. When their names would be too small to read, the greetings take turns. On a birthday at Christmas both are on the mirror, and from 18:00 on Christmas Eve the two greetings take turns.
+
+Without **Animations** nobody comes to the presents and nothing happens at the full hour. The presents appear at the same times, and the greeting and the decorations stand still.
 
 It needs the birthday of a person under **People and calendars**, and *The mirror may name this person* there. Somebody who was born on 29 February is celebrated on 1 March in years without that day. When several people have their birthday on one day, the line names all of them.
 

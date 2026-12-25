@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Cake, ChevronDown, Eye, TreePine } from 'lucide-react';
+import { Cake, ChevronDown, Eye, Sparkles, TreePine } from 'lucide-react';
 import { api } from '../../app/api.js';
 import paper from '../../assets/christmas-paper.webp';
 import village from '../../assets/christmas-village.webp';
@@ -75,7 +75,7 @@ const LookField = ({ path }) => {
 
 // Shows it on the wall, whatever day it is and whatever is not saved yet. The mirror ends it by itself, and no save is needed.
 //   modes  of TRY_OUT_MODES in backend/src/config/festive.js
-const TryOut = ({ modes, look }) => {
+const TryOut = ({ modes, look, animations }) => {
   const { mirror: { celebrations: texts } } = useTexts();
   const { busy, problem, outcome, run, close } = useRun();
   useEffect(() => {
@@ -88,7 +88,7 @@ const TryOut = ({ modes, look }) => {
     <Card title={texts.tryOut} help={texts.tryOutHelp}>
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-2.5">
-          {modes.map((mode) => <Button key={mode} icon={Eye} isWaiting={Boolean(busy)} onClick={() => run(mode, () => api.post('/festive/try-out', { mode, look }))}>{busy === mode ? texts.sending : texts.modes[mode]}</Button>)}
+          {modes.map((mode) => <Button key={mode} icon={Eye} isWaiting={Boolean(busy)} onClick={() => run(mode, () => api.post('/festive/try-out', { mode, look, animations }))}>{busy === mode ? texts.sending : texts.modes[mode]}</Button>)}
         </div>
         {outcome && <Notice tone="green">{texts.shown}</Notice>}
         {problem && <ActionProblem text={problem} />}
@@ -125,7 +125,7 @@ const Birthdays = () => {
 // The days on which the mirror dresses up.
 export const CelebrationsPage = () => {
   const { mirror: { title, celebrations: texts }, format } = useTexts();
-  const { christmas, birthday } = useSettings().draft.festive;
+  const { christmas, birthday, animations } = useSettings().draft.festive;
   const { value: look } = useSetting('/festive/christmas/look');
   // A link can lead to a day that was changed before Christmas was switched off.
   const isChanged = useIsChangedAt('mirror/celebrations');
@@ -133,7 +133,7 @@ export const CelebrationsPage = () => {
     <Page address="mirror/celebrations" title={texts.title} sub={texts.sub} back={{ to: 'mirror', label: title }}>
       <Columns>
         <Stack>
-          <Card title={texts.christmas} help={texts.christmasHelp} action={<TreePine size={24} aria-hidden className="text-pink" />}>
+          <Card title={texts.christmas} help={texts.christmasHelp(animations)} action={<TreePine size={24} aria-hidden className="text-pink" />}>
             <div className="grid gap-4">
               <SwitchField path="/festive/christmas/enabled" />
               {(christmas.enabled || isChanged) && (
@@ -149,13 +149,19 @@ export const CelebrationsPage = () => {
           </Card>
         </Stack>
         <Stack>
-          <Card title={texts.birthdays} help={texts.birthdaysHelp} action={<Cake size={24} aria-hidden className="text-pink" />}>
+          <Card title={texts.birthdays} help={texts.birthdaysHelp(animations)} action={<Cake size={24} aria-hidden className="text-pink" />}>
             <div className="grid grid-cols-1 gap-2">
               <SwitchField path="/festive/birthday/enabled" />
               {birthday.enabled && <Birthdays />}
             </div>
           </Card>
-          <TryOut modes={['christmas', 'christmas_eve', 'birthday_before', 'birthday']} look={look} />
+          <Card title={texts.movement} help={texts.movementHelp} action={<Sparkles size={24} aria-hidden className="text-pink" />}>
+            <div className="grid grid-cols-1 gap-2">
+              <SwitchField path="/festive/animations" />
+              <Notice tone="amber" title={texts.canCrash}>{texts.canCrashHelp}</Notice>
+            </div>
+          </Card>
+          <TryOut modes={['christmas', 'christmas_eve', 'birthday_before', 'birthday']} look={look} animations={animations} />
         </Stack>
       </Columns>
     </Page>

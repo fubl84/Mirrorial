@@ -68,6 +68,16 @@ void main() {
     });
   });
 
+  test('nothing moves unless the settings say so, and a try-out can ask for something else', () {
+    final until = DateTime(2026, 12, 6, 12, 2);
+    Movement of(Map<String, dynamic> festive) => movementOf({'festive': festive});
+    expect([movementOf(null), of({}), of({'animations': 'yes'}), of({'animations': false})], everyElement((moves: false, tryOut: null)));
+    expect(of({'animations': true}).moves, isTrue);
+    final tryOut = {'mode': 'christmas', 'until': until.toIso8601String()};
+    expect(of({'animations': true, 'tryOut': tryOut}).tryOut, (until: until, moves: true), reason: 'as the settings, when it does not say');
+    expect(of({'tryOut': {...tryOut, 'animations': true}}), (moves: false, tryOut: (until: until, moves: true)));
+  });
+
   test('the look is the one of the settings, and the village without one', () {
     LookName? lookOf(Map<String, dynamic> config) => christmasSettings(config).at(DateTime(2026, 12, 25))?.look;
     expect(lookOf({}), LookName.village);

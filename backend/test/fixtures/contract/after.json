@@ -28,7 +28,8 @@
       },
       "birthday": {
         "enabled": true
-      }
+      },
+      "animations": false
     },
     "services": {
       "google": {
@@ -819,7 +820,7 @@
         }
       ]
     },
-    "shown": "9c048b99"
+    "shown": "3f5a751f"
   },
   "household": {
     "home": {

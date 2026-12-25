@@ -165,7 +165,7 @@ void main() {
       container = ProviderContainer(overrides: [
         briefClockProvider.overrideWithValue(() => now),
         contextSnapshotProvider.overrideWith((ref) => backend.stream),
-        configStreamProvider.overrideWith((ref) => Stream.value(settings)),
+        configStreamProvider.overrideWith((ref) => Stream.value({...settings, 'festive': {'animations': true, ...?settings['festive'] as Map?}})),
       ]);
       addTearDown(container.dispose);
       container.listen(partyProvider, (_, __) {});

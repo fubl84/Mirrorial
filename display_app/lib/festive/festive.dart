@@ -32,6 +32,12 @@ import 'words.dart';
 /// Pictures a second for everything festive.
 const festivePace = 15.0;
 
+/// Pictures a second of what stands still and yet makes room for the words of the modules.
+const stillPace = 0.5;
+
+/// The second that is drawn as long as nothing moves.
+const stillMoment = 12.0;
+
 /// What of Christmas is on the mirror, by the days of the settings or because somebody tries it out. Null when it is off.
 final christmasProvider = Provider.autoDispose<Christmas?>((ref) {
   // Until the settings are here nobody knows whether Christmas is on, nor which look to prepare.
@@ -48,6 +54,28 @@ final christmasProvider = Provider.autoDispose<Christmas?>((ref) {
     ref.onDispose(timer.cancel);
   }
   return settings.at(now);
+});
+
+/// Whether the festive days move. If not, all of them stand there as one picture, without snow, guests and fireworks.
+final festiveMovesProvider = Provider.autoDispose<bool>((ref) {
+  final (:moves, :tryOut) = ref.watch(configStreamProvider.select((config) => movementOf(config.value)));
+  final now = ref.watch(briefClockProvider)();
+  if (tryOut == null || !isTriedOutAt(now, tryOut.until)) return moves;
+  final timer = Timer(tryOut.until.difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return tryOut.moves;
+});
+
+/// Whether the tree of Christmas Eve is lit. Only asked for when nothing moves: then no picture comes by itself to show it.
+final _isTreeLitProvider = Provider.autoDispose<bool>((ref) {
+  final evening = ref.watch(christmasProvider.select((christmas) => christmas?.evening));
+  if (evening == null) return true;
+  ref.watch(contextSnapshotProvider);
+  final now = ref.watch(briefClockProvider)();
+  if (!now.isBefore(evening.lightsUp)) return true;
+  final timer = Timer(evening.lightsUp.difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return false;
 });
 
 /// The room that the festive days need. Null when the modules stand as ever.
@@ -82,7 +110,8 @@ class FestiveBackground extends ConsumerWidget {
     final christmas = ref.watch(christmasProvider);
     if (christmas == null) return const SizedBox.shrink();
     final look = ref.watch(christmasLookProvider);
-    final now = ref.watch(briefClockProvider), eve = _eveOf(christmas, now);
+    final moves = ref.watch(festiveMovesProvider);
+    final now = ref.watch(briefClockProvider), eve = _eveOf(ref, christmas);
     final words = ref.watch(wordPlacesProvider);
     final party = ref.watch(partyProvider);
     final birthday = party == null ? null : ref.watch(partyTableProvider), day = party == null || party.today.isEmpty ? null : ref.watch(partyDayProvider);
@@ -93,9 +122,9 @@ class FestiveBackground extends ConsumerWidget {
             rect: room.scene!,
             child: _Moving((canvas, size, seconds, shown) => look.paintScene(canvas, size, seconds, shown: shown, tree: eve?.call().tree ?? TreeGlow.lit)),
           ),
-          Positioned.fill(
+          if (moves) Positioned.fill(
             child: _Moving((canvas, size, seconds, shown) {
-              final written = _takingTurns(eve?.call(), day, party, christmas, now()).written;
+              final written = _takingTurns(eve?.call(), day, party, christmas, now(), moves: true).written;
               final greeting = written == 0 ? null : room.greeting;
               look.paintSnow(canvas, size, seconds, shown: shown, words: [
                 ...words.at(seconds),
@@ -120,7 +149,8 @@ class FestiveForeground extends ConsumerWidget {
     final christmas = ref.watch(christmasProvider);
     if (christmas == null) return const SizedBox.shrink();
     final look = ref.watch(christmasLookProvider);
-    final now = ref.watch(briefClockProvider), eve = _eveOf(christmas, now);
+    final moves = ref.watch(festiveMovesProvider);
+    final now = ref.watch(briefClockProvider), eve = _eveOf(ref, christmas);
     final party = ref.watch(partyProvider), day = party == null || party.today.isEmpty ? null : ref.watch(partyDayProvider);
     final greeting = translateDisplayLabel('merry_christmas', resolveDisplayLocale(ref.watch(configStreamProvider).value));
     return _InTheRoom(
@@ -128,8 +158,8 @@ class FestiveForeground extends ConsumerWidget {
         if (room.greeting case final place? when eve != null)
           Positioned.fromRect(
             rect: place,
-            child: _Moving((canvas, size, seconds, shown) {
-              final (:written, shown: visible) = _takingTurns(eve(), day, party, christmas, now());
+            child: _Moving(takesTurns: day != null, (canvas, size, seconds, shown) {
+              final (:written, shown: visible) = _takingTurns(eve(), day, party, christmas, now(), moves: moves);
               look.paintGreeting(canvas, size, seconds, greeting, shown: shown * visible, written: written);
             }),
           ),
@@ -143,16 +173,22 @@ class FestiveForeground extends ConsumerWidget {
 }
 
 /// The evening as it is at the moment of the call, so that it needs no timer and follows a clock that is set right. Null when
-/// it is not Christmas Eve.
-Eve Function()? _eveOf(Christmas christmas, DateTime Function() clock) => switch (christmas.evening) {
-      null => null,
-      final evening => () => eveAt(clock(), evening),
-    };
+/// it is not Christmas Eve. When nothing moves, the tree is dark or lit and the greeting is there or not, with nothing in between.
+Eve Function()? _eveOf(WidgetRef ref, Christmas christmas) {
+  final evening = christmas.evening;
+  if (evening == null) return null;
+  if (!ref.watch(festiveMovesProvider)) {
+    final isLit = ref.watch(_isTreeLitProvider);
+    return () => (tree: isLit ? TreeGlow.lit : TreeGlow.dark, written: isLit ? 1 : 0, shown: 1);
+  }
+  final clock = ref.watch(briefClockProvider);
+  return () => eveAt(clock(), evening);
+}
 
 /// The greeting of Christmas Eve. When that is a birthday, too, it takes turns with the one for the birthday.
-({double written, double shown}) _takingTurns(Eve? eve, PartyDay? day, Party? party, Christmas christmas, DateTime now) {
+({double written, double shown}) _takingTurns(Eve? eve, PartyDay? day, Party? party, Christmas christmas, DateTime now, {required bool moves}) {
   if (eve == null) return (written: 0, shown: 0);
-  final turn = day?.christmasAt(now, christmas.evening!.lightsUp, ends: party?.ends) ?? (written: 1.0, shown: 1.0);
+  final turn = day?.christmasAt(now, christmas.evening!.lightsUp, ends: party?.ends, moves: moves) ?? (written: 1.0, shown: 1.0);
   return (written: math.min(eve.written, turn.written), shown: eve.shown * turn.shown);
 }
 
@@ -174,19 +210,25 @@ class _InTheRoom extends ConsumerWidget {
 
 typedef _FestivePaint = void Function(Canvas canvas, Size size, double seconds, double shown);
 
+/// A picture that moves, or stands still when the settings say so. [takesTurns]: also a still one changes with the time.
 class _Moving extends ConsumerWidget {
   final _FestivePaint paint;
+  final bool takesTurns;
 
-  const _Moving(this.paint);
+  const _Moving(this.paint, {this.takesTurns = false});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => RepaintBoundary(
-        child: CustomPaint(
-          size: Size.infinite,
-          willChange: true,
-          painter: _FestivePainter(paint, ref.watch(_entranceProvider), ref.watch(slowClockProvider).pace(festivePace)),
-        ),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final clock = ref.watch(slowClockProvider);
+    final moves = ref.watch(festiveMovesProvider);
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size.infinite,
+        willChange: moves,
+        painter: moves ? _FestivePainter(paint, ref.watch(_entranceProvider), clock.pace(festivePace)) : _StillPainter(paint, takesTurns ? clock.pace(stillPace) : null),
+      ),
+    );
+  }
 }
 
 class _FestivePainter extends CustomPainter {
@@ -201,4 +243,16 @@ class _FestivePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FestivePainter old) => old.picture != picture || old.entrance != entrance;
+}
+
+class _StillPainter extends CustomPainter {
+  final _FestivePaint picture;
+
+  _StillPainter(this.picture, Listenable? changes) : super(repaint: changes);
+
+  @override
+  void paint(Canvas canvas, Size size) => picture(canvas, size, stillMoment, 1);
+
+  @override
+  bool shouldRepaint(_StillPainter old) => old.picture != picture;
 }

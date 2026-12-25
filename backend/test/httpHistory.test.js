@@ -228,7 +228,7 @@ test('"Show it now" of the festive days reaches the wall, and is no change: no s
   const before = await mirror.readSettings();
   const { shown } = mirror.inFile('config');
   const { json: { until } } = await mirror.ask('POST', '/api/festive/try-out', { mode: 'christmas', look: 'paper' });
-  const tryOut = { mode: 'christmas', look: 'paper', until };
+  const tryOut = { mode: 'christmas', look: 'paper', animations: false, until };
   assert.deepEqual([mirror.inFile('config').festive.tryOut, mirror.inFile('config').shown], [tryOut, shown]);
   assert.deepEqual(await mirror.readSettings(), before);
   assert.equal((await mirror.states()).newest, 1);

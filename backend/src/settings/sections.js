@@ -34,12 +34,13 @@ const isDay = (value) => {
 };
 const day = (usual) => text(usual, { isReadable: isDay });
 
-const { christmas, birthday } = normalizeFestive();
+const { christmas, birthday, animations } = normalizeFestive();
 const festive = group({
   christmas: group({
     enabled: flag(christmas.enabled), from: day(christmas.from), to: day(christmas.to), look: choice(christmas.look, LOOKS),
   }),
   birthday: group({ enabled: flag(birthday.enabled) }),
+  animations: flag(animations),
 });
 
 // What the backend does not know about a part it leaves as it is.

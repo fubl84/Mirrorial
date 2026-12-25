@@ -6,7 +6,7 @@ test('nobody has seen the display before its first question, and then its last o
   let now = Date.parse('2026-03-18T06:01:42.000Z');
   const signs = createSigns({ now: () => now });
   assert.deepEqual(signs.last(), { lastSeenAt: null, shown: null });
-  signs.note({ shown: '9c048b99' });
+  signs.note({ shown: '3f5a751f' });
   now += 60000;
   signs.note({ shown: '11111111' });
   now += 60000;

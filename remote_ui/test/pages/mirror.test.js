@@ -578,7 +578,24 @@ test('the celebrations: every field says that it is not saved, and Undo works th
   await page.keyboard.press('Control+z');
   assert.equal(await field('birthday/enabled').getByRole('switch').isChecked(), true);
   await save(page);
-  assert.deepEqual((await mirror.tree()).festive, { christmas: { enabled: true, from: '11-23', to: '12-27', look: 'paper' }, birthday: { enabled: true } });
+  assert.deepEqual((await mirror.tree()).festive, { christmas: { enabled: true, from: '11-23', to: '12-27', look: 'paper' }, birthday: { enabled: true }, animations: false });
+});
+
+test('the animations are off, the page says what they can do to a small board, and its words follow the switch', async () => {
+  const page = await open({ address: 'mirror/celebrations' });
+  const { celebrations } = words;
+  const animations = page.locator('[data-setting="/festive/animations"]').getByRole('switch');
+  await page.getByText(celebrations.canCrash, { exact: true }).waitFor();
+  assert.equal(await animations.isChecked(), false);
+  await page.getByText(celebrations.christmasHelp(false), { exact: true }).waitFor();
+  await animations.check();
+  for (const text of [celebrations.canCrash, celebrations.christmasHelp(true), celebrations.birthdaysHelp(true)]) await page.getByText(text, { exact: true }).waitFor();
+  await button(page, celebrations.modes.christmas).click();
+  await says(page, celebrations.shown);
+  assert.equal(mirror.inFile('config').festive.tryOut.animations, true, 'also before it is saved');
+  assert.equal((await mirror.tree()).festive.animations, false);
+  await save(page);
+  assert.equal((await mirror.tree()).festive.animations, true);
 });
 
 test('"Show it now" shows the look that stands on the page, and changes no setting', async () => {
@@ -589,7 +606,7 @@ test('"Show it now" shows the look that stands on the page, and changes no setti
   await button(page, celebrations.modes.christmas_eve).click();
   await says(page, celebrations.shown);
   const sent = mirror.requests.filter(({ path }) => path.endsWith('/festive/try-out'));
-  assert.deepEqual(sent.map(({ body }) => body), [{ mode: 'christmas_eve', look: 'paper' }]);
+  assert.deepEqual(sent.map(({ body }) => body), [{ mode: 'christmas_eve', look: 'paper', animations: false }]);
   assert.equal(mirror.inFile('config').festive.tryOut.look, 'paper');
   assert.equal((await mirror.states()).length, states);
   for (const mode of ['birthday_before', 'birthday']) {

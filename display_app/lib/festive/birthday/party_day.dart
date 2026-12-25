@@ -205,9 +205,11 @@ class PartyDay {
   /// [font] is that of the mirror, for a name in letters that the festive hand does not know.
   ///
   /// [presents] is where the presents stand, [ends] the end of a try-out. After [christmasFrom] the greeting of Christmas takes
-  /// turns with this one, and while it snows no confetti falls.
+  /// turns with this one, and while it snows no confetti falls. [still] is the second that is drawn when nothing moves: all is there
+  /// at once, and the full hour brings nothing. [seconds] go on, because words still need their places.
   void paint(Canvas canvas, DayRoom room, double seconds,
-      {required DateTime now,
+      {double? still,
+      required DateTime now,
       required WordPlaces words,
       required List<Celebrated> today,
       required String locale,
@@ -222,34 +224,35 @@ class PartyDay {
     _wish(today, locale, place, unit, font, seconds);
     // The lights and the snow of Christmas glitter enough.
     _dress(room, words, seconds, presents, ageOf(today), hasExtras: !isSnowing);
-    final show = HourlyShow.at(now, ends: ends);
-    final turn = _turnAt(now, christmasFrom);
+    final moves = still == null, moment = still ?? seconds;
+    final show = moves ? HourlyShow.at(now, ends: ends) : null;
+    final turn = _turnAt(now, christmasFrom, moves: moves);
     _now = turn.which;
-    final written = [turn.written, show?.greetingWritten ?? 1.0, (seconds - _began - 0.6) / 4.6].reduce(math.min).clamp(0.0, 1.0);
+    final written = moves ? [turn.written, show?.greetingWritten ?? 1.0, (seconds - _began - 0.6) / 4.6].reduce(math.min).clamp(0.0, 1.0) : 1.0;
     _written = turn.shown * written;
     if (_now < _wishes.length) {
       final (text: text, crest: crest) = _wishes[_now].wish;
       canvas
         ..save()
         ..translate(place.left, place.top);
-      _greeting.paint(canvas, place.size, seconds, text, crest: crest, font: font, shown: shown * turn.shown * (show?.greetingShown ?? 1), written: written);
+      _greeting.paint(canvas, place.size, moment, text, crest: crest, font: font, shown: shown * turn.shown * (show?.greetingShown ?? 1), written: written);
       canvas.restore();
     }
     if (shown == 0) return;
-    if (_sheet case final sheet?) _paintWorn(canvas, sheet, seconds, show, shown);
+    if (_sheet case final sheet?) _paintWorn(canvas, sheet, moment, show, shown, strengthOf: (one) => moves ? one.shownAt(seconds) : one.leaves == null ? 1 : 0);
     if (show != null) {
       _fireworks.paint(canvas, room.greeting, show, [..._words, if (show.seconds > 9) ...greeting], shown: shown, hasConfetti: !isSnowing);
     }
   }
 
-  void _paintWorn(Canvas canvas, SpriteSheet<(Decoration, Object)> sheet, double seconds, HourlyShow? show, double shown) {
+  void _paintWorn(Canvas canvas, SpriteSheet<(Decoration, Object)> sheet, double seconds, HourlyShow? show, double shown, {required double Function(_Shown one) strengthOf}) {
     final strings = Path();
     var held = 0.0;
     _batch.clear();
     void Function()? actor;
     var isBehind = false;
     for (final one in _worn) {
-      final decoration = one.worn.decoration, strength = one.shownAt(seconds);
+      final decoration = one.worn.decoration, strength = strengthOf(one);
       if (strength == 0) continue;
       if (one.worn.kind == Kind.balloons) {
         decoration.addStrings(strings, seconds, show);
@@ -282,15 +285,16 @@ class PartyDay {
   }
 
   /// From the evening of Christmas Eve on the greeting of Christmas is the first one, and that of the birthday comes after it.
-  Turn _turnAt(DateTime now, DateTime? christmasFrom) {
-    if (christmasFrom == null || now.isBefore(christmasFrom)) return turnAt(now, DateTime(now.year, now.month, now.day), _wishes.length);
-    final turn = turnAt(now, christmasFrom, 1 + _wishes.length);
-    return (which: turn.which == 0 ? _wishes.length : turn.which - 1, written: turn.written, shown: turn.shown);
+  Turn _turnAt(DateTime now, DateTime? christmasFrom, {required bool moves}) {
+    final isAlone = christmasFrom == null || now.isBefore(christmasFrom);
+    final turn = isAlone ? turnAt(now, DateTime(now.year, now.month, now.day), _wishes.length) : turnAt(now, christmasFrom, 1 + _wishes.length);
+    final which = isAlone ? turn.which : (turn.which == 0 ? _wishes.length : turn.which - 1);
+    return (which: which, written: moves ? turn.written : 1, shown: moves ? turn.shown : 1);
   }
 
   /// How much of the greeting of Christmas is to be seen when it takes turns with this one. It makes room for the fireworks, too.
-  ({double written, double shown}) christmasAt(DateTime now, DateTime christmasFrom, {DateTime? ends}) {
-    final turn = _turnAt(now, christmasFrom), show = HourlyShow.at(now, ends: ends);
+  ({double written, double shown}) christmasAt(DateTime now, DateTime christmasFrom, {DateTime? ends, bool moves = true}) {
+    final turn = _turnAt(now, christmasFrom, moves: moves), show = moves ? HourlyShow.at(now, ends: ends) : null;
     return turn.which < _wishes.length ? (written: 0, shown: 0) : (written: math.min(turn.written, show?.greetingWritten ?? 1), shown: turn.shown * (show?.greetingShown ?? 1));
   }
 

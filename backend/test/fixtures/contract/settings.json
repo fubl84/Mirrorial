@@ -2,7 +2,7 @@
   "version": 2,
   "sections": {
     "mirror": {
-      "revision": "6f853e9943dc87c6",
+      "revision": "31316ce2b23750bc",
       "value": {
         "theme": {
           "primaryColor": "#FFFFFF",
@@ -20,7 +20,8 @@
           },
           "birthday": {
             "enabled": true
-          }
+          },
+          "animations": false
         },
         "modules": {
           "clock_1": {

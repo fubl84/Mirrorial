@@ -47,11 +47,11 @@ test('the question for the card with the settings on the wall is a sign of life,
   await once(listening, 'listening');
   const ask = async (query) => (await fetch(`http://127.0.0.1:${listening.address().port}/api/display/context${query}`)).json();
 
-  for (const query of ['?locale=de', '?shown=', '?shown=<script>', '?shown=9c048b99&shown=11111111']) {
+  for (const query of ['?locale=de', '?shown=', '?shown=<script>', '?shown=3f5a751f&shown=11111111']) {
     assert.deepEqual([await ask(query), signs.last().lastSeenAt], [{ card: 'the card' }, null], query);
   }
-  assert.deepEqual(await ask('?locale=de&shown=9c048b99'), { card: 'the card' });
-  assert.equal(signs.last().shown, '9c048b99');
+  assert.deepEqual(await ask('?locale=de&shown=3f5a751f'), { card: 'the card' });
+  assert.equal(signs.last().shown, '3f5a751f');
   assert.ok(Date.now() - Date.parse(signs.last().lastSeenAt) < 5000);
 });
 

@@ -41,8 +41,9 @@ final partyProvider = Provider.autoDispose<Party?>((ref) {
   return settings.at(now, birthdays);
 });
 
-/// The guest who is there now. Null most of the time.
+/// The guest who is there now. Null most of the time, and always when nothing moves: then the presents come by themselves.
 final visitProvider = Provider.autoDispose<Visit?>((ref) {
+  if (!ref.watch(festiveMovesProvider)) return null;
   final countdown = ref.watch(partyProvider.select((party) => party?.countdown));
   if (countdown == null) return null;
   ref.watch(contextSnapshotProvider);
@@ -92,7 +93,7 @@ class BirthdayLayer extends ConsumerWidget {
     if (party == null || config == null) return const SizedBox.shrink();
     final needs = ref.watch(roomNeedsProvider);
     final christmas = ref.watch(christmasProvider);
-    final isDay = party.today.isNotEmpty;
+    final isDay = party.today.isNotEmpty, moves = ref.watch(festiveMovesProvider);
     final theme = Theme.of(context).textTheme;
     final locale = resolveDisplayLocale(config);
     return Positioned.fill(
@@ -101,11 +102,16 @@ class BirthdayLayer extends ConsumerWidget {
           builder: (context, constraints) => RepaintBoundary(
             child: CustomPaint(
               size: Size.infinite,
-              willChange: true,
+              willChange: moves,
               painter: _TablePainter(
                 table: ref.watch(partyTableProvider),
                 entrance: ref.watch(_entranceProvider),
-                clock: ref.watch(slowClockProvider).pace(ref.watch(visitProvider) == null && !isDay ? quietPace : festivePace),
+                moves: moves,
+                clock: ref.watch(slowClockProvider).pace(!moves
+                    ? stillPace
+                    : ref.watch(visitProvider) == null && !isDay
+                        ? quietPace
+                        : festivePace),
                 time: ref.watch(briefClockProvider),
                 room: _roomIn(config, constraints.biggest, needs),
                 day: !isDay || needs == null
@@ -181,6 +187,7 @@ typedef _Day = ({PartyDay paints, DayRoom room, Party party, String locale, Date
 class _TablePainter extends CustomPainter {
   final PartyTable table;
   final Entrance entrance;
+  final bool moves;
   final ValueListenable<double> clock;
   final DateTime Function() time;
   final TableRoom room;
@@ -195,6 +202,7 @@ class _TablePainter extends CustomPainter {
   _TablePainter({
     required this.table,
     required this.entrance,
+    required this.moves,
     required this.clock,
     required this.time,
     required this.room,
@@ -209,11 +217,11 @@ class _TablePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final seconds = clock.value, now = time(), shown = entrance.shownAt(seconds);
-    table.paint(canvas, room, seconds, now: now, words: words, line: line, styles: styles, countdown: countdown, visit: visit, shown: shown);
+    final seconds = clock.value, now = time(), shown = moves ? entrance.shownAt(seconds) : 1.0, still = moves ? null : stillMoment;
+    table.paint(canvas, room, seconds, still: still, now: now, words: words, line: line, styles: styles, countdown: countdown, visit: visit, shown: shown);
     if (day case (:final paints, room: final dayRoom, :final party, :final locale, :final christmasFrom, :final isSnowing)?) {
       paints.paint(canvas, dayRoom, seconds,
-          now: now, words: words, today: party.today, locale: locale, font: styles.when.fontFamily, presents: table.rooms, ends: party.ends, christmasFrom: christmasFrom, isSnowing: isSnowing, shown: shown);
+          still: still, now: now, words: words, today: party.today, locale: locale, font: styles.when.fontFamily, presents: table.rooms, ends: party.ends, christmasFrom: christmasFrom, isSnowing: isSnowing, shown: shown);
     }
     // The modules make room in the next picture. Nothing is to be seen until then.
     if (room.shelf == null && table.hasRoom == false) WidgetsBinding.instance.addPostFrameCallback((_) => onFull());
@@ -221,5 +229,5 @@ class _TablePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TablePainter old) =>
-      old.table != table || old.entrance != entrance || old.clock != clock || old.room != room || old.day != day || old.line != line || old.styles != styles || old.countdown != countdown || old.visit != visit;
+      old.table != table || old.entrance != entrance || old.moves != moves || old.clock != clock || old.room != room || old.day != day || old.line != line || old.styles != styles || old.countdown != countdown || old.visit != visit;
 }

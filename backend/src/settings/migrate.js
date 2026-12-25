@@ -411,7 +411,7 @@ const toVersion2 = ({ config: stored, household, sources: list, secrets, calenda
       version: VERSION,
       system: systemOf(old.system, usual.system),
       theme: sameKind(usual.theme, old.theme),
-      festive,
+      festive: { ...festive, animations: false },
       services: {
         google: {
           clientId: textOf(services.google.clientId), redirectUri: textOf(services.google.redirectUri), selectedCalendarIds: textsIn(services.google.selectedCalendarIds),

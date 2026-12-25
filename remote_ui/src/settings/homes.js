@@ -22,6 +22,7 @@ export const HOMES = [
   ['/festive/christmas/to', 'mirror/celebrations', 'christmasTo'],
   ['/festive/christmas/look', 'mirror/celebrations', 'christmasLook'],
   ['/festive/birthday/enabled', 'mirror/celebrations', 'birthdays'],
+  ['/festive/animations', 'mirror/celebrations', 'animations'],
   ['/layouts/*/gap', 'mirror', 'gap'],
   ['/layouts/*/places', 'mirror', 'order'],
   ['/layouts/*/places/*', 'mirror/$2', 'part'],

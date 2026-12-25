@@ -196,7 +196,7 @@ test('the picture can ask for its data and for nothing else', options, async () 
     ask(9001, 'POST', '/api/display/status');
     ask(9002, 'POST', '/api/system/reboot');
     ask(9003, 'GET', '/api/settings');
-    ask(9004, 'GET', '/api/display/context?shown=9c048b99');
+    ask(9004, 'GET', '/api/display/context?shown=3f5a751f');
     while (!heard.some(({ id }) => id === 9004)) {
       await new Promise((resolve) => { requestAnimationFrame(resolve); });
     }

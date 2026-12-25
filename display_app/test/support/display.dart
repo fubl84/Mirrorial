@@ -130,7 +130,9 @@ Future<void> pumpMirror(
   WeatherData? weather,
   List<Override> overrides = const [],
   bool asApp = false, // with the rotation of its settings
+  bool moves = true, // the festive days, unless the settings of the test say it themselves
 }) async {
+  config = {...config, 'festive': {'animations': moves, ...?config['festive'] as Map?}};
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
