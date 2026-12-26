@@ -15,7 +15,7 @@ test('the page and the backend get the layouts that the contract shows', () => {
   assert.deepEqual(forDisplay(tree), display);
   // Only the backend has the login of Home Assistant. The page still finds out whether the wall shows the same.
   const wall = forDisplay(tree, { homeAssistant: secrets.secrets.homeAssistant });
-  assert.deepEqual(wall, { system: tree.system, theme: tree.theme, festive: tree.festive, gridLayouts, gridLayout, shown });
+  assert.deepEqual(wall, { system: tree.system, theme: tree.theme, festive: tree.festive, scenes: null, gridLayouts, gridLayout, shown });
   assert.deepEqual(forDisplay(config, { homeAssistant: secrets.secrets.homeAssistant }), wall);
 });
 
@@ -31,6 +31,44 @@ test('a look that is only tried out reaches the display and is no other state', 
   const tryOut = { mode: 'christmas', look: 'paper', until: '2026-03-18T06:04:00.000Z' };
   const tried = forDisplay({ ...tree, festive: { ...tree.festive, tryOut } });
   assert.deepEqual([tried.festive.tryOut, tried.shown], [tryOut, display.shown]);
+});
+
+const NOT_AT_NIGHT = { morning: true, day: true, night: false };
+const BY_DAY = { morning: false, day: true, night: false };
+const withTimes = (change = () => {}) => {
+  const { value } = read('settings').sections.mirror;
+  const next = { ...tree, scenes: { ...value.scenes, enabled: true }, modules: value.modules };
+  change(next);
+  return next;
+};
+
+test('with the times of day each tile says when it is seen, and Slides are seen when one of their pages is', () => {
+  const { modules } = withTimes();
+  const { scenes, gridLayouts: { portrait, landscape } } = forDisplay(withTimes());
+  assert.deepEqual(scenes, { enabled: true, starts: { morning: '05:00', day: '11:00', night: '21:30' }, nightLight: 50 });
+  const slides = (wanted) => wanted.modules.find(({ type }) => type === 'module_rotator');
+  portrait.modules.filter(({ type }) => type !== 'module_rotator').forEach(({ id, seen }) => assert.deepEqual(seen, modules[id].seen, id));
+  assert.deepEqual(slides(landscape).config.modules.map(({ type, seen }) => [type, seen]), [['weather', NOT_AT_NIGHT], ['home_assistant', BY_DAY]]);
+  assert.deepEqual(slides(landscape).seen, NOT_AT_NIGHT);
+
+  const seenAfter = (change) => slides(forDisplay(withTimes(change)).gridLayouts.landscape).seen;
+  assert.deepEqual(seenAfter(({ modules: { rotator_1: { config } } }) => { config.pages = config.pages.filter(({ id }) => id === 'rotator_home_assistant_1'); }), BY_DAY);
+  assert.deepEqual(seenAfter((next) => { next.modules.rotator_1.config.pages = []; }), { morning: true, day: true, night: true });
+});
+
+test('one time of day that is only shown for a while reaches the display and is no other state', () => {
+  const now = { scene: 'night', until: '2026-03-18T07:04:00.000Z' };
+  const held = forDisplay(withTimes(({ scenes }) => { scenes.now = now; }));
+  assert.deepEqual([held.scenes.now, held.shown], [now, forDisplay(withTimes()).shown]);
+  const states = [() => {}, (next) => { next.scenes.nightLight = 30; }, (next) => { next.scenes.starts.night = '22:00'; }, (next) => { next.modules.calendar_1.seen.morning = true; }];
+  assert.equal(new Set([display.shown, ...states.map((change) => forDisplay(withTimes(change)).shown)]).size, states.length + 1);
+});
+
+test('switched off, the display gets what it got before there were times of day, whatever else is set', () => {
+  assert.deepEqual(forDisplay(withTimes((next) => {
+    Object.assign(next.scenes, { enabled: false, nightLight: 30, now: { scene: 'night', until: null } });
+    next.modules.clock_1.seen.night = false;
+  })), display);
 });
 
 test('every change that the wall can show is another state, the order of the keys is none', () => {

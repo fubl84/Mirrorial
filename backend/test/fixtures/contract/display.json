@@ -29,6 +29,7 @@
     },
     "animations": false
   },
+  "scenes": null,
   "gridLayouts": {
     "portrait": {
       "columns": 24,

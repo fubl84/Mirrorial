@@ -22,7 +22,10 @@ const HOMES = Array.from({ length: 150 }, (_, index) => [`home ${index + 1}`, cr
 
 let forDisplay;
 test.before(async () => { ({ forDisplay } = await import('../src/settings/forDisplay.mjs')); });
-const displayOf = ({ config, secrets }) => ({ ...config, ...forDisplay(config, { homeAssistant: secrets.secrets.homeAssistant }) });
+const displayOf = ({ config, secrets }) => {
+  const { gridLayouts, gridLayout, shown } = forDisplay(config, { homeAssistant: secrets.secrets.homeAssistant });
+  return { ...config, gridLayouts, gridLayout, shown };
+};
 
 test('the family of the contract has the files that the contract shows', () => {
   const after = carry(read('before'));

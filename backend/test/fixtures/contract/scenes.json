@@ -1,0 +1,339 @@
+[
+  {
+    "name": "the minute before the morning",
+    "time": "04:59",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "night"
+  },
+  {
+    "name": "the morning begins",
+    "time": "05:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "morning"
+  },
+  {
+    "name": "the minute before the day",
+    "time": "10:59",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "morning"
+  },
+  {
+    "name": "the day begins",
+    "time": "11:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "day"
+  },
+  {
+    "name": "the minute before the night",
+    "time": "21:29",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "day"
+  },
+  {
+    "name": "the night begins",
+    "time": "21:30",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "night"
+  },
+  {
+    "name": "after midnight it is still night",
+    "time": "00:10",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "scene": "night"
+  },
+  {
+    "name": "a night that begins after midnight: it is day until then",
+    "time": "23:59",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "00:30"
+    },
+    "scene": "day"
+  },
+  {
+    "name": "a night that begins after midnight",
+    "time": "00:30",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "00:30"
+    },
+    "scene": "night"
+  },
+  {
+    "name": "a night that begins after midnight ends in the morning",
+    "time": "05:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "00:30"
+    },
+    "scene": "morning"
+  },
+  {
+    "name": "two times with the same start, from an edit by hand: the first of them counts",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "05:00",
+      "night": "21:30"
+    },
+    "scene": "morning"
+  },
+  {
+    "name": "a night before the day, from an edit by hand: still the one that began last",
+    "time": "10:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "09:30"
+    },
+    "scene": "night"
+  },
+  {
+    "name": "one hour of night at noon",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "now": {
+      "scene": "night",
+      "minutesLeft": 60
+    },
+    "scene": "night"
+  },
+  {
+    "name": "one hour of day at night",
+    "time": "22:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "now": {
+      "scene": "day",
+      "minutesLeft": 1
+    },
+    "scene": "day"
+  },
+  {
+    "name": "the hour is over",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "now": {
+      "scene": "night",
+      "minutesLeft": 0
+    },
+    "scene": "day"
+  },
+  {
+    "name": "an end that is more than an hour away counts for nothing",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "now": {
+      "scene": "night",
+      "minutesLeft": 61
+    },
+    "scene": "day"
+  },
+  {
+    "name": "without an end it holds the time, as in the picture on the page",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "now": {
+      "scene": "night",
+      "minutesLeft": null
+    },
+    "scene": "night"
+  },
+  {
+    "name": "a time of day that nobody knows",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "now": {
+      "scene": "evening",
+      "minutesLeft": 30
+    },
+    "scene": "day"
+  },
+  {
+    "name": "the clock is not sure",
+    "time": "23:10",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isClockSure": false,
+    "scene": "day"
+  },
+  {
+    "name": "the clock is not sure, in the morning",
+    "time": "07:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isClockSure": false,
+    "scene": "day"
+  },
+  {
+    "name": "one hour of night counts although the clock is not sure",
+    "time": "23:10",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isClockSure": false,
+    "now": {
+      "scene": "night",
+      "minutesLeft": 30
+    },
+    "scene": "night"
+  },
+  {
+    "name": "the evening of a celebration",
+    "time": "21:45",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isCelebrated": true,
+    "scene": "day"
+  },
+  {
+    "name": "the minute before midnight at a celebration",
+    "time": "23:59",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isCelebrated": true,
+    "scene": "day"
+  },
+  {
+    "name": "after midnight the night begins at a celebration too",
+    "time": "00:30",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isCelebrated": true,
+    "scene": "night"
+  },
+  {
+    "name": "the morning of a celebration",
+    "time": "07:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isCelebrated": true,
+    "scene": "morning"
+  },
+  {
+    "name": "one hour of night on the evening of a celebration",
+    "time": "21:45",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isCelebrated": true,
+    "now": {
+      "scene": "night",
+      "minutesLeft": 30
+    },
+    "scene": "night"
+  },
+  {
+    "name": "a celebration is tried out at night",
+    "time": "22:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isTriedOut": true,
+    "scene": "day"
+  },
+  {
+    "name": "a celebration is tried out in one hour of night",
+    "time": "12:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isTriedOut": true,
+    "now": {
+      "scene": "night",
+      "minutesLeft": 30
+    },
+    "scene": "day"
+  },
+  {
+    "name": "a celebration is tried out in the morning",
+    "time": "07:00",
+    "starts": {
+      "morning": "05:00",
+      "day": "11:00",
+      "night": "21:30"
+    },
+    "isTriedOut": true,
+    "scene": "morning"
+  }
+]

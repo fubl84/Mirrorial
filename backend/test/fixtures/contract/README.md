@@ -9,6 +9,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `settings.json` | the answer of `GET /api/settings` for `after.json` |
 | `display.json` | what `forDisplay` makes of `settings.json` |
 | `state.json` | one answer of `GET /api/state` |
+| `scenes.json` | which time of day the display shows, and when. Read by the tests of the display. `starts` as in the settings, `now` with the minutes that are left |
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
 | `weather.json` | the same for `GET /api/display/weather`. Played by `backend/test/httpWeather.test.js`, and read by the tests of the display |
 | `departures.json` | the same for the departures and for what the page asks to choose a stop and its lines. Played by `backend/test/httpDepartures.test.js`, and read by the tests of the display |
@@ -22,23 +23,28 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 
 | Root of the tree | File |
 |---|---|
-| `system`, `theme`, `festive`, `services`, `modules`, `layouts` | `config.json` |
+| `system`, `theme`, `festive`, `scenes`, `services`, `modules`, `layouts` | `config.json` |
 | `household` | `household.json` |
 | `sources` | the list in `calendar-sources.json` |
 
 - Every key is always there. A save sends the whole `value` of each section that it changes. A key that is missing or unknown is an error, not a gap.
 - `revision` is `sha256(JSON.stringify(value with sorted keys))` in hex, the first 16 characters. Lists keep their order. The page only sends it back.
 - `system.timezone` is `''` for "as the mirror". The old `UTC` means the same (`time/zone.js`) and becomes `''`. Somebody who wants UTC has `Etc/UTC`.
-- `gridLayouts`, `gridLayout`, `shown` and `festive.tryOut` are written for the display. They are in no section and are never read back.
+- `gridLayouts`, `gridLayout`, `shown`, `festive.tryOut` and `scenes.now` are written for the display. They are in no section and are never read back.
 
 **Modules.**
 - `modules[id].config` has only what the type has in `moduleTypes[type].config`, which is also what a new part starts with. A type that the backend does not know keeps its config as it is.
 - A place in `layouts` always names a module. A module may stand in no place: it is set up, but not on the mirror.
+- `modules[id].seen` is `{ morning, day, night }`: at which times of day the part is seen. A new one has the `seen` of its type in `moduleTypes`. `module_rotator` has none, it is seen when one of its pages is.
 - The pages of a part that takes turns are modules too. There are at most three, and none of them takes turns itself.
 - Weather: `location` is the name of the place, `displayName` the name on the mirror. `''` means the town of `location`, which is the text before the first comma. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
 - Departures: `stop` is `{ name, town, lat, lon }`. A `name` of `''` stands for no stop, and then `lat` and `lon` are `null`. There is no id, because the ids of stops change with every timetable. In `lines` is `{ id, to }` for each chosen line: `id` is its name, `to` the ends in the chosen directions. `[]` in `to` is every direction, and `[]` in `lines` is every line.
 - House check: `things` is `[{ entityId, name }]`, at most 200. `name` is `''` for the one from Home Assistant. What a thing is does not stand there, because Home Assistant says it. The form offers all windows with one press, but it stores each of them by itself: one that is gone from Home Assistant is then still missed.
 - `size` is what a new part gets, `smallest` where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. They are help for the page and no rule: an older part may be smaller, and the backend does not refuse it. The smallest ones were drawn with the real display.
+
+**Times of day.** `scenes` is `{ enabled, starts: { morning, day, night }, nightLight }`. There are always these three. `nightLight` is 70, 50 or 30 percent.
+- It is the time that began last. No end is stored, so there is no gap and no overlap. Each begins after the one before it, counted from the morning, so `night` can be after midnight. Another order is refused with `out_of_range` at `/scenes/starts/<time>`.
+- `after.json` is from before and knows none of it. Then they are switched off, and `forDisplay` gives the display the same as before.
 
 **Calendars.**
 - The number of a calendar is `<source>` for a link and `<source>:<hash>` for a calendar of a CalDAV account. The hash is `sha256(path)` in hex, the first 8 characters. The path is `new URL(href, link of the account).pathname`, as the server writes it. Google calendars keep their number.
@@ -94,12 +100,13 @@ A person types the PIN of the family or the access code of the mirror. A device 
 toVersion2({ config, household, sources, secrets, calendarCache }) -> { config, household, sources, secrets, calendarCache }
 
 // backend/src/settings/forDisplay.mjs. Pure, for Node and the browser. Takes the tree or config.json of version 2.
-forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {}) -> { system, theme, festive, gridLayouts, gridLayout, shown }
+forDisplay({ system, theme, festive, scenes, modules, layouts }, { homeAssistant } = {}) -> { system, theme, festive, scenes, gridLayouts, gridLayout, shown }
 ```
 
 - `toVersion2` has to look at the file itself for the settings of a second module of a type. `normalizeConfig` gives every module of a type the settings of the first one.
 - `homeAssistant` is the stored secret `{ address, value }`. Only the backend has it. Then the Smart Home Tiles and the house check get `url` and `token` too.
-- `shown` is FNV-1a with 32 bits over the UTF-8 bytes of the same JSON with sorted keys, as 8 hex characters. It covers the whole result, but not `url`, `token` and `festive.tryOut`. So the page gets the same `shown` as the backend and can compare it with the one in `GET /api/state`. (`crypto.subtle` does not exist on a plain `http://` page.)
+- `shown` is FNV-1a with 32 bits over the UTF-8 bytes of the same JSON with sorted keys, as 8 hex characters. It covers the whole result, but not `url`, `token`, `festive.tryOut`, `scenes.now` and `scenes: null`. So the page gets the same `shown` as the backend and can compare it with the one in `GET /api/state`. (`crypto.subtle` does not exist on a plain `http://` page.)
+- `scenes` is `null` when the times of day are switched off. Otherwise each part in `gridLayouts` has its `seen`, and Slides have what at least one of their pages has. `config.json` has the stored `scenes` at the same place, so the display also looks at `enabled`.
 - A place whose module does not exist stays empty on the wall and in the live picture. The page can have one for a moment, while it puts two changes together. A save still refuses it with `no_such`.
 - `system.rotation` goes through as stored. The live picture is not turned, so `LiveMirror` sets it to 0.
 

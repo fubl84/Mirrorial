@@ -2,7 +2,7 @@
   "version": 2,
   "sections": {
     "mirror": {
-      "revision": "7f47438b46d4e12e",
+      "revision": "e414858bd7235583",
       "value": {
         "theme": {
           "primaryColor": "#FFFFFF",
@@ -23,11 +23,25 @@
           },
           "animations": false
         },
+        "scenes": {
+          "enabled": false,
+          "starts": {
+            "morning": "05:00",
+            "day": "11:00",
+            "night": "21:30"
+          },
+          "nightLight": 50
+        },
         "modules": {
           "clock_1": {
             "type": "clock",
             "config": {
               "showSeconds": false
+            },
+            "seen": {
+              "morning": true,
+              "day": true,
+              "night": true
             }
           },
           "weather_1": {
@@ -37,6 +51,11 @@
               "location": "Bremen, Deutschland",
               "lat": 53.0758,
               "lon": 8.8072
+            },
+            "seen": {
+              "morning": true,
+              "day": true,
+              "night": false
             }
           },
           "ha_1": {
@@ -72,6 +91,11 @@
                   "color": ""
                 }
               ]
+            },
+            "seen": {
+              "morning": false,
+              "day": true,
+              "night": false
             }
           },
           "travel_1": {
@@ -107,11 +131,21 @@
                   "mode": "bike"
                 }
               ]
+            },
+            "seen": {
+              "morning": true,
+              "day": true,
+              "night": false
             }
           },
           "brief_1": {
             "type": "daily_brief",
-            "config": {}
+            "config": {},
+            "seen": {
+              "morning": true,
+              "day": true,
+              "night": true
+            }
           },
           "calendar_1": {
             "type": "calendar",
@@ -119,6 +153,11 @@
               "viewMode": "day_cards",
               "maxItems": 6,
               "daysToShow": 4
+            },
+            "seen": {
+              "morning": false,
+              "day": true,
+              "night": false
             }
           },
           "rotator_1": {
@@ -145,6 +184,11 @@
               "location": "Lübeck, Deutschland",
               "lat": 53.8689,
               "lon": 10.6873
+            },
+            "seen": {
+              "morning": true,
+              "day": true,
+              "night": false
             }
           },
           "rotator_home_assistant_1": {
@@ -180,6 +224,11 @@
                   "color": ""
                 }
               ]
+            },
+            "seen": {
+              "morning": false,
+              "day": true,
+              "night": false
             }
           }
         },
@@ -722,6 +771,11 @@
       "config": {
         "showSeconds": false
       },
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": true
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -750,6 +804,11 @@
         "lat": null,
         "lon": null
       },
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -777,6 +836,11 @@
         "maxItems": 5,
         "daysToShow": 4
       },
+      "seen": {
+        "morning": false,
+        "day": true,
+        "night": false
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -800,6 +864,11 @@
     },
     "daily_brief": {
       "config": {},
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": true
+      },
       "size": {
         "portrait": {
           "w": 24,
@@ -823,6 +892,11 @@
     },
     "bins": {
       "config": {},
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -846,6 +920,11 @@
     },
     "hours_ahead": {
       "config": {},
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -878,6 +957,11 @@
         "walkMinutes": 0,
         "lines": []
       },
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -902,6 +986,11 @@
     "home_assistant": {
       "config": {
         "entityCards": []
+      },
+      "seen": {
+        "morning": false,
+        "day": true,
+        "night": false
       },
       "size": {
         "portrait": {
@@ -928,6 +1017,11 @@
       "config": {
         "things": []
       },
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
+      },
       "size": {
         "portrait": {
           "w": 12,
@@ -952,6 +1046,11 @@
     "travel_time": {
       "config": {
         "items": []
+      },
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
       },
       "size": {
         "portrait": {

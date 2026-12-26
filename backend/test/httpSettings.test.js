@@ -13,6 +13,8 @@ test.afterEach(() => mirror.close());
 const settings = contract('settings');
 const FILES = ['config', 'household', 'calendar-sources', 'secrets'];
 const allFiles = () => Object.fromEntries(FILES.map((name) => [name, mirror.inFile(name)]));
+// After an update the first save writes the settings that are new. From then on they are there.
+const saveOnce = async () => mirror.ask('PUT', '/api/settings', (await mirror.readSettings()).sections);
 
 test('the page gets what the contract says', async () => {
   const { status, json } = await mirror.ask('GET', '/api/settings');
@@ -33,6 +35,7 @@ test('a save stores the setting, and answers and files are as in the contract', 
 });
 
 test('every section can be sent back as it came, and no file changes', async () => {
+  await saveOnce();
   const before = allFiles();
   const { sections } = await mirror.readSettings();
   const saved = await mirror.ask('PUT', '/api/settings', sections);
@@ -43,6 +46,7 @@ test('every section can be sent back as it came, and no file changes', async () 
 });
 
 test('only the file with the setting is written, so a birthday does not make the wall load its layout again', async () => {
+  await saveOnce();
   const at = (name) => fs.statSync(name === 'config' ? path.join(mirror.dir, 'config.json') : mirror.dataFile(`${name}.json`)).ino;
   const before = FILES.map(at);
   await mirror.save('people', ({ household }) => { household.members[3].birthdate = '2021-05-05'; });
@@ -179,7 +183,7 @@ test('a value that cannot be is refused with its place, and everything that came
 });
 
 test('a house check takes each thing once, with a tidy name, and not more than the live picture can ask for', async () => {
-  const saveThings = (things) => mirror.save('mirror', ({ modules }) => { modules.house_1 = { type: 'house_check', config: { things } }; });
+  const saveThings = (things) => mirror.save('mirror', ({ modules }) => { modules.house_1 = { type: 'house_check', config: { things }, seen: settings.moduleTypes.house_check.seen }; });
   const thing = (entityId, name = '') => ({ entityId, name });
   const refused = await saveThings([thing('lock.haustuer', ' Haustür'), thing('light.flur'), thing('light.flur'), thing(''), thing('light.bad', 'x'.repeat(41)), { entityId: 'cover.garage' }]);
   assert.equal(refused.status, 422);

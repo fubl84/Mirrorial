@@ -213,7 +213,7 @@
     "answer": {
       "sections": {
         "mirror": {
-          "revision": "453db822be448cac",
+          "revision": "5088691ed72d3dc6",
           "value": {
             "theme": {
               "primaryColor": "#FFFFFF",
@@ -234,11 +234,25 @@
               },
               "animations": false
             },
+            "scenes": {
+              "enabled": false,
+              "starts": {
+                "morning": "05:00",
+                "day": "11:00",
+                "night": "21:30"
+              },
+              "nightLight": 50
+            },
             "modules": {
               "clock_1": {
                 "type": "clock",
                 "config": {
                   "showSeconds": false
+                },
+                "seen": {
+                  "morning": true,
+                  "day": true,
+                  "night": true
                 }
               },
               "weather_1": {
@@ -248,6 +262,11 @@
                   "location": "Delmenhorst, Deutschland",
                   "lat": 53.0508,
                   "lon": 8.6316
+                },
+                "seen": {
+                  "morning": true,
+                  "day": true,
+                  "night": false
                 }
               },
               "ha_1": {
@@ -283,6 +302,11 @@
                       "color": ""
                     }
                   ]
+                },
+                "seen": {
+                  "morning": false,
+                  "day": true,
+                  "night": false
                 }
               },
               "travel_1": {
@@ -318,11 +342,21 @@
                       "mode": "bike"
                     }
                   ]
+                },
+                "seen": {
+                  "morning": true,
+                  "day": true,
+                  "night": false
                 }
               },
               "brief_1": {
                 "type": "daily_brief",
-                "config": {}
+                "config": {},
+                "seen": {
+                  "morning": true,
+                  "day": true,
+                  "night": true
+                }
               },
               "calendar_1": {
                 "type": "calendar",
@@ -330,6 +364,11 @@
                   "viewMode": "day_cards",
                   "maxItems": 6,
                   "daysToShow": 4
+                },
+                "seen": {
+                  "morning": false,
+                  "day": true,
+                  "night": false
                 }
               },
               "rotator_1": {
@@ -356,6 +395,11 @@
                   "location": "Lübeck, Deutschland",
                   "lat": 53.8689,
                   "lon": 10.6873
+                },
+                "seen": {
+                  "morning": true,
+                  "day": true,
+                  "night": false
                 }
               },
               "rotator_home_assistant_1": {
@@ -391,6 +435,11 @@
                       "color": ""
                     }
                   ]
+                },
+                "seen": {
+                  "morning": false,
+                  "day": true,
+                  "night": false
                 }
               }
             },

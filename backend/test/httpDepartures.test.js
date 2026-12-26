@@ -89,7 +89,8 @@ test('the display, the live picture and the page share one question', async (t) 
 
 test('the settings of a tile: what can be saved, and what the mirror says about the rest', async (t) => {
   const mirror = await startAt(t);
-  const save = async (config) => (await mirror.save('mirror', (value) => { value.modules.bus = { type: 'departures', config }; })).json;
+  const save = async (config) => (await mirror.save('mirror', (value) => { value.modules.bus = { type: 'departures', config, seen }; })).json;
+  const seen = { morning: true, day: true, night: false };
   const usual = { stop: STERN, walkMinutes: 6, lines: [{ id: '6', to: ['Universität', 'Riensberg'] }, { id: 'RS1', to: [] }] };
   const problems = async (change) => (await save({ ...usual, ...change })).map(({ path, code }) => `${path.replace('/modules/bus/config', '')} ${code}`);
   assert.deepEqual(await problems({ walkMinutes: 61 }), ['/walkMinutes out_of_range']);
@@ -99,5 +100,5 @@ test('the settings of a tile: what can be saved, and what the mirror says about 
   assert.deepEqual(await problems({ lines: [{ id: '6', to: [''] }] }), ['/lines/6/to/0 unreadable']);
   assert.deepEqual(await problems({ platform: '1' }), ['/platform unknown']);
   await save(usual);
-  assert.deepEqual(mirror.inFile('config').modules.bus, { type: 'departures', config: usual });
+  assert.deepEqual(mirror.inFile('config').modules.bus, { type: 'departures', config: usual, seen });
 });

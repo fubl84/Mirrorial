@@ -1,5 +1,5 @@
-// The parts of the mirror: which settings each has, how large a new one is, and how small it can be to be read. Sizes are in
-// cells of the grid, 24 x 48 upright and 30 x 20 sideways. A new kind of part is one more entry here.
+// The parts of the mirror: which settings each has, how large a new one is, how small it can be to be read, and at which times of
+// day it is seen. Sizes are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. A new kind of part is one more entry here.
 
 const {
   choice, flag, group, list, maybe, number, text,
@@ -50,39 +50,49 @@ const MOST_THINGS = 200; // of a house check. The live picture asks for all of t
 const MOST_LINES = 60;
 const MOST_ENDS = 60; // of one line
 
+const ALWAYS = { morning: true, day: true, night: true };
+const NOT_AT_NIGHT = { morning: true, day: true, night: false };
+const BY_DAY = { morning: false, day: true, night: false };
+
 const TYPES = {
   clock: {
     config: group({ showSeconds: flag(false) }),
     size: { portrait: [12, 9], landscape: [10, 8] },
     smallest: { portrait: [6, 4], landscape: [5, 3] },
+    seen: ALWAYS,
   },
   weather: {
     // Without coordinates the place is only a text, and is looked up.
     config: group({ displayName: text(), location: text(), ...spot }, { also: isWholeSpot }),
     size: { portrait: [12, 12], landscape: [10, 10] },
     smallest: { portrait: [6, 4], landscape: [5, 3] },
+    seen: NOT_AT_NIGHT,
   },
   calendar: {
     config: group({ viewMode: choice('list', ['list', 'day_cards']), maxItems: number(5, { from: 1, to: 10 }), daysToShow: number(4, { from: 1, to: 7 }) }),
     size: { portrait: [12, 12], landscape: [10, 10] },
     smallest: { portrait: [8, 8], landscape: [6, 6] },
+    seen: BY_DAY,
   },
   daily_brief: {
     config: group({}),
     size: { portrait: [24, 12], landscape: [15, 8] },
     smallest: { portrait: [10, 5], landscape: [8, 4] },
+    seen: ALWAYS,
   },
   bins: {
     // The dates belong to the household and not to a part, so the brief reminds of them without any.
     config: group({}),
     size: { portrait: [12, 6], landscape: [10, 5] },
     smallest: { portrait: [6, 3], landscape: [5, 3] },
+    seen: NOT_AT_NIGHT, // the evening before, the brief says it
   },
   hours_ahead: {
     // The town is that of the weather part, and the entries are those of the calendar.
     config: group({}),
     size: { portrait: [12, 8], landscape: [10, 6] },
     smallest: { portrait: [6, 4], landscape: [5, 3] },
+    seen: NOT_AT_NIGHT,
   },
   departures: {
     config: group({
@@ -93,23 +103,28 @@ const TYPES = {
     }),
     size: { portrait: [12, 8], landscape: [10, 6] },
     smallest: { portrait: [8, 4], landscape: [6, 3] },
+    seen: NOT_AT_NIGHT,
   },
   home_assistant: {
     config: group({ entityCards: list(tile) }),
     size: { portrait: [12, 10], landscape: [10, 8] },
     smallest: { portrait: [5, 4], landscape: [4, 3] },
+    seen: BY_DAY,
   },
   house_check: {
     // Each thing stands there by itself and not as "all windows", so one that Home Assistant has lost is missed.
     config: group({ things: list(group(thing), { most: MOST_THINGS }) }),
     size: { portrait: [12, 6], landscape: [10, 5] },
     smallest: { portrait: [8, 4], landscape: [6, 3] },
+    seen: NOT_AT_NIGHT, // as long as somebody is up, lamps are on, and that would be a long list
   },
   travel_time: {
     config: group({ items: list(way) }),
     size: { portrait: [12, 7], landscape: [10, 6] },
     smallest: { portrait: [8, 5], landscape: [6, 3] },
+    seen: NOT_AT_NIGHT,
   },
+  // Seen when one of its pages is.
   module_rotator: {
     config: group({
       rotationSeconds: number(10, { from: 3, to: 120 }),
@@ -123,9 +138,9 @@ const TYPES = {
 
 const inCells = (sides) => Object.fromEntries(Object.entries(sides).map(([side, [w, h]]) => [side, { w, h }]));
 
-// For the page: { [type]: { config, size, smallest } }. `config` is what a new part starts with.
-const moduleTypes = Object.fromEntries(Object.entries(TYPES).map(([type, { config, size, smallest }]) => [
-  type, { config: config.read({}), size: inCells(size), smallest: inCells(smallest) },
+// For the page: { [type]: { config, seen, size, smallest } }. `config` and `seen` are what a new part starts with.
+const moduleTypes = Object.fromEntries(Object.entries(TYPES).map(([type, { config, seen, size, smallest }]) => [
+  type, { config: config.read({}), ...(seen && { seen }), size: inCells(size), smallest: inCells(smallest) },
 ]));
 
 const configRules = Object.fromEntries(Object.entries(TYPES).map(([type, { config }]) => [type, config]));

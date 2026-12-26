@@ -491,12 +491,13 @@ const make = async (files) => {
   const next = toVersion2({
     config: read('config.json'), household: read('household.json'), sources: read('calendar-sources.json'), secrets: read('secrets.json'), calendarCache,
   });
+  const { gridLayouts, gridLayout, shown } = forDisplay(next.config, { homeAssistant: next.secrets.secrets.homeAssistant });
   const contents = {
     'household.json': files['household.json'] && next.household,
     'calendar-sources.json': files['calendar-sources.json'] && next.sources,
     'secrets.json': next.secrets,
     'cache/calendar-events.json': next.calendarCache,
-    'config.json': { ...next.config, ...forDisplay(next.config, { homeAssistant: next.secrets.secrets.homeAssistant }) },
+    'config.json': { ...next.config, gridLayouts, gridLayout, shown },
   };
   return Object.fromEntries(Object.keys(files).map((name) => [
     name, contents[name] ? { data: Buffer.from(`${JSON.stringify(contents[name], null, 2)}\n`), mode: PRIVATE } : files[name],

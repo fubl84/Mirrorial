@@ -17,7 +17,7 @@ test('a new page is a part of its own, with the settings that a new one has', ()
   const next = addNewPage(tree, 'rotator_1', 'clock', moduleTypes);
   const added = pagesOf(next).at(-1);
   assert.equal(pagesOf(next).length, 3);
-  assert.deepEqual(next.modules[added], { type: 'clock', config: moduleTypes.clock.config });
+  assert.deepEqual(next.modules[added], { type: 'clock', config: moduleTypes.clock.config, seen: { morning: true, day: true, night: true } });
   assert.equal(ownerOf(next, added), 'rotator_1');
   assert.equal(pagesOf(tree).length, 2, 'the settings of before stay as they were');
   assert.equal(MOST_PAGES, 3);
@@ -45,6 +45,13 @@ test('a part that nobody has touched goes away with its place', () => {
   const next = addNewPage(tree, 'rotator_1', 'clock', moduleTypes);
   const added = pagesOf(next).at(-1);
   assert.deepEqual(takeOut(next, 'rotator_1', added, moduleTypes), tree);
+});
+
+test('a new part whose times somebody has changed stays set up', () => {
+  const next = addNewPage(tree, 'rotator_1', 'clock', moduleTypes);
+  const added = pagesOf(next).at(-1);
+  next.modules[added] = { ...next.modules[added], seen: { morning: true, day: true, night: false } };
+  assert.deepEqual(setUpBefore(takeOut(next, 'rotator_1', added, moduleTypes)), [added]);
 });
 
 test('"Keep" puts a page back where it was, also when the part itself is gone by now', () => {

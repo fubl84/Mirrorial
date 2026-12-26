@@ -12,7 +12,17 @@ const sorted = (value) => {
 const hashOf = (value) => new TextEncoder().encode(JSON.stringify(sorted(value)))
   .reduce((hash, byte) => Math.imul(hash ^ byte, 0x01000193) >>> 0, 0x811c9dc5).toString(16).padStart(8, '0');
 
-const gridsOf = (modules, layouts, login) => {
+const everyTime = (isSeen) => ({ morning: isSeen('morning'), day: isSeen('day'), night: isSeen('night') });
+
+// At which times of day a part is seen. Slides are seen when one of them is, and without any they are always there.
+export const seenOf = (modules, id) => {
+  const { seen, config: { pages } } = modules[id];
+  if (!pages) return seen;
+  const inside = pages.filter((page) => modules[page.id]).map((page) => seenOf(modules, page.id));
+  return everyTime((time) => !inside.length || inside.some((each) => each[time]));
+};
+
+const gridsOf = ({ modules, layouts, scenes }, login) => {
   const settingsOf = (id) => {
     const { type, config: { pages, ...config } } = modules[id];
     if (type === 'house_check') return { ...config, ...login };
@@ -20,7 +30,9 @@ const gridsOf = (modules, layouts, login) => {
     return pages ? { ...config, modules: partsAt(pages) } : config;
   };
   // One phone removes a part while another one moves it. Until the settings are put right, its place stays empty.
-  const partsAt = (places) => places.filter(({ id }) => modules[id]).map((place) => ({ ...place, type: modules[place.id].type, config: settingsOf(place.id) }));
+  const partsAt = (places) => places.filter(({ id }) => modules[id]).map((place) => ({
+    ...place, type: modules[place.id].type, config: settingsOf(place.id), ...(scenes && { seen: seenOf(modules, place.id) }),
+  }));
   // The display takes the first part of a type for its data, and upright comes first.
   return Object.fromEntries(Object.entries(GRID).map(([side, grid]) => {
     const { gap, places } = layouts[side];
@@ -29,11 +41,13 @@ const gridsOf = (modules, layouts, login) => {
 };
 
 //   homeAssistant  the stored secret { address, value }. Only the backend has it
-export const forDisplay = ({ system, theme, festive, modules, layouts }, { homeAssistant } = {}) => {
+export const forDisplay = ({ system, theme, festive, scenes: times, modules, layouts }, { homeAssistant } = {}) => {
   const { tryOut, ...days } = festive;
-  const grids = gridsOf(modules, layouts);
-  // Whether the wall is up to date can be asked from the page too, which knows neither the login nor what is only tried out.
-  const shown = hashOf({ system, theme, festive: days, gridLayouts: grids, gridLayout: grids.portrait });
-  const gridLayouts = homeAssistant ? gridsOf(modules, layouts, { url: homeAssistant.address, token: homeAssistant.value }) : grids;
-  return { system, theme, festive, gridLayouts, gridLayout: gridLayouts.portrait, shown };
+  const scenes = times?.enabled ? times : null; // switched off, the display gets nothing new
+  const { now, ...starts } = scenes ?? {};
+  const grids = gridsOf({ modules, layouts, scenes });
+  // Whether the wall is up to date can be asked from the page too, which knows neither the login nor what is only for a while.
+  const shown = hashOf({ system, theme, festive: days, ...(scenes && { scenes: starts }), gridLayouts: grids, gridLayout: grids.portrait });
+  const gridLayouts = homeAssistant ? gridsOf({ modules, layouts, scenes }, { url: homeAssistant.address, token: homeAssistant.value }) : grids;
+  return { system, theme, festive, scenes, gridLayouts, gridLayout: gridLayouts.portrait, shown };
 };

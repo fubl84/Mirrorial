@@ -130,6 +130,23 @@ test('a new part that nobody has set anything in goes completely when it is take
   assert.deepEqual(takeOff(tree, moduleTypes, 'portrait', id), family());
 });
 
+test('a new part whose times somebody has changed stays set up when it is taken off', () => {
+  const { tree, id } = hangUpNew(family(), moduleTypes, 'portrait', 'clock');
+  assert.deepEqual(tree.modules[id].seen, moduleTypes.clock.seen);
+  const changed = { ...tree, modules: { ...tree.modules, [id]: { ...tree.modules[id], seen: { ...tree.modules[id].seen, night: false } } } };
+  assert.ok(setUpBefore(takeOff(changed, moduleTypes, 'portrait', id), 'portrait').some((each) => each.id === id));
+});
+
+test('the arrow takes back a time of day and the switch of a tile', () => {
+  const [START, SEEN] = ['/scenes/starts/night', '/modules/calendar_1/seen/morning'];
+  set(START, '22:00');
+  set(SEEN, true);
+  steps.undo();
+  assert.deepEqual([at(START), at(SEEN), count()], ['22:00', false, [1, 1]]);
+  steps.undo();
+  assert.deepEqual([at(START), at(SEEN)], ['21:30', false]);
+});
+
 test('an empty mirror begins with the clock, the weather, the brief and the calendar', () => {
   const empty = { ...family(), modules: {}, layouts: { ...family().layouts, portrait: { ...family().layouts.portrait, places: [] }, landscape: { ...family().layouts.landscape, places: [] } } };
   const next = withFirstParts(empty, moduleTypes, 'landscape');

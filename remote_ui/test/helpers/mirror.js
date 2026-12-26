@@ -69,6 +69,9 @@ const SERVICES = {
   'api.transitous.org': atTransitous,
 };
 
+// A part as the page adds it: every key is there, also the times of day.
+export const partOf = (type, config) => ({ type, config, seen: contract('settings').moduleTypes[type].seen });
+
 //   folder  of the built page
 //   token   the access token, '' = none is needed
 // -> all that startFamilyMirror() gives (backend/test/helpers/familyMirror.js), and:

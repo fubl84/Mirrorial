@@ -6,9 +6,10 @@ const { createHash } = require('node:crypto');
 const { normalizeConfig } = require('../src/settings/version1');
 const { normalizeHousehold } = require('../src/config/household');
 const { normalizeCalendarSource } = require('../src/calendar/source');
+const { SECTIONS } = require('../src/settings/sections');
 
 const read = (name) => structuredClone(require(`./fixtures/contract/${name}.json`));
-const [before, after, settings, display, state, answers] = ['before', 'after', 'settings', 'display', 'state', 'answers'].map(read);
+const [before, after, settings, display, state, answers, times] = ['before', 'after', 'settings', 'display', 'state', 'answers', 'scenes'].map(read);
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const sorted = (value) => {
@@ -46,7 +47,12 @@ test('the sections are the new files, every setting is in one of them', () => {
   const { eventHintRules, rules, ...context } = services.context;
   assert.equal(version, settings.version);
   assert.deepEqual([eventHintRules.length, rules.alwaysShow], [2, ['Zahnarzt']]); // the section `rules` has routes of its own
-  assert.deepEqual(tree, { ...config, services: { ...services, context }, household: after.household, sources: after.sources.sources });
+  // The times of day came with version 2.2. The files know nothing of them, and then they are switched off.
+  const { scenes, modules, ...others } = tree;
+  assert.equal(scenes.enabled, false);
+  Object.values(modules).forEach(({ type, seen }) => assert.deepEqual(seen, settings.moduleTypes[type].seen, type));
+  const withoutTimes = Object.fromEntries(Object.entries(modules).map(([id, { type, config: own }]) => [id, { type, config: own }]));
+  assert.deepEqual({ ...others, modules: withoutTimes }, { ...config, services: { ...services, context }, household: after.household, sources: after.sources.sources });
 });
 
 test('a revision is the hash of its section', () => {
@@ -112,8 +118,9 @@ test('the parts lie in the grid and not over each other', () => {
 });
 
 test('the display gets the same layouts, each part with its settings', () => {
-  const { shown, ...rest } = display;
-  assert.equal(shown, shownOf(rest));
+  const { shown, scenes, ...rest } = display;
+  assert.equal(scenes, null);
+  assert.equal(shown, shownOf(rest), 'and it is as it was before there were times of day');
   assert.deepEqual([display.system, display.theme, display.festive], [tree.system, tree.theme, tree.festive]);
   assert.deepEqual(display.gridLayout, display.gridLayouts.portrait);
 
@@ -164,6 +171,16 @@ test('the state has all ten services in words that the page knows', () => {
     assert.equal(code !== null, word === 'problem', id);
   });
   assert.equal(state.mirror.shown, display.shown); // the wall is up to date
+});
+
+test('the examples of the times of day are settings that can be stored, except for the edits by hand', () => {
+  const { value } = settings.sections.mirror;
+  times.forEach(({ name, starts, scene }) => {
+    const problems = SECTIONS.mirror.problems({ ...value, scenes: { ...value.scenes, starts } }, '');
+    assert.equal(problems.length, name.includes('edit by hand') ? 1 : 0, name);
+    assert.ok(scene in starts, name);
+  });
+  assert.equal(new Set(times.map(({ name }) => name)).size, times.length);
 });
 
 const isThere = (path) => path.slice(1).split('/').map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~'))

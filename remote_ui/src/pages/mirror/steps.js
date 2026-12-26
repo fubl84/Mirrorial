@@ -3,12 +3,12 @@ import { createStore } from '../../settings/createStore.js';
 import { isSame, mergeChanges } from '../../settings/merge.js';
 import { withoutLostPlaces } from './parts.js';
 
-// Undo and redo for everything that stands on the pages of the mirror: where the parts are, their settings, the look and the
-// celebrations. The steps are changes of the draft, so they end with a save. Undo of a save is in settings/createSettings.js.
+// Undo and redo for everything that stands on the pages of the mirror: where the parts are, their settings, the look, the
+// celebrations and the times of day. The steps are changes of the draft, so they end with a save. Undo of a save is in settings/createSettings.js.
 
 const MOST = 50;
 const ONE_WORD_MS = 1000; // letters that come faster than this are one step
-const ROOTS = ['theme', 'festive', 'modules', 'layouts'];
+const ROOTS = ['theme', 'festive', 'scenes', 'modules', 'layouts'];
 
 const mirrorOf = (tree) => Object.fromEntries(ROOTS.map((root) => [root, tree[root]]));
 

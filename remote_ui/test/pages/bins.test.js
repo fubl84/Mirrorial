@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
-import { startMirror } from '../helpers/mirror.js';
+import { partOf, startMirror } from '../helpers/mirror.js';
 import { checkFocus, checkRules, checkWidth } from '../helpers/rules.js';
 import { SIZES, buildSite, comesIntoView, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
@@ -72,7 +72,7 @@ const comes = async (read, wanted, what) => {
 const dates = (page, id) => field(page, `${id}/moved`).getByRole('listitem').locator('p').allTextContents();
 
 test('the tile leads to the card, and the card says what one can do', async () => {
-  await mirror.edit((tree) => setAt(tree, '/modules/bins_1', { type: 'bins', config: {} }));
+  await mirror.edit((tree) => setAt(tree, '/modules/bins_1', partOf('bins', {})));
   await mirror.edit((tree) => ({ ...tree, layouts: { ...tree.layouts, portrait: { ...tree.layouts.portrait, places: [...tree.layouts.portrait.places, { id: 'bins_1', x: 0, y: 42, w: 12, h: 6, align: 'stretch' }] } } }));
   const page = await openPage(withoutPicture(onThatDay), mirror, { address: 'mirror/bins_1' });
   await page.getByRole('link', { name: en.modules.bins.open }).click();

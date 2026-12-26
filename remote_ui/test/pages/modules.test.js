@@ -5,7 +5,7 @@ import { endFrom, nameOfWay, newWay, placesIn } from '../../src/modules/ways/way
 import { homeOf } from '../../src/settings/homes.js';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
-import { refusal, startMirror } from '../helpers/mirror.js';
+import { partOf, refusal, startMirror } from '../helpers/mirror.js';
 import { checkCalm, checkFocus, checkRules, checkTargets, checkTitle, checkWidth } from '../helpers/rules.js';
 import { buildSite, comesIntoView, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 import { addGoogle, addHouse } from '../modules/house.js';
@@ -485,7 +485,7 @@ test('a way can be removed and kept, and one that is not shown is not asked for'
 // ---- the next hours ----
 
 test('the next hours lead to the calendars, and say when the weather service knows no hours', async () => {
-  await mirror.edit((tree) => setAt(tree, '/modules/hours_1', { type: 'hours_ahead', config: {} }));
+  await mirror.edit((tree) => setAt(tree, '/modules/hours_1', partOf('hours_ahead', {})));
   const page = await open('mirror/hours_1');
   assert.equal(await page.getByRole('link', { name: en.modules.hours.open }).getAttribute('href'), '#/people');
   assert.equal(await page.getByText(en.connections.weather.onlyNow).count(), 0);
@@ -498,7 +498,7 @@ test('the next hours lead to the calendars, and say when the weather service kno
 const BUS = '/modules/bus_1/config';
 const { departures: BUSES } = en.modules;
 const openBus = async (config = {}, options) => {
-  await mirror.edit((tree) => setAt(tree, '/modules/bus_1', { type: 'departures', config: { stop: { name: '', town: '', lat: null, lon: null }, walkMinutes: 0, lines: [], ...config } }));
+  await mirror.edit((tree) => setAt(tree, '/modules/bus_1', partOf('departures', { stop: { name: '', town: '', lat: null, lon: null }, walkMinutes: 0, lines: [], ...config })));
   return open('mirror/bus_1', options);
 };
 const STERN = { name: 'Am Stern', town: 'Bremen', lat: 53.0897, lon: 8.8372 };
@@ -611,7 +611,7 @@ const HOME = [
 const checked = (...ids) => ids.map((entityId) => ({ entityId, name: '' }));
 const openCheck = async (things = [], { address = 'mirror/house_1', ...options } = {}) => {
   if (house.things) house.things = HOME;
-  await mirror.edit((tree) => setAt(tree, '/modules/house_1', { type: 'house_check', config: { things } }));
+  await mirror.edit((tree) => setAt(tree, '/modules/house_1', partOf('house_check', { things })));
   return open(address, options);
 };
 const box = (page, name) => field(page, CHECK).getByRole('checkbox', { name });
@@ -773,7 +773,7 @@ test('at most three parts take turns, and none of them takes turns itself', asyn
   await save(page);
   const added = (await stored(PAGES)).at(-1);
   assert.equal(added.align, 'stretch');
-  assert.deepEqual(await stored(`/modules/${added.id}`), { type: 'clock', config: { showSeconds: false } });
+  assert.deepEqual(await stored(`/modules/${added.id}`), partOf('clock', { showSeconds: false }));
 });
 
 test('two devices can add one part each, and the page says that one of them has to go', async () => {

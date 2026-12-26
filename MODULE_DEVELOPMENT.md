@@ -47,11 +47,13 @@ Add an entry to `TYPES` in `backend/src/settings/moduleTypes.js`:
     config: group({ words: text('Good morning', { most: 60 }) }),
     size: { portrait: [12, 6], landscape: [10, 5] },
     smallest: { portrait: [6, 3], landscape: [5, 2] },
+    seen: NOT_AT_NIGHT,
   },
 ```
 
 - `config` says which settings there are, what they are at first and which values are allowed. The backend refuses everything else. `schema.js` in the same folder has `text`, `number`, `flag`, `choice`, `list` and `group`.
 - `size` is the size of a new tile, `smallest` is where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways.
+- `seen` says at which times of day a new tile is seen, when the household uses times of day. A tile that is not seen is not in the widget tree, so its timers stop.
 
 Add the same type to `moduleTypes` in `backend/test/fixtures/contract/settings.json`. That file is the example of what the backend tells the page, and a test compares the two.
 

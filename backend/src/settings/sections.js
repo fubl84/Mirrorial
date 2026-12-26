@@ -12,7 +12,9 @@ const { INFO, ROLES, TRAVEL_MODES } = require('../config/household');
 const { isObject } = require('../runtime/jsonStore');
 const { isSafeOutboundUrl } = require('../security/urlGuard');
 const { safeTimeZone } = require('../time/zone');
-const { GRID, align, configRules } = require('./moduleTypes');
+const {
+  GRID, align, configRules, moduleTypes,
+} = require('./moduleTypes');
 const {
   choice, flag, group, leaf, list, maybe, nameInPath, number, table, text,
 } = require('./schema');
@@ -23,6 +25,7 @@ const texts = list(id);
 const matching = (pattern) => ({ isReadable: (value) => pattern.test(value) });
 const color = (usual) => text(usual, matching(/^#[0-9a-f]{6}$/i));
 const address = (usual = '') => text(usual, { isReadable: (value) => !value || isSafeOutboundUrl(value) });
+const time = (usual) => text(usual, matching(/^([01]\d|2[0-3]):[0-5]\d$/));
 
 // ---- mirror ----
 
@@ -43,13 +46,38 @@ const festive = group({
   animations: flag(animations),
 });
 
+const minutesAfter = (from, to) => {
+  const [start, end] = [from, to].map((each) => each.split(':').map(Number)).map(([hours, minutes]) => hours * 60 + minutes);
+  return (end - start + 24 * 60) % (24 * 60);
+};
+// The times of day. Each begins after the one before it, counted from the morning, so the night can begin after midnight.
+const scenes = group({
+  enabled: flag(false),
+  starts: group({ morning: time('05:00'), day: time('11:00'), night: time('21:30') }, {
+    also: ({ morning, day: byDay, night }, path) => {
+      const isWrong = byDay === morning || minutesAfter(morning, night) <= minutesAfter(morning, byDay);
+      const [name, value] = byDay <= morning ? ['day', byDay] : ['night', night];
+      return isWrong ? [{ path: `${path}/${name}`, code: 'out_of_range', value }] : [];
+    },
+  }),
+  nightLight: choice(50, [70, 50, 30]), // percent
+});
+
 // What the backend does not know about a part it leaves as it is.
 const anyConfig = leaf({}, isObject);
-const configRuleOf = ({ type }) => (Object.prototype.hasOwnProperty.call(configRules, type) ? configRules[type] : anyConfig);
+const ruleOf = ({ type }) => {
+  const isKnown = Object.prototype.hasOwnProperty.call(moduleTypes, type);
+  const { seen } = moduleTypes[isKnown ? type : 'weather'];
+  return group({
+    type: id,
+    config: isKnown ? configRules[type] : anyConfig,
+    ...(seen && { seen: group({ morning: flag(seen.morning), day: flag(seen.day), night: flag(seen.night) }) }),
+  });
+};
 const modulePart = {
   isKind: isObject,
-  read: (value) => ({ type: text().read(value.type), config: configRuleOf(value).read(value.config) }),
-  problems: (value, path) => group({ type: id, config: isObject(value) ? configRuleOf(value) : anyConfig }).problems(value, path),
+  read: (value) => ruleOf(value).read(value),
+  problems: (value, path) => ruleOf(isObject(value) ? value : {}).problems(value, path),
 };
 
 const layout = ({ columns, rows }) => group({
@@ -78,6 +106,7 @@ const mirror = group({
     primaryColor: color('#FFFFFF'), secondaryColor: color('#888888'), accentColor: color('#00BCD4'), fontSizeBase: number(16, { from: 8, to: 64 }), fontFamily: text('Roboto'),
   }),
   festive,
+  scenes,
   modules: table(modulePart),
   layouts: group({ portrait: layout(GRID.portrait), landscape: layout(GRID.landscape) }),
 }, {
@@ -216,7 +245,7 @@ const SECTIONS = {
       displayLocale: choice('en', ['de', 'en']),
       timeFormat: choice('24h', ['12h', '24h']),
       backendUrl: address('http://127.0.0.1:3000'),
-      power: group({ autoShutdownEnabled: flag(false), autoShutdownTime: text('23:00', matching(/^([01]\d|2[0-3]):[0-5]\d$/)) }),
+      power: group({ autoShutdownEnabled: flag(false), autoShutdownTime: time('23:00') }),
     }),
   }),
 };
