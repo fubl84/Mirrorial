@@ -6,6 +6,8 @@
 
 **Hours ahead.** A new tile puts the weather and the calendar on one time line. It begins with this hour, and each hour has its weather, its temperature and the chance of rain when rain is likely. Below them each event goes from its start to its end. A wider tile shows more hours, up to twelve.
 
+**Departures.** A new tile shows when the next buses, trams and trains leave from your stop, with delays and cancellations where they are known. Say how long the walk is, and the first one that you can still reach stands out. You can choose single lines and directions. The times come from Transitous, without a key.
+
 **Weather symbols.** At night there is a moon in the place of the sun, and rain can be told from clouds from far away.
 
 ## 2.0.0 (26 December 2026)

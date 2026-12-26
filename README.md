@@ -8,7 +8,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## What is in it
 
-- Clock, weather, calendar, routes with travel times, the bins, the next hours, Home Assistant and a daily brief for the family
+- Clock, weather, calendar, routes with travel times, the departures of a stop, the bins, the next hours, Home Assistant and a daily brief for the family
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
@@ -335,6 +335,18 @@ The tile **Hours ahead** shows the weather and the events of the next hours on o
 - **The place** is that of the first weather tile, first upright and then sideways. When there are weather tiles for several places, its name stands above the hours. Without a weather tile there are only the events.
 - **OpenWeatherMap** only knows the weather right now, so with it there are only the events. Open-Meteo knows the hours.
 
+## Departures
+
+The tile **Departures** shows which buses, trams and trains leave next from one stop. For a second stop, put a second tile on the mirror.
+
+- **The stop.** Search it by its name, or choose one near your home. All its platforms count, and both directions.
+- **The walk.** Say how many minutes it takes to get there. The first departure that you can still reach stands out, and what you cannot reach any more is dim or gone. With 0 every departure counts.
+- **Lines.** All of them, or only some lines and directions. You choose from what leaves there now or on the morning of the next working day. A line that only runs at night can be chosen at night.
+- **Times.** "in 7 min", and from an hour on the time of day. A delay is shown when there is live data. A time without it is the one of the timetable and says so. What is cancelled stays there and says so too.
+- **Between two answers** the mirror counts down by its own clock. When the last answer is older than 15 minutes, the tile says from when it is.
+
+The times come from [Transitous](https://transitous.org/), which is free, needs no key and is run by volunteers. So each stop is asked for at most every five minutes, and only while a mirror or the live picture shows the tile. How complete the times are depends on the region.
+
 ## The bins
 
 The tile **Bins** shows on which day which bin is collected. The daily brief says from 17:00 the evening before what has to go out, for example "Restmüll und Papier rausstellen", also when the tile is not on the mirror. Both take the dates from the card **Bins** under **People and calendars**. There are two ways, and one family can use both.
@@ -371,6 +383,9 @@ The card is built after every calendar sync and answered from memory, so a slow 
 | Weather, official warnings, holidays | Open-Meteo or OpenWeatherMap, Bright Sky (DWD), OpenHolidays. The position of the home is rounded to about a kilometre | every choice |
 | The town of a weather tile, when you look for it | Open-Meteo, with the name as you typed it | every choice |
 | A route that you put on the mirror yourself, in the tile **Routes** | Google Routes or openrouteservice, with your key | every choice, also *Nothing*. Take the route off the mirror when you do not want that |
+| What leaves at the stop of the tile **Departures** | Transitous, with the position of the stop | every choice, also *Nothing*. Take the tile off the mirror when you do not want that |
+| A stop, when you look for it by its name | Transitous, with the name as you typed it. For nearer hits first it gets the position of the home, rounded to about ten kilometres | every choice. With *Nothing* without the home |
+| The stops near the home, when you choose one | Transitous, with a box around the home. Its position is rounded to about a kilometre | all but *Nothing* |
 | Where an address of the home, a member or a place is, when you save it or look for it | Open-Meteo and Transitous, with the address as you typed it | all but *Nothing* |
 | The route to the home or to a place of yours | Transitous, or Google Routes and openrouteservice with your key | all but *Nothing* |
 | Trains and flights by their number, and their stations | Transitous, or Aviationstack with your key | *Titles only*, *Everything in an event* |

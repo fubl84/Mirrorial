@@ -5,7 +5,6 @@ What comes after version 2.0.0. What is built already stands in [CHANGELOG.md](C
 ## Next modules and features
 
 - **House check.** Open windows, lights that are on and doors that are not locked, before the last one leaves.
-- **Departures.** The next buses and trains from the stop nearby.
 - **Times of day.** The mirror shows something else in the morning than at night. Off until somebody switches it on.
 - **The moving Christmas picture on a Raspberry Pi Zero 2 W.** It hangs the graphics chip after some hours, so animations are off. Find the cause.
 
