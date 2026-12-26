@@ -37,7 +37,7 @@ test('the old files are as the backend of today writes them', () => {
   assert.deepEqual([oma.config.displayName, spoiled.config.displayName], ['Oma', 'Bremen']);
   spoiled.config = oma.config;
   assert.deepEqual(Object.fromEntries(Object.keys(before.config).map((key) => [key, read1[key]])), before.config);
-  assert.deepEqual(normalizeHousehold(before.household), before.household);
+  assert.deepEqual(normalizeHousehold(before.household), { ...before.household, bins: [] }); // they came with version 2.1
   assert.deepEqual(before.sources.sources.map(normalizeCalendarSource), before.sources.sources);
 });
 

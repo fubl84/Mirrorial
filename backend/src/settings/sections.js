@@ -135,6 +135,15 @@ const household = group({
     also: ({ role, info }, path) => ((role === 'info') === (info !== null) ? [] : [{ path: `${path}/info`, code: 'not_a_choice', value: info }]),
   })),
   travelMode: choice('', ['', ...TRAVEL_MODES]),
+  // Dates of a waste company that has no calendar. settings/bins.mjs works out the collections.
+  bins: list(group({
+    id,
+    name: text('', { isNeeded: true }),
+    color: text('', matching(/^(#[0-9a-f]{6})?$/i)), // '' is the usual colour for its name
+    first: text('', { isNeeded: true, isReadable: isDate }),
+    everyWeeks: number(2, { from: 1, to: 8 }),
+    moved: list(group({ from: text('', { isReadable: isDate }), to: text('', { isReadable: (value) => !value || isDate(value) }) })), // to '': it is cancelled
+  })),
 });
 
 // ---- all of them ----

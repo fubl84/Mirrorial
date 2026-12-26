@@ -241,7 +241,7 @@ const ruleOf = (rule, numberOf) => (rule.match ? {
 } : rule);
 
 const householdOf = (stored, numberOf) => {
-  const { home, members, savedPlaces, calendarRoles, travelMode } = normalizeHousehold(stored);
+  const { home, members, savedPlaces, calendarRoles, travelMode, bins } = normalizeHousehold(stored);
   const newNumber = renumber([...Object.keys(calendarRoles), ...members.flatMap(({ calendarIds }) => calendarIds)], numberOf);
   return {
     home,
@@ -249,6 +249,7 @@ const householdOf = (stored, numberOf) => {
     savedPlaces: eachOnce(savedPlaces, 'place'),
     calendarRoles: Object.fromEntries(Object.entries(calendarRoles).map(([old, role]) => [newNumber(old), { ...role, mayLeave: false }]).filter(([number]) => number)),
     travelMode,
+    bins,
   };
 };
 

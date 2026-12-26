@@ -4,6 +4,7 @@
 //   calendarRoles  { [calendarId]: { role: 'person' | 'shared' | 'info' | 'ignore', info, work } }. The owners of a
 //                  calendar are in members[].calendarIds
 //   travelMode     how the family usually travels, '' = nobody said so
+//   bins           the dates that somebody has entered by hand (settings/bins.mjs). settings/sections.js says what they can be
 
 const { parseOwnerEmails } = require('../calendar/icsMeta');
 
@@ -67,6 +68,7 @@ const normalizeHousehold = (rawHousehold) => {
     savedPlaces: objectsIn(household.savedPlaces).map(savedPlaceOf),
     calendarRoles: calendarRolesOf(household.calendarRoles),
     travelMode: TRAVEL_MODES.includes(household.travelMode) ? household.travelMode : '',
+    bins: objectsIn(household.bins),
   };
 };
 

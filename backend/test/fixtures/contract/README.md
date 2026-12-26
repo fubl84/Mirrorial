@@ -42,6 +42,12 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - `services.calendars.colors[number]` is the colour. A colour at `<source>` of a CalDAV account counts for each of its calendars that has none. The list of all calendars with their names is `GET /api/calendars`, as today with the new numbers.
 - A link is a password. It stands in no number, no name (a calendar without a name is called like its host), no `htmlLink`, and in no `id` of an entry. Today it stands in all four, the last one for entries without a `UID`.
 
+**Bins.** `household.bins` are the dates of a waste company that has no calendar. They belong to the household and not to a part, so the brief reminds of them without a part, and two parts show the same.
+- A bin is `{ id, name, color, first, everyWeeks, moved }`. `first` is the first collection, and `everyWeeks` (1 to 8) says how many weeks lie between two of them. `color` is `''` for the usual colour of its name.
+- `moved` is `[{ from, to }]`: the collection of `from` is on the day `to`. `to: ''` means that it is cancelled. A `from` that is no collection, because `first` has changed since then, does not count.
+- `backend/src/settings/bins.mjs` works out the dates, for the backend and for the page. A file without `bins` has none.
+- A calendar can name the dates as well: `calendarRoles[number]` is then `{ role: 'info', info: 'bins' }`. The same bin on the same day is shown once.
+
 ## Secrets
 
 `secrets.json` is `{ version: 2, secrets: { [name]: { value, address, user } } }`, all three texts, `''` when there is none. A name that is not there is not stored.

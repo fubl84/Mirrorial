@@ -315,7 +315,7 @@
       }
     },
     "people": {
-      "revision": "ab9383b21abd874c",
+      "revision": "00a783434c2d15cb",
       "value": {
         "household": {
           "home": {
@@ -553,7 +553,8 @@
               "mayLeave": false
             }
           },
-          "travelMode": "car"
+          "travelMode": "car",
+          "bins": []
         },
         "services": {
           "travel": {

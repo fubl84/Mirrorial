@@ -1058,7 +1058,8 @@
         "mayLeave": false
       }
     },
-    "travelMode": "car"
+    "travelMode": "car",
+    "bins": []
   },
   "sources": {
     "sources": [
