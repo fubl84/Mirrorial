@@ -7,18 +7,19 @@
 //     at, planned  epoch ms. `at` is `planned` as long as nobody has live data
 //     platform     of a train, '' when nobody knows it
 
-const { foldStation } = require('../live/places');
+const { distanceKm, foldStation } = require('../live/places');
 const { endName, stopKey } = require('./names');
 
 const MIN = 60 * 1000;
 const TRAINS = ['HIGHSPEED_RAIL', 'LONG_DISTANCE', 'NIGHT_RAIL', 'REGIONAL_RAIL', 'REGIONAL_FAST_RAIL'];
 const LONGEST_PLATFORM = 4; // characters
+const SAME_SPOT_KM = 0.05;
 
 const tidy = (text) => `${text ?? ''}`.replace(/\s+/g, ' ').trim();
 const numberIn = (text) => Number(/\d+/.exec(text ?? '')?.[0]) || null;
 
 //   Row = a Departure without `way`, and
-//     stop     the name of the place, a stop has several around it
+//     stop     the name of the place, a stop has several around it. `spot` is where it is
 //     product  the letters of the line, `isByNumber` when only the number of this one train follows them: "ICE 1078"
 //     number   of this one train or bus
 //     feed     Transitous has several timetables, and some of them know the same trains
@@ -51,6 +52,7 @@ const readRow = ({
     platform: (isTrain || mode === 'SUBURBAN') && platform.length <= LONGEST_PLATFORM ? platform : '',
     canBoard: isCancelled || pickupDropoffType !== 'NOT_ALLOWED',
     stop: tidy(place.name),
+    spot: { lat: place.lat, lon: place.lon },
     zone: place.tz,
     product,
     isByNumber,
@@ -119,11 +121,20 @@ const directionsOf = (trains) => {
 
 const readRows = (stopTimes) => stopTimes.map(readRow).filter(({ at, planned, to, canBoard }) => Number.isFinite(at) && Number.isFinite(planned) && to && canBoard);
 
+// A new timetable can give a stop another name. Then it is the one that stands on its spot.
+const rowsAt = (rows, { name, town, lat, lon }) => {
+  const called = (words) => rows.filter(({ stop, zone }) => stopKey(stop, { town, zone }) === stopKey(words, { town, zone }));
+  const here = called(name);
+  if (here.length > 0) return here;
+  const [nearest] = rows.map(({ stop, spot }) => ({ stop, km: distanceKm(spot, { lat, lon }) })).filter(({ km }) => km < SAME_SPOT_KM).sort((a, b) => a.km - b.km);
+  return nearest ? called(nearest.stop) : [];
+};
+
 //   rows  of readRows(), in any order
-//   stop  { name, town }, as it stands in the settings
-const departuresAt = (rows, { name, town }) => {
-  const isHere = ({ stop, zone }) => stopKey(stop, { town, zone }) === stopKey(name, { town, zone });
-  const trains = trainsIn(rows.filter(isHere));
+//   stop  { name, town, lat, lon }, as it stands in the settings
+const departuresAt = (rows, stop) => {
+  const { town } = stop;
+  const trains = trainsIn(rowsAt(rows, stop));
   const wayOf = directionsOf(trains);
   return trains.map((train) => {
     const [{ to, at, planned, isLive, isCancelled, zone }] = train;

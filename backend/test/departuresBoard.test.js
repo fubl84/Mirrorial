@@ -26,6 +26,18 @@ test('the platforms of a stop are one stop, and the stop beside it is another', 
   assert.deepEqual(told(board(rows, { name: 'Bremen Am Stern/Schule', town: 'Bremen' })), ['07:08 | 8 Huchting | planned']);
 });
 
+test('a stop that has a new name is found by its spot, and one farther away is not taken for it', () => {
+  const from = (name, lat, one) => ({ ...one, place: { ...one.place, name, lat } });
+  const rows = [
+    from('Bremen Am Stern/Parkallee', 53.0899, row({ at: at('07:05'), line: '6', to: 'Universität' })), from('Bremen Am Stern/Parkallee', 53.0904, row({ at: at('07:06'), line: '6', to: 'Flughafen', turn: 1 })),
+    from('Bremen Lindenweg', 53.0903, row({ at: at('07:07'), line: '8', to: 'Huchting' })),
+  ];
+  const spot = { lat: 53.0897, lon: 8.8372 };
+  assert.deepEqual(told(board(rows, { ...STERN, ...spot })), ['07:05 | 6 Universität | planned', '07:06 | 6 Flughafen | planned']);
+  assert.deepEqual(board(rows, { ...STERN, ...spot, lat: 53.0890 }), []);
+  assert.deepEqual(told(board([...rows, row({ at: at('07:09'), line: '24', to: 'Rablinghausen' })], { ...STERN, ...spot })), ['07:09 | 24 Rablinghausen | planned'], 'the name counts first');
+});
+
 test('Bremen Hauptbahnhof as it was: trams, buses and trains, and each of them once', () => {
   const departures = board(sample('transitousBremen').stopTimes, { name: 'Hbf', town: 'Bremen' });
   assert.deepEqual(told(departures), [
