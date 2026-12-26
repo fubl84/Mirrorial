@@ -63,7 +63,8 @@ test('where the stop is stands in no answer, no log and no address', async (t) =
   await mirror.ask('POST', '/api/departures/stops', { text: 'Lindenweg' });
   t.mock.reset();
   assert.ok(written.some((line) => line.includes('/api/display/departures')), 'the question is in the log');
-  for (const text of [...bodies, ...written]) assert.doesNotMatch(text, /53\.\d|8\.8|890|Lindenweg/);
+  const withoutTimes = written.map((line) => line.replace(/[\d.]+ ms/g, '')); // 8.894 ms is no place
+  for (const text of [...bodies, ...withoutTimes]) assert.doesNotMatch(text, /53\.\d|8\.8|890|Lindenweg/);
 });
 
 test('a question without a whole stop asks nobody', async (t) => {
