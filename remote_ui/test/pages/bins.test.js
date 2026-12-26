@@ -5,7 +5,7 @@ import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
 import { startMirror } from '../helpers/mirror.js';
 import { checkFocus, checkRules, checkWidth } from '../helpers/rules.js';
-import { SIZES, buildSite, comesIntoView, openBrowser, openPage } from '../helpers/site.js';
+import { SIZES, buildSite, comesIntoView, openBrowser, openPage, withoutPicture } from '../helpers/site.js';
 
 // The card for the bins under People and calendars, on a day between the years: the collection on New Year's Day moves.
 
@@ -74,7 +74,7 @@ const dates = (page, id) => field(page, `${id}/moved`).getByRole('listitem').loc
 test('the tile leads to the card, and the card says what one can do', async () => {
   await mirror.edit((tree) => setAt(tree, '/modules/bins_1', { type: 'bins', config: {} }));
   await mirror.edit((tree) => ({ ...tree, layouts: { ...tree.layouts, portrait: { ...tree.layouts.portrait, places: [...tree.layouts.portrait.places, { id: 'bins_1', x: 0, y: 42, w: 12, h: 6, align: 'stretch' }] } } }));
-  const page = await open({ address: 'mirror/bins_1' });
+  const page = await openPage(withoutPicture(onThatDay), mirror, { address: 'mirror/bins_1' });
   await page.getByRole('link', { name: en.modules.bins.open }).click();
   await comesIntoView(card(page).getByRole('heading', { name: t.bin.title }), 'the card');
   await page.waitForFunction((title) => document.activeElement.textContent === title, t.bin.title);
@@ -185,9 +185,11 @@ test('a date is typed with the keyboard, and half of it changes nothing', async 
   assert.equal(await day.inputValue(), '');
   await comes(async () => (await dates(page, 'bin_2'))[0], 'Friday 1 January');
   await isSaved(page);
-  await page.keyboard.type('04'); // the browser of the tests begins with the month
-  assert.equal(await day.inputValue(), '2027-04-01');
-  await comes(async () => (await dates(page, 'bin_2'))[0], 'Friday 1 JanuaryMoved to Thursday 1 April');
+  await page.keyboard.type('04'); // Chrome begins with the month here, WebKit with the day
+  const typed = await day.inputValue();
+  const said = { '2027-04-01': 'Thursday 1 April', '2027-01-04': 'Monday 4 January' }[typed];
+  assert.ok(said, typed);
+  await comes(async () => (await dates(page, 'bin_2'))[0], `Friday 1 JanuaryMoved to ${said}`);
 });
 
 test('the dates of next summer are there too', async () => {
