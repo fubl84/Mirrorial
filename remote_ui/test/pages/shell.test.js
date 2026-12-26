@@ -660,6 +660,24 @@ test('a restart on purpose is no problem, and the page goes on by itself', async
   await seen(page.getByText(en.shell.mirror.on));
 });
 
+test('an answer that was on its way when the mirror was restarted does not say that it is back', async () => {
+  let answer;
+  const asked = new Promise((isAsked) => {
+    mirror.trouble.holds = (method, path) => (path === '/state' ? new Promise((resolve) => { answer = resolve; isAsked(); }) : undefined);
+  });
+  const page = await open({ address: 'connections' });
+  await asked;
+  await page.getByRole('button', { name: 'Restart the mirror' }).click();
+  const notice = page.locator('main').getByText(en.shell.restarting.title);
+  await seen(notice);
+  const state = page.waitForResponse('**/api/state');
+  delete mirror.trouble.holds;
+  answer();
+  await (await state).finished();
+  await page.waitForTimeout(300);
+  await seen(notice);
+});
+
 test('one question without an answer is not said yet: a phone that wakes up is not in the Wi-Fi yet', async () => {
   const page = await open({ address: 'people/member_4' });
   await seen(page.getByText(en.shell.mirror.on).first());

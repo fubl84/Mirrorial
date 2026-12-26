@@ -46,7 +46,8 @@ const missed = () => {
   else if (misses > 1) mirror.set({ status: 'silent' });
 };
 
-const isBackFromRestart = (state) => !restart || misses > 0 || state?.mirror?.startedAt !== restart.startedAt || Date.now() > restart.until;
+// Nobody knows when it had started, if it was restarted before its first answer. Then only its silence says it.
+const isBackFromRestart = (state) => !restart || misses > 0 || (restart.startedAt && state?.mirror?.startedAt !== restart.startedAt) || Date.now() > restart.until;
 
 const check = async () => {
   if (document.visibilityState === 'hidden') return;

@@ -148,9 +148,9 @@ describe('power', () => {
 
     await button(page, t.power.mirror.title).click();
     await button(sheet(page), t.power.mirror.button).click();
-    mirror.trouble.isDown = true;
     // Behind the sheet it stands at the top of the page, where nobody who has pressed this button looks.
     await seen(sheet(page).getByText(t.power.mirror.running));
+    mirror.trouble.isDown = true;
     await seen(page.locator('main').getByText(en.shell.restarting.title));
     assert.equal(posts('/system/reboot').length, 1);
     mirror.trouble.isDown = false;
