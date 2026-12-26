@@ -53,7 +53,14 @@ const weather = ({ latitude }) => {
   return {
     utc_offset_seconds: 3600,
     current: { temperature_2m: warmth, apparent_temperature: warmth - 3, weather_code: codes[0] },
-    hourly: { time: Array.from({ length: 48 }, (_, hour) => midnight + hour * 3600), temperature_2m: Array.from({ length: 48 }, (_, hour) => warmth + Math.round(5 * Math.sin(((hour % 24) - 7) / 4))), weather_code: Array(48).fill(codes[0]) },
+    hourly: {
+      time: Array.from({ length: 48 }, (_, hour) => midnight + hour * 3600),
+      temperature_2m: Array.from({ length: 48 }, (_, hour) => warmth + Math.round(5 * Math.sin(((hour % 24) - 7) / 4))),
+      // A shower in the late morning.
+      weather_code: Array.from({ length: 48 }, (_, hour) => ({ 10: 80, 11: 63, 12: 80 }[hour] ?? codes[0])),
+      precipitation_probability: Array.from({ length: 48 }, (_, hour) => ({ 11: 60, 12: 85, 13: 55 }[hour] ?? 10)),
+      is_day: Array.from({ length: 48 }, (_, hour) => (hour % 24 > 6 && hour % 24 < 19 ? 1 : 0)),
+    },
     daily: { time: codes.map((code, day) => midnight + day * 24 * 3600), weather_code: codes, temperature_2m_max: codes.map((code, day) => warmth + 4 + day), temperature_2m_min: codes.map((code, day) => warmth - 2 + day) },
   };
 };
@@ -210,6 +217,14 @@ const VIEWS = {
         '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'bins_1' } : place)),
       }));
     },
+  },
+  'mirror-hours': {
+    at: 'mirror/hours_1',
+    // In the place of the routes.
+    mirror: (mirror) => mirror.edit((tree) => setMany(tree, {
+      '/modules/hours_1': { type: 'hours_ahead', config: {} },
+      '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'hours_1' } : place)),
+    })),
   },
   'mirror-taken-off': { at: 'mirror/weather_1', does: (page, { mirror: t, modules }) => button(page, t.takeOff(modules.types.weather)).click() },
   'mirror-menu': { at: 'mirror', isScreen: true, does: (page, { mirror: t }) => button(page, t.menu).click() },

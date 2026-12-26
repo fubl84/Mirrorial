@@ -482,13 +482,24 @@ test('a way can be removed and kept, and one that is not shown is not asked for'
   assert.deepEqual(mirror.requests.filter(({ path }) => path === '/display/travel-time').at(-1).body.items.map(({ id }) => id), ['travel_route_2']);
 });
 
+// ---- the next hours ----
+
+test('the next hours lead to the calendars, and say when the weather service knows no hours', async () => {
+  await mirror.edit((tree) => setAt(tree, '/modules/hours_1', { type: 'hours_ahead', config: {} }));
+  const page = await open('mirror/hours_1');
+  assert.equal(await page.getByRole('link', { name: en.modules.hours.open }).getAttribute('href'), '#/people');
+  assert.equal(await page.getByText(en.connections.weather.onlyNow).count(), 0);
+  await mirror.edit((tree) => setAt(tree, '/services/weather/provider', 'openweathermap'));
+  await seen((await open('mirror/hours_1')).getByText(en.connections.weather.onlyNow));
+});
+
 // ---- parts that take turns ----
 
 test('at most three parts take turns, and none of them takes turns itself', async () => {
   const page = await open('mirror/rotator_1');
   await button(page, ADD.slide).click();
   const sheet = page.getByRole('dialog');
-  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Smart Home', 'Routes']);
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Smart Home', 'Routes']);
   await sheet.getByRole('button', { name: /^Clock/ }).click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));

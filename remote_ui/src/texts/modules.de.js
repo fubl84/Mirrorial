@@ -1,8 +1,8 @@
 export default {
-  types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', bins: 'Müllabfuhr', module_rotator: 'Slides' },
+  types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', bins: 'Müllabfuhr', hours_ahead: 'Nächste Stunden', module_rotator: 'Slides' },
   // What it shows, for somebody who looks for a new one.
   about: {
-    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes ansteht', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', bins: 'Welche Tonne wann rausmuss', module_rotator: 'Mehrere Slides wechseln sich in einem Tile ab',
+    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes ansteht', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', bins: 'Welche Tonne wann rausmuss', hours_ahead: 'Wetter und Termine auf einer Zeitachse', module_rotator: 'Mehrere Slides wechseln sich in einem Tile ab',
   },
   sub: {
     home_assistant: 'Lampen, Türen und Temperaturen aus Home Assistant, so wie sie jetzt sind.',
@@ -26,6 +26,7 @@ export default {
   },
   brief: { text: 'Was er zeigen darf, seine Regeln und seine Fragen haben eine eigene Seite.', open: 'Zum Tagesüberblick', summary: 'Was heute wichtig ist' },
   bins: { text: 'Die Termine kommen aus einem Kalender, oder ihr tragt sie von Hand ein.', open: 'Zur Müllabfuhr', summary: 'Die nächsten Termine' },
+  hours: { text: 'Es zeigt das Wetter für den Ort im Wetter-Tile und dazu die Termine aus dem Kalender. Ohne Wetter-Tile zeigt es nur die Termine.', open: 'Zu den Kalendern', summary: 'Wetter und Termine' },
 
   tiles: {
     title: 'Smart-Home-Tiles',

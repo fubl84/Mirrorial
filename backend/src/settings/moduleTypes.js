@@ -71,6 +71,12 @@ const TYPES = {
     size: { portrait: [12, 6], landscape: [10, 5] },
     smallest: { portrait: [6, 3], landscape: [5, 3] },
   },
+  hours_ahead: {
+    // The town is that of the weather part, and the entries are those of the calendar.
+    config: group({}),
+    size: { portrait: [12, 8], landscape: [10, 6] },
+    smallest: { portrait: [6, 4], landscape: [5, 3] },
+  },
   home_assistant: {
     config: group({ entityCards: list(tile) }),
     size: { portrait: [12, 10], landscape: [10, 8] },
