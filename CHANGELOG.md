@@ -8,6 +8,8 @@
 
 **Departures.** A new tile shows when the next buses, trams and trains leave from your stop, with delays and cancellations where they are known. Say how long the walk is, and the first one that you can still reach stands out. You can choose single lines and directions. The times come from Transitous, without a key.
 
+**House check.** A new tile says what is still open, unlocked or on before you leave: windows, doors, locks, the garage, lights and single devices from Home Assistant. Smoke, gas and water come first. When everything is in order there is one quiet line, and a sensor that does not answer never counts as in order. Whole groups are chosen with one press.
+
 **Weather symbols.** At night there is a moon in the place of the sun, and rain can be told from clouds from far away.
 
 **Privacy.** The log of the backend no longer has what stands behind the "?" of an address, for example an address that somebody has searched for.

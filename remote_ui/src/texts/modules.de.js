@@ -105,7 +105,7 @@ export default {
     rename: (name) => `Name von ${name} ändern`,
     add: 'Einzelnes Gerät dazu',
     isAdded: (name) => `${name} wird jetzt geprüft.`,
-    later: 'Kommt später ein Fenster oder eine Lampe dazu, wählst du sie hier.',
+    later: 'Neue Fenster und Lampen kommen nicht von selbst dazu. Wähl sie dann hier.',
     tooMany: (count, most) => `${count} Dinge sind zu viele, höchstens ${most} gehen. Nimm welche heraus, dann kannst du speichern.`,
     cannotCheck: 'Kann er nicht prüfen',
     toConnection: 'Zur Verbindung mit Home Assistant',

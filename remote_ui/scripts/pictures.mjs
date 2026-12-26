@@ -91,7 +91,7 @@ const addDepartures = async (mirror) => {
 const addHouseCheck = async (mirror) => {
   const inHouse = (id, name, state, deviceClass) => ({ entity_id: id, state, attributes: { friendly_name: name, device_class: deviceClass } });
   const lamps = ['Flur', 'Küche', 'Bad', 'Wohnzimmer', 'Keller'].map((room, at) => inHouse(`light.lamp_${at + 1}`, `Licht ${room}`, room === 'Keller' ? 'on' : 'off'));
-  const windows = [['Bad', 'on'], ['Küche', 'off'], ['Mia', 'on'], ['Ben', 'off'], ['Schlafzimmer', 'off'], ['Dachboden', 'off']].map(([room, state], at) => inHouse(`binary_sensor.window_${at + 1}`, `Fenster ${room}`, state, 'window'));
+  const windows = [['Bad', 'on'], ['Küche', 'off'], ['Mia', 'on'], ['Ben', 'off'], ['Schlafzimmer', 'off'], ['Dachboden', 'off']].map(([room, state], at) => inHouse(room === 'Küche' ? 'binary_sensor.fenster_kueche' : `binary_sensor.window_${at + 1}`, `Fenster ${room}`, state, 'window'));
   mirror.house.things = [
     ...mirror.house.things.filter(({ entity_id: id }) => id.startsWith('sensor.') || id === 'light.flur_eg'), ...lamps, ...windows, inHouse('binary_sensor.terrace', 'Terrassentür', 'on', 'door'), inHouse('lock.front', 'Haustür', 'locked'),
     inHouse('cover.garage', 'Garage', 'closed', 'garage'), inHouse('switch.stove', 'Herd', 'off'), inHouse('binary_sensor.water', 'Waschküche', 'off', 'moisture'), inHouse('binary_sensor.smoke', 'Rauchmelder Flur', 'off', 'smoke'),

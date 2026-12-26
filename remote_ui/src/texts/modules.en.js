@@ -108,7 +108,7 @@ export default {
     rename: (name) => `Change the name of ${name}`,
     add: 'Add a single device',
     isAdded: (name) => `${name} is checked now.`,
-    later: 'When a window or a lamp comes later, you choose it here.',
+    later: 'New windows and lamps are not added by themselves. Choose them here.',
     tooMany: (count, most) => `${count} things are too many, at most ${most} are possible. Take some out, then you can save.`,
     cannotCheck: 'Cannot be checked',
     toConnection: 'To the connection with Home Assistant',
