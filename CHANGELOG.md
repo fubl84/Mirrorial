@@ -1,5 +1,9 @@
 # What is new
 
+## 2.2.0, not released yet
+
+**Times of day.** In the morning the mirror shows only what you need, by day everything, and at night it is dark and quiet. You choose which tiles are seen at each time, when it begins and how dark the night is, and every tile keeps its place. A button shows one of them for an hour, for example the night during a film. At Christmas and on birthdays the night begins at midnight. It is off until you switch it on under **Mirror > Times of day**.
+
 ## 2.1.0 (26 December 2026)
 
 **Bins.** A new tile shows which bin is collected when. The dates come from a calendar link of the waste company, or you enter them by hand under **People and calendars**: the bin, one day and every how many weeks, or only once, for example for the Christmas tree. A single date can move or be cancelled. The daily brief reminds you the evening before, and when several bins go out, one line names them all.

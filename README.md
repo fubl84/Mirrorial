@@ -12,6 +12,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
+- Times of day: in the morning only the tiles you need, at night a dark and quiet mirror. Off until you switch it on
 - Undo for the last 20 saves, and a backup file
 - A Christmas mode from 23 to 27 December, with lights at the clock, snow and a winter landscape along the bottom
 - Birthdays of the household. Guests bring presents to the clock in the three days before, and on the day the whole mirror celebrates
@@ -35,7 +36,7 @@ Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The p
 | Menu | What is there |
 |---|---|
 | **Home** | The mirror as it looks now, what needs your attention, and what each tile shows |
-| **Mirror** | The live picture. Move, swap and resize the tiles with a finger, the mouse or the arrow keys, add or remove them, and set each one up. Colours, text size, ready-made layouts and **Celebrations** are here too |
+| **Mirror** | The live picture. Move, swap and resize the tiles with a finger, the mouse or the arrow keys, add or remove them, and set each one up. Colours, text size, ready-made layouts, **Celebrations** and **Times of day** are here too |
 | **Daily brief** | Questions of the mirror, the card now, in the evening and in the morning, why each line is there, your rules, and what may leave the house |
 | **People and calendars** | Who lives here, whose calendar is whose, when which bin goes out, the places you go to and the stops near you |
 | **Connections** | Every service with its key, and whether it works: Google Routes, OpenRouteService, Aviationstack, Google Calendar, Home Assistant, the weather and the AI |
@@ -324,6 +325,18 @@ Without **Animations** nobody comes to the presents and nothing happens at the f
 It needs the birthday of a person under **People and calendars**, and *The mirror may name this person* there. Somebody who was born on 29 February is celebrated on 1 March in years without that day. When several people have their birthday on one day, the line names all of them.
 
 **Mirror > Celebrations** lists the next birthdays, says who has none entered, and switches the mode off (`festive.birthday.enabled` in `config.json`). *Show it on the mirror now* plays the three days before in two minutes, with the name of whoever is next, or the birthday itself with two of the moments of a full hour. The birthdays in the note of the daily brief have a switch of their own, under **Daily brief**.
+
+## Times of day
+
+In the morning the mirror shows only what you need, by day everything, and at night it is dark and quiet. It is off until you switch it on under **Mirror > Times of day**. Then the page says what is seen at each time, when it begins and how dark the night is, beside the mirror as it looks then. **Home** has a link to it as long as it is in use.
+
+- The morning begins at 05:00 without the calendar and Home Assistant, the day at 11:00 with everything, and the night at 21:30 with the clock and the daily brief at half the light. All of it can be changed. Every tile keeps its place, and Slides leave out a slide that is not seen.
+- At night nothing moves, and the mirror draws about one or two pictures a minute. A black screen still glows a little in a dark room. Only switching off is really dark, and you set that in **System**.
+- At Christmas and on a birthday the night begins at midnight, so nobody misses the evening. After that nothing festive is there until the morning.
+- *Show this for one hour* shows one of the times at once, for example the night during a film. It ends by itself, and any phone can end it earlier.
+- A Raspberry Pi has no clock of its own. Until it has the time from the internet, the mirror shows everything.
+
+The settings are `scenes` in `config.json`, and `seen` at each tile.
 
 ## The next hours
 
