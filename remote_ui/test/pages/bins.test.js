@@ -284,6 +284,7 @@ test('with the keyboard everything of an open bin is reached and seen', async ()
   await have(REST, PAPER);
   for (const size of Object.values(SIZES)) {
     const page = await open({ size, address: 'people/bin_2' });
+    await page.answered(); // the last answer moves the button
     await button(page, `${t.bin.move}: Friday 1 January`).click();
     await card(page).getByLabel(t.bin.newDay).fill('2027-01-02'); // so that the bar lies over the page
     await checkFocus(page, `${size.width}`);

@@ -179,6 +179,10 @@ describe('every reason leads to where it is put right', () => {
     await button(sheet(page), en.system.power.picture.button).click();
     await seen(sheet(page).getByText(en.system.power.picture.running));
     assert.equal(mirror.requests.filter(({ path }) => path === '/system/restart-display').length, 1);
+    // The page first asks when the picture was there for the last time.
+    const at = (path) => mirror.requests.findLastIndex((request) => request.path === path);
+    while (at('/state') < at('/system/restart-display')) await page.waitForTimeout(20);
+    await page.answered();
     state.mirror.lastSeenAt = ago(0);
     await seen(sheet(page).getByText(en.system.power.picture.done));
     await button(sheet(page), en.shell.close).last().click();

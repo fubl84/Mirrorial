@@ -654,6 +654,7 @@ test('what is taken out and put in again is no change, and keeps its name', asyn
 
 test('a window that comes later is not looked at until somebody ticks it', async () => {
   const page = await openCheck(checked('binary_sensor.window_1', 'binary_sensor.window_2', 'binary_sensor.window_3'));
+  await seen(box(page, 'Windows'));
   assert.deepEqual((await ticked(page))[0], ['Windows3 of 3', true]);
   house.things = [...HOME, inHouse('binary_sensor.window_4', 'Fenster Dach', 'on', 'window')];
   await page.reload();

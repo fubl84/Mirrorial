@@ -126,6 +126,7 @@ test('the picture asks for its data with the login of the page, and opens a clos
   await isDrawn(page);
   const asked = () => mirror.requests.filter(({ path }) => path === '/ha/entities').length;
   while (!asked()) await page.waitForTimeout(100);
+  await page.answered();
 
   mirror.token = 'geheim-zwei';
   await page.evaluate(() => { window.settings.load(); });

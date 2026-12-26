@@ -745,6 +745,7 @@ describe('the rules', () => {
 
   test('with the keyboard alone: a file with keys, and the focus comes back to where it was', async () => {
     const page = await open();
+    await page.answered();
     await button(page, t.backup.download).focus();
     await page.keyboard.press('Enter');
     await seen(sheet(page));

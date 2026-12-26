@@ -387,6 +387,7 @@ test('S4: the access token is refused, the login comes, and the save goes on', a
   mirror.token = 'geheim-eins';
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
+  await page.answered();
   mirror.token = 'geheim-zwei';
   await save(page);
   const login = page.getByRole('dialog', { name: en.shell.login.again });
@@ -406,6 +407,7 @@ test('S4: somebody closes the login, keeps the changes, and signs in later', asy
   mirror.token = 'geheim-eins';
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
+  await page.answered();
   mirror.token = 'geheim-zwei';
   await save(page);
   await page.getByRole('button', { name: en.shell.login.later }).click();
@@ -596,6 +598,7 @@ test('two tabs: the one with the old token takes the new one from the other tab,
   mirror.token = 'geheim-eins';
   const first = await open({ token: '', address: 'people/member_4' });
   await signIn(first);
+  await first.answered();
   mirror.token = 'geheim-zwei';
   const second = await first.context().newPage();
   await second.goto(`${mirror.url}#/home`);
@@ -611,6 +614,7 @@ test('a login that somebody closed does not come back with every look at the pag
   mirror.token = 'geheim-eins';
   const page = await open({ address: 'people/member_4' });
   await input(page, `${BEN}/name`).fill('Benno');
+  await page.answered();
   mirror.token = 'geheim-zwei';
   await save(page);
   await page.getByRole('button', { name: en.shell.login.later }).click();
@@ -727,7 +731,9 @@ test('Last changes leads to a field that is not saved, and takes the last save b
   await save(page);
   await seen(bar(page).getByText(en.shell.bar.saved));
   await button.click();
-  await page.locator('section').filter({ has: page.getByRole('heading', { name: en.shell.last.title }) }).getByRole('button', { name: en.shell.undo }).click();
+  const list = page.locator('section').filter({ has: page.getByRole('heading', { name: en.shell.last.title }) });
+  await seen(list.getByText('Benno: name')); // the save of a moment ago
+  await list.getByRole('button', { name: en.shell.undo }).click();
   await seen(bar(page).getByText(en.shell.bar.restored));
   assert.deepEqual([await stored(`${BEN}/name`), await stored('/theme/fontSizeBase')], ['Ben', 18]);
   assert.equal(await input(page, `${BEN}/name`).inputValue(), 'Ben');
@@ -944,6 +950,8 @@ test('A3: nothing scrolls sideways at 320 px, and nothing is lost with text of 2
       await page.addStyleTag({ content: `html { font-size: ${scale}% }` });
       for (const id of ['people', 'mirror', 'connections']) {
         await page.goto(`${mirror.url}#/${id}`);
+        await page.locator('main header').waitFor();
+        await page.answered();
         await openAll(page);
         if (id === 'mirror') await input(page, '/theme/fontSizeBase').fill('20');
         await checkWidth(page, `${id}, ${size.width} px, ${scale} %, ${language}`);

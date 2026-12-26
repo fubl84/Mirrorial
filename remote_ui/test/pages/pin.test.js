@@ -285,6 +285,7 @@ describe('the login', () => {
     const page = await open({ address: 'people/member_4' });
     const name = page.locator('[data-setting="/household/members/member_4/name"] input');
     await name.fill('Benno');
+    await page.answered();
     mirror.token = 'the-code-is-another-one-now';
     await page.getByRole('region', { name: en.shell.bar.label }).getByRole('button', { name: en.shell.save }).click();
     await seen(sheet(page).getByRole('heading', { name: login.again }));

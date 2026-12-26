@@ -72,6 +72,10 @@ const SERVICES = {
 // A part as the page adds it: every key is there, also the times of day.
 export const partOf = (type, config) => ({ type, config, seen: contract('settings').moduleTypes[type].seen });
 
+// A test that looks at the page too early only fails on a slow computer. MIRRORIAL_LATE=400 makes every answer to the browser that
+// late, in milliseconds, and then it fails here too.
+const LATE = Number(process.env.MIRRORIAL_LATE);
+
 //   folder  of the built page
 //   token   the access token, '' = none is needed
 // -> all that startFamilyMirror() gives (backend/test/helpers/familyMirror.js), and:
@@ -180,6 +184,7 @@ export const startMirror = async ({ folder = '', token = '' } = {}) => {
 
     // It knows only its own.
     const sent = mirror.token && body?.code?.trim?.() === mirror.token ? JSON.stringify({ ...body, code: family.token }) : text;
+    if (LATE && request.headers['user-agent']?.includes('Mozilla')) await new Promise((resolve) => { setTimeout(resolve, LATE); });
     const invented = await mirror.trouble.holds?.(method, path) ?? (loginOf(request) && mirror.answers[`${method} ${path}`]?.());
     const { origin } = request.headers;
     const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), authorization: loginOf(request) ? `Bearer ${loginOf(request)}` : request.headers.authorization ?? '' };

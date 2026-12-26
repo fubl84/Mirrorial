@@ -56,7 +56,8 @@ export const comesIntoView = async (locator, what) => {
 };
 
 // Opens the page of a mirror like a new device, or like one that is in: with the key for `token`.
-//   problems  what the browser complained about
+//   problems    what the browser complained about
+//   answered()  waits until the mirror has answered everything that the page has asked
 export const openPage = async (browser, mirror, { size = 'computer', language = 'en', address = '', token = mirror.token, ...more } = {}) => {
   const isPhone = size === 'phone';
   const context = await browser.newContext({ viewport: SIZES[size] ?? size, locale: language === 'de' ? 'de-DE' : 'en-GB', timezoneId: 'Europe/Berlin', hasTouch: isPhone, isMobile: isPhone, proxy: ONLY_HERE, ...more });
@@ -66,8 +67,15 @@ export const openPage = async (browser, mirror, { size = 'computer', language = 
   const problems = [];
   page.on('pageerror', (error) => problems.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) problems.push(message.text()); });
+  const asked = new Set();
+  page.on('request', (request) => { if (request.url().startsWith(`${mirror.url}api/`)) asked.add(request); });
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => asked.delete(request));
+  const answered = async () => {
+    // One answer can lead to the next question.
+    do await page.waitForTimeout(100); while (asked.size);
+  };
   await page.goto(`${mirror.url}#/${address}`);
-  return Object.assign(page, { problems });
+  return Object.assign(page, { answered, problems });
 };
 
 // The mirror under a name, as a phone in the Wi-Fi sees it. At `localhost` the page takes itself for the mirror and shows no code.
@@ -75,10 +83,17 @@ export const HOST = 'http://mirror.example:3000';
 export const openByName = async (browser, mirror, address, options) => {
   const context = await browser.newContext({ viewport: SIZES.computer, locale: 'en-GB', ...options });
   context.setDefaultTimeout(8000);
+  let isOver = false;
+  context.on('close', () => { isOver = true; });
   await context.route('**/*', async (route) => {
     const url = route.request().url();
     if (!url.startsWith(`${HOST}/`)) return route.abort();
-    return route.fulfill({ response: await route.fetch({ url: url.replace(`${HOST}/`, mirror.url) }) });
+    try {
+      return await route.fulfill({ response: await route.fetch({ url: url.replace(`${HOST}/`, mirror.url) }) });
+    } catch (error) {
+      if (isOver) return undefined; // the test has ended before the answer
+      throw error;
+    }
   });
   const page = await context.newPage();
   page.problems = [];

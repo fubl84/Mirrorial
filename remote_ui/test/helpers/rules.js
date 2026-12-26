@@ -10,6 +10,8 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 // A1
 export const checkAxe = async (page, where) => {
+  // Half way to its colour a button has too little contrast.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((each) => each instanceof window.CSSTransition).map((each) => each.finished)));
   await page.evaluate(AXE);
   const found = await page.evaluate((values) => globalThis.axe.run(document, { runOnly: { type: 'tag', values }, resultTypes: ['violations'] }), TAGS);
   assert.deepEqual(found.violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html.slice(0, 160)).join(' | ')}`), [], `A1 ${where}`);
@@ -65,6 +67,7 @@ const checkNotKept = async (page, where) => {
 
 // A5. Goes through the whole page with the Tab key.
 export const checkFocus = async (page, where) => {
+  await page.answered?.(); // what comes late can move everything
   await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
   const seen = new Set();
   let last;

@@ -655,6 +655,7 @@ test('a login that somebody has closed is not opened again by the card that look
   await page.clock.install();
   await page.reload();
   await seen(onMirror(page).getByText('Benni: Kinderarzt'));
+  await page.answered();
   mirror.token = 'another one';
   await page.clock.runFor(61000);
   await sheet(page).getByRole('button', { name: en.shell.close }).click();

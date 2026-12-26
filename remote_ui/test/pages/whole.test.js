@@ -44,6 +44,7 @@ const stored = async (path) => getAt(await mirror.tree(), path);
 // ---- Every view that has settings ----
 
 const openAll = async (page) => {
+  await page.answered();
   // What is folded away can have rows in it, and an open row something that is folded away.
   for (const closed of ['details:not([open]) > summary', 'h3 > button[aria-expanded=false]', 'details:not([open]) > summary']) {
     const each = page.locator(closed);
@@ -56,17 +57,19 @@ const openAll = async (page) => {
 const setMany = (tree, values) => Object.entries(values).reduce((next, [path, value]) => setAt(next, path, value), tree);
 const go = async (page, address) => {
   await page.evaluate((next) => { window.location.hash = `#/${next}`; }, address);
-  // Until what the page asks for is there. The tiles go on asking, so it is never silent.
+  await page.answered();
   await page.evaluate(() => new Promise((resolve) => {
     let timer;
     const wait = () => { clearTimeout(timer); timer = setTimeout(resolve, 300); };
     new MutationObserver(wait).observe(document.body, { subtree: true, childList: true });
     wait();
   }));
+  await page.answered(); // the first answer after a start can lead to more questions
 };
 
 // At each time of day there are other settings. Switched off there are none.
 const visitTimes = async (page, look) => {
+  await field(page, '/scenes/enabled').waitFor();
   for (const name of Object.values(en.mirror.times.names)) {
     const time = page.getByRole('button', { name: new RegExp(`^${name} `) });
     if (!(await time.count())) return;
