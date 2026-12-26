@@ -25,6 +25,7 @@ dist/
 
 # Flutter / Dart
 .dart_tool/
+.flutter-plugins-dependencies
 .packages
 .pub-cache/
 .pub/
