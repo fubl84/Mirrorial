@@ -99,8 +99,8 @@ test('without an answer the last one stays and says that it is old, and there ar
 
 test('without a network it tries again soon, because no question has reached anybody', async () => {
   const mirror = start({ answer: () => trouble('network', 'ENOTFOUND') });
-  await assert.rejects(mirror.read(STERN, []), refuses({ nextIn: 30 }));
-  mirror.wait(30 * SECOND);
+  await assert.rejects(mirror.read(STERN, []), refuses({ nextIn: 60 }));
+  mirror.wait(MIN);
   mirror.answer = () => trouble('network', 'ERR_CANCELED'); // too late, but they had the question
   await assert.rejects(mirror.read(STERN, []), refuses({ nextIn: 300 }));
   mirror.wait(4 * MIN);

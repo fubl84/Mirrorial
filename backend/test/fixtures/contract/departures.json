@@ -15,7 +15,7 @@
       "error": "Failed to read the departures",
       "details": "Nobody says right now what leaves there.",
       "code": "network",
-      "nextIn": 30
+      "nextIn": 60
     }
   },
   {

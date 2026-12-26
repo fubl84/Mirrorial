@@ -34,7 +34,7 @@ const OLD = 15 * MIN; // from then on the mirror says from when it is
 const WAIT = { limit: HOUR, auth: HOUR, format: 30 * MIN, not_found: HOUR };
 // Without a network no question has reached anybody. A mirror that was just switched on has no Wi-Fi yet.
 const NEVER_SENT = ['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH'];
-const NO_NETWORK = 30 * SECOND;
+const NO_NETWORK = MIN;
 
 const MOST_STOPS = 20;
 const MORNING = 7; // o'clock: what leaves then leaves on most days
