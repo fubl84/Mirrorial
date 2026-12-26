@@ -4,6 +4,10 @@
 
 **Bins.** A new tile shows which bin is collected when. The dates come from a calendar link of the waste company, or you enter them by hand under **People and calendars**: the bin, one day and every how many weeks, or only once, for example for the Christmas tree. A single date can move or be cancelled. The daily brief reminds you the evening before, and when several bins go out, one line names them all.
 
+**Hours ahead.** A new tile puts the weather and the calendar on one time line. It begins with this hour, and each hour has its weather, its temperature and the chance of rain when rain is likely. Below them each event goes from its start to its end. A wider tile shows more hours, up to twelve.
+
+**Weather symbols.** At night there is a moon in the place of the sun, and rain can be told from clouds from far away.
+
 ## 2.0.0 (26 December 2026)
 
 **The settings page is new.** It is in German and English, made for phones, tablets and computers, and shows the real mirror while you change it. Every save can be undone, and a backup file holds all settings, with or without the keys. A PIN of your family replaces the long access code.

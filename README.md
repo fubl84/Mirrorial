@@ -8,7 +8,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## What is in it
 
-- Clock, weather, calendar, routes with travel times, the bins, Home Assistant and a daily brief for the family
+- Clock, weather, calendar, routes with travel times, the bins, the next hours, Home Assistant and a daily brief for the family
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
@@ -324,6 +324,16 @@ Without **Animations** nobody comes to the presents and nothing happens at the f
 It needs the birthday of a person under **People and calendars**, and *The mirror may name this person* there. Somebody who was born on 29 February is celebrated on 1 March in years without that day. When several people have their birthday on one day, the line names all of them.
 
 **Mirror > Celebrations** lists the next birthdays, says who has none entered, and switches the mode off (`festive.birthday.enabled` in `config.json`). *Show it on the mirror now* plays the three days before in two minutes, with the name of whoever is next, or the birthday itself with two of the moments of a full hour. The birthdays in the note of the daily brief have a switch of their own, under **Daily brief**.
+
+## The next hours
+
+The tile **Hours ahead** shows the weather and the events of the next hours on one time line. There is nothing to set.
+
+- **How many hours.** The width decides: 4 in the smallest tile, up to 12 in a wide one. With large text one column stands for two or three hours. It then shows the temperature at its beginning, the worst weather in it and the highest chance of rain.
+- **Rain.** The chance only stands there from 50 percent.
+- **Events.** They are those of the calendar tile, without the ones that last all day. A line that fades out goes on before or after these hours. What has no room is counted, for example "+2 more".
+- **The place** is that of the first weather tile, first upright and then sideways. When there are weather tiles for several places, its name stands above the hours. Without a weather tile there are only the events.
+- **OpenWeatherMap** only knows the weather right now, so with it there are only the events. Open-Meteo knows the hours.
 
 ## The bins
 

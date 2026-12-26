@@ -1,10 +1,9 @@
 # Roadmap
 
-What comes after version 2.0.0. Nothing here is built yet. The order can change.
+What comes after version 2.0.0. What is built already stands in [CHANGELOG.md](CHANGELOG.md). The order can change.
 
 ## Next modules and features
 
-- **Hours ahead.** The weather and the events of the next hours in one line.
 - **House check.** Open windows, lights that are on and doors that are not locked, before the last one leaves.
 - **Departures.** The next buses and trains from the stop nearby.
 - **Times of day.** The mirror shows something else in the morning than at night. Off until somebody switches it on.
