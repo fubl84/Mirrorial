@@ -120,6 +120,8 @@ class _Block {
 
   const _Block(this.day, this.size, {required this.isWhole, this.isShort = false, this.rows = 1});
 
+  bool fits(double height) => isWhole && size.height <= height;
+
   factory _Block.long(_Day day, _Look look, double width) {
     final label = _measure(day.label, look.labelOf(day), width, 1);
     final names = [for (final bin in day.bins) _measure(bin.name, look.name, math.max(0, width - look.nameLeft), _mostRows)];
@@ -162,8 +164,7 @@ class _Page {
       for (final isWide in [false, true]) {
         for (final look in looks) {
           final page = _Page._of(days, look, room, isShort: isShort, columns: isWide ? 1 : null);
-          final first = page.rows.first.first;
-          if (first.isWhole && first.size.height <= room.height) return page;
+          if (page.rows.first.first.fits(room.height)) return page;
         }
       }
     }
@@ -186,6 +187,7 @@ class _Page {
       if (isNewRow) rows.add([]);
       rows.last.add(block);
       bottom = math.max(bottom, top + block.size.height);
+      if (index == 0 && !block.fits(room.height)) break; // the next size is tried, so the other days need no measuring
     }
     return _Page(look, rows, width);
   }
