@@ -43,7 +43,7 @@ const STOPS = [['Am Stern', 53.0897, 8.8372], ['Kulenkampffallee', 53.0896, 8.84
 const inMinutes = (minutes) => new Date(Math.floor(Date.now() / 60000 + minutes) * 60000).toISOString();
 const BOARD = () => ({
   stopTimes: [
-    row({ at: inMinutes(4), line: '6', to: 'Flughafen', turn: 1 }), row({ at: inMinutes(9), line: '6', to: 'Universität', turn: 0, late: 2 }), row({ at: inMinutes(19), line: '6', to: 'Riensberg', turn: 0 }), //
+    row({ at: inMinutes(4), line: '6', to: 'Flughafen', turn: 1 }), row({ at: inMinutes(9), line: '6', to: 'Universität', turn: 0, late: 2 }), row({ at: inMinutes(19), line: '6', to: 'Riensberg', turn: 0 }),
     row({ at: inMinutes(29), line: '6', to: 'Universität', turn: 0 }), row({ at: inMinutes(12), line: '24', to: 'Neue Vahr-Nord', turn: 0, mode: 'BUS' }), row({ at: inMinutes(14), line: '24', to: 'Rablinghausen', turn: 1, mode: 'BUS' }),
   ],
 });
