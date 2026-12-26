@@ -59,7 +59,8 @@ test('where the stop is stands in no answer, no log and no address', async (t) =
   await ask('/api/display/departures', { stop: { ...STERN, lat: 53.1234 }, lines: [] });
   await ask('/api/display/departures', { stop: { ...STERN, lon: 890.4321 }, lines: [] });
   await ask('/api/display/departures', '{"stop":{"lat":53.0897,');
-  await mirror.ask('GET', '/api/departures/stops');
+  await mirror.ask('POST', '/api/departures/stops', {});
+  await mirror.ask('POST', '/api/departures/stops', { text: 'Lindenweg' });
   t.mock.reset();
   assert.ok(written.some((line) => line.includes('/api/display/departures')), 'the question is in the log');
   for (const text of [...bodies, ...written]) assert.doesNotMatch(text, /53\.\d|8\.8|890|Lindenweg/);
@@ -74,8 +75,8 @@ test('a question without a whole stop asks nobody', async (t) => {
     assert.deepEqual([status, json.code], [400, 'unreadable'], JSON.stringify(body));
   }
   assert.equal(boards(mirror).length, 0);
-  for (const [method, path] of [['POST', '/api/display/departures'], ['POST', '/api/departures/lines'], ['GET', '/api/departures/stops']]) {
-    assert.equal((await mirror.request(method, path)).status, 401, 'nor without the access token');
+  for (const path of ['/api/display/departures', '/api/departures/lines', '/api/departures/stops']) {
+    assert.equal((await mirror.request('POST', path)).status, 401, 'nor without the access token');
   }
 });
 

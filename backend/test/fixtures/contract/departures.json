@@ -151,8 +151,9 @@
   {
     "name": "a stop by its name",
     "request": {
-      "method": "GET",
-      "path": "/api/departures/stops?q=Hauptbahnhof"
+      "method": "POST",
+      "path": "/api/departures/stops",
+      "body": { "text": "Hauptbahnhof" }
     },
     "status": 200,
     "answer": {
@@ -170,8 +171,9 @@
   {
     "name": "the stops around the home",
     "request": {
-      "method": "GET",
-      "path": "/api/departures/stops"
+      "method": "POST",
+      "path": "/api/departures/stops",
+      "body": {}
     },
     "status": 200,
     "answer": {

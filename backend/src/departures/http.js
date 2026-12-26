@@ -1,5 +1,5 @@
-// The departures for the wall and for the live picture, and what the page needs to choose a stop and its lines. The settings of a
-// tile are the question, so they come in the body: every address that is asked for stands in the log.
+// The departures for the wall and for the live picture, and what the page needs to choose a stop and its lines. Every question comes
+// in the body, because the stop of a family says where it lives, and every address that is asked for stands in the log.
 
 const { createHttp } = require('../live');
 const { PublicError, answerWithError } = require('../security/errors');
@@ -49,8 +49,8 @@ const registerDepartureRoutes = (app, { limitExpensive, settings }) => {
   app.post('/api/departures/lines', answer('Failed to read the lines', async ({ body }) => ({ lines: await departures.lines(readTile({ stop: body?.stop }).stop) })));
 
   // Without a text it is those around the home.
-  app.get('/api/departures/stops', answer('Failed to search for the stop', async ({ query: { q } }) => {
-    const text = typeof q === 'string' ? q.trim().slice(0, LONGEST) : '';
+  app.post('/api/departures/stops', answer('Failed to search for the stop', async ({ body }) => {
+    const text = typeof body?.text === 'string' ? body.text.trim().slice(0, LONGEST) : '';
     if (!text) return { stops: await stops.near() };
     return { stops: text.length < SHORTEST ? [] : await stops.find(text) };
   }));
