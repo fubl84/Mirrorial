@@ -30,6 +30,9 @@ String formatMonthDay(DateTime value, String locale) => DateFormat('d MMM', loca
 
 String formatCalendarDate(DateTime value, String locale) => DateFormat('E, d MMM', locale).format(value);
 
+/// "Wed, 6 Jan", "Mi., 6. Jan."
+String formatDayAhead(DateTime value, String locale) => DateFormat(locale == 'de' ? 'EEE, d. MMM' : 'EEE, d MMM', locale).format(value);
+
 String translateDisplayLabel(String key, String locale) {
   const labels = {
     'en': {
@@ -62,6 +65,7 @@ String translateDisplayLabel(String key, String locale) {
       'ha_off': 'Home Assistant is switched off',
       'ha_no_tiles': 'No tiles yet',
       'more': 'more',
+      'bins_none': 'No collection coming up',
       'travel_update': 'Travel update',
       'travel_no_ways': 'No routes yet',
       'week_view': 'Week',
@@ -113,6 +117,7 @@ String translateDisplayLabel(String key, String locale) {
       'ha_off': 'Home Assistant ist ausgeschaltet',
       'ha_no_tiles': 'Noch keine Tiles',
       'more': 'weitere',
+      'bins_none': 'Keine Abholung in Sicht',
       'travel_update': 'Reise-Update',
       'travel_no_ways': 'Noch keine Wege',
       'week_view': 'Woche',

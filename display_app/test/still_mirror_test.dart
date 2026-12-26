@@ -24,7 +24,10 @@ void main() {
       for (final module in grid['modules'] as List)
         if (only == null || module['type'] == only) module,
     ];
-    final backend = FakeBackend(events: [event(longTitle, DateTime(2026, 7, 14, 19)), event('Turnen', DateTime(2026, 7, 15, 17))]);
+    if (only == 'bins') {
+      grid['modules'] = [{'type': 'bins', 'x': 0, 'y': 0, 'w': 12, 'h': 6}];
+    }
+    final backend = FakeBackend(card: only == 'bins' ? {'lines': []} : null, bins: [{'day': '2026-07-15', 'name': 'Papier', 'color': '#60a5fa'}], events: [event(longTitle, DateTime(2026, 7, 14, 19)), event('Turnen', DateTime(2026, 7, 15, 17))]);
     await pumpMirror(tester, backend, config: config, size: mirror, clock: clockFrom(tester, start ?? summer), weather: weatherOf(weather));
   }
 
@@ -33,7 +36,7 @@ void main() {
     return await countPictures(tester, const Duration(seconds: 60)) / 60;
   }
 
-  for (final (module, most) in [('clock', 0.1), ('daily_brief', 0.1), ('weather', 5.1), ('module_rotator', 4.0), ('calendar', 10.0)]) {
+  for (final (module, most) in [('clock', 0.1), ('daily_brief', 0.1), ('bins', 0.02), ('weather', 5.1), ('module_rotator', 4.0), ('calendar', 10.0)]) {
     testMirror('$module alone needs at most $most pictures a second', (tester) async {
       await hang(tester, only: module);
       expect(await picturesPerSecond(tester), lessThanOrEqualTo(most));

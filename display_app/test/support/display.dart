@@ -71,12 +71,13 @@ List<String> longestDetail() => (readExpected()['scenarios']['G03'] as List).cas
 class FakeBackend {
   Map<String, dynamic>? card;
   List<Map<String, dynamic>> birthdays;
+  List<Map<String, dynamic>> bins;
   List<Map<String, dynamic>> events;
   List<Map<String, dynamic>> routes; // of the travel time
   String? eventsName; // changes with the events
   final List<http.Request> asked = [];
 
-  FakeBackend({this.card, this.birthdays = const [], this.events = const [], this.routes = const [], this.eventsName});
+  FakeBackend({this.card, this.birthdays = const [], this.bins = const [], this.events = const [], this.routes = const [], this.eventsName});
 
   http.Client get client => MockClient((request) async {
         if (request.url.path == '/api/display/calendar/events') {
@@ -92,7 +93,7 @@ class FakeBackend {
         if (card == null) {
           return http.Response('', 502);
         }
-        final body = {'schema': 2, 'card': card, 'birthdays': birthdays, if (eventsName != null) 'events': eventsName};
+        final body = {'schema': 2, 'card': card, 'birthdays': birthdays, 'bins': bins, if (eventsName != null) 'events': eventsName};
         final etag = '"${jsonEncode(body).hashCode}"';
         return request.headers['if-none-match'] == etag
             ? http.Response('', 304, headers: {'etag': etag})

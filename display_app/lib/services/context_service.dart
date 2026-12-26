@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../festive/birthday/birthdays.dart';
+import '../models/bin_days.dart';
 import '../models/brief_card.dart';
 import 'backend_client.dart';
 import 'config_service.dart';
@@ -12,6 +13,7 @@ import 'polling.dart';
 class ContextSnapshot {
   final BriefCard card;
   final List<Birthday> birthdays;
+  final List<Collection> bins;
 
   /// Changes with the events of the calendars, so that the module asks for them at once and not some minutes later.
   final String? events;
@@ -19,19 +21,20 @@ class ContextSnapshot {
   /// When the backend last confirmed this, be it only with "nothing has changed".
   final DateTime answeredAt;
 
-  ContextSnapshot({required this.card, this.birthdays = const [], this.events, required this.answeredAt});
+  ContextSnapshot({required this.card, this.birthdays = const [], this.bins = const [], this.events, required this.answeredAt});
 
   factory ContextSnapshot.fromJson(Map<String, dynamic> json, {required DateTime answeredAt}) {
     return ContextSnapshot(
       card: BriefCard.fromJson(json['card']),
       birthdays: birthdaysFrom(json['birthdays']),
+      bins: collectionsFrom(json['bins']),
       events: json['events']?.toString(),
       answeredAt: answeredAt,
     );
   }
 
   ContextSnapshot confirmedAt(DateTime time) =>
-      ContextSnapshot(card: card, birthdays: birthdays, events: events, answeredAt: time);
+      ContextSnapshot(card: card, birthdays: birthdays, bins: bins, events: events, answeredAt: time);
 }
 
 /// The clock of the mirror: for the time, the brief and the festive days. Tests set it.
@@ -109,4 +112,17 @@ final visibleBriefProvider = Provider.autoDispose<BriefCard>((ref) {
     ref.onDispose(timer.cancel);
   }
   return snapshot.card.at(now, answeredAt: snapshot.answeredAt);
+});
+
+/// The bins that are collected next. It changes with an answer of the backend and at midnight. Null as long as the backend has
+/// never answered.
+final binDaysProvider = Provider.autoDispose<BinDays?>((ref) {
+  final snapshot = ref.watch(contextSnapshotProvider).value;
+  if (snapshot == null) {
+    return null;
+  }
+  final now = ref.watch(briefClockProvider)().toLocal();
+  final timer = Timer(DateTime(now.year, now.month, now.day + 1).difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return BinDays(DateTime(now.year, now.month, now.day), snapshot.bins);
 });

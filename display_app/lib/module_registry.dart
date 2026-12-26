@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'layout/layout_helpers.dart';
+import 'widgets/modules/bins_module.dart';
 import 'widgets/modules/clock_module.dart';
 import 'widgets/modules/weather_module.dart';
 import 'widgets/modules/ha_module.dart';
@@ -30,6 +31,8 @@ Widget buildModuleFromRegistry(
       return const DailyBriefModule();
     case 'travel_time':
       return TravelTimeModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
+    case 'bins':
+      return BinsModule(layoutData: layoutData, rootConfig: rootConfig);
       
     // -----------------------------------------
     // ADD 3RD-PARTY MODULES BELOW THIS LINE
