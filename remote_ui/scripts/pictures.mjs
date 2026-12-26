@@ -200,6 +200,17 @@ const VIEWS = {
   'mirror-size': { at: 'mirror/weather_1', does: async (page, { mirror: t }) => { await button(page, t.tools.size).click(); await button(page, t.sizes.large).click(); } },
   'mirror-more': { at: 'mirror/clock_1', does: (page, { shell }) => unfold(page, shell.more) },
   'mirror-add': { at: 'mirror', does: (page, { mirror: t }) => page.getByRole('button', { name: new RegExp(`^(${t.addPart}|${t.addShort})$`) }).click() },
+  'mirror-bins': {
+    at: 'mirror/bins_1',
+    mirror: async (mirror) => {
+      await addBins(mirror);
+      // In the place of the routes.
+      await mirror.edit((tree) => setMany(tree, {
+        '/modules/bins_1': { type: 'bins', config: {} },
+        '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'bins_1' } : place)),
+      }));
+    },
+  },
   'mirror-taken-off': { at: 'mirror/weather_1', does: (page, { mirror: t, modules }) => button(page, t.takeOff(modules.types.weather)).click() },
   'mirror-menu': { at: 'mirror', isScreen: true, does: (page, { mirror: t }) => button(page, t.menu).click() },
   'mirror-ready-made': { at: 'mirror', does: (page, t) => inMenu(page, t, t.mirror.readyMade.title) },
