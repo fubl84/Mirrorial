@@ -1,0 +1,20 @@
+[
+  {"name": "Bremen Fernbusterminal", "stopId": "eu-flixbus_dcbb3fe6-9603-11e6-9066-549f350fcb0c", "lat": 53.084007, "lon": 8.807204, "tz": "Europe/Berlin", "modes": ["COACH"]},
+  {"name": "Bremen Doventorsteinweg", "stopId": "de-VBN_000000606168", "lat": 53.084454, "lon": 8.799617, "tz": "Europe/Berlin", "modes": ["TRAM"]},
+  {"name": "Bremen Hochschule Bremen", "stopId": "de-VBN_000000107712", "lat": 53.072178, "lon": 8.790861, "tz": "Europe/Berlin", "modes": ["TRAM", "BUS"]},
+  {"name": "Bremen Hansestraße", "stopId": "de-VBN_000000606249", "lat": 53.091118, "lon": 8.791368, "tz": "Europe/Berlin", "modes": ["TRAM", "BUS"]},
+  {"name": "Bremen Westerstraße", "stopId": "de-VBN_000000107872", "lat": 53.07378, "lon": 8.793048, "tz": "Europe/Berlin", "modes": ["TRAM", "BUS"]},
+  {"name": "Bremen Rotes-Kreuz-Krankenhaus", "stopId": "de-VBN_000000601496", "lat": 53.067612, "lon": 8.802297, "tz": "Europe/Berlin", "modes": ["TRAM"]},
+  {"name": "Bremen Brunnenstraße", "stopId": "de-VBN_000000600130", "lat": 53.072224, "lon": 8.828565, "tz": "Europe/Berlin", "modes": ["TRAM"]},
+  {"name": "Bremen Parkstraße", "stopId": "de-VBN_000000108696", "lat": 53.080101, "lon": 8.828416, "tz": "Europe/Berlin", "modes": ["TRAM"]},
+  {"name": "Bremen Landshuter Straße", "stopId": "de-VBN_000000605648", "lat": 53.094612, "lon": 8.802412, "tz": "Europe/Berlin", "modes": ["BUS"]},
+  {"name": "Bremen Theater am Goetheplatz", "stopId": "de-VBN_000000600420", "lat": 53.072357, "lon": 8.816913, "tz": "Europe/Berlin", "modes": ["TRAM"]},
+  {"name": "Bremen Eickedorfer Straße", "stopId": "de-VBN_000000605190", "lat": 53.093243, "lon": 8.810061, "tz": "Europe/Berlin", "modes": ["BUS"]},
+  {"name": "Bremen Lohmannstraße", "stopId": "de-VBN_000000605354", "lat": 53.093185, "lon": 8.803912, "tz": "Europe/Berlin", "modes": ["BUS"]},
+  {"name": "Bremen Am Brill (Hutfilter-/Obernstraße)", "stopId": "de-VBN_000000670014", "lat": 53.07877, "lon": 8.801604, "tz": "Europe/Berlin", "modes": ["TRAM"]},
+  {"name": "Bremen Am Wall", "stopId": "de-VBN_000000107734", "lat": 53.08075, "lon": 8.804593, "tz": "Europe/Berlin", "modes": ["TRAM", "BUS"]},
+  {"name": "Bremen Domsheide", "stopId": "de-VBN_000000600164", "lat": 53.074383, "lon": 8.807939, "tz": "Europe/Berlin", "modes": ["TRAM", "BUS"]},
+  {"name": "Bremen Findorffallee", "stopId": "de-VBN_000000605195", "lat": 53.090687, "lon": 8.813431, "tz": "Europe/Berlin", "modes": ["BUS"]},
+  {"name": "Bremen Hauptbahnhof-Nord/Messe", "stopId": "de-VBN_000000115067", "lat": 53.083618, "lon": 8.817941, "tz": "Europe/Berlin", "modes": ["TRAM", "BUS"]},
+  {"name": "Bremen Hbf", "stopId": "de-DELFI_de:04011:13927", "lat": 53.083481, "lon": 8.813834, "tz": "Europe/Berlin", "modes": ["HIGHSPEED_RAIL", "LONG_DISTANCE", "COACH", "REGIONAL_RAIL", "SUBURBAN", "TRAM", "BUS"]}
+]

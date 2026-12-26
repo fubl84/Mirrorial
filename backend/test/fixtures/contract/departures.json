@@ -1,0 +1,187 @@
+[
+  {
+    "name": "without a network and without an earlier answer",
+    "network": "silent",
+    "request": {
+      "method": "POST",
+      "path": "/api/display/departures",
+      "body": {
+        "stop": { "name": "Kulenkampffallee", "town": "Bremen", "lat": 53.0996, "lon": 8.8436 },
+        "lines": []
+      }
+    },
+    "status": 503,
+    "answer": {
+      "error": "Failed to read the departures",
+      "details": "Nobody says right now what leaves there.",
+      "code": "network",
+      "nextIn": 30
+    }
+  },
+  {
+    "name": "everything that leaves at a stop",
+    "request": {
+      "method": "POST",
+      "path": "/api/display/departures",
+      "body": {
+        "stop": { "name": "Am Stern", "town": "Bremen", "lat": 53.0897, "lon": 8.8372 },
+        "lines": []
+      }
+    },
+    "status": 200,
+    "answer": {
+      "at": "2026-03-18T06:02:00.000Z",
+      "isOld": false,
+      "nextIn": 300,
+      "departures": [
+        {
+          "line": "6",
+          "to": "Universität",
+          "at": "2026-03-18T06:03:00.000Z",
+          "planned": "2026-03-18T06:01:00.000Z",
+          "isLive": true,
+          "isCancelled": false,
+          "platform": ""
+        },
+        {
+          "line": "6",
+          "to": "Flughafen",
+          "at": "2026-03-18T06:06:00.000Z",
+          "planned": "2026-03-18T06:06:00.000Z",
+          "isLive": false,
+          "isCancelled": false,
+          "platform": ""
+        },
+        {
+          "line": "24",
+          "to": "Neue Vahr-Nord",
+          "at": "2026-03-18T06:09:00.000Z",
+          "planned": "2026-03-18T06:09:00.000Z",
+          "isLive": false,
+          "isCancelled": true,
+          "platform": ""
+        },
+        {
+          "line": "RS1",
+          "to": "Bremen-Farge",
+          "at": "2026-03-18T06:15:00.000Z",
+          "planned": "2026-03-18T06:11:00.000Z",
+          "isLive": true,
+          "isCancelled": false,
+          "platform": "3"
+        },
+        { "line": "6", "to": "Riensberg", "at": "2026-03-18T06:16:00.000Z", "planned": "2026-03-18T06:16:00.000Z", "isLive": true, "isCancelled": false, "platform": "" },
+        {
+          "line": "6",
+          "to": "Flughafen",
+          "at": "2026-03-18T07:41:00.000Z",
+          "planned": "2026-03-18T07:41:00.000Z",
+          "isLive": false,
+          "isCancelled": false,
+          "platform": ""
+        }
+      ]
+    }
+  },
+  {
+    "name": "one direction of a line, with those that end earlier",
+    "request": {
+      "method": "POST",
+      "path": "/api/display/departures",
+      "body": {
+        "stop": { "name": "Am Stern", "town": "Bremen", "lat": 53.0897, "lon": 8.8372 },
+        "lines": [{ "id": "6", "to": ["Universität"] }]
+      }
+    },
+    "status": 200,
+    "answer": {
+      "at": "2026-03-18T06:02:00.000Z",
+      "isOld": false,
+      "nextIn": 300,
+      "departures": [
+        {
+          "line": "6",
+          "to": "Universität",
+          "at": "2026-03-18T06:03:00.000Z",
+          "planned": "2026-03-18T06:01:00.000Z",
+          "isLive": true,
+          "isCancelled": false,
+          "platform": ""
+        },
+        { "line": "6", "to": "Riensberg", "at": "2026-03-18T06:16:00.000Z", "planned": "2026-03-18T06:16:00.000Z", "isLive": true, "isCancelled": false, "platform": "" }
+      ]
+    }
+  },
+  {
+    "name": "without a stop",
+    "request": {
+      "method": "POST",
+      "path": "/api/display/departures",
+      "body": {
+        "stop": { "name": "", "town": "", "lat": null, "lon": null },
+        "lines": []
+      }
+    },
+    "status": 400,
+    "answer": {
+      "error": "Failed to read the departures",
+      "details": "A stop with its name and its spot is needed.",
+      "code": "unreadable"
+    }
+  },
+  {
+    "name": "the lines that leave there now or on a working morning",
+    "request": {
+      "method": "POST",
+      "path": "/api/departures/lines",
+      "body": {
+        "stop": { "name": "Am Stern", "town": "Bremen", "lat": 53.0897, "lon": 8.8372 }
+      }
+    },
+    "status": 200,
+    "answer": {
+      "lines": [
+        { "line": "6", "ways": [["Flughafen"], ["Riensberg", "Universität"]] },
+        { "line": "10", "ways": [["Gröpelingen"], ["Sebaldsbrück"]] },
+        { "line": "24", "ways": [["Neue Vahr-Nord"]] },
+        { "line": "RS1", "ways": [["Bremen-Farge"]] }
+      ]
+    }
+  },
+  {
+    "name": "a stop by its name",
+    "request": {
+      "method": "GET",
+      "path": "/api/departures/stops?q=Hauptbahnhof"
+    },
+    "status": 200,
+    "answer": {
+      "stops": [
+        { "name": "Hauptbahnhof", "town": "Bremen", "lat": 53.08348, "lon": 8.813834 },
+        { "name": "Hauptbahnhof", "town": "Stuttgart", "lat": 48.784748, "lon": 9.183217 },
+        { "name": "Hauptbahnhof/ZOB", "town": "Hamburg", "lat": 53.552383, "lon": 10.007493 },
+        { "name": "Hauptbahnhof Süd", "town": "München", "lat": 48.13988, "lon": 11.557491 },
+        { "name": "Hauptbahnhof", "town": "Wien", "lat": 48.18519, "lon": 16.376413 },
+        { "name": "Hauptbahnhof", "town": "Köln", "lat": 50.943134, "lon": 6.95809 },
+        { "name": "Hauptbahnhof", "town": "Ulm", "lat": 48.399345, "lon": 9.982933 }
+      ]
+    }
+  },
+  {
+    "name": "the stops around the home",
+    "request": {
+      "method": "GET",
+      "path": "/api/departures/stops"
+    },
+    "status": 200,
+    "answer": {
+      "stops": [
+        { "name": "Parkstraße", "town": "Bremen", "lat": 53.080101, "lon": 8.828416, "meters": 480 },
+        { "name": "Hauptbahnhof-Nord/Messe", "town": "Bremen", "lat": 53.083618, "lon": 8.817941, "meters": 890 },
+        { "name": "Hbf", "town": "Bremen", "lat": 53.083481, "lon": 8.813834, "meters": 1160 },
+        { "name": "Brunnenstraße", "town": "Bremen", "lat": 53.072224, "lon": 8.828565, "meters": 1330 },
+        { "name": "Findorffallee", "town": "Bremen", "lat": 53.090687, "lon": 8.813431, "meters": 1390 }
+      ]
+    }
+  }
+]

@@ -11,6 +11,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `state.json` | one answer of `GET /api/state` |
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
 | `weather.json` | the same for `GET /api/display/weather`. Played by `backend/test/httpWeather.test.js`, and read by the tests of the display |
+| `departures.json` | the same for the departures and for what the page asks to choose a stop and its lines. Played by `backend/test/httpDepartures.test.js`, and read by the tests of the display |
 | `backup.json`, `calendars.json` | examples of the routes for the backup file and for adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
 
 Everything secret in the files begins with `geheim-`. A test for leaks searches an answer for this word. The clock of the family stands at 18 March 2026, 07:02 in Berlin.
@@ -35,6 +36,7 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - A place in `layouts` always names a module. A module may stand in no place: it is set up, but not on the mirror.
 - The pages of a part that takes turns are modules too. There are at most three, and none of them takes turns itself.
 - Weather: `location` is the name of the place, `displayName` the name on the mirror. `''` means the town of `location`, which is the text before the first comma. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
+- Departures: `stop` is `{ name, town, lat, lon }`. A `name` of `''` stands for no stop, and then `lat` and `lon` are `null`. There is no id, because the ids of stops change with every timetable. In `lines` is `{ id, to }` for each chosen line: `id` is its name, `to` the ends in the chosen directions. `[]` in `to` is every direction, and `[]` in `lines` is every line.
 - `size` is what a new part gets, `smallest` where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. They are help for the page and no rule: an older part may be smaller, and the backend does not refuse it. The smallest ones were drawn with the real display.
 
 **Calendars.**
@@ -189,3 +191,12 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 - `kind` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `rain`, `rain_showers`, `snow`, `snow_showers`, `storm`. The one table for the numbers of the services is `weather/kinds.js`. With `isNight` there is a moon in the place of the sun.
 - `hours` are the next 24 and begin with the present one. `rain` is how likely rain or snow is in that hour, in percent, and `null` when nobody knows. `days` begins with today at the place, as `YYYY-MM-DD`. OpenWeather gives neither, so both are empty. `feelsLike` can be `null`.
 - 404 `not_found`: nobody knows the place. 400 `unreadable`: there is no place in the question. 503 with `key_missing`, `auth`, `limit`, `network` or `format`: there is no weather, and why.
+
+## Departures
+
+`POST /api/display/departures` with `{ stop, lines }`, as they stand in the settings of the part. It is no GET, because the address of a question stands in the log, and where the stop is says where somebody lives. For the same reason no answer repeats it. The backend asks Transitous at most every five minutes for a stop, however many parts, displays and pages show it.
+- `departures` is `[{ line, to, at, planned, isLive, isCancelled, platform }]`, the next one first, as far as twelve hours ahead. `at` is when it leaves, `planned` what the timetable says. They are the same when `isLive` is false, which means that nobody has said anything about a delay. A cancelled one has its planned time. `platform` is there for trains only, and `''` when nobody knows it.
+- `at` of the answer is when Transitous gave it, `isOld` is true after 15 minutes without a new one. The display counts the minutes itself and drops what has left. It asks again after `nextIn` seconds, because before that nothing can be new.
+- 400 `unreadable`: there is no stop in the question. 503 `network`, with `nextIn`: there never was an answer.
+
+`POST /api/departures/lines` with `{ stop }` is for the page: `[{ line, ways }]`, what leaves there now or on the next working morning. Each way has the ends of one direction, the most frequent one first. `GET /api/departures/stops?q` are the stops of that name, those of the own town first, and without `q` the ones around the home, with `meters`. When nothing may leave the house there are none around the home, and the search still works.

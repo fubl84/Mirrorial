@@ -39,6 +39,12 @@ const way = group({
 
 const MOST_PAGES = 3;
 
+const spot = { lat: maybe(number(null, { from: -90, to: 90, isWhole: false })), lon: maybe(number(null, { from: -180, to: 180, isWhole: false })) };
+const isWholeSpot = ({ lat, lon }, path) => ((lat === null) === (lon === null) ? [] : [{ path: `${path}/${lat === null ? 'lat' : 'lon'}`, code: 'missing' }]);
+
+const MOST_LINES = 60;
+const MOST_ENDS = 60; // of one line
+
 const TYPES = {
   clock: {
     config: group({ showSeconds: flag(false) }),
@@ -47,11 +53,7 @@ const TYPES = {
   },
   weather: {
     // Without coordinates the place is only a text, and is looked up.
-    config: group({
-      displayName: text(), location: text(), lat: maybe(number(null, { from: -90, to: 90, isWhole: false })), lon: maybe(number(null, { from: -180, to: 180, isWhole: false })),
-    }, {
-      also: ({ lat, lon }, path) => ((lat === null) === (lon === null) ? [] : [{ path: `${path}/${lat === null ? 'lat' : 'lon'}`, code: 'missing' }]),
-    }),
+    config: group({ displayName: text(), location: text(), ...spot }, { also: isWholeSpot }),
     size: { portrait: [12, 12], landscape: [10, 10] },
     smallest: { portrait: [6, 4], landscape: [5, 3] },
   },
@@ -76,6 +78,16 @@ const TYPES = {
     config: group({}),
     size: { portrait: [12, 8], landscape: [10, 6] },
     smallest: { portrait: [6, 4], landscape: [5, 3] },
+  },
+  departures: {
+    config: group({
+      stop: group({ name: text(), town: text(), ...spot }, { also: isWholeSpot }), // '' stands for no stop yet
+      walkMinutes: number(0, { from: 0, to: 60 }),
+      // The id of a line is its name. Without an end it is both directions, and without a line it is everything.
+      lines: list(group({ id: text('', { isReadable: Boolean }), to: list(text('', { isReadable: Boolean }), { most: MOST_ENDS, isOnce: true }) }), { most: MOST_LINES }),
+    }),
+    size: { portrait: [12, 8], landscape: [10, 6] },
+    smallest: { portrait: [8, 4], landscape: [6, 3] },
   },
   home_assistant: {
     config: group({ entityCards: list(tile) }),

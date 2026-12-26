@@ -22,6 +22,7 @@ const { createCalendarSources } = require('./src/calendar/sources');
 const { createCalendarSync } = require('./src/calendar/sync');
 const { registerFestiveRoutes } = require('./src/config/festiveHttp');
 const { createConfigStore } = require('./src/config/store');
+const { registerDepartureRoutes } = require('./src/departures/http');
 const { registerDisplayRoutes } = require('./src/display/http');
 const { createGoogleAccount } = require('./src/google/account');
 const { createGoogleCalendars } = require('./src/google/calendars');
@@ -154,6 +155,7 @@ const things = {
   registerLlmRoutes,
   registerHomeAssistantRoutes,
   registerWeatherRoutes,
+  registerDepartureRoutes,
   registerStateRoutes,
 ].forEach((register) => register(app, things));
 
