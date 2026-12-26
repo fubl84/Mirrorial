@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../app/api.js';
 import { problemOf } from '../../app/problem.js';
 import { useTexts } from '../../texts/index.js';
@@ -59,6 +59,12 @@ export const OldCopies = () => {
   const { system: { copies: texts }, format } = useTexts();
   const { data, reload } = useLoaded(askCopies);
   const [asked, setAsked] = useState(null);
+  const isDeleted = useRef(false);
+  // When the row is off the page and not when the answer is there: on a busy computer that comes later.
+  useEffect(() => {
+    if (isDeleted.current) keepFocus(CARD);
+    isDeleted.current = false;
+  }, [data]);
   if (!data?.oldCopies.length) return null;
   return (
     <Block id="copies">
@@ -73,7 +79,7 @@ export const OldCopies = () => {
             />
           ))}
         </List>
-        {asked && <DeleteSheet copy={asked} onDeleted={() => reload().then(() => keepFocus(CARD))} onClose={() => setAsked(null)} />}
+        {asked && <DeleteSheet copy={asked} onDeleted={() => { isDeleted.current = true; reload(); }} onClose={() => setAsked(null)} />}
       </Card>
     </Block>
   );
