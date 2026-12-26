@@ -18,7 +18,7 @@ contract.config.festive = { christmas: { enabled: true, from: '12-06', to: '01-0
 
 const PROJECT = path.join(__dirname, '../..');
 const SCRIPT = path.join(PROJECT, 'scripts/settings-from-before.sh');
-const OLD_BACKEND = 'e0ab247'; // the last version without the new admin: with Christmas and birthdays, on the mirror since 23 December 2026
+const OLD_BACKEND = '5bf668a'; // the last version without the new admin: with Christmas and birthdays, on the mirror since 23 December 2026
 const FILES = { 'config.json': 'config', 'household.json': 'household', 'calendar-sources.json': 'sources', 'secrets.json': 'secrets', 'cache/calendar-events.json': 'calendarCache' };
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-back-'));
