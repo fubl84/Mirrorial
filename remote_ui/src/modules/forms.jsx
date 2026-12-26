@@ -38,6 +38,11 @@ export const BriefForm = () => {
   return <Elsewhere text={texts.text} to="brief" button={texts.open} />;
 };
 
+export const BinsForm = () => {
+  const { modules: { bins: texts } } = useTexts();
+  return <Elsewhere text={texts.text} to="people/bins" button={texts.open} />;
+};
+
 const Elsewhere = ({ text, to, button }) => (
   <div className="grid justify-items-start gap-3">
     <p className="text-soft">{text}</p>

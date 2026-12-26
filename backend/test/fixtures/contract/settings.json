@@ -821,6 +821,29 @@
         }
       }
     },
+    "bins": {
+      "config": {},
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 6
+        },
+        "landscape": {
+          "w": 10,
+          "h": 5
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 6,
+          "h": 3
+        },
+        "landscape": {
+          "w": 5,
+          "h": 3
+        }
+      }
+    },
     "home_assistant": {
       "config": {
         "entityCards": []

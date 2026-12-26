@@ -49,6 +49,10 @@ const Side = ({ tree, home, paths, names }) => {
     return [texts.connections.choices.provider[provider], model].filter(Boolean).join(', ');
   }
   if (home.label === 'owner') return ownerText(tree, home.thing, texts);
+  if (home.label === 'collections') {
+    const { people: { bin }, format, shell } = texts;
+    return format.list(getAt(tree, paths[0]).map(({ from, to }) => bin.inShort(format.dayOfYear(from), to && format.dayOfYear(to)))) || shell.both.nothing;
+  }
   // A place has a name and its coordinates.
   const values = paths.map((path) => getAt(tree, path));
   if (home.label === 'color' || isColor(values[0])) return <Color value={values[0]} />;

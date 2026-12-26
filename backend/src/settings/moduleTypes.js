@@ -65,6 +65,12 @@ const TYPES = {
     size: { portrait: [24, 12], landscape: [15, 8] },
     smallest: { portrait: [10, 5], landscape: [8, 4] },
   },
+  bins: {
+    // The dates belong to the household and not to a part, so the brief reminds of them without any.
+    config: group({}),
+    size: { portrait: [12, 6], landscape: [10, 5] },
+    smallest: { portrait: [6, 3], landscape: [5, 3] },
+  },
   home_assistant: {
     config: group({ entityCards: list(tile) }),
     size: { portrait: [12, 10], landscape: [10, 8] },

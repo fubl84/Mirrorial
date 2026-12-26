@@ -88,6 +88,7 @@ export default {
       notes: (name) => `${name}: Das steht im Termin.`,
     },
     start: (time, calendar) => `${time}: aus dem Kalender ${calendar}.`,
+    byHand: (time) => `${time}: von Hand eingetragen.`,
     other: (title, calendar) => `"${title}": aus dem Kalender ${calendar}.`,
     tentative: { user: 'Noch nicht fest: Das hast du gesagt.', calendar: 'Noch nicht fest: Das sagt der Kalender.' },
     place: { user: (place) => `Ort ${place}: Das hast du gesagt.`, notes: (place) => `Ort ${place}: Das steht im Termin.` },

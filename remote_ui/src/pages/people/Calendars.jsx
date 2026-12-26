@@ -305,26 +305,27 @@ const LastRead = ({ answer, problem, reload }) => {
   );
 };
 
-export const Calendars = () => {
+//   adding, setAdding  how the sheet for a new one begins (AddCalendar), null = it is closed
+export const Calendars = ({ adding, setAdding }) => {
   const { people: { calendar: t, settings: labels } } = useTexts();
   const { saved, draft, secrets, names } = useSettings();
   const { answer, problem, reload } = useCalendars();
-  const [isAdding, setIsAdding] = useState(false);
   const [added, setAdded] = useState(null); // the last one, so that a person sees that it worked
   const calendars = listCalendars({ saved, draft, secrets, names, answer });
   const ids = calendars.flatMap(({ id, parts }) => [id, ...parts.map((part) => part.id)]);
   const hidden = calendars.filter(({ wasOn }) => !wasOn);
   const hasGoogle = calendars.some(({ kind }) => kind === 'google') || answer?.sources.some(({ id }) => id === 'google');
-  const close = useCallback(() => setIsAdding(false), []);
+  const close = useCallback(() => setAdding(null), [setAdding]);
   return (
-    <Card title={t.title} action={<AddButton onClick={() => setIsAdding(true)} what={labels.calendar} />}>
+    <Card title={t.title} action={<AddButton onClick={() => setAdding({})} what={labels.calendar} />}>
       {answer && !calendars.length && <p className="pb-2 text-soft">{t.none}</p>}
       <List label={t.title}>{calendars.filter(({ wasOn }) => wasOn).map((calendar) => <Entry key={calendar.id} {...{ calendar, ids, reload, added }} />)}</List>
       {hidden.length > 0 && <NotShown calendars={hidden} ids={ids} reload={reload} />}
       {answer && !hasGoogle && <div className="border-t border-line py-2"><Button kind="quiet" icon={Plus} to={GOOGLE}>{t.connectGoogle}</Button></div>}
       {(calendars.length > 0 || problem) && <LastRead {...{ answer, problem, reload }} />}
-      {isAdding && (
+      {adding && (
         <AddCalendar
+          start={adding}
           colors={calendars.filter(({ isOn }) => isOn).flatMap(({ color, parts }) => [color, ...parts.map((part) => part.color)])}
           onClose={close}
           onAdded={(id) => {

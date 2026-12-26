@@ -178,6 +178,7 @@ test('the calendars stand in the order of their people, and what is not shown is
 
 test('every setting of this page has a field', async () => {
   // Whether it is about work only counts for a calendar of a person or of everybody, and whether the AI may read it for one of work.
+  await mirror.edit((tree) => setAt(tree, '/household/bins', [{ id: 'bin_1', name: 'Papier', color: '', first: '2026-03-20', everyWeeks: 2, moved: [{ from: '2026-04-03', to: '2026-04-04' }] }]));
   await mirror.edit((tree) => Object.entries(tree.household.calendarRoles).reduce((next, [id, role]) => (
     setAt(next, `/household/calendarRoles/${id}`, { ...role, role: role.role === 'person' ? 'person' : 'shared', info: null, work: true })), tree));
   const page = await open();
@@ -191,7 +192,7 @@ test('every setting of this page has a field', async () => {
   const { household, sources, services } = await mirror.tree();
   const keysOf = (paths) => paths.map((path) => homeOf(path)).filter(({ page: where }) => where === 'people').map(({ key }) => key);
   // What the mirror gives itself, and the order in which people and places were added.
-  const isNoField = (key) => / (person|calendar|savedPlace|order)$/.test(key) || key.startsWith('people owner');
+  const isNoField = (key) => / (person|calendar|savedPlace|bin|order)$/.test(key) || key.startsWith('people owner');
   const wanted = keysOf(walk({ household, sources, services })).filter((key) => !isNoField(key));
   const found = new Set(keysOf(shown));
   assert.deepEqual([...new Set(wanted)].filter((key) => !found.has(key)), []);

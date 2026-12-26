@@ -18,6 +18,8 @@ const { eventHintRules, rules } = contract('after').config.services.context;
 const stored = treeOf({ ...sections, rules: { value: { services: { context: { eventHintRules, rules } } } } });
 const tree = {
   ...stored,
+  // This family has a calendar for its bins, and has entered none by hand.
+  household: { ...stored.household, bins: [{ id: 'bin_1', name: 'Papier', color: '', first: '2026-03-20', everyWeeks: 2, moved: [{ from: '2026-04-03', to: '2026-04-04' }] }] },
   // A new part of every type has settings too.
   modules: { ...stored.modules, ...Object.fromEntries(Object.entries(moduleTypes).map(([type, { config }]) => [`new_${type}`, { type, config }])) },
 };

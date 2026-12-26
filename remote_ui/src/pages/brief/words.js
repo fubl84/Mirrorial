@@ -75,7 +75,10 @@ export const makeWords = ({ brief: t, connections, format }, { members, savedPla
 
   const evidence = ({ what, value, evidence: by, calendar, source, status, approximate, observedAt }) => {
     const { evidence: says } = t;
-    if (what === 'start') return says.start(isDate(value) ? capital(dayOf(value).text) : value, calendar);
+    if (what === 'start') {
+      const time = isDate(value) ? capital(dayOf(value).text) : value;
+      return by === 'user' ? says.byHand(time) : says.start(time, calendar);
+    }
     if (what === 'other') return says.other(value, calendar);
     if (what === 'remind') return says.remind(value);
     if (what === 'unasked') return (says.unasked[value] ?? says.unasked.route)(calendar);

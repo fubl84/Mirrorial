@@ -121,13 +121,14 @@ const giveToNewPeople = ({ id, sections }, { people, other }) => {
   settings.change((tree) => writeRole(tree, settings.get().saved, { id }, { role: 'person', owners: people }));
 };
 
+//   start   { other, kind }, what is chosen already: '#/people/bins' asks for a calendar of bins
 //   colors  the ones that the other calendars have on the mirror
-export const AddCalendar = ({ colors, onClose, onAdded }) => {
+export const AddCalendar = ({ start: { other: firstOther = '', kind: firstKind = 'other' }, colors, onClose, onAdded }) => {
   const { people: { sheet: t, settings: labels, choices, calendar, noName } } = useTexts();
   const { saved, draft } = useSettings();
   const [name, setName] = useState('');
-  const [whose, setWhose] = useState({ people: [], other: '' });
-  const [kind, setKind] = useState('other');
+  const [whose, setWhose] = useState({ people: [], other: firstOther });
+  const [kind, setKind] = useState(firstKind);
   const [whoseError, setWhoseError] = useState('');
   // The same number each time, so that a second try after a lost answer adds nothing twice.
   const [id] = useState(() => newId('calendar'));
@@ -164,7 +165,7 @@ export const AddCalendar = ({ colors, onClose, onAdded }) => {
     announce(t.isAdded(answer.sections.calendars.value.sources.find((source) => source.id === id).name));
   };
   return (
-    <LinkSheet title={t.add} words={{ send: t.testAndAdd, anyway: t.addAnyway, failed: t.notAdded }} isTouched={Boolean(name) || isAnswered} onSend={send} onDone={done} onClose={onClose}>
+    <LinkSheet title={t.add} words={{ send: t.testAndAdd, anyway: t.addAnyway, failed: t.notAdded }} isTouched={Boolean(name) || owners.length > 0 || whose.other !== firstOther} onSend={send} onDone={done} onClose={onClose}>
       <PeopleField
         label={labels.owner}
         people={members.map((member) => ({ ...member, name: member.name || noName }))}

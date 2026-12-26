@@ -126,6 +126,7 @@ test('every kind of evidence is a sentence', () => {
   const all = [
     ...['user', 'title', 'attendee', 'profile', 'calendar', 'notes'].map((evidence) => ({ what: 'person', value: 'Mia', evidence })),
     { what: 'start', value: '08:10', evidence: 'calendar', calendar: 'Familie' }, { what: 'start', value: '2026-03-19', evidence: 'calendar', calendar: 'Familie' },
+    { what: 'start', value: '2026-03-19', evidence: 'user', calendar: '' },
     ...['train', 'flight', 'route'].map((value) => ({ what: 'unasked', value, evidence: 'calendar', calendar: 'Jonas Arbeit', calendarId: 'work' })),
     { what: 'other', value: 'Klavier', evidence: 'calendar', calendar: 'Familie' },
     ...['user', 'calendar'].map((evidence) => ({ what: 'tentative', value: 'not fixed yet', evidence })),

@@ -1,7 +1,8 @@
 // What stands in front of a row.
 
-export const IconTile = ({ icon: Icon, tone = 'text-soft' }) => (
-  <span aria-hidden className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-control bg-raised ${tone}`}><Icon size={21} /></span>
+//   color  of the thing itself, in the place of a tone
+export const IconTile = ({ icon: Icon, tone = 'text-soft', color }) => (
+  <span aria-hidden style={{ color }} className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-control bg-raised ${tone}`}><Icon size={21} /></span>
 );
 
 const PEOPLE = ['#7cc8f5', '#f79cc6', '#f7bd63', '#74d9ac', '#b9a5ff', '#ffa98a'];

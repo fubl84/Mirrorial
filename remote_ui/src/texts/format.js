@@ -11,8 +11,9 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const makeFormat = (language) => {
   const locale = LOCALES[language];
   const make = (options) => new Intl.DateTimeFormat(locale, options);
-  const [clockFormat, dayFormat, shortFormat, weekday] = [
+  const [clockFormat, dayFormat, shortFormat, weekday, fullFormat] = [
     make({ hour: '2-digit', minute: '2-digit' }), make({ day: 'numeric', month: 'long', year: 'numeric' }), make({ day: 'numeric', month: 'long' }), make({ weekday: 'long' }),
+    make({ weekday: 'long', day: 'numeric', month: 'long' }),
   ];
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   const list = new Intl.ListFormat(locale);
@@ -27,6 +28,7 @@ export const makeFormat = (language) => {
     clock, // 07:04
     day: (value) => dayFormat.format(dateOf(value)), // 4 May 2021
     dayOfYear: (value) => shortFormat.format(dateOf(value)), // 4 May
+    dayOfWeek: (value) => fullFormat.format(dateOf(value)), // Tuesday 4 May
     inDays: (days) => relative.format(days, 'day'), // today, tomorrow, in 3 days
     number: (value) => new Intl.NumberFormat(locale).format(value),
     list: (names) => list.format(names), // Mia and Ben

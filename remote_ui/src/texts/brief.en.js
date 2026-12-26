@@ -88,6 +88,7 @@ export default {
       notes: (name) => `${name}: it is in the event.`,
     },
     start: (time, calendar) => `${time}: from the calendar ${calendar}.`,
+    byHand: (time) => `${time}: entered by hand.`,
     other: (title, calendar) => `"${title}": from the calendar ${calendar}.`,
     tentative: { user: 'Not fixed yet: you said so.', calendar: 'Not fixed yet: the calendar says so.' },
     place: { user: (place) => `Place ${place}: you said so.`, notes: (place) => `Place ${place}: it is in the event.` },

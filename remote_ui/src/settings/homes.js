@@ -134,6 +134,14 @@ export const HOMES = [
   ['/household/savedPlaces/*/tags**', 'people/$1', 'otherNames'],
   ['/household/savedPlaces/*/category', null],
   ['/household/savedPlaces/*/indoor', null],
+  ['/household/bins', 'people', 'order'],
+  ['/household/bins/*', 'people/$1', 'bin'],
+  ['/household/bins/*/id', 'people/$1', 'bin'],
+  ['/household/bins/*/name', 'people/$1', 'name'],
+  ['/household/bins/*/color', 'people/$1', 'color'],
+  ['/household/bins/*/first', 'people/$1', 'firstCollection'],
+  ['/household/bins/*/everyWeeks', 'people/$1', 'everyWeeks'],
+  ['/household/bins/*/moved**', 'people/$1', 'collections'],
   ['/services/travel/homeAirport', 'people/near', 'airport'],
   ['/services/travel/closestTrainStation', 'people/near', 'trainStation'],
   ['/services/travel/closestBusStation', 'people/near', 'busStation'],
@@ -170,7 +178,7 @@ export const HOMES = [
 ];
 
 // Labels of whole things. They can be added and removed.
-export const THINGS = ['person', 'savedPlace', 'calendar', 'part', 'tile', 'way'];
+export const THINGS = ['person', 'savedPlace', 'bin', 'calendar', 'part', 'tile', 'way'];
 
 const PIECES = { '**': '(?:/.*)?', '*': '([^/]*)', '.': '\\.' };
 const patternOf = (path) => ({
