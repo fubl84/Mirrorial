@@ -120,7 +120,7 @@ export default {
   },
   openRouteService: { useHelp: 'For cycling and walking, and for the car while Google Routes is not used. It does not know about traffic.' },
   aviationStack: { useHelp: 'Then the daily brief says when a flight is late.' },
-  transitous: 'With it, the daily brief says when a train is late. The mirror asks by itself when a train is in the calendar. If it is a work calendar, you have to allow that first.',
+  transitous: 'The tile Departures gets its times from here. With it, the daily brief says when a train is late. The mirror asks by itself when a train is in the calendar. If it is a work calendar, you have to allow that first.',
   brightSky: 'From here come the warnings of the German weather service for the place where you live.',
   openHolidays: 'From here come the holidays of the German state where you live.',
 

@@ -29,6 +29,7 @@ const LANGUAGES = only('LANGUAGES', ['de', 'en']);
 const SIZES = Object.entries({ 1440: [1440, 900], 820: [820, 1180], 390: [390, 844] }).filter(([name]) => only('SIZES', ['1440', '820', '390']).includes(name));
 
 const require = createRequire(import.meta.url);
+const { row } = require('../../backend/test/helpers/board.js');
 const { account, startGoogle } = require('../../backend/test/helpers/fakeGoogle.js');
 const NOW = '2026-03-18T07:02:00+01:00';
 mock.timers.enable({ apis: ['Date'], now: Date.parse(NOW) });
@@ -70,6 +71,21 @@ const BINS = [
   ['Restmüll', '2026-03-19', 2], ['Papier', '2026-03-19', 4], ['Biotonne', '2026-03-20', 1, [{ from: '2026-04-03', to: '2026-04-04' }]], ['Gelber Sack', '2026-03-25', 2], ['Weihnachtsbaum', '2026-04-11', 0],
 ].map(([name, first, everyWeeks, moved = []], index) => ({ id: `bin_${index + 1}`, name, color: '', first, everyWeeks, moved }));
 const addBins = (mirror) => mirror.edit((tree) => setAt(tree, '/household/bins', BINS));
+
+// A tram stop near the home. One tram is late, and one bus does not come.
+const leaving = (minutes, line, to, more) => row({ at: new Date(Date.now() + minutes * 60_000).toISOString(), line, to, ...more });
+const addDepartures = async (mirror) => {
+  const { 'api.transitous.org': others } = mirror.services;
+  mirror.services['api.transitous.org'] = (params, body) => (params?.center ? { stopTimes: [
+    leaving(3, '6', 'Flughafen', { turn: 1, late: 0 }), leaving(7, '24', 'Neue Vahr-Nord', { mode: 'BUS', isCancelled: true }), leaving(6, '6', 'Universität', { late: 4 }), leaving(14, '24', 'Rablinghausen', { mode: 'BUS', turn: 1 }),
+    leaving(15, '6', 'Flughafen', { turn: 1, late: 0 }), leaving(17, '6', 'Riensberg', { late: 1 }), leaving(27, '24', 'Neue Vahr-Nord', { mode: 'BUS' }), leaving(28, '6', 'Universität'), leaving(71, 'N7', 'Osterholz', { mode: 'BUS' }),
+  ] } : others(params, body));
+  // In the place of the routes.
+  await mirror.edit((tree) => setMany(tree, {
+    '/modules/bus_1': { type: 'departures', config: { stop: { name: 'Am Stern', town: 'Bremen', lat: 53.0897, lon: 8.8372 }, walkMinutes: 5, lines: [{ id: '6', to: [] }, { id: '24', to: ['Neue Vahr-Nord'] }] } },
+    '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'bus_1' } : place)),
+  }));
+};
 
 // A day on which everything works, and on which the family has something to do.
 const makeMirror = async (site, language, change) => {
@@ -226,6 +242,8 @@ const VIEWS = {
       '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'hours_1' } : place)),
     })),
   },
+  'mirror-departures': { at: 'mirror/bus_1', mirror: addDepartures, does: (page) => field(page, '/modules/bus_1/config/lines').getByText('24').first().waitFor() },
+  'mirror-departures-stop': { at: 'mirror/bus_1', mirror: addDepartures, does: async (page, { shell, modules }) => { await button(page, shell.place.change).click(); await page.getByText(modules.departures.near).waitFor(); } },
   'mirror-taken-off': { at: 'mirror/weather_1', does: (page, { mirror: t, modules }) => button(page, t.takeOff(modules.types.weather)).click() },
   'mirror-menu': { at: 'mirror', isScreen: true, does: (page, { mirror: t }) => button(page, t.menu).click() },
   'mirror-ready-made': { at: 'mirror', does: (page, t) => inMenu(page, t, t.mirror.readyMade.title) },

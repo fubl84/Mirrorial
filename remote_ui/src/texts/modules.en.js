@@ -1,9 +1,9 @@
 export default {
   // What a tile on the mirror is called, by its type.
-  types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Routes', home_assistant: 'Smart Home', daily_brief: 'Daily brief', bins: 'Bins', hours_ahead: 'Hours ahead', module_rotator: 'Slides' },
+  types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Routes', home_assistant: 'Smart Home', daily_brief: 'Daily brief', bins: 'Bins', hours_ahead: 'Hours ahead', departures: 'Departures', module_rotator: 'Slides' },
   // What it shows, for somebody who looks for a new one.
   about: {
-    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long it takes to get there', home_assistant: 'Lights, doors and temperatures', daily_brief: 'What matters today', bins: 'Which bin goes out when', hours_ahead: 'Weather and events on one time line', module_rotator: 'Several slides take turns in one tile',
+    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long it takes to get there', home_assistant: 'Lights, doors and temperatures', daily_brief: 'What matters today', bins: 'Which bin goes out when', hours_ahead: 'Weather and events on one time line', departures: 'When buses and trains leave nearby', module_rotator: 'Several slides take turns in one tile',
   },
   // The sentence under the title, for a tile with a page of its own.
   sub: {
@@ -29,6 +29,30 @@ export default {
   brief: { text: 'What it may show, its rules and its questions have a page of their own.', open: 'To the daily brief', summary: 'What matters today' },
   bins: { text: 'The dates come from a calendar, or you enter them by hand.', open: 'To the bins', summary: 'The next dates' },
   hours: { text: 'It shows the weather for the place in the weather tile, and the events of the calendar with it. Without a weather tile it only shows the events.', open: 'To the calendars', summary: 'Weather and events' },
+  departures: {
+    none: 'No stop yet',
+    how: 'Write the name of the stop and the town.',
+    near: 'Or choose one near you:',
+    nearIsOff: 'The stops near you are not shown, because nothing may leave the house.',
+    noHome: 'When the mirror knows your address, the stops near you are here too.',
+    meters: (count) => `${count} m`,
+    kilometers: (count) => `${count} km`,
+    minutes: 'minutes',
+    walkHelp: 'Then the first one that you can still reach stands out. With 0 all of them count.',
+    allLines: 'All lines',
+    allDirections: 'All directions',
+    directionsOf: (line) => `Line ${line} to`,
+    linesHelp: 'This is what leaves there now or on the morning of the next working day.',
+    asking: 'One moment',
+    nothing: 'Nothing leaves there in the next hours.',
+    source: 'The times come from Transitous. It is free and needs no key.',
+    problems: {
+      network: 'Transitous does not answer. Try it again in a few minutes.',
+      limit: 'Transitous answers no more questions for now. Try it again later.',
+      auth: 'Transitous answers no more questions for now. Try it again later.',
+      format: 'The mirror cannot read the answer of Transitous.',
+    },
+  },
 
   tiles: {
     title: 'Smart Home Tiles',

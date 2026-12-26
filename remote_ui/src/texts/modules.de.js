@@ -1,8 +1,8 @@
 export default {
-  types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', bins: 'Müllabfuhr', hours_ahead: 'Nächste Stunden', module_rotator: 'Slides' },
+  types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', bins: 'Müllabfuhr', hours_ahead: 'Nächste Stunden', departures: 'Abfahrten', module_rotator: 'Slides' },
   // What it shows, for somebody who looks for a new one.
   about: {
-    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes ansteht', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', bins: 'Welche Tonne wann rausmuss', hours_ahead: 'Wetter und Termine auf einer Zeitachse', module_rotator: 'Mehrere Slides wechseln sich in einem Tile ab',
+    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes ansteht', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', bins: 'Welche Tonne wann rausmuss', hours_ahead: 'Wetter und Termine auf einer Zeitachse', departures: 'Wann Bus und Bahn in der Nähe abfahren', module_rotator: 'Mehrere Slides wechseln sich in einem Tile ab',
   },
   sub: {
     home_assistant: 'Lampen, Türen und Temperaturen aus Home Assistant, so wie sie jetzt sind.',
@@ -27,6 +27,30 @@ export default {
   brief: { text: 'Was er zeigen darf, seine Regeln und seine Fragen haben eine eigene Seite.', open: 'Zum Tagesüberblick', summary: 'Was heute wichtig ist' },
   bins: { text: 'Die Termine kommen aus einem Kalender, oder ihr tragt sie von Hand ein.', open: 'Zur Müllabfuhr', summary: 'Die nächsten Termine' },
   hours: { text: 'Es zeigt das Wetter für den Ort im Wetter-Tile und dazu die Termine aus dem Kalender. Ohne Wetter-Tile zeigt es nur die Termine.', open: 'Zu den Kalendern', summary: 'Wetter und Termine' },
+  departures: {
+    none: 'Noch keine Haltestelle',
+    how: 'Schreib den Namen der Haltestelle und den Ort.',
+    near: 'Oder wähl eine in eurer Nähe:',
+    nearIsOff: 'Die Haltestellen in der Nähe zeigt er nicht, weil nichts das Haus verlassen darf.',
+    noHome: 'Wenn der Spiegel eure Adresse kennt, stehen hier auch die Haltestellen in der Nähe.',
+    meters: (count) => `${count} m`,
+    kilometers: (count) => `${count} km`,
+    minutes: 'Minuten',
+    walkHelp: 'Dann sticht die erste Abfahrt hervor, die ihr noch erreicht. Bei 0 zählt jede.',
+    allLines: 'Alle Linien',
+    allDirections: 'Alle Richtungen',
+    directionsOf: (line) => `Linie ${line} nach`,
+    linesHelp: 'Hier steht, was jetzt oder am Morgen des nächsten Werktags dort abfährt.',
+    asking: 'Einen Moment',
+    nothing: 'Dort fährt in den nächsten Stunden nichts ab.',
+    source: 'Die Zeiten kommen von Transitous. Das ist kostenlos und braucht keinen Schlüssel.',
+    problems: {
+      network: 'Transitous antwortet gerade nicht. Versuch es in ein paar Minuten nochmal.',
+      limit: 'Transitous beantwortet gerade keine Fragen mehr. Versuch es später nochmal.',
+      auth: 'Transitous beantwortet gerade keine Fragen mehr. Versuch es später nochmal.',
+      format: 'Der Spiegel kann die Antwort von Transitous nicht lesen.',
+    },
+  },
 
   tiles: {
     title: 'Smart-Home-Tiles',

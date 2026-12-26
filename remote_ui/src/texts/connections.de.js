@@ -115,7 +115,7 @@ export default {
   },
   openRouteService: { useHelp: 'Für Rad und zu Fuß, und fürs Auto, solange Google Routes nicht genutzt wird. Den Verkehr kennt es nicht.' },
   aviationStack: { useHelp: 'Dann sagt der Tagesüberblick, wenn ein Flug Verspätung hat.' },
-  transitous: 'Damit sagt der Tagesüberblick, wenn ein Zug Verspätung hat. Der Spiegel fragt von selbst danach, wenn ein Zug im Kalender steht. Steht er in einem Arbeitskalender, musst du den erst freigeben.',
+  transitous: 'Von hier hat das Tile Abfahrten seine Zeiten. Damit sagt auch der Tagesüberblick, wenn ein Zug Verspätung hat. Der Spiegel fragt von selbst danach, wenn ein Zug im Kalender steht. Steht er in einem Arbeitskalender, musst du den erst freigeben.',
   brightSky: 'Von hier kommen die Warnungen des Deutschen Wetterdienstes für euren Wohnort.',
   openHolidays: 'Von hier kommen die Ferien und Feiertage des Bundeslandes, in dem ihr wohnt.',
 

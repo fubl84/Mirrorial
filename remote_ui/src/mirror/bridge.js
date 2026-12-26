@@ -17,6 +17,7 @@ const QUESTIONS = new Set([
   'GET /api/display/weather',
   'GET /api/ha/entities',
   'POST /api/display/travel-time',
+  'POST /api/display/departures',
 ]);
 
 // The path as the mirror gets it, or null when the picture may not ask this.

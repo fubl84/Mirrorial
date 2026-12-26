@@ -493,13 +493,111 @@ test('the next hours lead to the calendars, and say when the weather service kno
   await seen((await open('mirror/hours_1')).getByText(en.connections.weather.onlyNow));
 });
 
+// ---- the departures ----
+
+const BUS = '/modules/bus_1/config';
+const { departures: BUSES } = en.modules;
+const openBus = async (config = {}, options) => {
+  await mirror.edit((tree) => setAt(tree, '/modules/bus_1', { type: 'departures', config: { stop: { name: '', town: '', lat: null, lon: null }, walkMinutes: 0, lines: [], ...config } }));
+  return open('mirror/bus_1', options);
+};
+const STERN = { name: 'Am Stern', town: 'Bremen', lat: 53.0897, lon: 8.8372 };
+const pressed = (page) => field(page, `${BUS}/lines`).locator('button[aria-pressed=true]').allTextContents();
+const chip = (page, name) => field(page, `${BUS}/lines`).getByRole('button', { name, exact: true });
+const linesAsked = () => mirror.requests.filter(({ path }) => path === '/departures/lines');
+
+test('the stop near the home, its line and one direction of it', async () => {
+  const page = await openBus();
+  assert.equal(linesAsked().length, 0, 'there is no stop yet');
+  await seen(page.getByText(BUSES.near));
+  assert.deepEqual(await page.locator('button', { hasText: /\d k?m$/ }).allTextContents(), ['Lindenweg80 m', 'Am Stern740 m', 'Kulenkampffallee1 km']);
+  await page.getByRole('button', { name: 'Am Stern 740 m' }).click();
+  await seen(field(page, `${BUS}/stop`).getByText('Am Stern, Bremen'));
+  await seen(chip(page, '24'));
+  assert.deepEqual(await field(page, `${BUS}/lines`).locator('button').allTextContents(), [BUSES.allLines, '6', '24']);
+  assert.deepEqual(await pressed(page), [BUSES.allLines]);
+
+  await chip(page, '6').click();
+  await seen(page.getByText(BUSES.directionsOf('6')));
+  assert.deepEqual(await pressed(page), ['6', BUSES.allDirections]);
+  await chip(page, 'Universität, Riensberg').click();
+  assert.deepEqual(await pressed(page), ['6', 'Universität, Riensberg']);
+  await input(page, `${BUS}/walkMinutes`).fill('7');
+  await save(page);
+  assert.deepEqual(await stored(BUS), { stop: STERN, walkMinutes: 7, lines: [{ id: '6', to: ['Universität', 'Riensberg'] }] });
+});
+
+test('another stop by its name, and the lines of the one before are gone', async () => {
+  const page = await openBus({ stop: STERN, lines: [{ id: '6', to: [] }] });
+  await button(page, en.shell.place.change).click();
+  assert.equal(await page.evaluate(() => document.activeElement.tagName), 'INPUT');
+  await button(page, en.shell.cancel).click();
+  assert.equal(await focused(page), en.shell.place.change);
+  assert.equal(await bar(page).count(), 0);
+
+  await button(page, en.shell.place.change).click();
+  await page.keyboard.type('Nirgendwo');
+  await page.keyboard.press('Enter');
+  await seen(page.getByText(en.shell.place.notFound('Nirgendwo')));
+  await input(page, `${BUS}/stop`).fill('Kulenkamp');
+  await page.keyboard.press('Enter');
+  await button(page, 'Kulenkampffallee, Bremen').click();
+  assert.equal(await focused(page), en.shell.place.change);
+  await save(page);
+  assert.deepEqual(await stored(BUS), { stop: { name: 'Kulenkampffallee', town: 'Bremen', lat: 53.0896, lon: 8.8437 }, walkMinutes: 0, lines: [] });
+});
+
+test('chosen lines stay when Transitous is silent, and the page says why there are no others', async () => {
+  mirror.services['api.transitous.org'] = () => refusal(502);
+  const page = await openBus({ stop: STERN, lines: [{ id: '6', to: ['Universität'] }, { id: 'N7', to: [] }] });
+  await seen(field(page, `${BUS}/lines`).getByText(BUSES.problems.network));
+  assert.deepEqual(await field(page, `${BUS}/lines`).locator('button').allTextContents(), [BUSES.allLines, '6', 'N7', BUSES.allDirections, 'Universität']);
+  await chip(page, 'Universität').click();
+  await chip(page, 'N7').click();
+  await save(page);
+  assert.deepEqual(await stored(`${BUS}/lines`), [{ id: '6', to: [] }]);
+  await button(page, en.shell.place.change).click();
+  await seen(page.getByText(BUSES.problems.network).first());
+});
+
+test('without the home, or when nothing may leave the house, there is only the search', async () => {
+  await mirror.edit((tree) => setAt(tree, '/services/llm/privacyMode', 'local-only'));
+  await seen((await openBus()).getByText(BUSES.nearIsOff));
+  await mirror.edit((tree) => setAt(setAt(tree, '/services/llm/privacyMode', 'off'), '/household/home', { ...getAt(tree, '/household/home'), address: '', location: null }));
+  await seen((await openBus()).getByText(BUSES.noHome));
+});
+
+test('a walk of more than an hour is not taken', async () => {
+  const page = await openBus({ stop: STERN });
+  await input(page, `${BUS}/walkMinutes`).fill('61');
+  await page.keyboard.press('Tab');
+  await seen(field(page, `${BUS}/walkMinutes`).getByText(en.shell.between(0, 60)));
+});
+
+test('the rules of every page, with long names and also at 320 px', async () => {
+  const stop = { ...STERN, name: 'Zentralomnibusbahnhof/Donaudampfschifffahrtsgesellschaftsplatz' };
+  for (const [size, language] of [['computer', 'en'], ['phone', 'de'], [{ width: 320, height: 640 }, 'de']]) {
+    const page = await openBus({ stop, lines: [{ id: '6', to: [] }, { id: 'Schienenersatzverkehr', to: ['Donaudampfschifffahrtsgesellschaftsplatz Nord'] }] }, { size, language });
+    const where = `departures ${size.width ?? size} ${language}`;
+    const check = () => (size.width ? checkWidth(page, where) : checkRules(page, where));
+    await seen(chip(page, '24'));
+    await check();
+    await button(page, TEXTS[language].shell.place.change).click();
+    await seen(page.getByText(TEXTS[language].modules.departures.near));
+    await check();
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    if (size === 'phone') await checkWidth(page, `${where} with text of 200 %`);
+    await page.context().close();
+  }
+});
+
 // ---- parts that take turns ----
 
 test('at most three parts take turns, and none of them takes turns itself', async () => {
   const page = await open('mirror/rotator_1');
   await button(page, ADD.slide).click();
   const sheet = page.getByRole('dialog');
-  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Smart Home', 'Routes']);
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Departures', 'Smart Home', 'Routes']);
   await sheet.getByRole('button', { name: /^Clock/ }).click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));

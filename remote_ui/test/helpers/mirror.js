@@ -36,6 +36,26 @@ process.env.PATH = `${commands}:${process.env.PATH}`;
 process.on('exit', () => rmSync(commands, { recursive: true, force: true }));
 
 const TOWNS = [['Bremen', 53.0758, 8.8072], ['Delmenhorst', 53.0508, 8.6316]].map(([name, latitude, longitude]) => ({ name, admin1: '', country: 'Deutschland', latitude, longitude, timezone: 'Europe/Berlin' }));
+const { row } = require('../../../backend/test/helpers/board.js');
+
+// The stops of the family, and what leaves there in the next hours: line 6 in both directions, and in one of them some end earlier.
+const STOPS = [['Am Stern', 53.0897, 8.8372], ['Kulenkampffallee', 53.0896, 8.8437], ['Lindenweg', 53.0835, 8.8305]];
+const inMinutes = (minutes) => new Date(Math.floor(Date.now() / 60000 + minutes) * 60000).toISOString();
+const BOARD = () => ({
+  stopTimes: [
+    row({ at: inMinutes(4), line: '6', to: 'Flughafen', turn: 1 }), row({ at: inMinutes(9), line: '6', to: 'Universität', turn: 0, late: 2 }), row({ at: inMinutes(19), line: '6', to: 'Riensberg', turn: 0 }), //
+    row({ at: inMinutes(29), line: '6', to: 'Universität', turn: 0 }), row({ at: inMinutes(12), line: '24', to: 'Neue Vahr-Nord', turn: 0, mode: 'BUS' }), row({ at: inMinutes(14), line: '24', to: 'Rablinghausen', turn: 1, mode: 'BUS' }),
+  ],
+});
+const atTransitous = ({ text = '', type, min, center }) => {
+  if (center) return BOARD();
+  const stops = STOPS.map(([name, lat, lon]) => ({ name: `Bremen ${name}`, lat, lon, tz: 'Europe/Berlin' }));
+  if (min) return stops;
+  if (type === 'STOP') return stops.filter(({ name }) => name.includes(text)).map((stop) => ({ ...stop, type, areas: [{ name: 'Bremen', adminLevel: 6, default: true }] }));
+  return [{
+    type: 'ADDRESS', name: text.split(',')[0], zip: '28195', country: 'DE', lat: 53.0758, lon: 8.8072, tz: 'Europe/Berlin', areas: [{ name: 'Bremen', adminLevel: 6, matched: true, unique: true, default: true }],
+  }];
+};
 const SERVICES = {
   'api.open-meteo.com': () => ({
     utc_offset_seconds: 3600,
@@ -46,9 +66,7 @@ const SERVICES = {
   'api.brightsky.dev': () => ({ alerts: [] }),
   'openholidaysapi.org': () => [],
   'geocoding-api.open-meteo.com': ({ name }) => ({ results: TOWNS.filter((town) => town.name.startsWith(name)) }),
-  'api.transitous.org': ({ text }) => [{
-    type: 'ADDRESS', name: text.split(',')[0], zip: '28195', country: 'DE', lat: 53.0758, lon: 8.8072, tz: 'Europe/Berlin', areas: [{ name: 'Bremen', adminLevel: 6, matched: true, unique: true, default: true }],
-  }],
+  'api.transitous.org': atTransitous,
 };
 
 //   folder  of the built page

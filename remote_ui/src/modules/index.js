@@ -1,6 +1,7 @@
-import { Blocks, CalendarClock, CalendarDays, Clock, CloudSun, Lightbulb, RefreshCw, Route, Sunrise } from 'lucide-react';
+import { Blocks, BusFront, CalendarClock, CalendarDays, Clock, CloudSun, Lightbulb, RefreshCw, Route, Sunrise } from 'lucide-react';
 import { BinIcon } from '../ui/BinIcon.js';
 import { BinsForm, BriefForm, CalendarForm, ClockForm, HoursForm, WeatherForm } from './forms.jsx';
+import { DeparturesForm } from './departures/Departures.jsx';
 import { TilesForm, TilesPage } from './homeassistant/Tiles.jsx';
 import { TurnsForm, TurnsPage } from './turns/Turns.jsx';
 import { WaysForm, WaysPage } from './ways/Ways.jsx';
@@ -26,6 +27,7 @@ export const MODULES = {
   travel_time: { icon: Route, Form: WaysForm, Details: WaysPage, summary: ({ items }, { modules: { ways } }) => ways.count(items.length) },
   bins: { icon: BinIcon, Form: BinsForm, summary: (config, { modules: { bins } }) => bins.summary },
   hours_ahead: { icon: CalendarClock, Form: HoursForm, summary: (config, { modules: { hours } }) => hours.summary },
+  departures: { icon: BusFront, Form: DeparturesForm, summary: ({ stop }, { modules: { departures } }) => stop.name || departures.none },
   module_rotator: { icon: RefreshCw, Form: TurnsForm, Details: TurnsPage, summary: ({ pages }, { modules: { turns } }) => turns.count(pages.length) },
 };
 
