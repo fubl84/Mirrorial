@@ -34,6 +34,7 @@ after(async () => {
 beforeEach(async (t) => {
   if (options.skip) return;
   mirror = await startMirror({ folder: site.folder });
+  await mirror.edit((tree) => setAt(tree, '/festive/christmas/enabled', false)); // its lights are green too
   t.after(async () => {
     await Promise.all(browser.contexts().map((context) => context.close()));
     await mirror.close();
