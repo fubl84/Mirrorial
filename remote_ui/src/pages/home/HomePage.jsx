@@ -18,7 +18,7 @@ import { useLoaded } from '../../ui/useLoaded.js';
 import { placesAt } from '../mirror/parts.js';
 import { listCalendars } from '../people/calendarList.js';
 import { CommandSheet } from '../system/Power.jsx';
-import { keepFocus } from '../system/focus.js';
+import { keepFocus } from '../../ui/focus.js';
 import { factOf } from './facts.js';
 import { reasonsOf } from './reasons.js';
 

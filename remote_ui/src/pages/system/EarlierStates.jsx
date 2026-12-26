@@ -7,7 +7,7 @@ import { Button } from '../../ui/Button.jsx';
 import { Card } from '../../ui/Card.jsx';
 import { Problem } from '../../ui/Panel.jsx';
 import { useRun } from '../../ui/useRun.js';
-import { keepFocus } from './focus.js';
+import { keepFocus } from '../../ui/focus.js';
 
 const CARD = 'earlier-states';
 const SHOWN = 3;

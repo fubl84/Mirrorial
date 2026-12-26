@@ -3,14 +3,14 @@ import { api } from '../../app/api.js';
 import { problemOf } from '../../app/problem.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
+import { Block } from '../../ui/Block.jsx';
 import { Button } from '../../ui/Button.jsx';
 import { Card } from '../../ui/Card.jsx';
 import { List, Row } from '../../ui/List.jsx';
 import { ActionProblem } from '../../ui/Panel.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { useLoaded } from '../../ui/useLoaded.js';
-import { Block } from './Line.jsx';
-import { keepFocus } from './focus.js';
+import { keepFocus } from '../../ui/focus.js';
 
 const CARD = 'old-copies';
 const PATH = '/settings/old-copies';
