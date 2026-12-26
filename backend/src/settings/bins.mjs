@@ -4,6 +4,7 @@
 //   bin = { id, name, color, first, everyWeeks, moved: [{ from, to }] }
 //     color  '' = the usual one for its name
 //     first  'YYYY-MM-DD', the first collection. All others follow from it
+//     everyWeeks  0 = it is collected on that one day only, like a Christmas tree
 //     moved  the dates that are not like the others, for example after a holiday. to: '' = there is no collection
 
 const DAY = 24 * 3600 * 1000;
@@ -19,14 +20,16 @@ export const addDays = (day, count) => dayOf(numberOf(day) + count);
 // The days that follow from the first one, with nothing moved. What an edit by hand has spoiled has no days.
 const plannedIn = ({ first, everyWeeks }, from, to) => {
   const [start, step] = [numberOf(first), everyWeeks * 7];
+  if (step === 0) return start >= numberOf(from) && start <= numberOf(to) ? [first] : [];
   if (!(step >= 7)) return [];
   const days = [];
   for (let day = start + Math.max(0, Math.ceil((numberOf(from) - start) / step)) * step; day <= numberOf(to); day += step) days.push(dayOf(day));
   return days;
 };
 
-// With another first date an earlier move can be about a day that is no collection any more. Then it does not count.
-const movesOf = (bin) => bin.moved.filter(({ from }) => plannedIn(bin, from, from).length > 0);
+// With another first date an earlier move can be about a day that is no collection any more. Then it does not count. Neither does
+// one of a bin that is collected only once: its day is the first date itself.
+const movesOf = (bin) => (bin.everyWeeks === 0 ? [] : bin.moved.filter(({ from }) => plannedIn(bin, from, from).length > 0));
 
 const daysOf = (bin, from, to) => {
   const moves = movesOf(bin);
@@ -58,6 +61,7 @@ const KINDS = [
   ['paper', '#60a5fa', /papier|pappe|karton|paper|cardboard|blau|blue/],
   ['packaging', '#facc15', /gelb|yellow|verpackung|plastik|plastic|packaging/],
   ['glass', '#2dd4bf', /glas|bottle/],
+  ['tree', '#4ade80', /baume?\b|\btrees?\b/],
   ['garden', '#4ade80', /garten|grunschnitt|grunabfall|grungut|garden|yard/],
   ['food', '#4ade80', /speise|food/],
   ['organic', '#4ade80', /bio|kompost|organic|compost|braun|brown|grun|green/],

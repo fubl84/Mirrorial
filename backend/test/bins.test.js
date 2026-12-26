@@ -31,6 +31,15 @@ test('nothing is collected before the first date, however far away it is', () =>
   assert.deepEqual(rules.nextDates(tree, '2026-12-26', 2).map(({ day }) => day), ['2027-02-10', '2027-04-07']);
 });
 
+test('what is collected only once has that one day, and nothing before or after it', () => {
+  const tree = bin('Weihnachtsbaum', '2027-01-09', 0);
+  assert.deepEqual(daysOf(tree, '2026-12-26', '2028-12-31'), ['2027-01-09']);
+  assert.deepEqual([daysOf(tree, '2026-12-26', '2027-01-08'), daysOf(tree, '2027-01-10', '2027-12-31')], [[], []]);
+  assert.deepEqual(['2026-12-26', '2027-01-09', '2027-01-10'].map((today) => rules.nextDates(tree, today, 4).map(({ day }) => day)), [['2027-01-09'], ['2027-01-09'], []]);
+  const before = { ...tree, moved: [{ from: '2027-01-09', to: '' }] };
+  assert.deepEqual(daysOf(before, '2026-12-26', '2027-12-31'), ['2027-01-09'], 'a move from the time when it had a rhythm does not count');
+});
+
 test('a date can move, also into the days that are asked for and out of them, or be cancelled', () => {
   const paper = bin('Papier', '2026-12-04', 1, { moved: [{ from: '2026-12-25', to: '2026-12-28' }, { from: '2027-01-01', to: '' }] });
   assert.deepEqual(daysOf(paper, '2026-12-18', '2027-01-08'), ['2026-12-18', '2026-12-28', '2027-01-08']);
@@ -54,7 +63,7 @@ test('the next dates of one bin say what has become of each', () => {
 });
 
 test('what an edit by hand has spoiled has no dates, and stops nothing', () => {
-  for (const odd of [{ first: '' }, { first: 'bald' }, { everyWeeks: 0 }, { everyWeeks: -2 }, { moved: [{ from: '', to: 'x' }] }]) {
+  for (const odd of [{ first: '' }, { first: 'bald' }, { first: '', everyWeeks: 0 }, { everyWeeks: -2 }, { moved: [{ from: '', to: 'x' }] }]) {
     const broken = { ...bin('Restmüll', '2026-12-16'), ...odd };
     assert.deepEqual(daysOf(broken, '2026-12-26', '2026-12-29'), []);
     assert.ok(rules.nextDates(broken, '2026-12-26', 3).length <= 3);

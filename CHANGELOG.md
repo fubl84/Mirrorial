@@ -2,7 +2,7 @@
 
 ## 2.1.0, not released yet
 
-**Bins.** A new tile shows which bin is collected when. The dates come from a calendar link of the waste company, or you enter them by hand under **People and calendars**: the bin, one day and every how many weeks. A single date can move or be cancelled. The daily brief reminds you the evening before, and when several bins go out, one line names them all.
+**Bins.** A new tile shows which bin is collected when. The dates come from a calendar link of the waste company, or you enter them by hand under **People and calendars**: the bin, one day and every how many weeks, or only once, for example for the Christmas tree. A single date can move or be cancelled. The daily brief reminds you the evening before, and when several bins go out, one line names them all.
 
 ## 2.0.0 (26 December 2026)
 

@@ -4,7 +4,7 @@ const { addDaysToKey, getEventDayKey, getLocalDateKey } = require('../time/zone'
 const { isBins } = require('./entries');
 const { BINS_BY_HAND, calendarOf } = require('./who');
 
-const AHEAD = 8 * 7; // days. No rhythm is longer than eight weeks, so the next date of each bin is among them
+const AHEAD = 8 * 7; // days. No rhythm is longer than eight weeks, so the next date of each bin that comes again is among them
 
 // The dates and the colours, which the settings page works out in the same way. Both functions below get them as `rules`.
 const loadBinRules = () => import('../settings/bins.mjs');

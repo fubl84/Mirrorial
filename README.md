@@ -330,7 +330,7 @@ It needs the birthday of a person under **People and calendars**, and *The mirro
 The tile **Bins** shows on which day which bin is collected. The daily brief says from 17:00 the evening before what has to go out, for example "Restmüll und Papier rausstellen", also when the tile is not on the mirror. Both take the dates from the card **Bins** under **People and calendars**. There are two ways, and one family can use both.
 
 - **A calendar link.** Many waste companies have one, often called iCal or ICS. *Add a calendar link* on the card adds it. For a calendar that is on the mirror already, choose *Nobody, just for information* and then *Bins*.
-- **By hand.** Enter the name of the bin, one day on which it is collected, and every how many weeks. When a single date moves, for example because of a public holiday, press *This date moves* and choose the new day, or say that there is no collection.
+- **By hand.** Enter the name of the bin, one day on which it is collected, and every how many weeks. For a single date, such as the Christmas trees in January, choose *Only once*. When a single date moves, for example because of a public holiday, press *This date moves* and choose the new day, or say that there is no collection.
 
 A bin that is in the calendar and entered by hand is shown once on that day, and the calendar counts. The colour comes from the name, and a bin entered by hand can have another one.
 

@@ -110,7 +110,7 @@ test('what cannot be is refused with its place', async (t) => {
     [{ color: 'grey' }, 'color', 'unreadable'],
     [{ first: '' }, 'first', 'missing'],
     [{ first: '2026-02-30' }, 'first', 'unreadable'],
-    [{ everyWeeks: 0 }, 'everyWeeks', 'out_of_range'],
+    [{ everyWeeks: -1 }, 'everyWeeks', 'out_of_range'],
     [{ everyWeeks: 9 }, 'everyWeeks', 'out_of_range'],
     [{ everyWeeks: 1.5 }, 'everyWeeks', 'out_of_range'],
     [{ moved: [{ from: '', to: '' }] }, 'moved/0/from', 'unreadable'],

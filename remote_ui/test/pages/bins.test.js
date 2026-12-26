@@ -111,6 +111,24 @@ test('a bin is entered by hand, and the next three days are there before anythin
   assert.deepEqual(page.problems, []);
 });
 
+test('a date that comes only once needs a name and a day, and says when it is over', async () => {
+  await have({ ...REST, moved: [{ from: '2026-12-30', to: '2026-12-31' }] }, { id: 'bin_3', name: 'Sperrmüll', color: '', first: '2026-12-10', everyWeeks: 0, moved: [] });
+  const page = await open();
+  await seen(row(page, 'Sperrmüll').getByText(t.bin.isOver('Thursday 10 December')));
+  await button(card(page), t.bin.byHand).click();
+  await page.waitForFunction(() => document.activeElement.closest('[data-setting$="/name"]'));
+  await page.keyboard.type('Christmas tree');
+  await card(page).getByLabel(t.settings.everyWeeks).selectOption({ label: t.choices.everyWeeks[0] });
+  assert.equal(await card(page).getByText(t.bin.datesLater).count(), 0, 'there are no dates to work out');
+  await card(page).getByLabel(t.bin.onlyDay).fill('2027-01-09');
+  await seen(row(page, 'Christmas tree').getByText(t.bin.onlyDate('Saturday 9 January')));
+  await comes(() => ahead(page), ['Thursday 31 December: Restmüll', 'Saturday 9 January: Christmas tree', 'Wednesday 13 January: Restmüll']);
+  await save(page);
+  const { id, ...tree } = (await stored()).at(-1);
+  assert.deepEqual(tree, { name: 'Christmas tree', color: '', first: '2027-01-09', everyWeeks: 0, moved: [] });
+  assert.deepEqual(page.problems, []);
+});
+
 test('two bins of one day stand beside each other, in the colour of their name or in their own', async () => {
   await have(REST, { ...PAPER, first: '2026-12-30' });
   const page = await open();

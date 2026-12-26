@@ -141,7 +141,7 @@ const household = group({
     name: text('', { isNeeded: true }),
     color: text('', matching(/^(#[0-9a-f]{6})?$/i)), // '' is the usual colour for its name
     first: text('', { isNeeded: true, isReadable: isDate }),
-    everyWeeks: number(2, { from: 1, to: 8 }),
+    everyWeeks: number(2, { from: 0, to: 8 }), // 0 is only once
     moved: list(group({ from: text('', { isReadable: isDate }), to: text('', { isReadable: (value) => !value || isDate(value) }) })), // to '': it is cancelled
   })),
 });

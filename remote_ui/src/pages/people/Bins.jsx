@@ -127,14 +127,20 @@ const Bin = ({ id }) => {
   const bin = getAt(draft, path);
   const [next] = collectionsOf(bin, 1);
   const name = bin.name || people.noName;
+  const isOnce = bin.everyWeeks === 0;
+  const wordsOf = () => {
+    if (!bin.first) return t.noDate;
+    if (isOnce) return next ? t.onlyDate(nameOf(next)) : t.isOver(nameOf(bin.first));
+    return next ? `${choices.everyWeeks[bin.everyWeeks]}. ${t.nextDate(nameOf(next))}` : t.noDate;
+  };
   return (
-    <Row id={id} lead={<IconTile icon={BinIcon} color={colorOf(bin)} />} title={name} sub={next ? `${choices.everyWeeks[bin.everyWeeks]}. ${t.nextDate(nameOf(next))}` : t.noDate} isAmber={!next}>
+    <Row id={id} lead={<IconTile icon={BinIcon} color={colorOf(bin)} />} title={name} sub={wordsOf()} isAmber={!next && !(isOnce && bin.first)}>
       <TextField path={`${path}/name`} placeholder={t.nameHint} maxLength={200} />
       <FieldPair>
-        <DateField path={`${path}/first`} help={t.firstHelp} />
+        <DateField path={`${path}/first`} label={isOnce ? t.onlyDay : undefined} help={isOnce ? t.onlyHelp : t.firstHelp} />
         <SelectField path={`${path}/everyWeeks`} />
       </FieldPair>
-      <Collections path={path} />
+      {!isOnce && <Collections path={path} />}
       <ColorField path={`${path}/color`} standard="" help={t.colorHelp} />
       <RemoveThing path={path} name={name} />
     </Row>

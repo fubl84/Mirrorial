@@ -60,7 +60,7 @@ const weather = ({ latitude }) => {
 
 // The dates of bins that somebody has entered by hand, with one that moves because of Good Friday.
 const BINS = [
-  ['Restmüll', '2026-03-19', 2], ['Papier', '2026-03-19', 4], ['Biotonne', '2026-03-20', 1, [{ from: '2026-04-03', to: '2026-04-04' }]], ['Gelber Sack', '2026-03-25', 2],
+  ['Restmüll', '2026-03-19', 2], ['Papier', '2026-03-19', 4], ['Biotonne', '2026-03-20', 1, [{ from: '2026-04-03', to: '2026-04-04' }]], ['Gelber Sack', '2026-03-25', 2], ['Weihnachtsbaum', '2026-04-11', 0],
 ].map(([name, first, everyWeeks, moved = []], index) => ({ id: `bin_${index + 1}`, name, color: '', first, everyWeeks, moved }));
 const addBins = (mirror) => mirror.edit((tree) => setAt(tree, '/household/bins', BINS));
 
@@ -261,6 +261,7 @@ const VIEWS = {
   'people-near': { at: 'people/near' },
   'people-bins': { at: 'people/bins', mirror: addBins },
   'people-bins-moved': { at: 'people/bin_3', mirror: addBins, does: (page, { people: t }) => page.getByRole('button', { name: new RegExp(`^${t.bin.move}: `) }).nth(1).click() },
+  'people-bins-once': { at: 'people/bin_5', mirror: addBins },
   'people-bins-first': { at: 'people/bins', mirror: (mirror) => mirror.edit((tree) => setAt(tree, '/household/calendarRoles/calendar_source_3/info', 'other')) },
   'people-bins-link': { at: 'people/bins', isScreen: true, does: (page, { people: t }) => button(page, t.bin.addLink).click() },
   'people-add-calendar': { at: 'people', isScreen: true, does: (page, { shell, people: t }) => button(page, `${shell.add}: ${t.settings.calendar}`).click() },
