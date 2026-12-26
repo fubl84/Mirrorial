@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../layout/layout_helpers.dart';
 import '../services/config_service.dart';
 import '../services/context_service.dart';
+import '../services/day_scene.dart';
 import '../services/display_preferences.dart';
 import '../services/slow_clock.dart';
 import 'birthday/birthday.dart';
@@ -78,8 +79,9 @@ final _isTreeLitProvider = Provider.autoDispose<bool>((ref) {
   return false;
 });
 
-/// The room that the festive days need. Null when the modules stand as ever.
+/// The room that the festive days need. Null when the modules stand as ever, as they do at night.
 final roomNeedsProvider = Provider.autoDispose<RoomNeeds?>((ref) {
+  if (ref.watch(daySceneProvider) == DayScene.night) return null;
   final christmas = ref.watch(christmasProvider);
   final (:isNear, :isToday) = ref.watch(partyProvider.select((party) => (isNear: party != null, isToday: party?.today.isNotEmpty ?? false)));
   final needsShelf = isNear && ref.watch(clockIsFullProvider), needsGreeting = isToday || christmas?.evening != null;

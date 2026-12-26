@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../layout/layout_helpers.dart';
 import '../../services/context_service.dart';
+import '../../services/day_scene.dart';
 import '../../services/display_preferences.dart';
 
 class ClockModule extends ConsumerStatefulWidget {
@@ -21,7 +22,7 @@ class _ClockModuleState extends ConsumerState<ClockModule> {
   late DateTime _shown = _time();
   late final Timer _look;
 
-  bool get _showsSeconds => widget.config['showSeconds'] == true;
+  bool get _showsSeconds => widget.config['showSeconds'] == true && ref.read(daySceneProvider) != DayScene.night;
 
   /// The time as far as it is on the mirror.
   DateTime _time() {

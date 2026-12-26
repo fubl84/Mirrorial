@@ -19,6 +19,7 @@ import 'layout/layout_helpers.dart';
 import 'main.dart';
 import 'services/backend_client.dart';
 import 'services/config_service.dart';
+import 'services/day_scene.dart';
 import 'services/ha_service.dart';
 import 'services/travel_time_service.dart';
 import 'widgets/flex_grid.dart';
@@ -45,6 +46,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         configStreamProvider.overrideWith((ref) => _configs.stream),
+        clockIsSureProvider.overrideWithValue(() => true),
         // The client below has its own limit. This one would also count the time in which nobody looks at the page.
         backendClientProvider.overrideWithValue(BackendClient(client: _questions, token: '', timeout: const Duration(days: 1))),
         haProvider.overrideWith((ref) {

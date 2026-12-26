@@ -14,6 +14,14 @@ class SlowClock {
   final Map<int, _Pace> _paces = {};
   Timer? _timer;
   int _steps = 0;
+  bool _isStill = false;
+
+  /// At night it stands still, whoever listens.
+  set isStill(bool value) {
+    if (value == _isStill) return;
+    _isStill = value;
+    _restart();
+  }
 
   /// The seconds of this clock, [pictures] times a second. 30 must be a multiple of [pictures].
   ValueListenable<double> pace(double pictures) {
@@ -28,7 +36,7 @@ class SlowClock {
     _timer?.cancel();
     _timer = null;
     final awake = _paces.values.where((pace) => pace.isAwake).toList();
-    if (awake.isEmpty) return;
+    if (awake.isEmpty || _isStill) return;
     final stride = awake.map((pace) => pace.every).reduce((a, b) => a.gcd(b));
     final start = _steps - _steps % stride;
     _timer = Timer.periodic(const Duration(seconds: 1) * stride ~/ _stepsPerSecond, (timer) {

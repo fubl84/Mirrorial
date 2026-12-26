@@ -8,8 +8,11 @@ import 'festive/festive.dart';
 import 'services/backend_client.dart';
 import 'services/config_service.dart';
 import 'services/context_service.dart';
+import 'services/day_scene.dart';
 import 'services/event_bus.dart';
+import 'services/slow_clock.dart';
 import 'widgets/flex_grid.dart';
+import 'widgets/modules/daily_brief_module.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -127,22 +130,33 @@ class MirrorialApp extends ConsumerWidget {
 }
 
 /// Everything on the glass, from the back to the front.
-class Mirror extends StatelessWidget {
+class Mirror extends ConsumerWidget {
   final Map<String, dynamic> config;
 
   const Mirror({super.key, required this.config});
 
   @override
-  Widget build(BuildContext context) => Stack(
-        children: [
-          _DisplayStatusReporter(config: config),
-          const FestiveBackground(),
-          const FlexGrid(),
-          const BirthdayLayer(),
-          const FestiveForeground(),
-          const AlertOverlay(),
-        ],
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final times = dayTimesOf(config), isNight = ref.watch(daySceneProvider) == DayScene.night;
+    ref.watch(slowClockProvider).isStill = isNight;
+    const nothing = SizedBox.shrink(); // holds the place, or the modules would start anew
+    return Stack(
+      children: [
+        _DisplayStatusReporter(config: config),
+        isNight ? nothing : const FestiveBackground(),
+        const FlexGrid(),
+        isNight ? nothing : const BirthdayLayer(),
+        isNight ? nothing : const FestiveForeground(),
+        const AlertOverlay(),
+        if (times != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(opacity: isNight ? 1 - times.light : 0, duration: briefFade, child: const ColoredBox(color: Colors.black)),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _DisplayStatusReporter extends ConsumerStatefulWidget {

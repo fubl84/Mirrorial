@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../services/day_scene.dart';
+
 Map<String, dynamic> _normalizeRotatorChildModule(Map<String, dynamic>? module, {int index = 0}) {
   // Every kind can take turns, only not one that takes turns itself. What there is, is in module_registry.dart.
   final type = switch (module?['type']?.toString()) {
@@ -20,6 +22,7 @@ Map<String, dynamic> _normalizeRotatorChildModule(Map<String, dynamic>? module, 
     'type': type,
     'align': align,
     'config': (module?['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
+    'seen': module?['seen'],
   };
 }
 
@@ -75,21 +78,15 @@ Map<String, dynamic> normalizeGridModuleData(Map<String, dynamic> module) {
   };
 }
 
-/// Whether [module] takes turns and has nothing yet that could: then the mirror shows nothing there, and no frame either.
-bool isEmptyRotator(Map<String, dynamic> module) =>
-    module['type'] == 'module_rotator' && ((module['config'] as Map?)?['modules'] as List? ?? const []).isEmpty;
-
-/// [module] while the daily brief has nothing to say. A rotator goes on without that page, so that nobody looks at an
-/// empty one. Null when nothing is left to show.
-Map<String, dynamic>? withoutBrief(Map<String, dynamic> module) {
-  if (module['type'] == 'daily_brief') {
-    return null;
-  }
+/// [module] as it is to be seen now, or null when nothing of it is: at another time of day, or while the daily brief has nothing to
+/// say. A rotator goes on without such a page, so that nobody looks at an empty one. Without any page it shows no frame either.
+Map<String, dynamic>? seenNow(Map<String, dynamic> module, {required DayScene? scene, required bool isBriefEmpty}) {
+  bool isSeen(Map each) => !(isBriefEmpty && each['type'] == 'daily_brief') && !(scene != null && (each['seen'] as Map?)?[scene.name] == false);
   if (module['type'] != 'module_rotator') {
-    return module;
+    return isSeen(module) ? module : null;
   }
   final config = module['config'] as Map<String, dynamic>;
-  final pages = (config['modules'] as List).where((page) => page['type'] != 'daily_brief').toList();
+  final pages = (config['modules'] as List).cast<Map>().where(isSeen).toList();
   return pages.isEmpty ? null : {...module, 'config': {...config, 'modules': pages}};
 }
 

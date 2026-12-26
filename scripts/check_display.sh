@@ -17,5 +17,5 @@ for zone in Pacific/Kiritimati America/Los_Angeles; do
 done
 # The nights in which the clocks are changed, in two places where people do that.
 for zone in Europe/Berlin America/Los_Angeles; do
-  TZ="$zone" "$FLUTTER" test test/hours_ahead_nights_test.dart test/departures_nights_test.dart
+  TZ="$zone" "$FLUTTER" test test/hours_ahead_nights_test.dart test/departures_nights_test.dart test/day_scene_nights_test.dart
 done
