@@ -1,6 +1,6 @@
 # What is new
 
-## 2.2.0, not released yet
+## 2.2.0 (26 December 2026)
 
 **Times of day.** In the morning the mirror shows only what you need, by day everything, and at night it is dark and quiet. You choose which tiles are seen at each time, when it begins and how dark the night is, and every tile keeps its place. A button shows one of them for an hour, for example the night during a film. At Christmas and on birthdays the night begins at midnight. It is off until you switch it on under **Mirror > Times of day**.
 

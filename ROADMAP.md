@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes after version 2.1.0. What is built already stands in [CHANGELOG.md](CHANGELOG.md). The order can change.
+What comes after version 2.2.0. What is built already stands in [CHANGELOG.md](CHANGELOG.md). The order can change.
 
 ## Next modules and features
 
@@ -19,7 +19,7 @@ The number has three parts, for example `2.1.3`:
 | Third | something is repaired | 2.1.3 becomes 2.1.4 |
 
 - The number stands in one place. The build writes it into all parts. Today it stands in `backend/package.json`, `remote_ui/package.json` and `display_app/pubspec.yaml`, and has to be changed in all three.
-- Each released version gets a tag in git (`v2.1.0`) and an entry in `CHANGELOG.md`, in words for people at home.
+- Each released version gets a tag in git (`v2.2.0`) and an entry in `CHANGELOG.md`, in words for people at home.
 
 ## 2. Updates that the mirror offers
 
