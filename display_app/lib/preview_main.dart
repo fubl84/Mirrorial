@@ -219,8 +219,9 @@ Iterable<Map<String, dynamic>> _configsOf(Map<String, dynamic> config, String ty
 /// The bodies with which the app asks for its ways.
 Iterable<String> _waysOf(Map<String, dynamic> config) => _configsOf(config, 'travel_time').map(travelQuestionOf);
 
+/// Also what the house checks look at.
 Set<String> _tilesOf(Map<String, dynamic> config) =>
-    {for (final settings in _configsOf(config, 'home_assistant')) ...parseConfiguredHAEntities(settings).map((tile) => tile.entityId)};
+    {for (final type in haModuleTypes) for (final settings in _configsOf(config, type)) ...parseConfiguredHAEntities(settings).map((tile) => tile.entityId)};
 
 /// On the wall the display talks to Home Assistant itself, with the token. A browser does not get the token, so here the
 /// values come through the page.
@@ -249,7 +250,7 @@ class _StatesFromPage extends HANotifier {
     try {
       final answer = await _backend.getJson('', '/api/ha/entities', query: {'ids': tiles.join(',')});
       _answeredAt = DateTime.now();
-      states = HAStates(link: HALink.live, entities: {
+      states = HAStates(link: HALink.live, asked: tiles, entities: {
         for (final thing in (answer['entities'] as List).cast<Map>().where((thing) => tiles.contains(thing['id'])))
           thing['id'] as String: HAEntity(
             entityId: thing['id'] as String,
@@ -258,8 +259,11 @@ class _StatesFromPage extends HANotifier {
             attributes: {'unit_of_measurement': thing['unit'] ?? '', 'device_class': thing['deviceClass'] ?? ''},
           ),
       });
-    } catch (_) {
-      states = HAStates(entities: state.entities, stale: state.entities.isEmpty ? null : StaleInfo(_answeredAt));
+    } catch (error) {
+      final isMissing = error is BackendException && error.statusCode == 400; // there is no address or no key yet
+      states = isMissing
+          ? const HAStates(link: HALink.missing)
+          : HAStates(entities: state.entities, asked: state.asked, stale: state.entities.isEmpty ? null : StaleInfo(_answeredAt));
     }
     if (mounted && identical(tiles, _tiles)) {
       state = states;

@@ -110,6 +110,7 @@ class HomeAssistantModule extends ConsumerWidget {
 }
 
 String _whyMissing(HAStates home, HAConfiguredEntity tile) => switch (home.link) {
+      HALink.missing => 'ha_missing',
       HALink.refused => 'ha_refused',
       HALink.waiting => 'ha_waiting',
       HALink.live => home.entities.containsKey(tile.entityId) ? 'ha_unavailable' : 'ha_not_found',

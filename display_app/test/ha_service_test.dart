@@ -84,13 +84,22 @@ void main() {
             part({'entities': ['light.hall']}), // as a second part was stored before the login was one for all
             part({...login, 'entities': ['sensor.bedroom', 'light.hall']}),
             {'type': 'module_rotator', 'config': {'modules': [part({...login, 'entities': ['lock.door']})]}},
+            {'type': 'house_check', 'config': {...login, 'things': [{'entityId': 'binary_sensor.window', 'name': ''}, {'entityId': 'lock.door', 'name': 'Haustür'}]}},
+            {'type': 'departures', 'config': {'things': ['light.elsewhere']}},
           ],
         },
         'landscape': {'modules': [part({...login, 'entities': ['switch.coffee']}), part({...login, 'enabled': false, 'entities': ['light.attic']})]},
       },
     });
     expect(settings?.token, 'good-token');
-    expect(settings?.entityIds, {'light.hall', 'sensor.bedroom', 'lock.door', 'switch.coffee'});
+    expect(settings?.entityIds, {'light.hall', 'sensor.bedroom', 'lock.door', 'binary_sensor.window', 'switch.coffee'});
+  });
+
+  test('a house check alone is enough to connect', () {
+    final settings = readHASettings({
+      'gridLayout': {'modules': [{'type': 'house_check', 'config': {'url': 'http://ha.example:8123', 'token': 'good-token', 'things': [{'entityId': 'lock.door', 'name': ''}]}}]},
+    });
+    expect([settings?.token, settings?.entityIds], ['good-token', {'lock.door'}]);
   });
 
   group('the connection', () {

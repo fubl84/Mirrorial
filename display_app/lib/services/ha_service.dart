@@ -89,12 +89,15 @@ class HAConfiguredEntity {
 
 String? _readText(dynamic value) => value is String && value.trim().isNotEmpty ? value.trim() : null;
 
+/// The things of a part: its tiles, also as they were stored before, or what a house check looks at.
 List<HAConfiguredEntity> parseConfiguredHAEntities(Map? config) {
-  final cards = config?['entityCards'];
-  final entities = config?['entities'];
-  final source = cards is List && cards.isNotEmpty ? cards : (entities is List ? entities : const []);
+  final lists = [config?['entityCards'], config?['entities'], config?['things']].whereType<List>();
+  final source = lists.firstWhere((list) => list.isNotEmpty, orElse: () => const []);
   return source.map(HAConfiguredEntity.tryParse).nonNulls.toList();
 }
+
+/// The kinds of parts that show something from Home Assistant.
+const haModuleTypes = {'home_assistant', 'house_check'};
 
 /// Where Home Assistant is, and which of its things the mirror shows.
 typedef HASettings = ({Uri socket, String token, Set<String> entityIds});
@@ -102,7 +105,7 @@ typedef HASettings = ({Uri socket, String token, Set<String> entityIds});
 /// Null when Home Assistant is switched off or not set up. All its parts on the mirror share one connection.
 HASettings? readHASettings(Map<String, dynamic> config) {
   final parts = getAllModules(config)
-      .where((module) => module['type'] == 'home_assistant')
+      .where((module) => haModuleTypes.contains(module['type']))
       .map((module) => module['config'])
       .whereType<Map>()
       .where((settings) => settings['enabled'] != false)
@@ -122,6 +125,9 @@ HASettings? readHASettings(Map<String, dynamic> config) {
 }
 
 enum HALink {
+  /// Nobody has set up Home Assistant, or everything that shows it is off.
+  missing,
+
   /// No answer yet, or the connection is lost and will be tried again.
   waiting,
   live,
@@ -134,10 +140,14 @@ class HAStates {
   final Map<String, HAEntity> entities;
   final HALink link;
 
+  /// What the last full answer was about. A thing that is in here and not in [entities] is gone from Home Assistant. One that is
+  /// in neither is new in the settings, and nobody has asked for it yet.
+  final Set<String> asked;
+
   /// Set while [entities] are from before the connection was lost.
   final StaleInfo? stale;
 
-  const HAStates({this.entities = const {}, this.link = HALink.waiting, this.stale});
+  const HAStates({this.entities = const {}, this.link = HALink.waiting, this.asked = const {}, this.stale});
 }
 
 /// Keeps a connection to Home Assistant, and the last states of the things that the mirror shows. A lost connection is tried
@@ -173,7 +183,7 @@ class HANotifier extends StateNotifier<HAStates> {
       return;
     }
     _hangUp();
-    state = const HAStates();
+    state = HAStates(link: settings == null ? HALink.missing : HALink.waiting);
     if (settings != null) {
       _connect(settings);
     }
@@ -236,13 +246,13 @@ class HANotifier extends StateNotifier<HAStates> {
         _ask('get_states');
       case {'type': 'result', 'result': final List states}:
         final entities = states.map(HAEntity.tryParse).nonNulls.where((entity) => settings.entityIds.contains(entity.entityId));
-        state = HAStates(link: HALink.live, entities: {for (final entity in entities) entity.entityId: entity});
+        state = HAStates(link: HALink.live, asked: settings.entityIds, entities: {for (final entity in entities) entity.entityId: entity});
       case {'type': 'event', 'event': {'data': {'entity_id': final String entityId, 'new_state': final newState}}}
           when settings.entityIds.contains(entityId):
         final entity = HAEntity.tryParse(newState);
         final entities = {...state.entities};
         entity == null ? entities.remove(entityId) : entities[entityId] = entity;
-        state = HAStates(link: state.link, entities: entities, stale: state.stale);
+        state = HAStates(link: state.link, asked: state.asked, entities: entities, stale: state.stale);
     }
     if (state.link == HALink.live) {
       _tries.recordSuccess(_now());
