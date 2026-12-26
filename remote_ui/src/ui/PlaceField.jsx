@@ -1,71 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../app/api.js';
-import { problemOf } from '../app/problem.js';
 import { settings, useSettings } from '../settings/index.js';
 import { getAt, setAt } from '../settings/paths.js';
 import { useTexts } from '../texts/index.js';
-import { announce } from './announce.js';
 import { Button } from './Button.jsx';
 import { Field } from './Field.jsx';
+import { Hits, SearchLine } from './Search.jsx';
 import { chipClass } from './styles.js';
+import { useTextSearch } from './useTextSearch.js';
 
-const HIT_CLASS = 'block min-h-[44px] w-full rounded-control border border-control px-4 py-2 text-left font-semibold hover:bg-raised';
-
-// Asks the mirror for places. The person chooses one, because the first hit is often in another town.
-const useSearch = (isTown) => {
-  const { shell } = useTexts();
-  const [search, setSearch] = useState(null); // { text, hits } | { text, problem } | { text, isBusy }
-  const find = async (text) => {
-    if (!text || search?.isBusy) return;
-    setSearch({ text, isBusy: true });
-    try {
-      const { places } = await api.get('/brief/places', { params: { q: text, for: isTown ? 'weather' : undefined } });
-      setSearch({ text, hits: places });
-      announce(places.length ? shell.place.found(places.length) : shell.place.notFound(text));
-    } catch (error) {
-      setSearch({ text, problem: problemOf(error) });
-      announce(problemOf(error));
-    }
-  };
-  return { search, find, forget: () => setSearch(null) };
-};
-
-const Hits = ({ search, how, onPick }) => {
-  const { shell } = useTexts();
-  const box = useRef(null);
-  // In a sheet they would be below the edge.
-  useEffect(() => { if (search && !search.isBusy) box.current?.scrollIntoView({ block: 'nearest' }); }, [search]);
-  if (!search || search.isBusy) return null;
-  return (
-    <div ref={box} className="mt-3 grid gap-2">
-      {search.problem && <p className="text-small text-amber">{search.problem}</p>}
-      {search.hits?.length === 0 && <p className="text-small text-amber">{shell.place.notFound(search.text)} {how}</p>}
-      {search.hits?.length > 0 && <p className="text-small text-soft">{shell.place.choose}</p>}
-      {search.hits?.map((hit) => <button key={hit.label} type="button" onClick={() => onPick(hit)} className={HIT_CLASS}>{hit.label}</button>)}
-    </div>
-  );
-};
-
-const SearchLine = ({ control, text, onText, onFind, isBusy, canSearch = true }) => {
-  const { shell } = useTexts();
-  return (
-    <span className="flex gap-2.5">
-      <input
-        {...control}
-        type="text"
-        autoComplete="off"
-        value={text}
-        onChange={(event) => onText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter') return;
-          event.preventDefault();
-          if (canSearch) onFind();
-        }}
-      />
-      {canSearch && <Button className="shrink-0" isWaiting={isBusy || !text.trim()} onClick={onFind}>{isBusy ? shell.place.searching : shell.place.search}</Button>}
-    </span>
-  );
-};
+const useSearch = (isTown) => useTextSearch(async (text) => (await api.get('/brief/places', { params: { q: text, for: isTown ? 'weather' : undefined } })).places);
 
 // Nothing about an address may leave the house in this mode. The town of the weather may: its service gets it anyway.
 const useMaySearch = (isTown) => useSettings().draft?.services?.llm?.privacyMode !== 'local-only' || isTown;
