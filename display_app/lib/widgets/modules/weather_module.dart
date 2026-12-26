@@ -151,7 +151,7 @@ class _CompactWeather extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _AnimatedWeatherHeroIcon(kind: weather.visualKind, size: 46),
+          _AnimatedWeatherHeroIcon(kind: weather.visualKind, isNight: weather.isNight, size: 46),
           const SizedBox(width: 12),
           Flexible(
             child: Column(
@@ -370,7 +370,7 @@ class _CurrentWeatherHero extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _AnimatedWeatherHeroIcon(kind: weather.visualKind, size: iconSize),
+        _AnimatedWeatherHeroIcon(kind: weather.visualKind, isNight: weather.isNight, size: iconSize),
         const SizedBox(width: 14),
         Flexible( // a long name gives way to the temperature
           child: Column(
@@ -582,9 +582,10 @@ class _AnimatedWeatherHeroIcon extends ConsumerWidget {
   static const _loopSeconds = 4;
 
   final String kind;
+  final bool isNight;
   final double size;
 
-  const _AnimatedWeatherHeroIcon({required this.kind, required this.size});
+  const _AnimatedWeatherHeroIcon({required this.kind, required this.isNight, required this.size});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -596,6 +597,7 @@ class _AnimatedWeatherHeroIcon extends ConsumerWidget {
         valueListenable: clock,
         builder: (context, seconds, _) => WeatherGlyph(
           kind: kind,
+          isNight: isNight,
           size: size,
           progress: (seconds / _loopSeconds) % 1,
         ),

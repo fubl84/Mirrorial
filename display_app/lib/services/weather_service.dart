@@ -10,6 +10,7 @@ class WeatherData {
   final double temp;
   final double? feelsLike;
   final String visualKind; // of the kinds in backend/src/weather/kinds.js
+  final bool isNight;
   final List<WeatherHour> hours;
   final List<WeatherForecastItem> forecast;
 
@@ -22,6 +23,7 @@ class WeatherData {
   const WeatherData({
     required this.temp,
     required this.visualKind,
+    this.isNight = false,
     this.feelsLike,
     this.hours = const [],
     this.forecast = const [],
@@ -36,7 +38,17 @@ class WeatherData {
       temp: (now['temp'] as num).toDouble(),
       feelsLike: (now['feelsLike'] as num?)?.toDouble(),
       visualKind: now['kind'] as String,
-      hours: [for (final hour in json['hours'] as List) (start: DateTime.parse(hour['at'] as String), kind: hour['kind'] as String)],
+      isNight: now['isNight'] == true,
+      hours: [
+        for (final hour in json['hours'] as List)
+          (
+            start: DateTime.parse(hour['at'] as String),
+            kind: hour['kind'] as String,
+            isNight: hour['isNight'] == true,
+            temp: (hour['temp'] as num).toDouble(),
+            rain: hour['rain'] as num?,
+          ),
+      ],
       forecast: [
         for (final day in json['days'] as List)
           WeatherForecastItem(
@@ -55,7 +67,7 @@ class WeatherData {
   WeatherUpcomingChange? changeAfter(DateTime now) {
     String familyOf(String kind) => kind.replaceFirst('_showers', '');
     final present = familyOf(visualKind);
-    for (final (:start, :kind) in hours) {
+    for (final (:start, :kind, isNight: _, temp: _, rain: _) in hours) {
       final minutes = start.difference(now).inMinutes;
       if (minutes > 0 && minutes <= 6 * 60 && familyOf(kind) != present) {
         return WeatherUpcomingChange(code: _changeCode(present, familyOf(kind)), hoursUntil: (minutes / 60).round().clamp(1, 6));
@@ -65,7 +77,8 @@ class WeatherData {
   }
 }
 
-typedef WeatherHour = ({DateTime start, String kind});
+/// [rain] is how likely it is that something falls in this hour, in percent.
+typedef WeatherHour = ({DateTime start, String kind, bool isNight, double temp, num? rain});
 
 class WeatherForecastItem {
   final DateTime date;

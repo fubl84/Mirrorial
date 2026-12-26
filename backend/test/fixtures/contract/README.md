@@ -186,6 +186,6 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 
 `GET /api/display/weather?lat&lon`, or `?q` with the name of a place that has no coordinates. The backend asks the service that is chosen in Connections, and all parts with the same place share one answer for 30 minutes.
 - `at` is when the service gave the answer. While it is silent the last answer stays for 12 hours, and from the first hour on `isOld` is true. The display keeps it for 12 hours too, so a restart of the backend does not take it off the wall.
-- `kind` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `rain`, `rain_showers`, `snow`, `snow_showers`, `storm`. The one table for the numbers of the services is `weather/kinds.js`.
+- `kind` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `rain`, `rain_showers`, `snow`, `snow_showers`, `storm`. The one table for the numbers of the services is `weather/kinds.js`. With `isNight` there is a moon in the place of the sun.
 - `hours` are the next 24 and begin with the present one. `rain` is how likely rain or snow is in that hour, in percent, and `null` when nobody knows. `days` begins with today at the place, as `YYYY-MM-DD`. OpenWeather gives neither, so both are empty. `feelsLike` can be `null`.
 - 404 `not_found`: nobody knows the place. 400 `unreadable`: there is no place in the question. 503 with `key_missing`, `auth`, `limit`, `network` or `format`: there is no weather, and why.

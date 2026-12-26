@@ -80,6 +80,14 @@ test('the chance of rain belongs to the hour that ends when it is given', async 
   assert.deepEqual(hours.filter(({ rain }) => rain > 0).map(({ at }) => at), ['2026-03-18T14:00:00.000Z']);
 });
 
+test('the night begins with the sunset of the place', async () => {
+  const mirror = start();
+  const { now, hours } = await mirror.read(BREMEN);
+  assert.deepEqual([now.isNight, hours.filter(({ isNight }) => isNight).map(({ at }) => at).at(0)], [false, '2026-03-18T18:00:00.000Z']);
+  const clear = { main: { temp: 1 }, weather: [{ id: 800, icon: '01n' }], timezone: 3600 };
+  assert.equal((await start({ answer: () => clear, service: CHOSEN }).read(BREMEN)).now.isNight, true);
+});
+
 test('an answer as old as it may be still knows twelve hours', async () => {
   const mirror = start();
   await mirror.read(BREMEN);
@@ -222,7 +230,7 @@ const showers = { main: { temp: 4.2, feels_like: 1 }, weather: [{ id: 521, main:
 
 test('OpenWeather is asked with the key, by the coordinates or by the name as today', async () => {
   const mirror = start({ answer: () => showers, service: CHOSEN });
-  assert.deepEqual((await mirror.read(BREMEN)).now, { temp: 4.2, feelsLike: 1, kind: 'rain_showers' });
+  assert.deepEqual((await mirror.read(BREMEN)).now, { temp: 4.2, feelsLike: 1, kind: 'rain_showers', isNight: false });
   await mirror.read({ text: 'Lübeck, 23552, DE' });
   assert.deepEqual(mirror.asked(OPEN_WEATHER).map(({ params }) => params), [
     { lat: '53.08', lon: '8.81', appid: 'geheim-wetter', units: 'metric' },

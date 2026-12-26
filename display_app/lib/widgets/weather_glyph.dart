@@ -5,25 +5,32 @@ import 'package:flutter/material.dart';
 /// The weather as a symbol that stands still.
 class StaticWeatherGlyph extends StatelessWidget {
   final String kind;
+  final bool isNight;
   final double size;
 
-  const StaticWeatherGlyph({super.key, required this.kind, required this.size});
+  const StaticWeatherGlyph({super.key, required this.kind, this.isNight = false, required this.size});
 
+  /// Drawn large and made smaller: its outlines have a fixed width, and in a small one they hide the drops and the flakes.
   @override
-  Widget build(BuildContext context) {
-    return WeatherGlyph(kind: kind, size: size, progress: 0.35);
-  }
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: size,
+        child: FittedBox(child: WeatherGlyph(kind: kind, isNight: isNight, size: 74, progress: 0.4)),
+      );
 }
 
 /// The same at one moment of its movement, from 0 to 1.
 class WeatherGlyph extends StatelessWidget {
   final String kind;
+  final bool isNight;
   final double size;
   final double progress;
+
+  static const _moon = Color(0xFFFDE68A);
 
   const WeatherGlyph({
     super.key,
     required this.kind,
+    this.isNight = false,
     required this.size,
     required this.progress,
   });
@@ -39,6 +46,7 @@ class WeatherGlyph extends StatelessWidget {
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: switch (kind) {
+          'clear' when isNight => [_outlinedIcon(Icons.nightlight_round, size * 0.68, _moon)],
           'clear' => _buildClear(accent),
           'partly_cloudy' => _buildPartlyCloudy(accent),
           'cloudy' => _buildCloudy(accent),
@@ -121,7 +129,7 @@ class WeatherGlyph extends StatelessWidget {
         top: size * 0.02,
         child: Transform.scale(
           scale: 0.95 + (0.08 * math.sin(progress * math.pi * 2)),
-          child: _outlinedIcon(Icons.wb_sunny_rounded, size * 0.54, const Color(0xFFFBBF24)),
+          child: isNight ? _outlinedIcon(Icons.nightlight_round, size * 0.5, _moon) : _outlinedIcon(Icons.wb_sunny_rounded, size * 0.54, const Color(0xFFFBBF24)),
         ),
       ),
       Positioned(
@@ -148,24 +156,18 @@ class WeatherGlyph extends StatelessWidget {
   }
 
   List<Widget> _buildRain(Color accent) {
-    final cloud = _outlinedIcon(Icons.cloud_rounded, size * 0.76, Colors.white.withValues(alpha: 0.84));
-
+    // The drops fall out of the cloud: in front of it nobody sees them from the other side of the room.
     return [
-      Positioned(
-        top: size * 0.12,
-        child: cloud,
-      ),
       ...List.generate(4, (index) {
         final localProgress = (progress + (index * 0.17)) % 1.0;
-        final offset = (localProgress * size * 0.28) % (size * 0.28);
         final leftBase = size * (0.2 + (index * 0.14));
         return Positioned(
           left: leftBase + (index.isEven ? -2 : 2),
-          top: size * 0.54 + offset,
+          top: size * (0.6 + (localProgress * 0.28)),
           child: Transform.rotate(
             angle: index.isEven ? 0.08 : -0.08,
             child: Container(
-              width: size * 0.045,
+              width: size * 0.06,
               height: size * (0.12 + ((index % 2) * 0.03)),
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.95),
@@ -176,6 +178,10 @@ class WeatherGlyph extends StatelessWidget {
           ),
         );
       }),
+      Positioned(
+        top: size * 0.04,
+        child: _outlinedIcon(Icons.cloud_rounded, size * 0.76, Colors.white.withValues(alpha: 0.84)),
+      ),
     ];
   }
 

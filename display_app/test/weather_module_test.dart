@@ -60,6 +60,17 @@ void main() {
     }
   });
 
+  testMirror('at night there is a moon in the place of the sun', (tester) async {
+    for (final kind in ['clear', 'partly_cloudy']) {
+      for (final isNight in [true, false]) {
+        final answer = bremen..['now'] = {'temp': 1.2, 'feelsLike': null, 'kind': kind, 'isNight': isNight};
+        await pumpMirror(tester, WeatherBackend((_) => answer), config: mirrorOf([part(inBremen)]), size: const Size(500, 130), clock: clockFrom(tester, morning));
+        expect(find.byIcon(Icons.nightlight_round), isNight ? findsWidgets : findsNothing, reason: '$kind $isNight');
+        if (isNight) expect(find.byIcon(Icons.wb_sunny_rounded), findsNothing, reason: kind);
+      }
+    }
+  });
+
   testMirror('two parts show two places, and parts with the same place ask once', (tester) async {
     final backend = WeatherBackend((question) => question.contains('53.8689') ? (bremen..['now'] = {'temp': 1.2, 'feelsLike': null, 'kind': 'snow_showers'}) : bremen);
     await pumpMirror(tester, backend, config: mirrorOf([part(inBremen), part(inLuebeck, x: 1), part(inBremen, x: 2)]), size: const Size(1800, 400), clock: clockFrom(tester, morning));
@@ -213,7 +224,7 @@ void main() {
       final change = WeatherData(
         temp: 6,
         visualKind: present,
-        hours: [for (final (index, kind) in hours.indexed) (start: DateTime.utc(2026, 3, 18, 6 + index), kind: kind)],
+        hours: [for (final (index, kind) in hours.indexed) (start: DateTime.utc(2026, 3, 18, 6 + index), kind: kind, isNight: false, temp: 6, rain: null)],
       ).changeAfter(now);
       return change == null ? null : '${change.code} ${change.hoursUntil}';
     }

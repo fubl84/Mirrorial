@@ -15,7 +15,7 @@ const fetch = async ({ lat, lon, text }, { http, key, signal }) => {
   if (!Number.isFinite(main.temp)) throw new ProviderError('format', 'no temperature');
   return {
     offset: timezone,
-    now: { temp: main.temp, feelsLike: main.feels_like ?? null, kind: kindOfOpenWeather(weather[0].id) },
+    now: { temp: main.temp, feelsLike: main.feels_like ?? null, kind: kindOfOpenWeather(weather[0].id), isNight: /n$/.test(weather[0].icon) },
     hours: [],
     days: [],
   };
