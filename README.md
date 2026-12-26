@@ -356,7 +356,7 @@ The tile **House check** says what is still open, unlocked or on, for whoever le
 - **Otherwise** the open points are listed, the most important first: smoke, gas and water, then what is not locked, then what is open, then what does not answer, then what is on. When there is little room, the lights become one line, for example "5 lights on". What still has no room is counted.
 - **What does not answer is never in order.** That counts for a sensor that is unavailable, for one that was deleted in Home Assistant, and for a state that the mirror does not know. While the connection is lost, the tile says that and shows no old values. When the network goes away without a sign, this can take up to a minute.
 
-A sensor with an empty battery counts as in order until Home Assistant itself says that it is unavailable. How long that takes depends on the sensor. The tile helps you to remember. It is no alarm system.
+Two things the mirror cannot know. A sensor with an empty battery counts as in order until Home Assistant itself says that it is unavailable. How long that takes depends on the sensor. And a group that you have made in Home Assistant hides a member that does not answer, so tick the single sensors and not only the group. The tile helps you to remember. It is no alarm system.
 
 ## The bins
 

@@ -40,7 +40,7 @@ const _cover = {'open': HouseState.open, 'opening': HouseState.opening, 'closing
 /// Everything that can be looked at: "domain.device_class" of Home Assistant, or the domain alone for all other classes of it. A
 /// sensor of a class that is not here says nothing about the house, for example one for motion. The states are those of
 /// https://www.home-assistant.io/integrations/binary_sensor, /lock and /cover. One that is not here is not in order.
-/// The page knows the same kinds (remote_ui/src/modules/house/kinds.js), and test/house_kinds.json holds both to it.
+/// The page knows the same kinds (remote_ui/src/modules/house/house.js), and test/house_kinds.json holds both to it.
 const houseRules = <String, HouseRule>{
   'binary_sensor.smoke': (kind: HouseKind.smoke, states: {'on': HouseState.smoke, 'off': HouseState.inOrder}),
   'binary_sensor.carbon_monoxide': (kind: HouseKind.carbonMonoxide, states: {'on': HouseState.carbonMonoxide, 'off': HouseState.inOrder}),
