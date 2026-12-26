@@ -56,6 +56,7 @@ const save = async (page) => {
   await bar(page).getByText(en.shell.bar.saved).waitFor();
 };
 const says = (page, text) => page.waitForFunction((wanted) => [...document.querySelectorAll('[role=status]')].some((element) => element.textContent.includes(wanted)), text);
+const nextFrame = (page) => page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
 const focused = (page) => page.evaluate(() => document.activeElement.outerHTML);
 const places = async (side = 'portrait') => Object.fromEntries((await mirror.tree()).layouts[side].places.map(({ id, x, y, w, h }) => [id, [x, y, w, h]]));
 // The places as the page has them, read from the words of the parts: "Weather, column 13, row 1, 12 wide, 12 high".
@@ -461,6 +462,7 @@ test('a link from the list of changes leads to the field, also behind a button o
     await page.locator('header').getByRole('button', { name: new RegExp(en.shell.last.title) }).click();
     await page.getByRole('button', { name: 'Weather: moved' }).click();
     await page.waitForFunction(() => document.activeElement.closest('[data-setting="/layouts/portrait/places/weather_1/x"]'));
+    await nextFrame(page); // until then the page can still move the focus, and that closes the list
     await page.locator('header').getByRole('button', { name: new RegExp(en.shell.last.title) }).click();
     await page.getByRole('button', { name: words.settings.textSize }).last().click();
     await page.waitForFunction(() => document.activeElement.closest('[data-setting="/theme/fontSizeBase"]'));
