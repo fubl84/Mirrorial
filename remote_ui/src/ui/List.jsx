@@ -74,8 +74,8 @@ export const Row = ({ id, lead, isWideLead, title, sub, isAmber, state, end, act
 export const RemovedRow = ({ name, onKeep }) => {
   const { shell } = useTexts();
   return (
-    <div className="flex min-h-[64px] items-center gap-3.5 py-2.5">
-      <p className="min-w-0 flex-1 font-semibold text-amber">{shell.isRemoved(name)}</p>
+    <div className="flex min-h-[64px] flex-wrap items-center gap-3.5 py-2.5">
+      <p className="min-w-0 flex-1 basis-28 hyphens-auto font-semibold text-amber">{shell.isRemoved(name)}</p>
       <Button
         icon={Undo2}
         onClick={() => {

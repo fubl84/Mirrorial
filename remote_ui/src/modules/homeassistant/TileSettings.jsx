@@ -21,7 +21,7 @@ const BothStates = ({ tile, origin }) => {
 };
 
 // What is typed stays as it is, and what is stored has no blanks that nobody sees. The mirror would refuse them.
-const NameField = ({ path, name, ...props }) => {
+export const NameField = ({ path, name, ...props }) => {
   const [typed, setTyped] = useState(null);
   const change = (text) => {
     setTyped(text);

@@ -35,6 +35,7 @@ export default {
     lines: 'Linien',
     tile: 'Smart-Home-Tile',
     color: 'Farbe',
+    watched: 'Was geprüft wird',
     tileSize: 'Größe',
     icon: 'Symbol',
     turnSeconds: 'Sekunden für jedes Slide',

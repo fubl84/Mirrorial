@@ -60,6 +60,11 @@ export const HOMES = [
   ['/modules/{home_assistant}/config/entityCards/*/color', 'mirror/$1/$2', 'color'],
   ['/modules/{home_assistant}/config/entityCards/*/displayType', 'mirror/$1/$2', 'tileSize'],
   ['/modules/{home_assistant}/config/entityCards/*/icon', 'mirror/$1/$2', 'icon'],
+  // Twenty windows that are ticked at once are one change.
+  ['/modules/{house_check}/config/things', 'mirror/$1', 'watched'],
+  ['/modules/{house_check}/config/things/*', 'mirror/$1', 'watched'],
+  ['/modules/{house_check}/config/things/*/entityId', 'mirror/$1', 'watched'],
+  ['/modules/{house_check}/config/things/*/name', 'mirror/$1/$2', 'name'],
   ['/modules/{module_rotator}/config/rotationSeconds', 'mirror/$1', 'turnSeconds'],
   ['/modules/{module_rotator}/config/animation', 'mirror/$1', 'turnLook'],
   ['/modules/{module_rotator}/config/pages', 'mirror/$1', 'order'],

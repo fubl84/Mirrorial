@@ -144,6 +144,10 @@ describe('a key that is missing', () => {
     const { tree } = FINE;
     const without = { ...tree, layouts: { ...tree.layouts, portrait: { ...tree.layouts.portrait, places: tree.layouts.portrait.places.filter(({ id }) => id !== 'ha_1') } } };
     assert.deepEqual(reasons({ tree: without, secrets: { ...FINE.secrets, homeAssistant: false } }), []);
+    // A house check needs the same key, as soon as it has something to look at.
+    const withCheck = (things) => ({ ...tree, modules: { ...tree.modules, ha_1: { type: 'house_check', config: { things } } } });
+    assert.deepEqual(reasons({ tree: withCheck([]), secrets: { ...FINE.secrets, homeAssistant: false } }), []);
+    assert.equal(only({ tree: withCheck([{ entityId: 'lock.haustuer', name: '' }]), secrets: { ...FINE.secrets, homeAssistant: false } }).to, 'connections/homeAssistant');
   });
 });
 

@@ -30,7 +30,7 @@ const Thing = ({ thing, isChosen, onAdd }) => {
 
 // Somebody can type before the house has answered.
 //   things  null = not yet
-const Search = ({ things, chosenIds, onAdd }) => {
+const Search = ({ things, chosenIds, said, onAdd }) => {
   const { search: texts, isAsking } = useTexts().modules.tiles;
   const [text, setText] = useState('');
   const [kind, setKind] = useState('');
@@ -59,7 +59,7 @@ const Search = ({ things, chosenIds, onAdd }) => {
             isChosen={chosenIds.includes(thing.id)}
             onAdd={() => {
               onAdd(thing);
-              announce(texts.isLast(thing.name));
+              announce(said(thing.name));
             }}
           />
         ))}
@@ -70,14 +70,16 @@ const Search = ({ things, chosenIds, onAdd }) => {
 };
 
 // Everything that Home Assistant knows, to find something and put it on the mirror.
-//   chosenIds  the ids of the tiles
+//   offers     (thing) -> whether it can be chosen here
+//   chosenIds  the ids of those that are there already
 //   onAdd      (thing) -> void
-export const ThingPicker = ({ onClose, ...props }) => {
+//   said       (name) -> what is read out then
+export const ThingPicker = ({ title, offers = () => true, onClose, ...props }) => {
   const { shell, modules: { tiles: texts } } = useTexts();
   const { things, problem, reload } = useWholeHouse();
   return (
-    <Sheet title={texts.add} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{texts.search.done}</Button>}>
-      {(things || !problem) && <Search things={things} {...props} />}
+    <Sheet title={title} onClose={onClose} footer={<Button kind="main" onClick={onClose}>{texts.search.done}</Button>}>
+      {(things || !problem) && <Search things={things && things.filter(offers)} {...props} />}
       {problem && <Notice tone="amber" action={<Button onClick={reload}>{shell.tryAgain}</Button>}>{problem}</Notice>}
     </Sheet>
   );

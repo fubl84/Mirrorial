@@ -21,7 +21,11 @@ const tree = {
   // This family has a calendar for its bins, and has entered none by hand.
   household: { ...stored.household, bins: [{ id: 'bin_1', name: 'Papier', color: '', first: '2026-03-20', everyWeeks: 2, moved: [{ from: '2026-04-03', to: '2026-04-04' }] }] },
   // A new part of every type has settings too.
-  modules: { ...stored.modules, ...Object.fromEntries(Object.entries(moduleTypes).map(([type, { config }]) => [`new_${type}`, { type, config }])) },
+  modules: {
+    ...stored.modules,
+    ...Object.fromEntries(Object.entries(moduleTypes).map(([type, { config }]) => [`new_${type}`, { type, config }])),
+    house_1: { type: 'house_check', config: { things: [{ entityId: 'lock.haustuer', name: 'Haustür' }] } },
+  },
 };
 
 const typeOf = (path) => tree.modules[path.split('/')[2]]?.type;
@@ -62,6 +66,13 @@ test('what a newer mirror stores for a part belongs to the part', () => {
   const { address, page, label } = homeOf('/modules/clock_1/config/newThing', 'clock');
   assert.deepEqual({ address, page, label }, { address: 'mirror/clock_1', page: 'mirror', label: 'other' });
   assert.notEqual(homeOf('/modules/clock_1/config/newThing', 'clock').key, homeOf('/modules/clock_1/config/otherThing', 'clock').key);
+});
+
+test('things that are ticked at once are one change, and a name belongs to its thing', () => {
+  const things = '/modules/house_1/config/things';
+  assert.equal(homeOf(`${things}/lock.haustuer`, 'house_check').key, homeOf(`${things}/light.flur`, 'house_check').key);
+  const { address, thing, label } = homeOf(`${things}/lock.haustuer/name`, 'house_check');
+  assert.deepEqual({ address, thing, label }, { address: 'mirror/house_1/lock.haustuer', thing: 'lock.haustuer', label: 'name' });
 });
 
 test('what is one setting for a person has one home', () => {

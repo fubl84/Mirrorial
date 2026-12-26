@@ -1,8 +1,8 @@
 export default {
-  types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', bins: 'Müllabfuhr', hours_ahead: 'Nächste Stunden', departures: 'Abfahrten', module_rotator: 'Slides' },
+  types: { clock: 'Uhr', weather: 'Wetter', calendar: 'Kalender', travel_time: 'Wege', home_assistant: 'Smart Home', daily_brief: 'Tagesüberblick', bins: 'Müllabfuhr', hours_ahead: 'Nächste Stunden', departures: 'Abfahrten', house_check: 'Haus-Check', module_rotator: 'Slides' },
   // What it shows, for somebody who looks for a new one.
   about: {
-    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes ansteht', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', bins: 'Welche Tonne wann rausmuss', hours_ahead: 'Wetter und Termine auf einer Zeitachse', departures: 'Wann Bus und Bahn in der Nähe abfahren', module_rotator: 'Mehrere Slides wechseln sich in einem Tile ab',
+    clock: 'Uhrzeit und Datum', weather: 'Das Wetter an einem Ort', calendar: 'Was als Nächstes ansteht', travel_time: 'Wie lange der Weg dauert', home_assistant: 'Lampen, Türen und Temperaturen', daily_brief: 'Was heute wichtig ist', bins: 'Welche Tonne wann rausmuss', hours_ahead: 'Wetter und Termine auf einer Zeitachse', departures: 'Wann Bus und Bahn in der Nähe abfahren', house_check: 'Was noch offen, unverschlossen oder an ist', module_rotator: 'Mehrere Slides wechseln sich in einem Tile ab',
   },
   sub: {
     home_assistant: 'Lampen, Türen und Temperaturen aus Home Assistant, so wie sie jetzt sind.',
@@ -95,6 +95,20 @@ export default {
       more: 'Mehr zeigen',
       done: 'Fertig',
     },
+  },
+
+  house: {
+    count: (count) => (count === 0 ? 'Noch nichts gewählt' : (count === 1 ? 'Prüft 1 Ding' : `Prüft ${count} Dinge`)),
+    groups: { windows: 'Fenster', doors: 'Türen', locks: 'Schlösser', garage: 'Garage und Tore', contacts: 'Andere Kontakte', covers: 'Rollläden, Markisen und Vorhänge', lights: 'Lichter', alarms: 'Rauch, Gas und Wasser' },
+    of: (chosen, count) => `${chosen} von ${count}`,
+    oneByOne: (group) => `${group} einzeln wählen`,
+    rename: (name) => `Name von ${name} ändern`,
+    add: 'Einzelnes Gerät dazu',
+    isAdded: (name) => `${name} wird jetzt geprüft.`,
+    later: 'Kommt später ein Fenster oder eine Lampe dazu, wählst du sie hier.',
+    tooMany: (count, most) => `${count} Dinge sind zu viele, höchstens ${most} gehen. Nimm welche heraus, dann kannst du speichern.`,
+    cannotCheck: 'Kann er nicht prüfen',
+    toConnection: 'Zur Verbindung mit Home Assistant',
   },
 
   ways: {

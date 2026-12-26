@@ -1,9 +1,9 @@
 export default {
   // What a tile on the mirror is called, by its type.
-  types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Routes', home_assistant: 'Smart Home', daily_brief: 'Daily brief', bins: 'Bins', hours_ahead: 'Hours ahead', departures: 'Departures', module_rotator: 'Slides' },
+  types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Routes', home_assistant: 'Smart Home', daily_brief: 'Daily brief', bins: 'Bins', hours_ahead: 'Hours ahead', departures: 'Departures', house_check: 'House check', module_rotator: 'Slides' },
   // What it shows, for somebody who looks for a new one.
   about: {
-    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long it takes to get there', home_assistant: 'Lights, doors and temperatures', daily_brief: 'What matters today', bins: 'Which bin goes out when', hours_ahead: 'Weather and events on one time line', departures: 'When buses and trains leave nearby', module_rotator: 'Several slides take turns in one tile',
+    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long it takes to get there', home_assistant: 'Lights, doors and temperatures', daily_brief: 'What matters today', bins: 'Which bin goes out when', hours_ahead: 'Weather and events on one time line', departures: 'When buses and trains leave nearby', house_check: 'What is still open, unlocked or on', module_rotator: 'Several slides take turns in one tile',
   },
   // The sentence under the title, for a tile with a page of its own.
   sub: {
@@ -98,6 +98,20 @@ export default {
       more: 'Show more',
       done: 'Done',
     },
+  },
+
+  house: {
+    count: (count) => (count === 0 ? 'Nothing chosen yet' : (count === 1 ? 'Checks 1 thing' : `Checks ${count} things`)),
+    groups: { windows: 'Windows', doors: 'Doors', locks: 'Locks', garage: 'Garage and gates', contacts: 'Other contacts', covers: 'Blinds, awnings and curtains', lights: 'Lights', alarms: 'Smoke, gas and water' },
+    of: (chosen, count) => `${chosen} of ${count}`,
+    oneByOne: (group) => `Choose ${group.toLowerCase()} one by one`,
+    rename: (name) => `Change the name of ${name}`,
+    add: 'Add a single device',
+    isAdded: (name) => `${name} is checked now.`,
+    later: 'When a window or a lamp comes later, you choose it here.',
+    tooMany: (count, most) => `${count} things are too many, at most ${most} are possible. Take some out, then you can save.`,
+    cannotCheck: 'Cannot be checked',
+    toConnection: 'To the connection with Home Assistant',
   },
 
   ways: {

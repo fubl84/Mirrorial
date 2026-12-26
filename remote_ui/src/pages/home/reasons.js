@@ -42,9 +42,9 @@ const ofConnections = (facts, texts) => {
 // damaged, it is not there.
 const missingKeys = ({ tree, secrets, side }) => {
   const { travel, weather, llm } = tree.services;
-  const hasTiles = partsOn(tree, side).some(([, { type, config }]) => type === 'home_assistant' && config.entityCards.length > 0);
+  const hasThings = partsOn(tree, side).some(([, { config }]) => (config.entityCards ?? config.things ?? []).length > 0);
   const wanted = [
-    ['homeAssistant', hasTiles && 'homeAssistant'],
+    ['homeAssistant', hasThings && 'homeAssistant'],
     ['weather', weather.provider === 'openweathermap' && 'weather.openweathermap'],
     ['googleRoutes', travel.googleRoutesEnabled && 'routes.google'],
     ['openRouteService', travel.routingProvider === 'openrouteservice' && 'routes.openrouteservice'],

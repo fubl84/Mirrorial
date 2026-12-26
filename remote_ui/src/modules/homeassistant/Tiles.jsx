@@ -100,7 +100,7 @@ export const TilesPage = ({ id, path }) => {
           </SortableThings>
         </Card>
       </Beside>
-      {isAdding && <ThingPicker chosenIds={tiles.map(({ entityId }) => entityId)} onAdd={add} onClose={closePicker} />}
+      {isAdding && <ThingPicker title={texts.add} said={texts.search.isLast} chosenIds={tiles.map(({ entityId }) => entityId)} onAdd={add} onClose={closePicker} />}
     </div>
   );
 };

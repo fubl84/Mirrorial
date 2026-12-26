@@ -50,7 +50,7 @@ export const listChanges = (before, now) => groupChanges(
 );
 
 const namesOfParts = (modules = {}) => Object.values(modules).flatMap(({ config }) => [
-  ...(config?.entityCards ?? []).map(({ entityId, name }) => [entityId, name]),
+  ...[...(config?.entityCards ?? []), ...(config?.things ?? [])].map(({ entityId, name }) => [entityId, name]),
   ...(config?.items ?? []).map(({ id, label }) => [id, label]),
 ]);
 // -> { id: name } of the people, places, bins, calendars, tiles and ways, '' for one without a name. The names of the parts are words

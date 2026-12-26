@@ -591,13 +591,181 @@ test('the rules of every page, with long names and also at 320 px', async () => 
   }
 });
 
+// ---- the house check ----
+
+const CHECK = '/modules/house_1/config/things';
+const { house: HOUSE } = en.modules;
+const inHouse = (id, name, state, deviceClass) => ({ entity_id: id, state, attributes: { friendly_name: name, ...(deviceClass && { device_class: deviceClass }) } });
+const WINDOWS = ['Bad', 'Küche', 'Mia'].map((room, at) => inHouse(`binary_sensor.window_${at + 1}`, `Fenster ${room}`, 'off', 'window'));
+const HOME = [
+  ...WINDOWS,
+  inHouse('binary_sensor.terrace', 'Terrassentür', 'off', 'door'),
+  inHouse('binary_sensor.hall', 'Bewegung Flur', 'off', 'motion'),
+  inHouse('binary_sensor.water', 'Waschküche', 'off', 'moisture'),
+  inHouse('lock.front', 'Haustür', 'locked'),
+  inHouse('light.hall', 'Licht Flur', 'off'),
+  inHouse('light.bath', 'Licht Bad', 'off'),
+  inHouse('switch.stove', 'Herd', 'off'),
+  inHouse('sensor.bath', 'Temperatur Bad', '21'),
+];
+const checked = (...ids) => ids.map((entityId) => ({ entityId, name: '' }));
+const openCheck = async (things = [], { address = 'mirror/house_1', ...options } = {}) => {
+  if (house.things) house.things = HOME;
+  await mirror.edit((tree) => setAt(tree, '/modules/house_1', { type: 'house_check', config: { things } }));
+  return open(address, options);
+};
+const box = (page, name) => field(page, CHECK).getByRole('checkbox', { name });
+const ticked = (page) => field(page, CHECK).getByRole('checkbox').evaluateAll((all) => all.map((each) => [each.closest('label').textContent, each.indeterminate ? 'some' : each.checked]));
+const oneByOne = (page, group) => button(page, HOUSE.oneByOne(HOUSE.groups[group])).click();
+
+test('all windows at once, and one of them not', async () => {
+  const page = await openCheck();
+  await seen(box(page, 'Windows'));
+  assert.deepEqual(await ticked(page), [['Windows0 of 3', false], ['Doors0 of 1', false], ['Locks0 of 1', false], ['Lights0 of 2', false], ['Smoke, gas and water0 of 1', false]]);
+  await box(page, 'Windows').click();
+  await box(page, 'Locks').click();
+  await oneByOne(page, 'windows');
+  await box(page, 'Fenster Küche').click();
+  assert.deepEqual((await ticked(page)).slice(0, 5), [['Windows2 of 3', 'some'], ['Fenster Bad', true], ['Fenster Küche', false], ['Fenster Mia', true], ['Doors0 of 1', false]]);
+  await seen(bar(page).getByText(`${en.modules.types.house_check}: what is checked`)); // one change, and not one for each window
+  await save(page);
+  assert.deepEqual(await stored(CHECK), checked('binary_sensor.window_1', 'binary_sensor.window_3', 'lock.front'));
+
+  await box(page, 'Windows').click();
+  assert.deepEqual((await ticked(page))[0], ['Windows3 of 3', true]);
+  await box(page, 'Windows').click();
+  assert.deepEqual((await ticked(page))[0], ['Windows0 of 3', false]);
+  await oneByOne(page, 'windows');
+  await box(page, 'Windows').click();
+  await save(page);
+  assert.deepEqual(await stored(CHECK), checked('binary_sensor.window_1', 'binary_sensor.window_3', 'lock.front', 'binary_sensor.window_2'));
+});
+
+test('what is taken out and put in again is no change, and keeps its name', async () => {
+  const page = await openCheck([{ entityId: 'binary_sensor.window_1', name: 'Bad oben' }, ...checked('binary_sensor.window_2', 'light.hall')]);
+  await oneByOne(page, 'windows');
+  await seen(page.getByText(TILE.origin('Fenster Bad')));
+  await box(page, 'Bad oben').click();
+  await seen(field(page, CHECK).getByText(en.shell.notSaved));
+  await box(page, 'Fenster Bad').click();
+  await seen(box(page, 'Bad oben'));
+  await gone(bar(page));
+});
+
+test('a window that comes later is not looked at until somebody ticks it', async () => {
+  const page = await openCheck(checked('binary_sensor.window_1', 'binary_sensor.window_2', 'binary_sensor.window_3'));
+  assert.deepEqual((await ticked(page))[0], ['Windows3 of 3', true]);
+  house.things = [...HOME, inHouse('binary_sensor.window_4', 'Fenster Dach', 'on', 'window')];
+  await page.reload();
+  await seen(box(page, 'Windows'));
+  assert.deepEqual((await ticked(page))[0], ['Windows3 of 4', 'some']);
+  await seen(page.getByText(HOUSE.later));
+});
+
+test('a name of its own, also from the link to it', async () => {
+  const page = await openCheck(checked('lock.front'));
+  await oneByOne(page, 'locks');
+  await button(page, HOUSE.rename('Haustür')).click();
+  assert.equal(await input(page, `${CHECK}/lock.front/name`).getAttribute('placeholder'), 'Haustür');
+  await input(page, `${CHECK}/lock.front/name`).fill('  Vorne ');
+  await seen(bar(page).getByText('Vorne: name'));
+  await save(page);
+  assert.deepEqual(await stored(CHECK), [{ entityId: 'lock.front', name: 'Vorne' }]);
+  const other = await openCheck([{ entityId: 'lock.front', name: 'Vorne' }], { address: 'mirror/house_1/lock.front' });
+  await seen(input(other, `${CHECK}/lock.front/name`));
+});
+
+test('a single device from the same search as the tiles, which offers only what can be checked', async () => {
+  const page = await openCheck();
+  await button(page, HOUSE.add).click();
+  const sheet = page.getByRole('dialog');
+  await seen(sheet.getByText(TILE.search.found(9)));
+  await sheet.getByRole('searchbox').fill('herd');
+  await button(sheet, TILE.search.addIt('Herd')).click();
+  await seen(button(sheet, TILE.search.isAdded('Herd')));
+  await button(sheet, TILE.search.done).click();
+  await seen(button(page, `${en.shell.remove}: Herd`));
+  await save(page);
+  assert.deepEqual(await stored(CHECK), checked('switch.stove'));
+
+  await button(page, `${en.shell.remove}: Herd`).click();
+  await seen(removed(page, 'Herd'));
+  assert.equal(await focused(page), en.shell.keepIt('Herd'));
+  await button(page, en.shell.keepIt('Herd')).click();
+  await gone(bar(page));
+  assert.equal(await focused(page), `${en.shell.remove}: Herd`);
+});
+
+test('what is gone or cannot be checked is seen and can be taken out', async () => {
+  const page = await openCheck([...checked('binary_sensor.gone', 'binary_sensor.hall', 'light.hall'), { entityId: 'lock.old', name: 'Gartentor' }]);
+  await seen(page.getByText(TILE.gone).first());
+  assert.deepEqual(await field(page, CHECK).locator('[data-thing]').allTextContents(), [`binary_sensor.gone${TILE.gone}`, `Bewegung Flur${HOUSE.cannotCheck}`, `Gartentor${TILE.gone}`]);
+  await button(page, `${en.shell.remove}: binary_sensor.gone`).click();
+  await save(page);
+  assert.deepEqual((await stored(CHECK)).map(({ entityId }) => entityId), ['binary_sensor.hall', 'light.hall', 'lock.old']);
+});
+
+test('while Home Assistant is silent the list stays, and the page says why there are no groups', async () => {
+  house.things = null;
+  const page = await openCheck([{ entityId: 'lock.front', name: 'Vorne' }, ...checked('light.hall')]);
+  await seen(page.getByText(TILE.problems.network));
+  assert.equal(await field(page, CHECK).getByRole('checkbox').count(), 0);
+  assert.deepEqual(await field(page, CHECK).locator('[data-thing]').allTextContents(), [`Vorne${TILE.noConnection}`, `light.hall${TILE.noConnection}`]);
+  assert.equal(await page.getByRole('link', { name: HOUSE.toConnection }).getAttribute('href'), '#/connections/homeAssistant');
+  assert.equal(await bar(page).count(), 0);
+  house.things = HOME;
+  await button(page, en.shell.tryAgain).click();
+  await seen(box(page, 'Locks'));
+  assert.equal(await field(page, CHECK).locator('[data-thing]').count(), 0);
+});
+
+test('more than two hundred things are not taken, and the page says so', async () => {
+  const lamps = Array.from({ length: 201 }, (_, at) => inHouse(`light.lamp_${at}`, `Lampe ${at}`, 'off'));
+  const page = await openCheck();
+  house.things = lamps;
+  await page.reload();
+  await box(page, 'Lights').click();
+  await seen(field(page, CHECK).getByText(HOUSE.tooMany(201, 200)));
+  await oneByOne(page, 'lights');
+  await box(page, 'Lampe 7').first().click();
+  await gone(page.getByText(HOUSE.tooMany(201, 200)));
+  await save(page);
+  assert.equal((await stored(CHECK)).length, 200);
+});
+
+test('the house check keeps the rules of every page, with long names and also at 320 px', async () => {
+  const long = [inHouse('binary_sensor.long', 'Dachflächenfensterkontaktsensorbatterie', 'unavailable', 'window'), inHouse('switch.long', 'Steckdose für das Bügeleisen im Hauswirtschaftsraum', 'off')];
+  for (const [size, language] of [['computer', 'en'], ['phone', 'de'], [{ width: 320, height: 640 }, 'de']]) {
+    const page = await openCheck([...checked('binary_sensor.window_1', 'binary_sensor.long', 'switch.long', 'cover.verschwundenes_garagentor_hinten'), { entityId: 'light.hall', name: 'Donaudampfschifffahrtsgesellschaft' }], { size, language });
+    house.things = [...HOME, ...long];
+    await page.reload();
+    const texts = TEXTS[language].modules;
+    const where = `house check ${size.width ?? size} ${language}`;
+    const check = () => (size.width ? checkWidth(page, where) : checkRules(page, where));
+    for (const group of ['windows', 'lights']) await button(page, texts.house.oneByOne(texts.house.groups[group])).click();
+    await button(page, texts.house.rename('Fenster Bad')).click();
+    await seen(page.getByText(texts.tiles.noValue));
+    await check();
+    await button(page, `${TEXTS[language].shell.remove}: Steckdose für das Bügeleisen im Hauswirtschaftsraum`).click();
+    await check();
+    await button(page, texts.house.add).click();
+    await seen(page.getByRole('dialog').getByText(texts.tiles.search.found(11)));
+    await check();
+    await page.keyboard.press('Escape');
+    if (size === 'computer') await checkFocus(page, where);
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    if (size === 'phone') await checkWidth(page, `${where} with text of 200 %`);
+    await page.context().close();
+  }
+});
+
 // ---- parts that take turns ----
 
 test('at most three parts take turns, and none of them takes turns itself', async () => {
   const page = await open('mirror/rotator_1');
   await button(page, ADD.slide).click();
   const sheet = page.getByRole('dialog');
-  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Departures', 'Smart Home', 'Routes']);
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Departures', 'Smart Home', 'House check', 'Routes']);
   await sheet.getByRole('button', { name: /^Clock/ }).click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));

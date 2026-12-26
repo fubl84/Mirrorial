@@ -1,8 +1,9 @@
-import { Blocks, BusFront, CalendarClock, CalendarDays, Clock, CloudSun, Lightbulb, RefreshCw, Route, Sunrise } from 'lucide-react';
+import { Blocks, BusFront, CalendarClock, CalendarDays, Clock, CloudSun, DoorOpen, Lightbulb, RefreshCw, Route, Sunrise } from 'lucide-react';
 import { BinIcon } from '../ui/BinIcon.js';
 import { BinsForm, BriefForm, CalendarForm, ClockForm, HoursForm, WeatherForm } from './forms.jsx';
 import { DeparturesForm } from './departures/Departures.jsx';
 import { TilesForm, TilesPage } from './homeassistant/Tiles.jsx';
+import { HouseForm } from './house/House.jsx';
 import { TurnsForm, TurnsPage } from './turns/Turns.jsx';
 import { WaysForm, WaysPage } from './ways/Ways.jsx';
 
@@ -24,6 +25,7 @@ export const MODULES = {
   },
   daily_brief: { icon: Sunrise, Form: BriefForm, summary: (config, { modules: { brief } }) => brief.summary },
   home_assistant: { icon: Lightbulb, Form: TilesForm, Details: TilesPage, summary: ({ entityCards }, { modules: { tiles } }) => tiles.count(entityCards.length) },
+  house_check: { icon: DoorOpen, Form: HouseForm, summary: ({ things }, { modules: { house } }) => house.count(things.length) },
   travel_time: { icon: Route, Form: WaysForm, Details: WaysPage, summary: ({ items }, { modules: { ways } }) => ways.count(items.length) },
   bins: { icon: BinIcon, Form: BinsForm, summary: (config, { modules: { bins } }) => bins.summary },
   hours_ahead: { icon: CalendarClock, Form: HoursForm, summary: (config, { modules: { hours } }) => hours.summary },

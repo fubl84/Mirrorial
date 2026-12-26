@@ -87,6 +87,23 @@ const addDepartures = async (mirror) => {
   }));
 };
 
+// A house in which two windows and the terrace door are still open. The one in the attic is new, and nobody has ticked it yet.
+const addHouseCheck = async (mirror) => {
+  const inHouse = (id, name, state, deviceClass) => ({ entity_id: id, state, attributes: { friendly_name: name, device_class: deviceClass } });
+  const lamps = ['Flur', 'Küche', 'Bad', 'Wohnzimmer', 'Keller'].map((room, at) => inHouse(`light.lamp_${at + 1}`, `Licht ${room}`, room === 'Keller' ? 'on' : 'off'));
+  const windows = [['Bad', 'on'], ['Küche', 'off'], ['Mia', 'on'], ['Ben', 'off'], ['Schlafzimmer', 'off'], ['Dachboden', 'off']].map(([room, state], at) => inHouse(`binary_sensor.window_${at + 1}`, `Fenster ${room}`, state, 'window'));
+  mirror.house.things = [
+    ...mirror.house.things.filter(({ entity_id: id }) => id.startsWith('sensor.') || id === 'light.flur_eg'), ...lamps, ...windows, inHouse('binary_sensor.terrace', 'Terrassentür', 'on', 'door'), inHouse('lock.front', 'Haustür', 'locked'),
+    inHouse('cover.garage', 'Garage', 'closed', 'garage'), inHouse('switch.stove', 'Herd', 'off'), inHouse('binary_sensor.water', 'Waschküche', 'off', 'moisture'), inHouse('binary_sensor.smoke', 'Rauchmelder Flur', 'off', 'smoke'),
+  ];
+  const chosen = [...windows.slice(0, 5), ...['binary_sensor.terrace', 'lock.front', 'cover.garage', 'binary_sensor.water', 'binary_sensor.smoke', 'switch.stove'].map((id) => ({ entity_id: id })), ...lamps];
+  // In the place of the routes.
+  await mirror.edit((tree) => setMany(tree, {
+    '/modules/house_1': { type: 'house_check', config: { things: chosen.map(({ entity_id: entityId }) => ({ entityId, name: '' })) } },
+    '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'house_1' } : place)),
+  }));
+};
+
 // A day on which everything works, and on which the family has something to do.
 const makeMirror = async (site, language, change) => {
   const mirror = await startMirror({ folder: site.folder });
@@ -244,6 +261,8 @@ const VIEWS = {
   },
   'mirror-departures': { at: 'mirror/bus_1', mirror: addDepartures, does: (page) => field(page, '/modules/bus_1/config/lines').getByText('24').first().waitFor() },
   'mirror-departures-stop': { at: 'mirror/bus_1', mirror: addDepartures, does: async (page, { shell, modules }) => { await button(page, shell.place.change).click(); await page.getByText(modules.departures.near).waitFor(); } },
+  'mirror-house': { at: 'mirror/house_1', mirror: addHouseCheck, does: (page) => field(page, '/modules/house_1/config/things').getByRole('checkbox').first().waitFor() },
+  'mirror-house-windows': { at: 'mirror/house_1', mirror: addHouseCheck, does: (page, { modules: { house: t } }) => button(page, t.oneByOne(t.groups.windows)).click() },
   'mirror-taken-off': { at: 'mirror/weather_1', does: (page, { mirror: t, modules }) => button(page, t.takeOff(modules.types.weather)).click() },
   'mirror-menu': { at: 'mirror', isScreen: true, does: (page, { mirror: t }) => button(page, t.menu).click() },
   'mirror-ready-made': { at: 'mirror', does: (page, t) => inMenu(page, t, t.mirror.readyMade.title) },

@@ -10,7 +10,7 @@ const partsIn = (tree, texts) => Object.entries(tree?.modules ?? {}).map(([id, {
 
 const named = (names) => Object.fromEntries(Object.entries(names).filter(([, name]) => name));
 // The last word for a tile that nobody has given a name, while Home Assistant is silent.
-const idsOfTiles = ({ modules = {} } = {}) => Object.fromEntries(Object.values(modules).flatMap(({ config }) => config?.entityCards ?? []).map(({ entityId }) => [entityId, entityId]));
+const idsOfTiles = ({ modules = {} } = {}) => Object.fromEntries(Object.values(modules).flatMap(({ config }) => [...(config?.entityCards ?? []), ...(config?.things ?? [])]).map(({ entityId }) => [entityId, entityId]));
 
 // { id: name } of everything that a change can be about. What is gone in the draft still has its name in `saved`. A name that
 // somebody gave here wins over the one that a thing has in Home Assistant or at Google.

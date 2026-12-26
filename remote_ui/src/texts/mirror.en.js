@@ -35,6 +35,7 @@ export default {
     lines: 'Lines',
     tile: 'Smart Home tile',
     color: 'Colour',
+    watched: 'What is checked',
     tileSize: 'Size',
     icon: 'Icon',
     turnSeconds: 'Seconds for each slide',
