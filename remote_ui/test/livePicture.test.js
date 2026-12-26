@@ -15,7 +15,7 @@ import { openBrowser } from './helpers/browser.js';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PICTURE = path.join(ROOT, 'remote_ui/dist/preview');
 const hasPicture = existsSync(PICTURE) && readdirSync(PICTURE).length > 0;
-const options = { skip: !hasPicture && !process.env.MIRRORIAL_NEEDS_PICTURE && 'build the picture first: scripts/build_preview.sh', timeout: 90000 };
+const options = { skip: !hasPicture && !process.env.MIRRORIAL_NEEDS_PICTURE && 'build the picture first: scripts/build_preview.sh', timeout: 180_000 };
 
 const example = (name) => JSON.parse(readFileSync(path.join(ROOT, `backend/test/fixtures/contract/${name}.json`)));
 const contract = example('settings');

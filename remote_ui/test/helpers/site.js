@@ -70,11 +70,14 @@ export const openPage = async (browser, mirror, { size = 'computer', language = 
   const asked = new Set();
   page.on('request', (request) => { if (request.url().startsWith(`${mirror.url}api/`)) asked.add(request); });
   for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => asked.delete(request));
-  const answered = async () => {
+  const answered = async (most = Infinity) => {
+    const end = Date.now() + most;
     // One answer can lead to the next question.
-    do await page.waitForTimeout(100); while (asked.size);
+    do await page.waitForTimeout(100); while (asked.size && Date.now() < end);
   };
   await page.goto(`${mirror.url}#/${address}`);
+  // What comes late moves the page, and then a click lands beside its button. An answer that a test holds back never comes.
+  await answered(2000);
   return Object.assign(page, { answered, problems });
 };
 
