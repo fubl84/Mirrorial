@@ -19,6 +19,14 @@ test('the page and the backend get the layouts that the contract shows', () => {
   assert.deepEqual(forDisplay(config, { homeAssistant: secrets.secrets.homeAssistant }), wall);
 });
 
+test('a house check gets the login of Home Assistant on the wall too, and the page never sees it', () => {
+  const modules = { house_1: { type: 'house_check', config: { things: [{ entityId: 'lock.haustuer', name: 'Haustür' }] } } };
+  const layouts = { ...tree.layouts, portrait: { gap: 8, places: [{ id: 'house_1', x: 0, y: 0, w: 12, h: 6, align: 'stretch' }] } };
+  const configOf = (login) => forDisplay({ ...tree, modules, layouts }, login).gridLayout.modules[0].config;
+  assert.deepEqual(configOf(), modules.house_1.config);
+  assert.deepEqual(configOf({ homeAssistant: { address: 'http://ha.example:8123', value: 'geheim-ha' } }), { ...modules.house_1.config, url: 'http://ha.example:8123', token: 'geheim-ha' });
+});
+
 test('a look that is only tried out reaches the display and is no other state', () => {
   const tryOut = { mode: 'christmas', look: 'paper', until: '2026-03-18T06:04:00.000Z' };
   const tried = forDisplay({ ...tree, festive: { ...tree.festive, tryOut } });

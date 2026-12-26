@@ -103,6 +103,16 @@ test('the tiles of a page ask only for themselves, and the search asks for the w
   }
 });
 
+test('a house check with many things asks once, and gets only its own', async (t) => {
+  const windows = Array.from({ length: 30 }, (_, at) => ({ entity_id: `binary_sensor.window_${at}`, state: 'off', attributes: { device_class: 'window' } }));
+  answer = { body: [...windows, ...Object.values(HOUSE)] };
+  const family = await startIn(t, { address: urlOf(home.address()), value: 'good-token' });
+  const ids = [...windows.slice(0, 25).map(({ entity_id: id }) => id), 'lock.gone'];
+  const { status, json } = await family.ask('GET', `/api/ha/entities?ids=${ids.join(',')}`);
+  assert.deepEqual([status, asked], [200, ['/api/states']]);
+  assert.deepEqual(json.entities.map(({ id }) => id).sort(), ids.slice(0, 25).sort());
+});
+
 test('tiles without an answer say why with a code, and a refused token is tried once', async () => {
   const family = await startFamily({ address: urlOf(home.address()), value: 'old-token' });
   const why = async () => {

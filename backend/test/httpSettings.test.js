@@ -178,6 +178,19 @@ test('a value that cannot be is refused with its place, and everything that came
   assert.deepEqual(allFiles(), before);
 });
 
+test('a house check takes each thing once, with a tidy name, and not more than the live picture can ask for', async () => {
+  const saveThings = (things) => mirror.save('mirror', ({ modules }) => { modules.house_1 = { type: 'house_check', config: { things } }; });
+  const thing = (entityId, name = '') => ({ entityId, name });
+  const refused = await saveThings([thing('lock.haustuer', ' Haustür'), thing('light.flur'), thing('light.flur'), thing(''), thing('light.bad', 'x'.repeat(41)), { entityId: 'cover.garage' }]);
+  assert.equal(refused.status, 422);
+  assert.deepEqual(refused.json.map(({ path: place, code }) => `${place.replace('/modules/house_1/config/things/', '')} ${code}`).sort(), [
+    '3/entityId unreadable', 'cover.garage/name missing', 'light.bad/name too_long', 'light.flur twice', 'lock.haustuer/name unreadable',
+  ]);
+  const many = Array.from({ length: 201 }, (_, at) => thing(`light.lamp_${at}`));
+  assert.deepEqual((await saveThings(many)).json, [{ path: '/modules/house_1/config/things', code: 'out_of_range' }]);
+  assert.equal((await saveThings(many.slice(1))).status, 200);
+});
+
 test('a person and a place need a name, and one without from an older version stops nobody', async () => {
   const refused = await mirror.save('people', ({ household }) => {
     household.members[1].name = ' ';

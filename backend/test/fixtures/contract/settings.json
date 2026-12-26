@@ -924,6 +924,31 @@
         }
       }
     },
+    "house_check": {
+      "config": {
+        "things": []
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 6
+        },
+        "landscape": {
+          "w": 10,
+          "h": 5
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 8,
+          "h": 4
+        },
+        "landscape": {
+          "w": 6,
+          "h": 3
+        }
+      }
+    },
     "travel_time": {
       "config": {
         "items": []

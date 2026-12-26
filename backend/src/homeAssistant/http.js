@@ -26,6 +26,9 @@ const readEntity = ({ entity_id: id, state, attributes }) => {
   };
 };
 
+// A house check can look at a hundred things. So many questions at once are too much for a small computer, and one answer has them all.
+const MOST_QUESTIONS = 20;
+
 //   ids   only these, a thing that is gone is left out. Without: everything in the house
 const fetchHomeAssistantEntities = async ({ url, token }, ids = null) => {
   const address = sanitizeHomeAssistantUrl(url);
@@ -47,18 +50,19 @@ const fetchHomeAssistantEntities = async ({ url, token }, ids = null) => {
   // The first one alone: Home Assistant counts every question with a refused token as an attempt to break in.
   const getThese = async ([first, ...others]) => (first ? [await getOne(first), ...await Promise.all(others.map(getOne))].filter(Boolean) : []);
 
+  const isEachAsked = ids && ids.length <= MOST_QUESTIONS;
   let states;
   try {
-    states = ids ? await getThese(ids) : await get('');
+    states = isEachAsked ? await getThese(ids) : await get('');
   } catch (error) {
     console.error('[home assistant]', error.message);
     throw new PublicError(whyNoStates(error.response?.status), 503, codeOfStates(error.response?.status));
   }
-  if (!Array.isArray(states) || (ids && states.some(({ entity_id: id }) => !ids.includes(id)))) {
+  if (!Array.isArray(states) || (isEachAsked && states.some(({ entity_id: id }) => !ids.includes(id)))) {
     throw new PublicError(whyNoStates(200), 503, codeOfStates(200));
   }
   return states
-    .filter(({ entity_id: id }) => typeof id === 'string' && id)
+    .filter(({ entity_id: id }) => typeof id === 'string' && id && (!ids || ids.includes(id)))
     .map(readEntity)
     .sort((left, right) => left.name.localeCompare(right.name));
 };

@@ -15,6 +15,7 @@ const hashOf = (value) => new TextEncoder().encode(JSON.stringify(sorted(value))
 const gridsOf = (modules, layouts, login) => {
   const settingsOf = (id) => {
     const { type, config: { pages, ...config } } = modules[id];
+    if (type === 'house_check') return { ...config, ...login };
     if (type === 'home_assistant') return { ...config, enabled: true, entities: config.entityCards.map(({ entityId }) => entityId), ...login };
     return pages ? { ...config, modules: partsAt(pages) } : config;
   };

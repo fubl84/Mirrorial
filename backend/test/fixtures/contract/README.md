@@ -37,6 +37,7 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - The pages of a part that takes turns are modules too. There are at most three, and none of them takes turns itself.
 - Weather: `location` is the name of the place, `displayName` the name on the mirror. `''` means the town of `location`, which is the text before the first comma. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
 - Departures: `stop` is `{ name, town, lat, lon }`. A `name` of `''` stands for no stop, and then `lat` and `lon` are `null`. There is no id, because the ids of stops change with every timetable. In `lines` is `{ id, to }` for each chosen line: `id` is its name, `to` the ends in the chosen directions. `[]` in `to` is every direction, and `[]` in `lines` is every line.
+- House check: `things` is `[{ entityId, name }]`, at most 200. `name` is `''` for the one from Home Assistant. What a thing is does not stand there, because Home Assistant says it. The form offers all windows with one press, but it stores each of them by itself: one that is gone from Home Assistant is then still missed.
 - `size` is what a new part gets, `smallest` where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. They are help for the page and no rule: an older part may be smaller, and the backend does not refuse it. The smallest ones were drawn with the real display.
 
 **Calendars.**
@@ -97,7 +98,7 @@ forDisplay({ system, theme, festive, modules, layouts }, { homeAssistant } = {})
 ```
 
 - `toVersion2` has to look at the file itself for the settings of a second module of a type. `normalizeConfig` gives every module of a type the settings of the first one.
-- `homeAssistant` is the stored secret `{ address, value }`. Only the backend has it. Then the tiles get `url` and `token` too.
+- `homeAssistant` is the stored secret `{ address, value }`. Only the backend has it. Then the Smart Home Tiles and the house check get `url` and `token` too.
 - `shown` is FNV-1a with 32 bits over the UTF-8 bytes of the same JSON with sorted keys, as 8 hex characters. It covers the whole result, but not `url`, `token` and `festive.tryOut`. So the page gets the same `shown` as the backend and can compare it with the one in `GET /api/state`. (`crypto.subtle` does not exist on a plain `http://` page.)
 - A place whose module does not exist stays empty on the wall and in the live picture. The page can have one for a moment, while it puts two changes together. A save still refuses it with `no_such`.
 - `system.rotation` goes through as stored. The live picture is not turned, so `LiveMirror` sets it to 0.

@@ -12,11 +12,14 @@ const align = choice('stretch', ALIGN);
 
 const TILE_NAME = 40; // characters
 const isTidy = (name) => name === name.replace(/\s+/g, ' ').trim();
-const tile = group({
+const thing = {
   entityId: text('', { isReadable: Boolean }),
+  name: text('', { most: TILE_NAME, isReadable: isTidy }), // '' stands for the name from Home Assistant
+};
+const tile = group({
+  ...thing,
   icon: text('auto'),
   displayType: choice('medium', ['small', 'medium', 'large']),
-  name: text('', { most: TILE_NAME, isReadable: isTidy }), // '' stands for the name from Home Assistant
   color: text('', { isReadable: (color) => /^(#[0-9a-f]{6})?$/.test(color) }), // '' stands for the usual colours
 });
 
@@ -41,6 +44,8 @@ const MOST_PAGES = 3;
 
 const spot = { lat: maybe(number(null, { from: -90, to: 90, isWhole: false })), lon: maybe(number(null, { from: -180, to: 180, isWhole: false })) };
 const isWholeSpot = ({ lat, lon }, path) => ((lat === null) === (lon === null) ? [] : [{ path: `${path}/${lat === null ? 'lat' : 'lon'}`, code: 'missing' }]);
+
+const MOST_THINGS = 200; // of a house check. The live picture asks for all of them in one address
 
 const MOST_LINES = 60;
 const MOST_ENDS = 60; // of one line
@@ -93,6 +98,12 @@ const TYPES = {
     config: group({ entityCards: list(tile) }),
     size: { portrait: [12, 10], landscape: [10, 8] },
     smallest: { portrait: [5, 4], landscape: [4, 3] },
+  },
+  house_check: {
+    // Each thing stands there by itself and not as "all windows", so one that Home Assistant has lost is missed.
+    config: group({ things: list(group(thing), { most: MOST_THINGS }) }),
+    size: { portrait: [12, 6], landscape: [10, 5] },
+    smallest: { portrait: [8, 4], landscape: [6, 3] },
   },
   travel_time: {
     config: group({ items: list(way) }),
