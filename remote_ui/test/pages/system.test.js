@@ -1,3 +1,4 @@
+import '../helpers/zone.js';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,3 +1,4 @@
+import '../helpers/zone.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { after, before, beforeEach, test } from 'node:test';

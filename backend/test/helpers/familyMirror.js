@@ -4,6 +4,8 @@ const { startServer } = require('./server');
 
 // The mirror of the invented family of the contract (test/fixtures/contract/after.json), over HTTP. Its clock is the real one.
 
+process.env.TZ = 'Europe/Berlin'; // the family lives there, whatever the zone of this computer is
+
 const contract = (name) => structuredClone(require(`../fixtures/contract/${name}.json`));
 
 const startFamilyMirror = async (change = (files) => files) => {

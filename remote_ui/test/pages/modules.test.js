@@ -1,3 +1,4 @@
+import '../helpers/zone.js';
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { endFrom, nameOfWay, newWay, placesIn } from '../../src/modules/ways/ways.js';

@@ -1,3 +1,4 @@
+import './helpers/zone.js';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { createSettings } from '../src/settings/createSettings.js';

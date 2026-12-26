@@ -1,3 +1,4 @@
+import '../helpers/zone.js';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';

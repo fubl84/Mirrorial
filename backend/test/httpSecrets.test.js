@@ -73,7 +73,8 @@ test('another address without its key is refused, and the stored key goes nowher
     const { json } = await mirror.ask('PUT', `/api/secrets/${name}`, { address: 'https://other.example.org', untested: true });
     assert.equal(json.code, 'key_missing', name);
   }
-  assert.equal(mirror.network.requests.length, 0);
+  // The mirror may read its calendars at the same time, with their own keys.
+  assert.deepEqual([...askedAt('192.168.0.20'), ...askedAt('other.example.org')], []);
 });
 
 test('Home Assistant moves with a new key: the wall gets both, and the old key never leaves', async () => {

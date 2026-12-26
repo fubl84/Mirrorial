@@ -11,6 +11,8 @@ const { startServer } = require('./server');
 // The mirror of the invented family in the week of briefCorpus/week.js, over HTTP. The calendars come from the fake
 // calendar server and everything else from a fake network. Its clock stands still until goTo() moves it.
 
+process.env.TZ = 'Europe/Berlin'; // the family lives there, whatever the zone of this computer is
+
 const HOME_ADDRESS = 'Lindenallee 7, 20259 Hamburg';
 const MIN = 60000;
 

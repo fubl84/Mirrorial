@@ -1,3 +1,4 @@
+import './helpers/zone.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contract } from './helpers/contract.js';
