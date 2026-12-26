@@ -221,4 +221,6 @@ const createPlaces = ({ http, store, now }) => {
   return { find, known };
 };
 
-module.exports = { areasOf, createPlaces, distanceKm, isAddress: (text) => parseAddress(text) !== null };
+module.exports = {
+  areasOf, createPlaces, distanceKm, foldStation, isAddress: (text) => parseAddress(text) !== null,
+};
