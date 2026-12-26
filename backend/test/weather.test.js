@@ -73,6 +73,24 @@ test('two places have two answers', async () => {
   assert.deepEqual([temps, mirror.asked().length], [[6, 2, 6], 2]);
 });
 
+test('the chance of rain belongs to the hour that ends when it is given', async () => {
+  const answer = sample('weatherOpenMeteo');
+  answer.hourly.precipitation_probability = answer.hourly.time.map((time) => (time * 1000 === Date.parse('2026-03-18T15:00:00.000Z') ? 90 : 0));
+  const { hours } = await start({ answer: () => answer }).read(BREMEN);
+  assert.deepEqual(hours.filter(({ rain }) => rain > 0).map(({ at }) => at), ['2026-03-18T14:00:00.000Z']);
+});
+
+test('an answer as old as it may be still knows twelve hours', async () => {
+  const mirror = start();
+  await mirror.read(BREMEN);
+  mirror.answer = () => trouble('network');
+  mirror.wait(12 * HOUR - MIN);
+  const { hours } = await mirror.read(BREMEN);
+  assert.deepEqual([hours[0].at, hours.length], ['2026-03-18T18:00:00.000Z', 12]);
+  const [{ params }] = mirror.asked();
+  assert.equal(params.forecast_hours, 25, 'the last one has no chance of rain of its own');
+});
+
 test('hours and days that are over are gone from an answer that was kept', async () => {
   const mirror = start();
   assert.equal((await mirror.read(BREMEN)).hours[0].at, '2026-03-18T06:00:00.000Z');
@@ -259,7 +277,9 @@ test('an answer that nobody can read is a problem and no weather', async () => {
   const gaps = sample('weatherOpenMeteo');
   gaps.daily.temperature_2m_max[6] = null;
   gaps.hourly.temperature_2m[11] = null;
+  gaps.hourly.precipitation_probability[5] = null;
   gaps.current.weather_code = null;
   const { now, hours, days } = await start({ answer: () => gaps }).read(BREMEN);
-  assert.deepEqual([now.kind, hours.length, days.length], ['cloudy', 11, 6], 'a missing number is no sunshine');
+  assert.deepEqual([now.kind, hours.length, days.length], ['cloudy', 23, 6], 'a missing number is no sunshine');
+  assert.deepEqual(hours.slice(3, 6).map(({ rain }) => rain), [80, null, 55], 'nor a dry hour');
 });
