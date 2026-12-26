@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../layout/layout_helpers.dart';
 import 'backend_client.dart';
 import 'config_service.dart';
 import 'context_service.dart';
@@ -106,6 +107,16 @@ String? weatherQuestionOf(Map config) {
   };
   return place == null ? null : '${Uri(path: '/api/display/weather', queryParameters: place)}';
 }
+
+/// The name of the place. Without one of its own it is the town alone, as the page says it: "Bremen" of "Bremen, Deutschland".
+String weatherNameOf(Map config) => [config['displayName'], '${config['location'] ?? ''}'.split(',').first]
+    .whereType<String>()
+    .map((name) => name.trim())
+    .firstWhere((name) => name.isNotEmpty, orElse: () => '');
+
+/// The settings of all weather parts of the mirror.
+Iterable<Map> weatherPartsOf(Map<String, dynamic>? rootConfig) =>
+    getAllModules(rootConfig ?? const {}).where((part) => part['type'] == 'weather').map((part) => part['config'] as Map);
 
 class WeatherService {
   static const _noWeather = (weather: null, whyNot: 'weather_none');

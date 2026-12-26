@@ -140,7 +140,7 @@ class _AgendaCalendar extends StatelessWidget {
                     width: 5,
                     height: density == ModuleVisualDensity.compact ? 36 : 42,
                     decoration: BoxDecoration(
-                      color: _parseCalendarColor(event.calendarColor, Theme.of(context).iconTheme.color ?? Colors.white),
+                      color: parseCalendarColor(event.calendarColor, Theme.of(context).iconTheme.color ?? Colors.white),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -347,7 +347,7 @@ class _TimedEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = _parseCalendarColor(event.calendarColor, Theme.of(context).iconTheme.color ?? Colors.white);
+    final accent = parseCalendarColor(event.calendarColor, Theme.of(context).iconTheme.color ?? Colors.white);
     final segment = _segmentForDay(event, day);
     final isActive = !event.isAllDay && !segment.start.isAfter(now) && segment.end.isAfter(now);
     final background = Color.lerp(Colors.black, accent, isActive ? 0.38 : 0.22) ?? accent;
@@ -468,7 +468,7 @@ class _AllDayStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = events.isEmpty
         ? Colors.white
-        : _parseCalendarColor(events.first.calendarColor, Theme.of(context).iconTheme.color ?? Colors.white);
+        : parseCalendarColor(events.first.calendarColor, Theme.of(context).iconTheme.color ?? Colors.white);
     final label = events.map((event) => event.title).join(' • ');
 
     return Container(
@@ -796,24 +796,6 @@ _DaySegment _segmentForDay(CalendarEvent event, DateTime day) {
 }
 
 String _translateAllDayLabel(String locale) => locale == 'de' ? 'Ganztägig' : 'All day';
-
-Color _parseCalendarColor(String? hex, Color fallback) {
-  final value = hex?.trim();
-  if (value == null || value.isEmpty) {
-    return fallback;
-  }
-
-  final normalized = value.startsWith('#') ? value.substring(1) : value;
-  if (normalized.length != 6) {
-    return fallback;
-  }
-
-  try {
-    return Color(int.parse('FF$normalized', radix: 16));
-  } catch (_) {
-    return fallback;
-  }
-}
 
 double compactGapForStyle(TextStyle style) => ((style.fontSize ?? 14) * 1.2).clamp(12, 28).toDouble();
 

@@ -8,6 +8,7 @@ import '../../layout/layout_helpers.dart';
 import '../../models/bin_days.dart';
 import '../../services/context_service.dart';
 import '../../services/display_preferences.dart';
+import '../readable_text.dart';
 
 /// The bins that are collected next, by day. The next day is always there, and the days after it as far as they have room.
 /// Nothing moves.
@@ -32,7 +33,7 @@ class BinsModule extends ConsumerWidget {
           final theme = Theme.of(context), room = constraints.biggest;
           if (days == null || days.collections.isEmpty) {
             final text = days == null ? (hasAsked ? 'stale_no_connection' : null) : 'bins_none';
-            return text == null ? const SizedBox.shrink() : _Sentence(translateDisplayLabel(text, locale), theme, room);
+            return text == null ? const SizedBox.shrink() : Sentence(translateDisplayLabel(text, locale));
           }
           final page = _Page.fit([for (final day in days.days.take(_Page.most)) _Day.of(day.day, day.bins, days.until(day.day), locale)], theme, room);
           return _PageView(page, isStretched: isStretched);
@@ -66,11 +67,6 @@ class _Day {
 
 /// Sizes and colours. The sizes are made for a mirror of 24 inches with 1080 pixels, read from two metres.
 class _Look {
-  static const _normalFontSetting = 16;
-
-  /// Below this a small letter of a name is under 2.9 mm high, as in the daily brief.
-  static const smallest = 0.77;
-
   final double scale;
   final TextStyle near;
   final TextStyle later;
@@ -81,15 +77,6 @@ class _Look {
         later = theme.textTheme.titleMedium!.copyWith(fontSize: 22 * scale, height: 1.2, letterSpacing: 0, color: theme.textTheme.bodyMedium!.color),
         name = theme.textTheme.titleMedium!.copyWith(fontSize: 26 * scale, height: 1.2, letterSpacing: 0);
 
-  /// From the size of the settings down to the smallest one.
-  static Iterable<_Look> of(ThemeData theme) sync* {
-    var scale = math.max(smallest, theme.textTheme.bodyLarge!.fontSize! / _normalFontSetting);
-    for (; scale > smallest; scale *= 0.94) {
-      yield _Look(theme, scale);
-    }
-    yield _Look(theme, smallest);
-  }
-
   TextStyle labelOf(_Day day) => day.isNear ? near : later;
 
   Size get symbol => Size(22 * scale, 26 * scale);
@@ -98,14 +85,6 @@ class _Look {
   double get dayGap => 12 * scale; // so that two rows with two bins each fit into the usual size
   double get columnGap => 24 * scale;
   double get narrowest => 200 * scale; // of a column
-}
-
-/// A text in rows of [width]. [isWhole] is false when words of it are missing or one is torn apart.
-({Size size, bool isWhole}) _measure(String text, TextStyle style, double width, int rows) {
-  final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, maxLines: rows, ellipsis: '…')..layout(maxWidth: width);
-  final measured = (size: painter.size, isWhole: !painter.didExceedMaxLines && painter.minIntrinsicWidth <= width);
-  painter.dispose();
-  return measured;
 }
 
 const _mostRows = 2; // of a name
@@ -123,8 +102,8 @@ class _Block {
   bool fits(double height) => isWhole && size.height <= height;
 
   factory _Block.long(_Day day, _Look look, double width) {
-    final label = _measure(day.label, look.labelOf(day), width, 1);
-    final names = [for (final bin in day.bins) _measure(bin.name, look.name, math.max(0, width - look.nameLeft), _mostRows)];
+    final label = measureText(day.label, look.labelOf(day), width, 1);
+    final names = [for (final bin in day.bins) measureText(bin.name, look.name, math.max(0, width - look.nameLeft), _mostRows)];
     return _Block(
       day,
       Size(
@@ -137,10 +116,10 @@ class _Block {
 
   factory _Block.short(_Day day, _Look look, double width, double height) {
     final symbols = day.bins.length * (look.symbol.width + look.symbolGap / 2);
-    final label = _measure(day.label, look.labelOf(day), math.max(0, width - symbols), 1);
+    final label = measureText(day.label, look.labelOf(day), math.max(0, width - symbols), 1);
     final top = math.max(label.size.height, look.symbol.height);
     final rows = math.max(1, ((height - top) / (look.name.fontSize! * look.name.height!)).floor());
-    final names = _measure(day.names, look.name, width, rows);
+    final names = measureText(day.names, look.name, width, rows);
     return _Block(day, Size(math.max(symbols + label.size.width, names.size.width), top + names.size.height), isWhole: label.isWhole && names.isWhole, isShort: true, rows: rows);
   }
 }
@@ -159,7 +138,7 @@ class _Page {
   /// As large as the settings want it, but the next day must be whole. For that it first gets smaller, then it takes the whole
   /// width, and then its names go into one text.
   factory _Page.fit(List<_Day> days, ThemeData theme, Size room) {
-    final looks = _Look.of(theme).toList();
+    final looks = [for (final scale in readableScales(theme)) _Look(theme, scale)];
     for (final isShort in [false, true]) {
       for (final isWide in [false, true]) {
         for (final look in looks) {
@@ -261,25 +240,6 @@ class _BlockView extends StatelessWidget {
                 ]),
             ],
     );
-  }
-}
-
-/// A sentence in the place of the days, as large as it fits.
-class _Sentence extends StatelessWidget {
-  final String text;
-  final ThemeData theme;
-  final Size room;
-
-  const _Sentence(this.text, this.theme, this.room);
-
-  @override
-  Widget build(BuildContext context) {
-    final looks = _Look.of(theme).toList();
-    final look = looks.firstWhere((look) {
-      final measured = _measure(text, look.later, room.width, _mostRows);
-      return measured.isWhole && measured.size.height <= room.height;
-    }, orElse: () => looks.last);
-    return Text(text, style: look.later, maxLines: _mostRows, overflow: TextOverflow.ellipsis);
   }
 }
 

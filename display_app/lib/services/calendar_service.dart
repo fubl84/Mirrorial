@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'backend_client.dart';
 import 'config_service.dart';
@@ -40,6 +42,25 @@ class CalendarEvent {
       location: json['location'] ?? '',
       calendarColor: json['calendarColor'] ?? '',
     );
+  }
+}
+
+/// The colour of a calendar, or [fallback] for one that has none.
+Color parseCalendarColor(String? hex, Color fallback) {
+  final value = hex?.trim();
+  if (value == null || value.isEmpty) {
+    return fallback;
+  }
+
+  final normalized = value.startsWith('#') ? value.substring(1) : value;
+  if (normalized.length != 6) {
+    return fallback;
+  }
+
+  try {
+    return Color(int.parse('FF$normalized', radix: 16));
+  } catch (_) {
+    return fallback;
   }
 }
 
