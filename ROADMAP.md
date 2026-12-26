@@ -6,7 +6,6 @@ What comes after version 2.0.0. Nothing here is built yet. The order can change.
 
 - **Hours ahead.** The weather and the events of the next hours in one line.
 - **House check.** Open windows, lights that are on and doors that are not locked, before the last one leaves.
-- **Bin collection.** Which bin goes out, the evening before. The dates come from a calendar link of the waste company, or somebody enters them by hand: the bin, the first day and every how many weeks, with single days that are moved.
 - **Departures.** The next buses and trains from the stop nearby.
 - **Times of day.** The mirror shows something else in the morning than at night. Off until somebody switches it on.
 - **The moving Christmas picture on a Raspberry Pi Zero 2 W.** It hangs the graphics chip after some hours, so animations are off. Find the cause.

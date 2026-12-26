@@ -8,7 +8,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## What is in it
 
-- Clock, weather, calendar, routes with travel times, Home Assistant and a daily brief for the family
+- Clock, weather, calendar, routes with travel times, the bins, Home Assistant and a daily brief for the family
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
@@ -37,7 +37,7 @@ Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The p
 | **Home** | The mirror as it looks now, what needs your attention, and what each tile shows |
 | **Mirror** | The live picture. Move, swap and resize the tiles with a finger, the mouse or the arrow keys, add or remove them, and set each one up. Colours, text size, ready-made layouts and **Celebrations** are here too |
 | **Daily brief** | Questions of the mirror, the card now, in the evening and in the morning, why each line is there, your rules, and what may leave the house |
-| **People and calendars** | Who lives here, whose calendar is whose, the places you go to and the stops near you |
+| **People and calendars** | Who lives here, whose calendar is whose, when which bin goes out, the places you go to and the stops near you |
 | **Connections** | Every service with its key, and whether it works: Google Routes, OpenRouteService, Aviationstack, Google Calendar, Home Assistant, the weather and the AI |
 | **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, backup file, earlier settings |
 
@@ -138,7 +138,7 @@ The settings page writes all of these files. You do not have to touch them. When
 | File | What is in it |
 |---|---|
 | `config.json` in the project folder | Tiles and layouts, colours, language, services, rules of the daily brief |
-| `~/.config/mirrorial/household.json` | People, places, whose calendar is whose |
+| `~/.config/mirrorial/household.json` | People, places, whose calendar is whose, the dates of the bins |
 | `~/.config/mirrorial/calendar-sources.json` | The calendars, without their links |
 | `~/.config/mirrorial/secrets.json` | Keys, passwords and calendar links (mode 600) |
 | `~/.config/mirrorial/access-token` | The access token of the settings page (mode 600) |
@@ -324,6 +324,17 @@ Without **Animations** nobody comes to the presents and nothing happens at the f
 It needs the birthday of a person under **People and calendars**, and *The mirror may name this person* there. Somebody who was born on 29 February is celebrated on 1 March in years without that day. When several people have their birthday on one day, the line names all of them.
 
 **Mirror > Celebrations** lists the next birthdays, says who has none entered, and switches the mode off (`festive.birthday.enabled` in `config.json`). *Show it on the mirror now* plays the three days before in two minutes, with the name of whoever is next, or the birthday itself with two of the moments of a full hour. The birthdays in the note of the daily brief have a switch of their own, under **Daily brief**.
+
+## The bins
+
+The tile **Bins** shows on which day which bin is collected. The daily brief says from 17:00 the evening before what has to go out, for example "Restmüll und Papier rausstellen", also when the tile is not on the mirror. Both take the dates from the card **Bins** under **People and calendars**. There are two ways, and one family can use both.
+
+- **A calendar link.** Many waste companies have one, often called iCal or ICS. *Add a calendar link* on the card adds it. For a calendar that is on the mirror already, choose *Nobody, just for information* and then *Bins*.
+- **By hand.** Enter the name of the bin, one day on which it is collected, and every how many weeks. When a single date moves, for example because of a public holiday, press *This date moves* and choose the new day, or say that there is no collection.
+
+A bin that is in the calendar and entered by hand is shown once on that day, and the calendar counts. The colour comes from the name, and a bin entered by hand can have another one.
+
+Dates entered by hand are not in the calendar tile, and an AI never gets them. The tile knows them for the next eight weeks. A calendar link is read for the next two weeks, so its later dates come onto the tile when their time is near.
 
 ## The daily brief
 

@@ -1,5 +1,9 @@
 # What is new
 
+## 2.1.0, not released yet
+
+**Bins.** A new tile shows which bin is collected when. The dates come from a calendar link of the waste company, or you enter them by hand under **People and calendars**: the bin, one day and every how many weeks. A single date can move or be cancelled. The daily brief reminds you the evening before, and when several bins go out, one line names them all.
+
 ## 2.0.0 (26 December 2026)
 
 **The settings page is new.** It is in German and English, made for phones, tablets and computers, and shows the real mirror while you change it. Every save can be undone, and a backup file holds all settings, with or without the keys. A PIN of your family replaces the long access code.
