@@ -10,6 +10,8 @@
 
 **Weather symbols.** At night there is a moon in the place of the sun, and rain can be told from clouds from far away.
 
+**Privacy.** The log of the backend no longer has what stands behind the "?" of an address, for example an address that somebody has searched for.
+
 ## 2.0.0 (26 December 2026)
 
 **The settings page is new.** It is in German and English, made for phones, tablets and computers, and shows the real mirror while you change it. Every save can be undone, and a backup file holds all settings, with or without the keys. A PIN of your family replaces the long access code.

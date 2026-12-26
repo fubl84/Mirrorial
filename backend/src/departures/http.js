@@ -1,5 +1,5 @@
 // The departures for the wall and for the live picture, and what the page needs to choose a stop and its lines. Every question comes
-// in the body, because the stop of a family says where it lives, and every address that is asked for stands in the log.
+// in the body and not in the address, because the stop of a family says where it lives, and addresses are kept in many places.
 
 const { createHttp } = require('../live');
 const { PublicError, answerWithError } = require('../security/errors');

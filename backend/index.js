@@ -82,6 +82,8 @@ const wrongCodes = createRateLimiter({ windowMs: 5 * 60000, max: 10 });
 app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(cors(buildCorsOptions({ extraOrigins: ALLOWED_ORIGINS })));
+// Only the path: behind the "?" stand things like the address that somebody searches for, and the code of a Google login.
+morgan.token('url', ({ originalUrl }) => originalUrl.split('?')[0]);
 app.use(morgan('dev'));
 app.use(bodyParser.json({ limit: '2mb' }));
 app.use('/api', createAuthMiddleware({
