@@ -5,7 +5,7 @@ import { ActionProblem } from '../ui/Panel.jsx';
 import { SecretInput } from '../ui/SecretInput.jsx';
 import { api, MirrorError } from './api.js';
 import { CodeField } from './CodeField.jsx';
-import { checkMirror } from './mirror.js';
+import { checkMirror, mirror } from './mirror.js';
 import { useHasPin } from './pin.js';
 import { isAboutCode, problemOf } from './problem.js';
 
@@ -48,6 +48,8 @@ export const usePinForm = ({ code, onSaved }) => {
       if (bare(pin) !== bare(again)) throw new MirrorError(422, { code: 'not_same' });
       await api.post('/security/pin', { code: code ?? typedCode, pin });
       announce(words.saved);
+      const { answer } = mirror.get();
+      if (answer) mirror.set({ answer: { ...answer, hasPin: true } }); // Home asks for no PIN until the next answer is there
       checkMirror();
       onSaved();
     } catch (problem) {

@@ -94,6 +94,24 @@ describe('a new mirror', () => {
     await isHome(phone);
   });
 
+  test('does not ask for a PIN again while the mirror is slow to answer', async () => {
+    const page = await openNew();
+    await enter(page, words.token, CODE);
+    await seen(heading(page, pin.choose));
+    await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(({ name }) => name.endsWith('/api/state')));
+    let answer;
+    const asked = new Promise((isAsked) => {
+      mirror.trouble.holds = (method, path) => (path === '/state' ? new Promise((resolve) => { answer = resolve; isAsked(); }) : undefined);
+    });
+    await choose(page, PIN);
+    await isHome(page);
+    await asked;
+    await seen(page.getByText(en.home.look.title));
+    assert.equal(await page.getByText(en.home.look.pin.title).count(), 0);
+    delete mirror.trouble.holds;
+    answer();
+  });
+
   test('asks for nothing before the mirror has said whether there is a PIN', async () => {
     let answer;
     const asked = new Promise((isAsked) => {
