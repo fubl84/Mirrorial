@@ -6,6 +6,7 @@ import 'widgets/modules/weather_module.dart';
 import 'widgets/modules/ha_module.dart';
 import 'widgets/modules/calendar_module.dart';
 import 'widgets/modules/daily_brief_module.dart';
+import 'widgets/modules/departures_module.dart';
 import 'widgets/modules/hours_ahead_module.dart';
 import 'widgets/modules/travel_time_module.dart';
 
@@ -36,6 +37,8 @@ Widget buildModuleFromRegistry(
       return BinsModule(layoutData: layoutData, rootConfig: rootConfig);
     case 'hours_ahead':
       return HoursAheadModule(rootConfig: rootConfig);
+    case 'departures':
+      return DeparturesModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
       
     // -----------------------------------------
     // ADD 3RD-PARTY MODULES BELOW THIS LINE

@@ -126,6 +126,14 @@ DateTime Function() clockFrom(WidgetTester tester, DateTime start) {
   return () => start.add(tester.binding.clock.now().difference(begin));
 }
 
+/// The moment in 2026 at which the clock is put forward by an hour, or back. Null where nobody does that.
+DateTime? changeOf2026(Duration by) {
+  for (var hour = DateTime(2026); hour.year == 2026; hour = hour.add(const Duration(hours: 1))) {
+    if (hour.timeZoneOffset - hour.subtract(const Duration(hours: 1)).timeZoneOffset == by) return hour;
+  }
+  return null;
+}
+
 /// Shows the modules of [config] on a mirror of [size], as the app does.
 Future<void> pumpMirror(
   WidgetTester tester,

@@ -9,14 +9,6 @@ import 'support/layouts.dart';
 void main() {
   setUpAll(prepareDisplay);
 
-  /// The moment in 2026 at which the clock is put forward by an hour, or back. Null where nobody does that.
-  DateTime? changeOf2026(Duration by) {
-    for (var hour = DateTime(2026); hour.year == 2026; hour = hour.add(const Duration(hours: 1))) {
-      if (hour.timeZoneOffset - hour.subtract(const Duration(hours: 1)).timeZoneOffset == by) return hour;
-    }
-    return null;
-  }
-
   final spring = changeOf2026(const Duration(hours: 1)), autumn = changeOf2026(const Duration(hours: -1));
   String name(int hour) => '${'${hour % 24}'.padLeft(2, '0')}:00';
 
