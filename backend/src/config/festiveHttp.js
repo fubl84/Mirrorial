@@ -17,7 +17,7 @@ const registerFestiveRoutes = (app, { limitExpensive, settings }) => {
       return res.status(400).json({ error: 'animations must be true or false.', code: 'not_a_choice' });
     }
     try {
-      const { tryOut: { until } } = await settings.showNow((mirror) => withTryOut(mirror, { mode, look, animations }, Date.now()));
+      const { festive: { tryOut: { until } } } = await settings.showNow((mirror) => withTryOut(mirror, { mode, look, animations }, Date.now()));
       return res.json({ success: true, until });
     } catch (error) {
       return answerWithError(res, 'Failed to show it on the mirror', error);

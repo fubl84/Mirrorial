@@ -5,11 +5,11 @@ const { startPowerManager } = require('../src/system/power');
 // The commands of one hour on this kind of computer.
 //   from  the first minute, 22:30 of the device itself when nobody says another one
 //   runs  how long the device is on by then, in seconds
-const commandsOf = async (t, { isPi, power, timezone = '', from = new Date(2026, 11, 24, 22, 30), runs = 3600 }) => {
+const commandsOf = async (t, { isPi, power, scenes, timezone = '', from = new Date(2026, 11, 24, 22, 30), runs = 3600 }) => {
   const commands = [];
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: from });
   const uptime = () => runs + (Date.now() - from) / 1000;
-  startPowerManager({ readConfig: async () => ({ system: { power, timezone } }) }, { detect: async () => ({ isPi }), run: (command) => commands.push(command), uptime });
+  startPowerManager({ readConfig: async () => ({ system: { power, timezone }, scenes }) }, { detect: async () => ({ isPi }), run: (command) => commands.push(command), uptime });
   for (let minute = 0; minute < 60; minute += 1) {
     t.mock.timers.tick(60000);
     await new Promise((resolve) => { setImmediate(resolve); });
@@ -21,6 +21,11 @@ const commandsOf = async (t, { isPi, power, timezone = '', from = new Date(2026,
 test('the mirror switches itself off at its time, once', async (t) => {
   assert.deepEqual(await commandsOf(t, { isPi: true, power: { autoShutdownEnabled: true, autoShutdownTime: '23:00' } }), ['sudo shutdown -h now']);
   assert.deepEqual(await commandsOf(t, { isPi: true, power: { autoShutdownEnabled: false, autoShutdownTime: '23:00' } }), []);
+});
+
+test('it does so also while a time of day is shown for one hour', async (t) => {
+  const scenes = { enabled: true, now: { scene: 'day', until: new Date(2026, 11, 24, 23, 25).toISOString() } };
+  assert.deepEqual(await commandsOf(t, { isPi: true, power: { autoShutdownEnabled: true, autoShutdownTime: '23:00' }, scenes }), ['sudo shutdown -h now']);
 });
 
 test('a computer that is no Pi is never switched off, whatever the settings say', async (t) => {

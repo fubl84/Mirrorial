@@ -1,5 +1,7 @@
 import '../helpers/zone.js';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import process from 'node:process';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { getAt, setAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
@@ -9,6 +11,10 @@ import { SIZES, buildSite, isInView, openBrowser, openPage, withoutPicture } fro
 
 // The page Times of day, the ways to it and what is stored. What the mirror makes of it is in display_app/test/day_scene_test.dart,
 // and what is stored in backend/test/httpTimes.test.js.
+
+const PICTURE = new URL('../../dist/preview/', import.meta.url);
+const hasPicture = existsSync(PICTURE) && readdirSync(PICTURE).length > 0;
+const pictureOptions = { skip: !hasPicture && !process.env.MIRRORIAL_NEEDS_PICTURE && 'build the picture first: scripts/build_preview.sh', timeout: 90_000 };
 
 const { en, de } = TEXTS;
 const words = en.mirror.times;
@@ -152,6 +158,33 @@ for (const language of ['en', 'de']) {
   }
 }
 
+for (const language of ['en', 'de']) {
+  for (const [name, size] of ALL_SIZES) {
+    test(`from Home: dark now, for one hour: ${language}, ${name}`, async () => {
+      const before = await mirror.states();
+      const { page, texts, tap, taps } = await journey(name === 'phone' ? 'phone' : size, language);
+      const { hour, hourHelp, stop, until } = texts.mirror.times;
+      await tap(time(page, 'night', texts));
+      if (name === 'phone') assert.ok(await isInView(button(page, hour)), 'nobody has to scroll');
+      await page.getByText(hourHelp, { exact: true }).waitFor();
+      await tap(button(page, hour));
+      await button(page, stop).waitFor();
+      const { scene, until: end } = mirror.inFile('config').scenes.now;
+      assert.deepEqual([taps(), scene], [3, 'night']);
+      await page.locator('p:not(.sr-only)').getByText(until(texts.format.clock(end)), { exact: true }).waitFor();
+      await hasFocus(button(page, stop));
+      if (name === 'phone') assert.ok(await isInView(button(page, stop)));
+      await checkRules(page, `one hour, ${language}, ${name}`);
+      assert.deepEqual([await bar(page, texts).count(), await mirror.states()], [0, before], 'nothing is to be saved, and nothing was');
+
+      await button(page, stop).click();
+      await button(page, hour).waitFor();
+      assert.equal(mirror.inFile('config').scenes.now, undefined);
+      assert.equal(await time(page, 'night', texts).getAttribute('aria-pressed'), 'true');
+    });
+  }
+}
+
 test('Home and the menu say when each time begins', async () => {
   await change({ '/scenes/starts/day': '10:15' });
   for (const [language, line] of [['en', 'morning from 05:00, day from 10:15, night from 21:30'], ['de', 'morgens ab 05:00, tagsüber ab 10:15, nachts ab 21:30']]) {
@@ -161,6 +194,85 @@ test('Home and the menu say when each time begins', async () => {
     await button(page, TEXTS[language].mirror.menu).click();
     await page.getByRole('link', { name: new RegExp(`^${TEXTS[language].mirror.times.title}`) }).getByText(line, { exact: true }).waitFor();
   }
+});
+
+// ---- One hour ----
+
+const lookAgain = (page) => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+
+test('a second phone opens with what is shown for one hour, and can end it', async () => {
+  const first = await open();
+  await time(first, 'night').click();
+  await button(first, words.hour).click();
+  await button(first, words.stop).waitFor();
+  const second = await open({ size: 'phone' });
+  await button(second, words.stop).waitFor();
+  assert.equal(await time(second, 'night').getAttribute('aria-pressed'), 'true');
+  await time(second, 'day').click();
+  await button(second, words.hour).waitFor(); // another one can take its place
+  await time(second, 'night').click();
+  await button(second, words.stop).click();
+  await button(second, words.hour).waitFor();
+  await lookAgain(first);
+  await button(first, words.hour).waitFor();
+  assert.deepEqual([...first.problems, ...second.problems], []);
+});
+
+test('when the hour is over the page stays where it is', async () => {
+  await mirror.ask('POST', '/api/scenes/now', { scene: 'night' });
+  const page = await open();
+  await button(page, words.stop).waitFor();
+  await mirror.ask('POST', '/api/scenes/now', { scene: null });
+  await lookAgain(page);
+  await button(page, words.hour).waitFor();
+  assert.equal(await time(page, 'night').getAttribute('aria-pressed'), 'true');
+});
+
+test('one hour is as it is saved: the page says so, and there is no button before the times are in use', async () => {
+  const page = await open();
+  await tile(page, 'Calendar').click();
+  await page.getByText(words.asSaved, { exact: true }).waitFor();
+  await change({ '/scenes/enabled': false });
+  await page.reload();
+  await tile(page, en.mirror.settings.times).click();
+  await time(page, 'night').click();
+  assert.equal(await button(page, words.hour).count(), 0);
+  await save(page);
+  await button(page, words.hour).waitFor();
+});
+
+test('a mirror that cannot show it says so at the button', async () => {
+  mirror.answers['POST /scenes/now'] = () => [507, { error: 'full', code: 'card_full' }];
+  const page = await open();
+  await button(page, words.hour).click();
+  await page.getByRole('alert').getByText(en.shell.codes.card_full).waitFor();
+  assert.equal(await button(page, words.stop).count(), 0);
+});
+
+test('the picture on Home shows the time of day that is on the wall, and the page Mirror always everything', pictureOptions, async () => {
+  const { json: { until } } = await mirror.ask('POST', '/api/scenes/now', { scene: 'night' });
+  const listening = {
+    newContext: async (options) => {
+      const context = await browser.newContext(options);
+      await context.addInitScript(() => window.addEventListener('message', ({ data }) => { if (data?.type === 'show') window.told = [data.config.scenes]; }));
+      return context;
+    },
+  };
+  const page = await openPage(listening, mirror, { address: 'home' });
+  const told = async (isWanted) => {
+    for (let tries = 0; tries < 300; tries += 1) {
+      const [scenes] = await page.frames().find((frame) => frame.url().includes('/preview/'))?.evaluate(() => window.told).catch(() => null) ?? [];
+      if (scenes !== undefined && isWanted(scenes)) return;
+      await page.waitForTimeout(100);
+    }
+    throw new Error('The picture was told something else');
+  };
+  await told((scenes) => scenes?.now?.scene === 'night' && scenes.now.until === until);
+  await mirror.ask('POST', '/api/scenes/now', { scene: null });
+  await lookAgain(page);
+  await told((scenes) => scenes?.now === null);
+  await page.evaluate(() => { window.location.hash = '#/mirror'; });
+  await told((scenes) => scenes === null);
 });
 
 // ---- What can go wrong ----

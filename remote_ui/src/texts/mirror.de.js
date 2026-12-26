@@ -181,5 +181,11 @@ export default {
     goesOff: (time) => `Der Spiegel geht um ${time} aus`,
     inSystem: 'Das stellst du bei System ein.',
     isOff: (time) => `Um ${time} ist der Spiegel schon aus.`,
+    hour: 'Eine Stunde so zeigen',
+    hourHelp: 'Gleich auf dem Spiegel. Danach geht es von selbst weiter.',
+    asSaved: 'Der Spiegel zeigt, was gespeichert ist.',
+    until: (time) => `Auf dem Spiegel bis ${time}`,
+    stop: 'Beenden',
+    stopped: 'Beendet. Der Spiegel zeigt wieder, was jetzt dran ist.',
   },
 };

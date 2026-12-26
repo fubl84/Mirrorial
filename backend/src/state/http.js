@@ -1,7 +1,8 @@
 // How the mirror and its services are doing. The page asks every 30 seconds while somebody looks at it, so nothing here reads
 // the calendars or costs money. test/fixtures/contract/ has an example of every answer.
 
-const { readRuntimeJsonIfExists } = require('../runtime/files');
+const { heldIn } = require('../config/scenesHttp');
+const { readJsonIfExists, readRuntimeJsonIfExists } = require('../runtime/files');
 const { answerWithError } = require('../security');
 const { createConnections } = require('./connections');
 const { createVersions } = require('./versions');
@@ -16,8 +17,9 @@ const registerStateRoutes = (app, things) => {
     try {
       const { width = null, height = null } = await readRuntimeJsonIfExists(paths.displayStatus, {});
       const { lastSeenAt, shown } = signs.last();
+      const now = heldIn(await readJsonIfExists(paths.config, {}));
       res.json({
-        mirror: { lastSeenAt, shown, width, height, startedAt: startedAt() },
+        mirror: { lastSeenAt, shown, width, height, startedAt: startedAt(), now },
         connections: await connections.read(),
         versions: await versions.read(),
         hasPin: await pin.isSet(),

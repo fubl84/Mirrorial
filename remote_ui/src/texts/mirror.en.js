@@ -181,5 +181,11 @@ export default {
     goesOff: (time) => `The mirror switches off at ${time}`,
     inSystem: 'You set that in System.',
     isOff: (time) => `At ${time} the mirror is already off.`,
+    hour: 'Show this for one hour',
+    hourHelp: 'At once on the mirror. After that it goes on by itself.',
+    asSaved: 'The mirror shows what is saved.',
+    until: (time) => `On the mirror until ${time}`,
+    stop: 'Stop',
+    stopped: 'Stopped. The mirror shows again what is on now.',
   },
 };

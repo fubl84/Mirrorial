@@ -294,6 +294,7 @@ const VIEWS = {
       await page.getByText(t.mirror.times.order).waitFor();
     },
   },
+  'times-one-hour': { at: 'mirror/times', mirror: async (mirror) => { await withTimes(mirror); mirror.state.mirror.now = { scene: 'night', until: ago(-43 * 60_000) }; } },
   calendar: { at: 'mirror/calendar_1' },
   tiles: { at: 'mirror/ha_1' },
   'tiles-open': { at: 'mirror/ha_1/sensor.sonde_schlafzimmer_temperatur' },

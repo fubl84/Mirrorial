@@ -103,3 +103,57 @@ test('a backup and an earlier state from before the times switch them off, and t
   assert.equal((await mirror.ask('POST', '/api/history/1/restore', { newest: 5 })).status, 200);
   assert.deepEqual([(await readTimes()).enabled, readWall()], [false, before]);
 });
+
+// ---- One hour ----
+
+const show = async (scene) => (await mirror.ask('POST', '/api/scenes/now', { scene })).json;
+const readNow = async () => (await mirror.ask('GET', '/api/state')).json.mirror.now;
+
+test('one hour of a time of day reaches the wall and every phone, and is no change: no state, no conflict', async () => {
+  await switchOn();
+  const [before, { shown }, { newest }] = [await mirror.readSettings(), mirror.inFile('config'), await mirror.states()];
+  const asked = Date.now();
+  const { success, until } = await show('night');
+  assert.ok(success && Date.parse(until) >= asked + 3600_000 && Date.parse(until) <= Date.now() + 3600_000);
+  assert.deepEqual([mirror.inFile('config').scenes.now, await readNow()], [{ scene: 'night', until }, { scene: 'night', until }]);
+  assert.equal(mirror.inFile('config').shown, shown);
+  assert.deepEqual(await mirror.readSettings(), before);
+  assert.equal((await mirror.states()).newest, newest);
+
+  // It goes on when somebody saves something or tries a celebration out.
+  assert.equal((await mirror.save('mirror', ({ theme }) => { theme.accentColor = '#123456'; })).status, 200);
+  await mirror.ask('POST', '/api/festive/try-out', { mode: 'birthday' });
+  assert.deepEqual([(await readNow()).until, mirror.inFile('config').festive.tryOut.mode], [until, 'birthday']);
+  assert.equal((await show('morning')).success, true);
+  assert.deepEqual([(await readNow()).scene, mirror.inFile('config').festive.tryOut.mode], ['morning', 'birthday']);
+
+  await mirror.save('mirror', ({ scenes }) => { scenes.enabled = false; });
+  assert.equal(await readNow(), null, 'without times of day none is shown');
+  await switchOn();
+
+  assert.deepEqual(await show(null), { success: true, until: null });
+  assert.deepEqual([await readNow(), 'now' in mirror.inFile('config').scenes], [null, false]);
+});
+
+test('it is over after an hour, and one that ends later than that counts for nothing', async (t) => {
+  await switchOn();
+  await show('day');
+  const { until } = await readNow();
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(until) - 1000 });
+  assert.equal((await readNow()).scene, 'day');
+  t.mock.timers.setTime(Date.parse(until));
+  assert.equal(await readNow(), null);
+  t.mock.timers.setTime(Date.parse(until) - 3601_000);
+  assert.equal(await readNow(), null, 'the clock was set back');
+});
+
+test('only a time of day can be shown, and none while they are switched off', async () => {
+  const before = mirror.readFile('config.json');
+  for (const body of [{}, { scene: 'evening' }, { scene: ['night'] }, { scene: '' }, { scene: true }]) {
+    const { status, json } = await mirror.ask('POST', '/api/scenes/now', body);
+    assert.deepEqual([status, json.code], [400, 'not_a_choice'], JSON.stringify(body));
+  }
+  assert.equal(mirror.readFile('config.json'), before);
+  assert.deepEqual(await show('night'), { success: true, until: null });
+  assert.equal(await readNow(), null);
+});

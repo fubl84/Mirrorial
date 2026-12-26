@@ -49,8 +49,8 @@ const normalizeFestive = (raw) => {
 
 // Shows a mode on the mirror for two minutes, in any look and with or without animations, also as it is not saved. The display ends it by itself, so
 // nobody has to take it out of the file.
-const withTryOut = (config, { mode, look = config.festive.christmas.look, animations = config.festive.animations }, now) => ({
-  ...config, festive: { ...config.festive, tryOut: tryOutOf({ mode, look, animations, until: new Date(now + TRY_OUT_MS).toISOString() }) },
+const withTryOut = ({ festive }, { mode, look = festive.christmas.look, animations = festive.animations }, now) => ({
+  festive: { ...festive, tryOut: tryOutOf({ mode, look, animations, until: new Date(now + TRY_OUT_MS).toISOString() }) },
 });
 
 module.exports = { LOOKS, TRY_OUT_MODES, normalizeFestive, withTryOut };

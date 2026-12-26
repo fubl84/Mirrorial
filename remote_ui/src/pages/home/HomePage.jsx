@@ -89,9 +89,10 @@ const NeedsALook = ({ reasons, silent, isAsking, isUncertain, onHide }) => {
 const Picture = ({ settings, reported, isWide }) => {
   const { home: { picture: texts }, mirror: { times }, format } = useTexts();
   const { status, since, isPictureStill } = useStore(mirror);
-  const { width, height } = reported ?? {};
+  const { width, height, now } = reported ?? {};
+  const { scene, until } = now ?? {};
   // The mirror says how it is every 30 seconds, and the picture is only given what is new.
-  const picture = useMemo(() => <LiveMirror settings={settings} now={null} size={width ? { width, height } : null} />, [settings, width, height]);
+  const picture = useMemo(() => <LiveMirror settings={settings} now={scene ? { scene, until } : null} size={width ? { width, height } : null} />, [settings, scene, until, width, height]);
   const time = format.clock(since);
   const isOld = status !== 'answers';
   const title = (isOld && texts.titleOld) || (isPictureStill ? texts.titleStill : texts.title);

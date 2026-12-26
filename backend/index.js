@@ -21,6 +21,7 @@ const { createDisplayEvents } = require('./src/calendar/onDisplay');
 const { createCalendarSources } = require('./src/calendar/sources');
 const { createCalendarSync } = require('./src/calendar/sync');
 const { registerFestiveRoutes } = require('./src/config/festiveHttp');
+const { registerSceneRoutes } = require('./src/config/scenesHttp');
 const { createConfigStore } = require('./src/config/store');
 const { registerDepartureRoutes } = require('./src/departures/http');
 const { registerDisplayRoutes } = require('./src/display/http');
@@ -148,6 +149,7 @@ const things = {
   registerSecurityRoutes,
   registerSettingsRoutes,
   registerFestiveRoutes,
+  registerSceneRoutes,
   registerSystemRoutes,
   registerGoogleRoutes,
   registerCalendarRoutes,
