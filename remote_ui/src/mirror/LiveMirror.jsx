@@ -3,7 +3,7 @@ import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
 import { API_BASE, request } from '../app/api';
 import { iconOf } from '../modules/index.js';
 import { useTexts } from '../texts';
-import { connectPicture, findPart, placesOf, uprightSize, withPageHeld } from './bridge';
+import { connectPicture, findPart, inPercent, placesOf, uprightSize, withPageHeld } from './bridge';
 
 const NEXT_TRY = 30000;
 const PATIENCE = 10000;
@@ -46,13 +46,6 @@ const usePictureAddress = () => {
 };
 
 const namesOf = (places) => JSON.stringify(places.map(({ id }) => id));
-
-const inPercent = (rect, { width, height }) => ({
-  left: `${(rect.x / width) * 100}%`,
-  top: `${(rect.y / height) * 100}%`,
-  width: `${(rect.w / width) * 100}%`,
-  height: `${(rect.h / height) * 100}%`,
-});
 
 const Boxes = ({ places, partOf, size, names }) => places.map((place) => {
   const { type } = partOf(place.id);
@@ -139,11 +132,13 @@ const Picture = ({ display, size, only, onRects, children }) => {
 // The mirror as it looks with `settings`, drawn by the display app itself.
 //   settings   the tree with the values of the sections mirror and system
 //   size       { width, height } as the display reports them. Without it: 1080 x 1920
+//   now        { scene, until } holds a time of day, null shows the one that it is. Without it everything is seen at any time
 //   only       id of a module. Shows this part of the mirror alone, and nothing when it is not on it
 //   onRects    gets [{ id, x, y, w, h }] in points of the mirror, at the start and whenever a part is somewhere else
 //   children   lie over the whole mirror, also when only a part of it is seen
-export default function LiveMirror({ settings, size: reported = null, only = null, onRects = null, children = null }) {
-  const display = forDisplay(settings);
+export default function LiveMirror({ settings, now, size: reported = null, only = null, onRects = null, children = null }) {
+  const { scenes, ...rest } = forDisplay(settings);
+  const display = { ...rest, scenes: scenes && now !== undefined ? { ...scenes, now } : null };
   const size = uprightSize(reported, settings.system.rotation);
   if (only && !findPart(display, size, only)) {
     return null;

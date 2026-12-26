@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
-import { asDrawn, placesOf } from '../../mirror/bridge.js';
+import { asDrawn, inPercent, placesOf } from '../../mirror/bridge.js';
 import { iconOf } from '../../modules/index.js';
 import { isSame } from '../../settings/merge.js';
 import { choose, designer } from './actions.js';
@@ -16,7 +16,6 @@ const SIDES_OF = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], w: [0, 0.5], e: [1, 0.5]
 const INSIDE = 10; // px of a handle that lie on the part at most, so that the part itself can be taken too
 const LABEL = 220; // px, how wide it can get
 
-const inPercent = ({ x, y, w, h }, { width, height }) => ({ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%`, width: `${(w / width) * 100}%`, height: `${(h / height) * 100}%` });
 const holds = ({ x, y, w, h }, at) => at.x >= x && at.x <= x + w && at.y >= y && at.y <= y + h;
 const middleOf = ({ x, y, w, h }) => ({ x: x + w / 4, y: y + h / 4, w: w / 2, h: h / 2 });
 

@@ -184,6 +184,9 @@ const makeCopies = async (mirror) => {
   damage(mirror, 'secrets');
 };
 
+const withTimes = (mirror) => mirror.edit((tree) => setMany(tree, { '/scenes/enabled': true, '/system/power/autoShutdownEnabled': true }));
+const atNight = (page, { mirror: { times: t } }) => page.getByRole('button', { name: new RegExp(`^${t.names.night}`) }).click();
+
 // Each view by its name:
 //   at      the address
 //   mirror  what is different in this house, it gets one of its own then
@@ -277,6 +280,20 @@ const VIEWS = {
     },
   },
   celebrations: { at: 'mirror/celebrations' },
+  'home-times': { at: 'home', mirror: withTimes },
+  'times-off': { at: 'mirror/times' },
+  times: { at: 'mirror/times', mirror: withTimes },
+  'times-night': { at: 'mirror/times', mirror: withTimes, does: atNight },
+  'times-refused': {
+    at: 'mirror/times',
+    mirror: withTimes,
+    does: async (page, t) => {
+      await atNight(page, t);
+      await field(page, '/scenes/starts/night').locator('input').fill('09:30');
+      await button(bar(page, t), t.shell.save).click();
+      await page.getByText(t.mirror.times.order).waitFor();
+    },
+  },
   calendar: { at: 'mirror/calendar_1' },
   tiles: { at: 'mirror/ha_1' },
   'tiles-open': { at: 'mirror/ha_1/sensor.sonde_schlafzimmer_temperatur' },

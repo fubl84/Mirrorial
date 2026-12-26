@@ -6,6 +6,7 @@ import { useSettings } from '../../settings/index.js';
 import { CelebrationsPage } from './CelebrationsPage.jsx';
 import { Designer } from './Designer.jsx';
 import { PartPage } from './PartPage.jsx';
+import { TimesPage } from './TimesPage.jsx';
 import { useSteps } from './actions.js';
 
 const TYPING = 'input:not([type=checkbox], [type=radio], [type=color]), textarea';
@@ -36,11 +37,13 @@ const ON_PICTURE = [' moved', ' size', ' align', ' part'];
 //   #/mirror/weather_1      the same with this part chosen
 //   #/mirror/ha_1           the page of a part that needs one (`Details` in modules/index.js), also #/mirror/ha_1/<tile>
 //   #/mirror/celebrations
+//   #/mirror/times          the times of day, also #/mirror/times/<part>
 export const MirrorPage = () => {
   const { parts: [first], wanted } = useStore(route);
   const { draft } = useSettings();
   useUndoKeys();
   if (first === 'celebrations') return <CelebrationsPage />;
+  if (first === 'times') return <TimesPage />;
   const hasPage = Boolean(MODULES[draft.modules[first]?.type]?.Details);
   const isOnPicture = wanted?.address === `mirror/${first}` && ON_PICTURE.some((label) => wanted.key.endsWith(label));
   return hasPage && !isOnPicture ? <PartPage id={first} /> : <Designer />;

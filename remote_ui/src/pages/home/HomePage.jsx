@@ -6,6 +6,7 @@ import { mirror } from '../../app/mirror.js';
 import { goToSetting, hrefOf } from '../../app/route.js';
 import { uprightSize } from '../../mirror/bridge.js';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
+import { OpenLink } from '../../modules/Beside.jsx';
 import { iconOf } from '../../modules/index.js';
 import { useStore } from '../../settings/createStore.js';
 import { useSettings } from '../../settings/index.js';
@@ -86,11 +87,11 @@ const NeedsALook = ({ reasons, silent, isAsking, isUncertain, onHide }) => {
 };
 
 const Picture = ({ settings, reported, isWide }) => {
-  const { home: { picture: texts }, format } = useTexts();
+  const { home: { picture: texts }, mirror: { times }, format } = useTexts();
   const { status, since, isPictureStill } = useStore(mirror);
   const { width, height } = reported ?? {};
   // The mirror says how it is every 30 seconds, and the picture is only given what is new.
-  const picture = useMemo(() => <LiveMirror settings={settings} size={width ? { width, height } : null} />, [settings, width, height]);
+  const picture = useMemo(() => <LiveMirror settings={settings} now={null} size={width ? { width, height } : null} />, [settings, width, height]);
   const time = format.clock(since);
   const isOld = status !== 'answers';
   const title = (isOld && texts.titleOld) || (isPictureStill ? texts.titleStill : texts.title);
@@ -106,6 +107,7 @@ const Picture = ({ settings, reported, isWide }) => {
           <p className="mt-1 text-small text-soft xl:mt-0">{about}</p>
         </div>
         <Button icon={Pencil} to="mirror">{texts.change}</Button>
+        {settings.scenes.enabled && <div className="min-w-0 xl:w-full"><OpenLink to="mirror/times">{times.title}</OpenLink><p className="-mt-2 text-small text-soft">{times.line(settings.scenes.starts)}</p></div>}
       </div>
     </section>
   );

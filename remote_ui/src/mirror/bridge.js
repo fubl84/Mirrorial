@@ -123,6 +123,9 @@ export const uprightSize = (reported, rotation) => {
   return Math.round((rotation || 0) / 90) % 2 ? { width: height, height: width } : { width, height };
 };
 
+// Where something lies on the mirror, for the style of an element over it.
+export const inPercent = ({ x, y, w, h }, { width, height }) => ({ left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%`, width: `${(w / width) * 100}%`, height: `${(h / height) * 100}%` });
+
 const layoutFor = (display, { width, height }) => display.gridLayouts[width > height ? 'landscape' : 'portrait'];
 
 // Where the parts belong, as display_app/lib/widgets/flex_grid.dart works it out. At Christmas the display moves them a little,

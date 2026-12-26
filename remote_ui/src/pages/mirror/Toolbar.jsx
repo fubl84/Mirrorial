@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Ellipsis, LayoutTemplate, Palette, Plus, Redo2, Rows3, TreePine, Undo2 } from 'lucide-react';
+import { ChevronRight, Clock4, Ellipsis, LayoutTemplate, Palette, Plus, Redo2, Rows3, TreePine, Undo2 } from 'lucide-react';
 import { hrefOf } from '../../app/route.js';
 import { useTexts } from '../../texts/index.js';
 import { Button } from '../../ui/Button.jsx';
@@ -48,6 +48,7 @@ const Entries = ({ now, onLeave }) => {
       <Entry icon={LayoutTemplate} title={texts.readyMade.title} sub={texts.readyMade.sub} onClick={show('readyMade')} />
       <Entry icon={Rows3} title={texts.settings.gap} sub={texts.choices.gap[gap] ?? texts.gapNow(gap)} onClick={show('gap')} />
       <Entry icon={TreePine} title={texts.celebrations.title} sub={celebrationsText(tree.festive, texts.celebrations, format.locale)} to="mirror/celebrations" onClick={onLeave} />
+      <Entry icon={Clock4} title={texts.times.title} sub={tree.scenes.enabled ? texts.times.line(tree.scenes.starts) : texts.times.none} to="mirror/times" onClick={onLeave} />
     </ul>
   );
 };

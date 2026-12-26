@@ -53,6 +53,7 @@ const openAll = async (page) => {
     }
   }
 };
+const setMany = (tree, values) => Object.entries(values).reduce((next, [path, value]) => setAt(next, path, value), tree);
 const go = async (page, address) => {
   await page.evaluate((next) => { window.location.hash = `#/${next}`; }, address);
   // Until what the page asks for is there. The tiles go on asking, so it is never silent.
@@ -64,13 +65,24 @@ const go = async (page, address) => {
   }));
 };
 
+// At each time of day there are other settings. Switched off there are none.
+const visitTimes = async (page, look) => {
+  for (const name of Object.values(en.mirror.times.names)) {
+    const time = page.getByRole('button', { name: new RegExp(`^${name} `) });
+    if (!(await time.count())) return;
+    await time.click();
+    await look('mirror', 'mirror/times');
+  }
+};
+
 // Goes to every page and opens every row in it. After each one it calls look(page of the menu, address).
 const visitPages = async (page, look) => {
   const { modules } = await mirror.tree();
-  for (const address of [...MENU.map(({ id }) => id), 'mirror/celebrations', ...Object.keys(modules).map((id) => `mirror/${id}`)]) {
+  for (const address of [...MENU.map(({ id }) => id), 'mirror/celebrations', 'mirror/times', ...Object.keys(modules).map((id) => `mirror/${id}`)]) {
     await go(page, address);
     await openAll(page);
     await look(address.split('/')[0], address);
+    if (address === 'mirror/times') await visitTimes(page, look);
   }
 };
 // And to the views that only a large screen has.
@@ -99,10 +111,11 @@ const walk = (value, path = '') => {
 };
 
 test('H2: every setting is found, on one page only and only once', async () => {
-  // Some fields wait for another one: a calendar of work, the key of the other weather service, the time in the evening.
+  // Some fields wait for another one: a calendar of work, the key of the other weather service, the time in the evening, the times
+  // of day.
   await mirror.edit((tree) => Object.entries(tree.household.calendarRoles).reduce(
     (next, [id, role]) => setAt(next, `/household/calendarRoles${pathTo(id)}`, { ...role, role: role.role === 'person' ? 'person' : 'shared', info: null, work: true }),
-    setAt(setAt(tree, '/services/weather/provider', 'openweathermap'), '/system/power/autoShutdownEnabled', true),
+    setMany(tree, { '/services/weather/provider': 'openweathermap', '/system/power/autoShutdownEnabled': true, '/scenes/enabled': true }),
   ));
   const tree = await mirror.tree();
   const { secrets } = await mirror.readSettings();
@@ -110,11 +123,18 @@ test('H2: every setting is found, on one page only and only once', async () => {
 
   const page = await openPage(withoutPicture(browser), mirror);
   const pagesOf = new Map(); // { [setting]: the pages that have a field for it }
-  await visitAll(page, async (where) => {
+  const look = async (where) => {
     const found = await page.locator('[data-setting]').evaluateAll((all) => all.map(({ dataset }) => dataset.setting));
     assert.deepEqual(found.filter((path, at) => found.indexOf(path) !== at), [], `twice at one time on ${where}`);
     for (const path of found) pagesOf.set(homeAt(path).key, new Set([...(pagesOf.get(homeAt(path).key) ?? []), where]));
-  });
+  };
+  await visitAll(page, look);
+  // The Slides of this family hang on it only when it is turned, and the times of day are those of the mirror as it hangs.
+  await mirror.edit((now) => setAt(now, '/system/rotation', 0));
+  await go(page, 'home');
+  await page.reload();
+  await go(page, 'mirror/times');
+  await visitTimes(page, look);
 
   for (const [key, pages] of pagesOf) assert.deepEqual([...pages], [key.split(/[/ ]/)[0]], key);
   const stored = [...walk(tree), ...Object.keys(secrets).map((name) => `/secrets/${name}`)].map(homeAt).filter(({ page: where }) => where);

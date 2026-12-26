@@ -153,6 +153,24 @@ for (const [how, rotation, seen, ids] of [
   });
 }
 
+test('the picture holds a time of day, and every part keeps its place then', options, async () => {
+  const times = change((copy) => { copy.scenes.enabled = true; });
+  await show(times);
+  await pictureIsThere();
+  const [everything, places] = [await settled('calendar_1'), await lastRects()];
+  const seen = {};
+  for (const [name, now] of Object.entries({ morning: { scene: 'morning', until: null }, day: { scene: 'day', until: null }, night: { scene: 'night', until: null }, clock: null })) {
+    await show({ ...times, now });
+    await page.waitForTimeout(500);
+    seen[name] = await settled('calendar_1');
+    assert.deepEqual(await lastRects(), places, name);
+  }
+  assert.equal(seen.day, everything);
+  assert.notEqual(seen.morning, everything);
+  assert.equal(seen.night, seen.morning, 'nothing stands there');
+  assert.equal(seen.clock, seen.morning, 'it is 07:02');
+});
+
 test('a changed setting is seen at once, and what did not change stays', options, async () => {
   await show();
   await pictureIsThere();

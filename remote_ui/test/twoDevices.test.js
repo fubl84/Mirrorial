@@ -33,6 +33,8 @@ const ACTIONS = {
   'removes the weather for good': forGood(WEATHER),
   'puts the weather into the slides': both(off(WEATHER, ...SIDES), (now) => addPage(now, SLIDES, WEATHER)),
   'gives the weather a name': (now) => setAt(now, `/modules/${WEATHER}/config/displayName`, 'Draußen'),
+  'shows the weather at night': (now) => setAt(now, `/modules/${WEATHER}/seen/night`, true),
+  'hides the slide in the morning': (now) => setAt(now, `/modules/${SLIDE}/seen/morning`, false),
   'takes a slide out': out,
   'removes a slide for good': both(out, (now) => throwAway(now, SLIDE)),
   'hangs a slide up as a tile': both(out, (now) => hangUp(now, moduleTypes, 'landscape', SLIDE) ?? now),
