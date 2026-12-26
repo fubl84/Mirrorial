@@ -12,7 +12,9 @@ const CHILD_TAGS = ['kid', 'child', 'Kind'];
 const WORK = ['arbeit', 'work', 'buro', 'buero', 'office', 'job', 'dienst', 'business', 'praxis', 'schicht', 'shift'];
 // Begins in the same way and is something else.
 const NOT_WORK = ['arbeiter', 'burokrat', 'burow', 'dienstag', 'jobst', 'workout', 'workshop'];
-const GOOGLE_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays']];
+// The dates of the bins that the family has entered by hand are entries of this calendar (brief/bins.js). It stands in no list.
+const BINS_BY_HAND = 'bins-by-hand';
+const KNOWN_INFO = [['#holiday@group.v.calendar.google.com', 'holidays'], ['#contacts@group.v.calendar.google.com', 'birthdays'], [BINS_BY_HAND, 'bins']];
 
 const firstNameOf = (member) => `${member.name || ''}`.trim().split(/\s+/)[0];
 // "Jonas, Joni": each of them means him in a title, and the mirror prints the first one.
@@ -58,12 +60,12 @@ const looksLikeWork = (calendarName) => words(calendarName)
 const calendarOf = (calendarId, household, name = '') => {
   const saved = household.calendarRoles?.[calendarId];
   const owners = (household.members || []).filter((member) => member.calendarIds?.includes(calendarId)).map((member) => member.id);
-  const googleInfo = GOOGLE_INFO.find(([ending]) => `${calendarId}`.endsWith(ending))?.[1];
-  const role = saved?.role || (googleInfo && 'info') || (owners.length ? 'person' : 'shared');
+  const knownInfo = KNOWN_INFO.find(([ending]) => `${calendarId}`.endsWith(ending))?.[1];
+  const role = saved?.role || (knownInfo && 'info') || (owners.length ? 'person' : 'shared');
   return {
     role,
     owners,
-    info: role === 'info' ? saved?.info || googleInfo || 'other' : null,
+    info: role === 'info' ? saved?.info || knownInfo || 'other' : null,
     work: saved?.work ?? looksLikeWork(name),
     mayLeave: saved?.mayLeave === true,
   };
@@ -170,4 +172,4 @@ const resolvePeople = (event, { members, calendar, rule, reading }) => {
   return { about, busy: unique(busy) };
 };
 
-module.exports = { calendarOf, looksLikeWork, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople, shortNameOf };
+module.exports = { BINS_BY_HAND, calendarOf, looksLikeWork, membersOf, namedIn, namesOf, nicknamesOf, resolvePeople, shortNameOf };

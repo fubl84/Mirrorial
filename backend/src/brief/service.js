@@ -20,6 +20,7 @@ const { createPlaces } = require('../live/places');
 const { searchPlaces } = require('../live/placeSearch');
 const { createPoller } = require('../live/poller');
 const llm = require('../llm/providers');
+const { loadBinRules, nextBins, withBinsByHand } = require('./bins');
 const { nextBirthdays } = require('./birthdays');
 const { composeCard } = require('./card');
 const { readEntries, wallTime } = require('./entries');
@@ -133,15 +134,16 @@ const createBriefService = ({
   }, { onError: complain('could not read the entries') });
 
   const builds = createCoalescedRunner(async () => {
-    const [calendar, config, household, secrets] = await Promise.all([
-      loadCalendar(), loadConfig(), loadHousehold(), loadSecrets().catch((error) => { complain('no keys')(error); return {}; }),
+    const [calendar, config, household, secrets, binRules] = await Promise.all([
+      loadCalendar(), loadConfig(), loadHousehold(), loadSecrets().catch((error) => { complain('no keys')(error); return {}; }), loadBinRules(),
     ]);
     keys = { secrets, services: config.services };
-    const { events, calendars = [] } = calendar;
-    const calendarIds = [...new Set([...calendars.map(({ id }) => id), ...events.map(({ calendarId }) => calendarId)])];
+    const { calendars = [] } = calendar;
+    const calendarIds = [...new Set([...calendars.map(({ id }) => id), ...calendar.events.map(({ calendarId }) => calendarId)])];
     const settings = readSettings({ config, household, calendarIds });
     await noteReading(calendar, settings);
-    const from = { config, settings, events, apiKey: secrets.llm?.apiKey ?? '', moved: new Map(Object.entries(seen.moved)) };
+    const events = withBinsByHand(calendar.events, settings, { now: now(), rules: binRules });
+    const from = { config, settings, binRules, events, apiKey: secrets.llm?.apiKey ?? '', moved: new Map(Object.entries(seen.moved)) };
     from.readings = reader.known(events, forReader(from));
     const entries = readAt(now(), from);
     const leaving = splitByLeaving({ entries, events, household: settings.household, read: (open) => readAt(now(), { ...from, events: open }) });
@@ -193,7 +195,7 @@ const createBriefService = ({
     return { ...result, entries, live };
   };
 
-  // -> { card, birthdays }
+  // -> { card, birthdays, bins }
   const card = async (asked) => {
     const { settings, household } = await ready();
     const locale = localeOf(asked, settings.locale);
@@ -203,6 +205,7 @@ const createBriefService = ({
     const answer = {
       card: look(state, at, locale).card,
       birthdays: nextBirthdays(household, { now: at, timeZone: settings.timeZone }),
+      bins: nextBins(state.entries, household, { now: at, timeZone: settings.timeZone, rules: state.binRules }),
     };
     cards.set(locale, { at, answer });
     return answer;

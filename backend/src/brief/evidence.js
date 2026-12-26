@@ -4,13 +4,15 @@
 //   { what: 'unasked', value: kind of lookup, evidence: 'calendar', calendar, calendarId }   nobody is asked about it, because its
 //                                                                       calendar of work stays in the house
 
+const { isDeepStrictEqual } = require('node:util');
 const { formatLocalTime } = require('../time/zone');
+const { BINS_BY_HAND } = require('./who');
 
 const known = (what, value, evidence, more) => (value ? [{ what, value, evidence, ...more }] : []);
 
-const ofEntry = (entry, { calendarNameOf, timeZone }) => [
+const ofEntry = (entry, { calendarNameOf, calendarIdOf, timeZone }) => [
   ...entry.about.flatMap(({ name, evidence }) => known('person', name, evidence)),
-  ...known('start', entry.allDay ? entry.day : formatLocalTime(entry.start, timeZone), 'calendar', { calendar: calendarNameOf(entry.id) }),
+  ...known('start', entry.allDay ? entry.day : formatLocalTime(entry.start, timeZone), calendarIdOf(entry.id) === BINS_BY_HAND ? 'user' : 'calendar', { calendar: calendarNameOf(entry.id) }),
   ...known('tentative', entry.tentative && 'not fixed yet', entry.tentative),
   ...known('place', entry.place.value, entry.place.evidence),
   ...known('journey', entry.journey?.number || entry.journey?.to, entry.journey?.evidence),
@@ -32,11 +34,13 @@ const ofLive = ({ key, source, status, approximate, observedAt }) => ({
 //   context  { entries, live, calendarNameOf, calendarIdOf: (entry id) -> name or id, isUnasked: (entry id) -> boolean, timeZone }
 const evidenceOf = ({ ids, named, live: keys }, { entries, live, ...context }) => {
   const byId = (id) => entries.filter((entry) => entry.id === id);
-  return [
+  const all = [
     ...ids.flatMap(byId).flatMap((entry) => [...ofEntry(entry, context), ...ofUnasked(entry, context)]),
     ...named.flatMap(byId).flatMap((entry) => known('other', entry.title, 'calendar', { calendar: context.calendarNameOf(entry.id) })),
     ...keys.map((key) => ofLive(live[key])),
   ];
+  // Three bins of one calendar are three times the same.
+  return all.filter((each, index) => index === all.findIndex((other) => isDeepStrictEqual(other, each)));
 };
 
 module.exports = { evidenceOf };

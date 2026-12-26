@@ -309,4 +309,4 @@ const createEntryReader = ({ events, household, rules, readings = new Map(), mov
 
 const readEntries = (input) => createEntryReader(input).entries;
 
-module.exports = { KEEP_JOURNEYS, createEntryReader, mayTakeTime, readEntries, takesTime, wallTime, withoutCodes };
+module.exports = { KEEP_JOURNEYS, createEntryReader, isBins, mayTakeTime, readEntries, takesTime, wallTime, withoutCodes };

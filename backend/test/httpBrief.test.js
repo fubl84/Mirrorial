@@ -42,6 +42,7 @@ test('what the display gets', async () => {
   assert.deepEqual(rest, {
     schema: 2,
     birthdays: [{ name: 'Mia', day: '2026-09-01', turning: null }, { name: 'Ben', day: '2026-11-05', turning: null }],
+    bins: [{ day: TUESDAY, name: 'Restmüll', color: '#a1a1aa' }, { day: '2026-03-20', name: 'Papiertonne', color: '#60a5fa' }],
     // What a display of the last release draws.
     brief: { headline: '', householdView: 'Jetzt Restmüll rausstellen.', bullets: ['15:00 Kinderarzt Ben U8. Los gegen 14:30.'], items: [], source: 'deterministic' },
     activeTrip: null,

@@ -176,6 +176,12 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 - `hasPin` says whether the family has chosen a PIN.
 - The wall sends the `shown` of the settings that it has drawn. After a change it asks at once, so the page need not wait for the next minute.
 
+## What the display asks each minute
+
+`GET /api/display/context` answers `{ schema, card, birthdays, bins, events, brief, activeTrip, generatedAt }`. The display counts the days itself with its own clock, so it can go on for days when the backend is away.
+- `bins` is `[{ day, name, color }]`, the next day first: today and the days after it, from calendars and by hand. `day` is `YYYY-MM-DD`, `color` always a colour that can be seen on black, unless the family chose another one. Dates by hand are there for the next eight weeks, those of a calendar as far as it is read, which is two weeks.
+- `birthdays` is `[{ name, day, turning }]`, `events` changes when the calendars do. `brief` and `activeTrip` are for a display of an earlier version.
+
 ## Weather
 
 `GET /api/display/weather?lat&lon`, or `?q` with the name of a place that has no coordinates. The backend asks the service that is chosen in Connections, and all parts with the same place share one answer for 30 minutes.

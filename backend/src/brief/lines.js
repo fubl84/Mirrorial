@@ -1,6 +1,7 @@
 // Why an entry gets a line on the mirror. One line is one entry and one reason. Every entry that gets none is told why.
 
 const { addDaysToKey, dayKeyDiff } = require('../time/zone');
+const { binNameOf } = require('./bins');
 const { mayTakeTime, wallTime, withoutCodes } = require('./entries');
 const { lookupKeyOf, minutesLate } = require('./journeyState');
 const { cityName } = require('./journeys');
@@ -228,13 +229,14 @@ const away = (entry, ctx) => {
 const bins = (entry, ctx) => {
   if (entry.kind.value !== 'bins' || entry.cancelled) return null;
   const { say, now, today, tomorrow, timeZone } = ctx;
-  const main = say.putOut(entry.label.replace(/\s+(Abholung|Abfuhr|collection)$/i, ''));
+  const bin = binNameOf(entry);
+  const main = say.putOut(bin);
   if (isTomorrow(entry, ctx)) {
-    return { line: lineFor(entry, 'bins', ctx, { rank: 2, when: say.tonight, main, detail: [remindClause(entry)], actAt: wallTime(today, '22:00', timeZone), until: wallTime(tomorrow, '00:00', timeZone) }) };
+    return { line: lineFor(entry, 'bins', ctx, { rank: 2, when: say.tonight, main, bin, detail: [remindClause(entry)], actAt: wallTime(today, '22:00', timeZone), until: wallTime(tomorrow, '00:00', timeZone) }) };
   }
   const collected = wallTime(entry.day, '08:00', timeZone);
   return isToday(entry, ctx) && now < collected
-    ? { line: lineFor(entry, 'bins', ctx, { rank: 1, when: say.now, main, detail: [remindClause(entry)], actAt: now, until: collected }) }
+    ? { line: lineFor(entry, 'bins', ctx, { rank: 1, when: say.now, main, bin, detail: [remindClause(entry)], actAt: now, until: collected }) }
     : { why: 'the collection is over' };
 };
 
@@ -512,6 +514,22 @@ const judge = (entry, ctx, reasons = REASONS) => {
 
 // ---- lines of more than one entry ----
 
+// Three bins on one evening would leave no room for anything else. At one time there are only those of one day.
+const binsInOneLine = (lines, { say }) => {
+  const all = lines.filter(({ reason }) => reason === 'bins');
+  if (all.length < 2) return lines;
+  const once = (texts) => [...new Set(texts)];
+  const [first] = all;
+  const joined = {
+    ...first,
+    title: say.list(once(all.map(({ title }) => title))),
+    main: say.putOut(say.list(once(all.map(({ bin }) => bin)).sort((a, b) => a.localeCompare(b)))),
+    detail: once(all.flatMap(({ detail }) => detail).map(({ text }) => text)).map((remind) => remindClause({ remind })),
+    ids: all.flatMap(({ ids }) => ids),
+  };
+  return lines.filter((line) => line === first || !all.includes(line)).map((line) => (line === first ? joined : line));
+};
+
 //   ownLines  the lines of single entries: what has one is not named again
 const workingDayLines = (ctx, ownLines) => {
   const { say, now, clock, today, tomorrow, evening, entries, workDays, lastWeek, timeZone } = ctx;
@@ -601,7 +619,7 @@ const buildLines = (ctx) => {
   lines.filter(isRepeated).forEach((line) => leave({ id: line.entryId, title: line.title }, 'named in another line'));
 
   return {
-    lines: [...lines.filter((line) => !isRepeated(line)), ...workingDayLines(ctx, lines), ...warningLines(ctx)],
+    lines: [...binsInOneLine(lines.filter((line) => !isRepeated(line)), ctx), ...workingDayLines(ctx, lines), ...warningLines(ctx)],
     left,
   };
 };
