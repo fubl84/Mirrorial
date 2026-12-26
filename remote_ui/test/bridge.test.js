@@ -34,7 +34,7 @@ test('the picture may ask what the display asks, and nothing else', () => {
 });
 
 test('the picture never passes for the display on the wall', () => {
-  assert.equal(readQuestion({ method: 'GET', path: '/api/display/context?locale=de&shown=3f5a751f' }), '/api/display/context?locale=de');
+  assert.equal(readQuestion({ method: 'GET', path: '/api/display/context?locale=de&shown=ca03d16b' }), '/api/display/context?locale=de');
 });
 
 test('a mirror that is turned on its side stands upright in the picture', () => {

@@ -6,9 +6,10 @@ What comes after version 2.0.0. Nothing here is built yet. The order can change.
 
 - **Hours ahead.** The weather and the events of the next hours in one line.
 - **House check.** Open windows, lights that are on and doors that are not locked, before the last one leaves.
-- **Bin collection.** Which bin goes out, the evening before.
+- **Bin collection.** Which bin goes out, the evening before. The dates come from a calendar link of the waste company, or somebody enters them by hand: the bin, the first day and every how many weeks, with single days that are moved.
 - **Departures.** The next buses and trains from the stop nearby.
 - **Times of day.** The mirror shows something else in the morning than at night. Off until somebody switches it on.
+- **The moving Christmas picture on a Raspberry Pi Zero 2 W.** It hangs the graphics chip after some hours, so animations are off. Find the cause.
 
 ## 1. Version numbers
 
@@ -22,7 +23,7 @@ The number has three parts, for example `2.1.3`:
 | Second | something new comes | 2.1.3 becomes 2.2.0 |
 | Third | something is repaired | 2.1.3 becomes 2.1.4 |
 
-- The number stands in one place. The build writes it into all parts. Today `backend/package.json`, `remote_ui/package.json` and `display_app/pubspec.yaml` each have their own.
+- The number stands in one place. The build writes it into all parts. Today it stands in `backend/package.json`, `remote_ui/package.json` and `display_app/pubspec.yaml`, and has to be changed in all three.
 - Each released version gets a tag in git (`v2.1.0`) and an entry in `CHANGELOG.md`, in words for people at home.
 
 ## 2. Updates that the mirror offers

@@ -27,8 +27,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    await save('3f5a751f');
-    expect(told().last, '3f5a751f');
+    await save('ca03d16b');
+    expect(told().last, 'ca03d16b');
     expect(find.textContaining('Schwimmen'), findsOneWidget);
 
     final before = told().length;
@@ -56,7 +56,7 @@ void main() {
       }
     }
 
-    settings.add({...briefOnly(), 'shown': '3f5a751f'});
+    settings.add({...briefOnly(), 'shown': 'ca03d16b'});
     await wait(const Duration(seconds: 2));
     expect(find.textContaining('Schwimmen'), findsOneWidget);
 
@@ -79,8 +79,8 @@ void main() {
         'modules': [{'type': 'clock', 'x': 0, 'y': 0, 'w': 1, 'h': 1}],
       },
     };
-    await pumpMirror(tester, backend, config: {...onlyAClock, 'shown': '3f5a751f'}, size: const Size(1080, 440), clock: clockFrom(tester, morning));
-    expect(backend.asked.map((request) => request.url.queryParameters['shown']), contains('3f5a751f'));
+    await pumpMirror(tester, backend, config: {...onlyAClock, 'shown': 'ca03d16b'}, size: const Size(1080, 440), clock: clockFrom(tester, morning));
+    expect(backend.asked.map((request) => request.url.queryParameters['shown']), contains('ca03d16b'));
   });
 
   testMirror('settings of the last version have no name, and nothing is told', (tester) async {
