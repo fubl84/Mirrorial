@@ -1,6 +1,6 @@
 # Roadmap
 
-What comes after version 2.0.0. What is built already stands in [CHANGELOG.md](CHANGELOG.md). The order can change.
+What comes after version 2.1.0. What is built already stands in [CHANGELOG.md](CHANGELOG.md). The order can change.
 
 ## Next modules and features
 
