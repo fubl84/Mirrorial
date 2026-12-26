@@ -15,3 +15,7 @@ cd "$PROJECT_ROOT/display_app"
 for zone in Pacific/Kiritimati America/Los_Angeles; do
   TZ="$zone" "$FLUTTER" test test/festive_days_test.dart test/birthday_days_test.dart
 done
+# The nights in which the clocks are changed, in two places where people do that.
+for zone in Europe/Berlin America/Los_Angeles; do
+  TZ="$zone" "$FLUTTER" test test/hours_ahead_nights_test.dart
+done

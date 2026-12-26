@@ -6,6 +6,7 @@ import 'widgets/modules/weather_module.dart';
 import 'widgets/modules/ha_module.dart';
 import 'widgets/modules/calendar_module.dart';
 import 'widgets/modules/daily_brief_module.dart';
+import 'widgets/modules/hours_ahead_module.dart';
 import 'widgets/modules/travel_time_module.dart';
 
 /// The central registry for all Mirrorial Modules.
@@ -33,6 +34,8 @@ Widget buildModuleFromRegistry(
       return TravelTimeModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'bins':
       return BinsModule(layoutData: layoutData, rootConfig: rootConfig);
+    case 'hours_ahead':
+      return HoursAheadModule(rootConfig: rootConfig);
       
     // -----------------------------------------
     // ADD 3RD-PARTY MODULES BELOW THIS LINE

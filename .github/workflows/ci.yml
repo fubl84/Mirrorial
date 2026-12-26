@@ -104,3 +104,5 @@ jobs:
       - run: flutter test
       - name: The festive days on other sides of the world
         run: for zone in Pacific/Kiritimati America/Los_Angeles; do TZ="$zone" flutter test test/festive_days_test.dart; done
+      - name: The nights in which the clocks are changed
+        run: for zone in Europe/Berlin America/Los_Angeles; do TZ="$zone" flutter test test/hours_ahead_nights_test.dart; done

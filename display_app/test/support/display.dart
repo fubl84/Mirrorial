@@ -107,11 +107,17 @@ class FakeBackend {
 void testMirror(String description, Future<void> Function(WidgetTester tester) body, {bool? skip}) {
   testWidgets(description, (tester) async {
     await body(tester);
-    final container = tester.widget<UncontrolledProviderScope>(find.byType(UncontrolledProviderScope)).container;
-    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const SizedBox()));
-    await tester.pump();
-    await tester.pump(const Duration(minutes: 10));
+    await takeDown(tester);
   }, skip: skip);
+}
+
+/// Everything ends as it does when nobody needs it any more, and the next mirror of the same test is a new one.
+Future<void> takeDown(WidgetTester tester) async {
+  final container = tester.widget<UncontrolledProviderScope>(find.byType(UncontrolledProviderScope)).container;
+  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const SizedBox()));
+  await tester.pump();
+  await tester.pump(const Duration(minutes: 10));
+  await tester.pumpWidget(const SizedBox());
 }
 
 /// A clock that starts at [start] and goes on with every pump.
@@ -205,13 +211,13 @@ WeatherData weatherOf(String kind) => WeatherData(
 
 int? _drawn;
 
-/// How many pictures the display draws in [time] on a screen that can show 60 in a second.
-Future<int> countPictures(WidgetTester tester, Duration time) async {
+/// How many pictures the display draws in [time] on a screen that can show 60 in a second. For something that stands still, a
+/// longer [refresh] is enough to see that nobody asks for a picture.
+Future<int> countPictures(WidgetTester tester, Duration time, {Duration refresh = const Duration(microseconds: 1000000 ~/ 60)}) async {
   if (_drawn == null) {
     tester.binding.addPersistentFrameCallback((_) => _drawn = _drawn! + 1);
   }
   _drawn = 0;
-  const refresh = Duration(microseconds: 1000000 ~/ 60);
   for (var passed = Duration.zero; passed < time; passed += refresh) {
     await tester.pump(refresh);
   }
