@@ -178,6 +178,18 @@ test('a new version that hangs the mirror gets one more chance and then goes', a
   assert.deepEqual(now, was);
 });
 
+test('a wish from before a power cut is not carried out at the next start', async (t) => {
+  const mirror = await startMirror(t);
+  const before = await mirror.state();
+  mirror.offer({ version: '2.4.0' });
+  assert.ok((await mirror.press('update', '2.4.0', { cutAt: 1 })).isCut);
+  assert.ok(fs.existsSync(mirror.paths.updateWanted));
+  mirror.server.requests.length = 0;
+  await mirror.boot();
+  await assertUnchanged(mirror, before, 'cut_off');
+  assert.equal(mirror.server.requests.length, 0);
+});
+
 test('what cannot be read in wanted.json or unfinished does nothing', async (t) => {
   const mirror = await startMirror(t);
   const before = await mirror.state();

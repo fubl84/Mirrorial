@@ -41,8 +41,8 @@ const createUpdates = ({
   const clean = async () => {
     if (!await job.isLost() || await readState(paths.updateUnfinished)) return;
     await job.end('cut_off');
-    await fs.rm(paths.updateTrial, { recursive: true, force: true });
     await fs.rm(paths.updateWanted, { force: true });
+    await fs.rm(paths.updateTrial, { recursive: true, force: true });
     await removeHalfWritten(paths.updateJob);
     await folders.tidy();
   };
