@@ -6,7 +6,7 @@ const path = require('node:path');
 const { version } = require('../../package.json');
 const { PublicError, answerWithError } = require('../security/errors');
 const { sudo } = require('./commands');
-const { about, createFolders } = require('./folders');
+const { about, createFolders, removeAll } = require('./folders');
 const { createJob, forPage, isOver } = require('./job');
 const { isHigher } = require('./latest');
 const { readNews } = require('./news');
@@ -50,7 +50,7 @@ const createUpdates = ({
   const endLost = async () => {
     if (!await job.isLost() || await readState(paths.updateUnfinished)) return;
     await fs.rm(paths.updateWanted, { force: true });
-    await fs.rm(paths.updateTrial, { recursive: true, force: true });
+    await removeAll([paths.updateTrial]);
     await removeHalfWritten(paths.updateJob);
     await job.end('cut_off');
     // To delete a version takes seconds on a slow card. The page does not wait for that, only the next update does.

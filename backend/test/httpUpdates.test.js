@@ -58,7 +58,7 @@ const start = async (t, { links = ['current', 'updater', 'before'], settingsBefo
   const offer = (parts) => { server.files['latest.json'] = signLatest(offerOf(parts), key.pem); };
   offer();
   const paths = {
-    apps: at('apps'), versions: at('apps/versions'), updateJob: at('apps/job.json'), updateWanted: at('apps/wanted.json'), updateUnfinished: at('apps/unfinished'), updateTrial: at('apps/trial'), updateQuestion: at('question.json'),
+    apps: at('apps'), versions: at('apps/versions'), updateJob: at('apps/job.json'), updateWanted: at('apps/wanted.json'), updateUnfinished: at('apps/unfinished'), updateTrial: at('apps/trial'), updateQuestion: at('question.json'), dataRoot: at('data'),
   };
   const updates = createUpdates({ paths, server: server.url, keys: [key.name], running: '2.3.0', folder, startedAs: at(startedAs), isAllowed: async () => true });
   const app = express().use(express.json());
@@ -140,6 +140,20 @@ for (const [hindrance, parts, links, startedAs] of [
     assert.deepEqual([readWanted(), calls()], [null, []]);
   });
 }
+
+test('the settings need room twice, on top of the package: when they are kept and when they come back', async (t) => {
+  const { ask, at, offer } = await start(t);
+  offer({ packages: { [process.arch]: { size: 1000, sha256: 'a'.repeat(64) } } });
+  await ask('POST', '/ask');
+  const DATA = 3 * 2 ** 20;
+  write(at('data/history/1.json'), 'x'.repeat(DATA / 3));
+  write(at('data/photos.json'), 'x'.repeat(2 * DATA / 3));
+  const withRoomFor = async (bytes) => {
+    t.mock.method(fs.promises, 'statfs', async () => ({ bavail: bytes / 512, bsize: 512 }));
+    return (await ask('GET')).json.hindrance;
+  };
+  assert.deepEqual([await withRoomFor(4000 + 1.9 * DATA), await withRoomFor(4000 + 2.1 * DATA)], ['no_room', null]);
+});
 
 test('systemd is asked once, and a mirror whose variables the updater cannot see is not set up for updates', async (t) => {
   const { ask } = await start(t);
@@ -245,6 +259,7 @@ test('a job that was cut off is over, unless the updater still has to put someth
   const wasCut = (phase) => write(paths.updateJob, JSON.stringify({ kind: 'update', from: '2.3.0', to: '2.4.0', phase, share: 0.4, startedAt: '2027-01-10T22:00:00.000Z', endedAt: null, code: null, by: { boot: 'the one before', pid: 1, uptime: 5 } }));
   wasCut('loading');
   write(at('apps/trial/data/secrets.json'), 'geheim');
+  write(at('apps/trial-1798492186959/data/secrets.json'), 'geheim');
   write(at('apps/versions/2.4.0.new/half'), '');
   write(at('apps/download/part'), 'x');
   const { json } = await ask('GET');
