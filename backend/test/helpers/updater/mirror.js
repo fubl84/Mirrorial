@@ -17,6 +17,8 @@ const {
 //   mirror.offer({ version: '2.4.0', faults: ['picture'] })   -> what the update server has. See FAULTS
 //   await mirror.press('update', '2.4.0')                 -> the button and the updater, until it has ended
 //   await mirror.boot()                                   -> the power was gone and is back
+//   await mirror.runUpdater({ trouble: 'full', at: 30 })  -> the updater alone. All three take a trouble from cut.js and when it comes
+//   mirror.logs                                           -> what each run of the updater has said
 //   await mirror.state()                                  -> what runs, which links there are, the settings, the job
 //   mirror.setVariables('A=1 "B=2 3"')                    -> what systemd gives the backend beside its places, as systemctl shows it
 
@@ -60,9 +62,11 @@ start() {
   if [[ -f $file ]]; then return; fi
   folder=$(readlink -f "$MIRRORIAL_APPS_DIR/current")
   echo "$folder" > "$file.new"; mv "$file.new" "$file"
+  # The real one makes what is missing.
+  if [[ $unit == mirror-backend && ! -e $MIRRORIAL_DATA_DIR ]]; then mkdir -p "$MIRRORIAL_DATA_DIR" 2> /dev/null && echo another-token > "$MIRRORIAL_DATA_DIR/access-token"; fi
   # A new version carries the settings over at its first start.
   if [[ $unit == mirror-backend && -f $folder/carries-over ]] && ! grep -q carried "$MIRRORIAL_CONFIG_PATH"; then
-    sed -i 's/}$/,"carried":true}/' "$MIRRORIAL_CONFIG_PATH"
+    sed -i --follow-symlinks 's/}$/,"carried":true}/' "$MIRRORIAL_CONFIG_PATH"
     mkdir -p "$MIRRORIAL_DATA_DIR"
     echo '{"version":3}' > "$MIRRORIAL_DATA_DIR/secrets.json"; rm -f "$MIRRORIAL_DATA_DIR/household.json"; echo new > "$MIRRORIAL_DATA_DIR/new-file"
   fi
@@ -107,7 +111,9 @@ const treeOf = (folder) => Object.fromEntries(fs.readdirSync(folder, { recursive
 
 const SHORT = { trial: 20, answer: 5, picture: 0.4, quiet: 0.15, look: 0.02, tries: [0.01, 0.01] };
 
-const startMirror = async (t, { isDisplayOn = true } = {}) => {
+//   isDisplayOn  whether the mirror has a display
+//   areLinks     its settings lie on a stick, and links lead to them
+const startMirror = async (t, { isDisplayOn = true, areLinks = false } = {}) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mu-')));
   const running = new Set();
   t.after(async () => {
@@ -128,12 +134,19 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
   write(path.join(paths.dataRoot, 'access-token'), 'the-access-token-of-the-mirror\n', 0o600);
   write(path.join(paths.dataRoot, 'history/1.json'), '{}', 0o600);
   fs.chmodSync(paths.dataRoot, 0o750);
+  if (areLinks) {
+    fs.mkdirSync(at('stick'));
+    for (const [place, onStick] of [[paths.config, at('stick/config.json')], [paths.dataRoot, at('stick/mirrorial')]]) {
+      fs.renameSync(place, onStick);
+      fs.symlinkSync(path.relative(path.dirname(place), onStick), place);
+    }
+  }
   fs.mkdirSync(paths.apps);
   ['current', 'updater'].forEach((name) => fs.symlinkSync(at('project'), path.join(paths.apps, name)));
 
   // The backend that runs, whichever it is.
   const unit = (name) => { try { return fs.readFileSync(at('units', name), 'utf8').trim(); } catch (error) { return null; } };
-  const readToken = () => /MIRRORIAL_ACCESS_TOKEN=(\S+)/.exec(fs.readFileSync(at('variables'), 'utf8'))?.[1] ?? fs.readFileSync(path.join(paths.dataRoot, 'access-token'), 'utf8').trim();
+  const readToken = () => /MIRRORIAL_ACCESS_TOKEN=(\S+)/.exec(fs.readFileSync(at('variables'), 'utf8'))?.[1] ?? (fs.existsSync(path.join(paths.dataRoot, 'access-token')) && fs.readFileSync(path.join(paths.dataRoot, 'access-token'), 'utf8').trim());
   const backend = http.createServer((request, response) => {
     const folder = unit('mirror-backend');
     if (!folder) return request.socket.destroy();
@@ -169,13 +182,15 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
   };
 
   // As the unit: it runs when one of the two files is there, and again after a crash.
-  //   cutAt  see cut.js. -> { isCut, count, log }
-  const runUpdater = async ({ cutAt = 0, seconds = {} } = {}) => {
+  //   trouble, at  see cut.js
+  //   -> { isCut, steps, log }
+  const runUpdater = async ({ trouble = 'cut', at: troubleAt = 0, seconds = {} } = {}) => {
+    fs.rmSync(at('commands'), { force: true });
     const child = spawn(process.execPath, ['--require', path.join(__dirname, 'cut.js'), path.join(__dirname, 'run.js')], {
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
-        ...env, CUT_AT: `${cutAt}`, COUNT_INTO: at('count'), TEST_UPDATER: JSON.stringify({ server: server.url, keys: [key.name], seconds: { ...SHORT, ...seconds } }),
+        ...env, TROUBLE: trouble, TROUBLE_AT: `${troubleAt}`, STEPS_INTO: at('steps'), TEST_UPDATER: JSON.stringify({ server: server.url, keys: [key.name], seconds: { ...SHORT, ...seconds } }),
       },
     });
     running.add(child);
@@ -183,9 +198,11 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     let log = '';
     [child.stdout, child.stderr].forEach((stream) => stream.on('data', (chunk) => { log += chunk; }));
     const [code, signal] = await once(child, 'close');
-    if (!signal && code !== 0) throw new Error(`The updater ended with ${code}:\n${log}`);
-    return { isCut: signal === 'SIGKILL', count: signal ? null : Number(fs.readFileSync(at('count'), 'utf8')), log };
+    logs.push(log);
+    if (!signal && code !== 0 && !troubleAt) throw new Error(`The updater ended with ${code}:\n${log}`);
+    return { isCut: signal === 'SIGKILL', steps: signal ? [] : JSON.parse(fs.readFileSync(at('steps'), 'utf8')), log };
   };
+  const logs = [];
   const isWaiting = () => [paths.updateWanted, paths.updateUnfinished].some((file) => fs.existsSync(file));
 
   const versionIn = (folder) => folder && fs.readFileSync(path.join(folder, 'display_app/bundle/app.so'), 'utf8');
@@ -198,7 +215,6 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     return runUpdater(options);
   };
   const boot = async (options) => {
-    fs.rmSync(at('commands'), { force: true });
     const trial = Number(unit('trial'));
     try { if (trial) process.kill(trial, 'SIGKILL'); } catch (error) { /* it has ended */ }
     fs.rmSync(at('units'), { recursive: true });
@@ -207,10 +223,10 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     const job = fs.existsSync(paths.updateJob) && JSON.parse(fs.readFileSync(paths.updateJob, 'utf8'));
     if (job) write(paths.updateJob, JSON.stringify({ ...job, by: { ...job.by, boot: 'the one before' } }));
     startServices();
-    return isWaiting() ? runUpdater(options) : { isCut: false, count: 0, log: '' };
+    return isWaiting() ? runUpdater(options) : { isCut: false, steps: [], log: '' };
   };
 
-  const settingsOf = () => ({ config: fs.readFileSync(paths.config, 'utf8'), data: treeOf(paths.dataRoot), mode: fs.statSync(paths.dataRoot).mode & 0o777 });
+  const settingsOf = () => ({ areLinks: [paths.config, paths.dataRoot].map((place) => fs.lstatSync(place).isSymbolicLink()), config: fs.readFileSync(paths.config, 'utf8'), data: treeOf(paths.dataRoot), mode: fs.statSync(paths.dataRoot).mode & 0o777 });
   const state = async () => {
     const [current, updater, before] = ['current', 'updater', 'before'].map(behind);
     // As the backend that runs says it.
@@ -228,12 +244,12 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
       settings: settingsOf(),
       apps: fs.readdirSync(paths.apps).sort(),
       versions: fs.existsSync(paths.versions) ? fs.readdirSync(paths.versions).sort() : [],
-      beside: [path.dirname(paths.config), path.dirname(paths.dataRoot)].flatMap((folder) => fs.readdirSync(folder)).filter((name) => /^\.?(config\.json|mirrorial)./.test(name)),
+      beside: [path.dirname(paths.config), path.dirname(paths.dataRoot), ...(areLinks ? [at('stick')] : [])].flatMap((folder) => fs.readdirSync(folder)).filter((name) => /^\.?(config\.json|mirrorial)./.test(name)),
       trial: unit('trial'),
     };
   };
   return {
-    at, boot, commands: () => fs.readFileSync(at('commands'), 'utf8').trim().split('\n'), env, key, offer, paths, press, runUpdater, server, setVariables, settingsOf, state, systemctl, unit,
+    at, boot, commands: () => (fs.existsSync(at('commands')) ? fs.readFileSync(at('commands'), 'utf8').trim().split('\n') : []), env, key, offer, paths, isWaiting, logs, press, runUpdater, server, setVariables, settingsOf, state, systemctl, unit,
   };
 };
 

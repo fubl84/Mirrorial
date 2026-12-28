@@ -16,6 +16,20 @@ const NEEDED = [
 
 const LINKS = ['current', 'updater', 'before'];
 
+const remove = (place) => fs.rm(place, { recursive: true, force: true });
+// The name is free afterwards. What cannot be deleted, because something in it belongs to somebody else, only gets another one.
+const clearPlace = (place) => remove(place).catch(() => fs.rename(place, `${place}-${Date.now()}`));
+// Deletes what is at these places, and what clearPlace() has put out of the way there. Nothing waits for it: what stays only takes room.
+const removeAll = async (places) => {
+  for (const place of places) {
+    const names = await fs.readdir(path.dirname(place)).catch(() => []);
+    const isOne = (name) => name.startsWith(path.basename(place)) && /^(-\d+)?$/.test(name.slice(path.basename(place).length));
+    for (const name of names.filter(isOne)) {
+      await remove(path.join(path.dirname(place), name)).catch((error) => console.error(`This stays: ${error.message}`));
+    }
+  }
+};
+
 const readJson = async (file) => JSON.parse(await fs.readFile(file, 'utf8'));
 const hasContent = (file) => fs.stat(file).then(({ size }) => size > 0, () => false);
 
@@ -45,26 +59,32 @@ const createFolders = ({ apps, versions }) => {
     await handle.sync().catch(() => {});
     await handle.close();
   };
-  // One rename. So a link always leads to the old folder or to the new one.
-  const link = async (name, folder) => {
+  // The new link lies beside the old one.
+  //   -> () => Promise, one rename. So a link always leads to the old folder or to the new one
+  const prepareLink = async (name, folder) => {
     await fs.rm(nextOf(name), { force: true });
     await fs.symlink(folder, nextOf(name));
-    await fs.rename(nextOf(name), linkOf(name));
-    await flush();
+    return async () => {
+      await fs.rename(nextOf(name), linkOf(name));
+      await flush();
+    };
   };
+  const link = async (name, folder) => (await prepareLink(name, folder))();
   const unlink = (name) => fs.rm(linkOf(name), { force: true });
 
   // Removes the folders that nothing leads to any more, and the links that a cut has kept from their place.
   const tidy = async () => {
     const used = await Promise.all(LINKS.map(behind));
-    await Promise.all(LINKS.map((name) => fs.rm(nextOf(name), { force: true })));
-    for (const name of await fs.readdir(versions).catch(() => [])) {
-      const folder = path.join(await fs.realpath(versions), name);
-      if (!used.includes(folder)) await fs.rm(folder, { recursive: true, force: true });
-    }
+    const root = await fs.realpath(versions).catch(() => versions);
+    const all = (await fs.readdir(root).catch(() => [])).map((name) => path.join(root, name));
+    await removeAll([...LINKS.map(nextOf), ...all.filter((folder) => !used.includes(folder))]);
   };
 
-  return { behind, link, tidy, unlink };
+  return {
+    behind, link, prepareLink, tidy, unlink,
+  };
 };
 
-module.exports = { about, createFolders };
+module.exports = {
+  about, clearPlace, createFolders, removeAll,
+};

@@ -14,6 +14,7 @@ const { createJob } = require('./src/updates/job');
 const { isHigher, readLatest } = require('./src/updates/latest');
 const { hindranceOf } = require('./src/updates/offer');
 const { askLatest } = require('./src/updates/server');
+const settingsCopy = require('./src/updates/settingsCopy');
 const { readState, removeHalfWritten } = require('./src/updates/stateFile');
 const { clear, tryOut } = require('./src/updates/trial');
 const trust = require('./src/updates/trust');
@@ -37,6 +38,9 @@ const run = async ({
   const job = createJob(paths.updateJob);
   const token = async () => env.MIRRORIAL_ACCESS_TOKEN || (await fs.readFile(path.join(paths.dataRoot, 'access-token'), 'utf8').catch(() => '')).trim();
   const change = createChange({ paths, folders, job, mirror: { where: { port: env.PORT || 3000 }, token }, seconds, log });
+
+  // For what must not stop the rest.
+  const quietly = (work) => work().catch((error) => log(error.message));
 
   //   -> the folder of the new version, unpacked and checked
   const fetchNew = async (version, running) => {
@@ -68,37 +72,45 @@ const run = async ({
       to = await (kind === 'back' ? findBefore : fetchNew)(version, running);
       await job.phase('trying');
       await tryOut(to, paths, seconds, env.MIRRORIAL_TRUST_LOCAL);
+      await change.begin({ kind, from, to });
     } catch (error) {
       log(`The mirror stays as it is: ${error.message}`);
       const code = codeOf(error);
-      await job.end(code === 'unreadable' ? 'network' : code); // somebody else than the update server has answered, for example a hotel
+      await clear(paths);
       await folders.tidy();
+      // Last, because then somebody can press the button again. Without an updater that still runs, systemd starts the next one.
+      await job.end(code === 'unreadable' ? 'network' : code); // somebody else than the update server has answered, for example a hotel
       return;
     }
-    await change.begin({ kind, from, to });
+    await change.goThrough();
   };
 
   const unfinished = await readState(paths.updateUnfinished);
   const isGoingOn = change.knows(unfinished);
-  // First of all, because the new version is running already. When it hangs the mirror, there are only seconds for that.
-  if (isGoingOn) await change.pickUp(unfinished);
+  if (isGoingOn) {
+    change.pickUp(unfinished);
+    // The new version is running already, and what is wrong with it does not wait. So a card that takes nothing any more stops none of this.
+    const [from, to] = await Promise.all([unfinished.from, unfinished.to].map(async (folder) => (await about(folder))?.version ?? ''));
+    await clear(paths);
+    await quietly(() => removeHalfWritten(paths.updateUnfinished));
+    await quietly(() => takeWanted(paths.updateWanted));
+    await quietly(() => job.take({ kind: unfinished.kind, from, to }, { isGoingOn }));
+    await change.goThrough();
+    return;
+  }
+
   await clear(paths);
   await removeHalfWritten(paths.updateUnfinished);
   const wanted = await takeWanted(paths.updateWanted);
+  await fs.rm(paths.updateUnfinished, { force: true }); // it says nothing that can be read
+  await settingsCopy.drop(paths);
   // A wish from before a power cut is over. Somebody who switches the mirror on the next morning does not expect it to go dark.
   const isAskedNow = (await job.read())?.phase === 'waiting' && !await job.isLost();
-  if (isGoingOn) {
-    const [from, to] = await Promise.all([unfinished.from, unfinished.to].map(async (folder) => (await about(folder))?.version ?? ''));
-    await job.take({ kind: unfinished.kind, from, to }, { isGoingOn: true });
-    await change.goThrough();
-  } else {
-    await fs.rm(paths.updateUnfinished, { force: true }); // it says nothing that can be read
-    if (isAskedNow && ['update', 'back'].includes(wanted?.kind)) {
-      await carryOut(wanted);
-    } else if (await job.isLost()) {
-      await job.end('cut_off');
-      await folders.tidy();
-    }
+  if (isAskedNow && ['update', 'back'].includes(wanted?.kind)) {
+    await carryOut(wanted);
+  } else if (await job.isLost()) {
+    await folders.tidy();
+    await job.end('cut_off');
   }
 };
 

@@ -86,6 +86,28 @@ test('a mirror whose variables stand in a file, where the updater cannot see the
   assert.equal(mirror.server.requests.length, 0);
 });
 
+test('as soon as a job is over the button can be pressed again, because nothing is left to do', async (t) => {
+  const mirror = await startMirror(t);
+  mirror.offer({ version: '2.4.0', faults: ['start'] });
+  assert.equal((await mirror.press('update', '2.4.0')).steps.at(-1), 'rename job.json', 'it stays as it is');
+  mirror.offer({ version: '2.4.0', faults: ['picture'] });
+  assert.deepEqual((await mirror.press('update', '2.4.0')).steps.slice(-2), ['rename job.json', 'rm unfinished'], 'it goes back');
+  mirror.offer({ version: '2.4.0' });
+  assert.deepEqual((await mirror.press('update', '2.4.0')).steps.slice(-2), ['rename job.json', 'rm unfinished'], 'it has the new version');
+});
+
+test('settings that could not come back stop the change before the version changes', async (t) => {
+  const mirror = await startMirror(t);
+  const before = await mirror.state();
+  fs.chmodSync(path.dirname(mirror.paths.dataRoot), 0o500);
+  mirror.offer({ version: '2.4.0', faults: ['picture'] });
+  const { steps } = await mirror.press('update', '2.4.0');
+  fs.chmodSync(path.dirname(mirror.paths.dataRoot), 0o700);
+  await assertUnchanged(mirror, before, 'failed');
+  assert.ok(!steps.includes('rename current'));
+  assert.deepEqual(mirror.commands().filter((command) => /(stop|start|restart) mirror-(backend|display)$/.test(command)), ['systemctl stop mirror-backend', 'systemctl start mirror-backend', 'systemctl start mirror-display']);
+});
+
 for (const [fault, code, seconds] of [
   ['start', 'trial_failed'],
   ['answer', 'backend_failed', { answer: 0.6 }],
@@ -199,7 +221,7 @@ test('a wish from before a power cut is not carried out at the next start', asyn
   const mirror = await startMirror(t);
   const before = await mirror.state();
   mirror.offer({ version: '2.4.0' });
-  assert.ok((await mirror.press('update', '2.4.0', { cutAt: 1 })).isCut);
+  assert.ok((await mirror.press('update', '2.4.0', { at: 1 })).isCut);
   assert.ok(fs.existsSync(mirror.paths.updateWanted));
   mirror.server.requests.length = 0;
   await mirror.boot();

@@ -2,12 +2,12 @@
 // does not start here is found while the mirror goes on.
 
 const { randomBytes } = require('node:crypto');
-const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { hasCard, hasPage } = require('./ask');
 const { sudo } = require('./commands');
 const { UpdateError } = require('./errors');
+const { removeAll } = require('./folders');
 const { waitUntil } = require('./services');
 const { copyAll } = require('./settingsCopy');
 
@@ -21,7 +21,7 @@ const LIMITS = ['PrivateNetwork=yes', 'NoNewPrivileges=yes', 'Nice=10', 'OOMScor
 // Also what an updater left behind that was cut off. The copy holds keys.
 const clear = async (paths) => {
   await sudo('systemctl', 'stop', UNIT).catch(() => {}); // most of the time there is none
-  await fs.rm(paths.updateTrial, { recursive: true, force: true });
+  await removeAll([paths.updateTrial]);
 };
 
 //   seconds     see waits.js
