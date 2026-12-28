@@ -6,6 +6,7 @@ const { UpdateError } = require('./errors');
 const { MOST_BYTES } = require('./latest');
 
 const SILENT_MS = 30000;
+const MOST_MS = 50000; // for the whole answer. Somebody waits for it on the page, which gives up after a minute
 const HEADERS = { 'User-Agent': `Mirrorial/${version} (${process.arch})`, Accept: false, 'Accept-Encoding': false };
 
 // Only a test has its server on this computer.
@@ -24,9 +25,9 @@ const get = (address, options) => axios.get(address, {
 });
 
 //   -> the text of latest.json. Throws `network` or `unreadable`
-const askLatest = async (server) => {
+const askLatest = async (server, { mostMs = MOST_MS } = {}) => {
   const { data } = await get(addressAt(server, 'latest.json'), {
-    responseType: 'text', transformResponse: (text) => text, maxContentLength: MOST_BYTES, signal: AbortSignal.timeout(2 * SILENT_MS),
+    responseType: 'text', transformResponse: (text) => text, maxContentLength: MOST_BYTES, signal: AbortSignal.timeout(mostMs),
   });
   return data;
 };

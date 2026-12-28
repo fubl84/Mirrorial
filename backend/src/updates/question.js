@@ -13,29 +13,31 @@ const AFTER_SILENCE = 60 * MINUTE; // a mirror that is on for some hours in the 
 
 //   isAllowed  () -> Promise, whether the setting says that it may ask by itself
 const createQuestion = ({ file, server, keys, isAllowed, now = () => Date.now(), log = console.error }) => {
-  //   text    latest.json as it came. Its signature is checked again when it is read from the disk
-  let known = { askedAt: null, problem: null, text: null };
+  //   askedAt   when the last answer came that counts
+  //   triedAt   when it was last asked, with or without an answer
+  //   problem   why the last question brought nothing
+  //   text      latest.json as it came. Its signature is checked again when it is read from the disk
+  let known = { askedAt: null, triedAt: null, problem: null, text: null };
   let latest = null;
   const reading = readState(file).then((stored) => {
-    if (!stored || Number.isNaN(Date.parse(stored.askedAt))) return;
+    if (!stored || Number.isNaN(Date.parse(stored.triedAt))) return;
     known = stored;
     latest = known.text && readLatest(known.text, keys);
   }).catch((error) => log(`[updates] ${error.message}`));
 
   const askNow = async () => {
     await reading;
-    let { text } = known;
-    let problem = null;
     try {
-      const answer = await askLatest(server);
-      latest = readLatest(answer, keys);
-      text = answer;
+      const text = await askLatest(server);
+      latest = readLatest(text, keys);
+      const time = new Date(now()).toISOString();
+      known = { askedAt: time, triedAt: time, problem: null, text };
     } catch (error) {
-      // The last good answer still counts.
-      problem = ['not_signed', 'unreadable'].includes(codeOf(error)) ? codeOf(error) : 'network';
       log(`[updates] ${error.message}`);
+      // The last good answer still counts.
+      const problem = ['not_signed', 'unreadable'].includes(codeOf(error)) ? codeOf(error) : 'network';
+      known = { ...known, triedAt: new Date(now()).toISOString(), problem };
     }
-    known = { askedAt: new Date(now()).toISOString(), problem, text };
     await writeState(file, known).catch((error) => log(`[updates] The answer was not kept: ${error.message}`));
   };
 
@@ -48,8 +50,8 @@ const createQuestion = ({ file, server, keys, isAllowed, now = () => Date.now(),
 
   const look = async () => {
     await reading;
-    const age = Math.abs(now() - Date.parse(known.askedAt)); // the clock can have been wrong
-    const isDue = !known.askedAt || age >= (known.problem === 'network' ? AFTER_SILENCE : A_DAY);
+    const age = Math.abs(now() - Date.parse(known.triedAt)); // the clock can have been wrong
+    const isDue = !known.triedAt || age >= (known.problem === 'network' ? AFTER_SILENCE : A_DAY);
     if (isDue && await isAllowed()) await ask();
   };
   const start = () => {

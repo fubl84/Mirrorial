@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { ChildProcess } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -90,7 +91,7 @@ test('the real server is asked at its address, and as long as the project has no
   real.network.answer = () => Buffer.from(signLatest(offerOf({ version: '99.0.0' }), makeKey().pem));
   const { status, json } = await real.ask('POST', '/api/updates/ask');
   assert.deepEqual([status, json.problem, json.offer], [200, 'not_signed', null]);
-  assert.ok(json.askedAt);
+  assert.equal(json.askedAt, null, 'it had no answer that counts');
   assert.deepEqual(real.network.requests.map(({ url }) => url), ['https://updates.flamingbattenberg.de/mirrorial/latest.json']);
   real.network.answer = () => null;
   assert.equal((await real.ask('POST', '/api/updates/ask')).json.problem, 'network');
@@ -140,7 +141,9 @@ test('the button writes down what is wanted and starts the updater, once', async
   await ask('POST', '/ask');
   const answers = await Promise.all([1, 2, 3].map(() => ask('POST', '/install', { version: '2.4.0' })));
   assert.deepEqual(answers.map(({ status }) => status).sort(), [202, 409, 409]);
-  const { json: { job } } = answers.find(({ status }) => status === 202);
+  const { json } = answers.find(({ status }) => status === 202);
+  assert.deepEqual(json, (await ask('GET')).json, 'the answer is the whole one');
+  const { job } = json;
   assert.deepEqual({ ...job, startedAt: '' }, { kind: 'update', from: '2.3.0', to: '2.4.0', phase: 'waiting', share: null, startedAt: '', endedAt: null, code: null });
   assert.deepEqual(readWanted(), { kind: 'update', version: '2.4.0' });
   assert.deepEqual(calls(), ['-n systemctl start --no-block mirror-update']);
@@ -156,7 +159,10 @@ test('only the version that is offered is installed, whatever is asked for', asy
 
 test('back is for a whole version that can read the settings of now', async (t) => {
   const { ask, readWanted, at } = await start(t);
-  assert.equal((await ask('POST', '/back')).status, 202);
+  const { status, json } = await ask('POST', '/back');
+  assert.equal(status, 202);
+  assert.deepEqual(json, (await ask('GET')).json, 'the answer is the whole one');
+  assert.deepEqual([json.version, json.job.kind, json.job.from, json.job.to, json.job.phase], ['2.3.0', 'back', '2.3.0', '2.2.0', 'waiting']);
   assert.deepEqual(readWanted(), { kind: 'back', version: '2.2.0' });
   const other = await start(t, { settingsBefore: 1 });
   assert.equal((await other.ask('GET')).json.before, null);
@@ -172,10 +178,48 @@ test('an updater that cannot be started leaves nothing that would begin at the n
   const { status, json } = await ask('POST', '/install', { version: '2.4.0' });
   assert.deepEqual([status, json.code], [500, 'failed']);
   assert.doesNotMatch(JSON.stringify(json), /password/);
-  const { json: { job } } = await ask('GET');
-  assert.deepEqual([job.phase, job.code, readWanted()], ['failed', 'failed', null]);
+  const { json: { job, version: running } } = await ask('GET');
+  assert.deepEqual([job.phase, job.code, readWanted(), running], ['failed', 'failed', null, job.from]);
+  assert.ok(job.endedAt);
   invent();
-  assert.equal((await ask('POST', '/install', { version: '2.4.0' })).status, 202);
+  // A page knows its job by the start of it.
+  const next = await ask('POST', '/install', { version: '2.4.0' });
+  assert.equal(next.status, 202);
+  assert.notEqual(next.json.job.startedAt, job.startedAt);
+});
+
+// Else the page would show it as running for ever.
+for (const [what, by, phase] of [
+  ['the power went', { boot: 'the one before', pid: 1, uptime: 5 }, 'trying'],
+  ['the updater was killed', { pid: 2 ** 22 + 1, uptime: 5 }, 'loading'], // no process has such a number
+  ['the updater never started', { pid: null, uptime: os.uptime() - 121 }, 'waiting'],
+]) {
+  test(`a job that nobody works on any more is over at the first question after a start of the backend: ${what}`, async (t) => {
+    const { ask, job, paths } = await start(t);
+    await job.ask({ kind: 'update', from: '2.3.0', to: '2.4.0' });
+    const asked = JSON.parse(fs.readFileSync(paths.updateJob, 'utf8'));
+    write(paths.updateJob, JSON.stringify({ ...asked, phase, by: { ...asked.by, ...by } }));
+    const { json } = await ask('GET');
+    assert.deepEqual([json.job.phase, json.job.code, json.version, json.job.startedAt], ['failed', 'cut_off', json.job.from, asked.startedAt]);
+    assert.ok(json.job.endedAt);
+    await ask('POST', '/ask');
+    assert.equal((await ask('POST', '/install', { version: '2.4.0' })).status, 202, 'and it can be tried again');
+  });
+}
+
+test('the page can ask all the time: no other program is started and only small files are read', async (t) => {
+  const { ask, job } = await start(t);
+  await ask('POST', '/ask');
+  await job.ask({ kind: 'update', from: '2.3.0', to: '2.4.0' });
+  await ask('GET');
+  const spawn = t.mock.method(ChildProcess.prototype, 'spawn');
+  const readFile = t.mock.method(fs.promises, 'readFile');
+  const { status } = await ask('GET');
+  assert.equal(status, 200);
+  assert.equal(spawn.mock.callCount(), 0);
+  const read = readFile.mock.calls.map(({ arguments: [file] }) => file);
+  assert.ok(read.length > 0 && read.length < 12, `${read.length} files`);
+  read.filter((file) => fs.existsSync(file)).forEach((file) => assert.ok(fs.statSync(file).size < 40000, file));
 });
 
 test('a job that was cut off is over, unless the updater still has to put something right', async (t) => {
@@ -189,6 +233,8 @@ test('a job that was cut off is over, unless the updater still has to put someth
   assert.deepEqual([json.job.phase, json.job.code, json.job.share, json.job.startedAt], ['failed', 'cut_off', null, '2027-01-10T22:00:00.000Z']);
   assert.equal(json.job.by, undefined);
   assert.deepEqual(fs.readdirSync(at('apps')).sort(), ['before', 'current', 'download', 'job.json', 'updater', 'versions']);
+  // This one can take seconds on a slow card, so the answer does not wait for it.
+  for (let left = 100; left > 0 && fs.readdirSync(at('apps/versions')).length > 1; left -= 1) await new Promise((resolve) => { setTimeout(resolve, 20); });
   assert.deepEqual(fs.readdirSync(at('apps/versions')), ['2.3.0']);
 
   wasCut('watching');

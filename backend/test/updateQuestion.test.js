@@ -55,8 +55,9 @@ test('without an internet it tries again after an hour, and keeps the offer that
   delete server.files['latest.json'];
   clock.now += 25 * HOUR;
   await question.look();
-  const { problem, latest } = await question.read();
-  assert.deepEqual([problem, latest.version], ['network', '2.4.0']);
+  const { askedAt, problem, latest } = await question.read();
+  assert.deepEqual([askedAt, problem, latest.version], ['2027-01-11T08:00:00.000Z', 'network', '2.4.0'], 'the time is the one of the last good answer');
+  assert.deepEqual(await open().read(), { askedAt, problem, latest }, 'also after a new start');
   clock.now += 0.5 * HOUR;
   await question.look();
   assert.equal(asked(), 2);
@@ -65,16 +66,25 @@ test('without an internet it tries again after an hour, and keeps the offer that
   assert.equal(asked(), 3);
 });
 
-test('an answer that is not signed or cannot be read says so and changes no offer', async (t) => {
+test('a mirror that never got an answer says why, and has no time for it', async (t) => {
   const { server, open } = await start(t);
+  delete server.files['latest.json'];
+  await open().ask();
+  assert.deepEqual(await open().read(), { askedAt: null, problem: 'network', latest: null });
+});
+
+test('an answer that is not signed or cannot be read says so and changes no offer', async (t) => {
+  const { server, clock, open } = await start(t);
   const question = open();
   await question.ask();
-  server.files['latest.json'] = signLatest(offerOf({ version: '9.9.9' }), makeKey().pem);
-  await question.ask();
-  assert.deepEqual([(await question.read()).problem, (await question.read()).latest.version], ['not_signed', '2.4.0']);
-  server.files['latest.json'] = '<html>Welcome to the hotel</html>';
-  await question.ask();
-  assert.equal((await question.read()).problem, 'unreadable');
+  const { askedAt } = await question.read();
+  for (const [text, problem] of [[signLatest(offerOf({ version: '9.9.9' }), makeKey().pem), 'not_signed'], ['<html>Welcome to the hotel</html>', 'unreadable']]) {
+    server.files['latest.json'] = text;
+    clock.now += HOUR;
+    await question.ask();
+    const known = await question.read();
+    assert.deepEqual([known.problem, known.latest.version, known.askedAt], [problem, '2.4.0', askedAt]);
+  }
   server.files['latest.json'] = signLatest(offerOf(), key.pem);
   await question.ask();
   assert.equal((await question.read()).problem, null);
@@ -87,7 +97,7 @@ test('what lies in the cache is not believed: a changed file or a key that is go
   const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
   fs.writeFileSync(file, JSON.stringify({ ...stored, text: stored.text.replace('2.4.0', '2.4.9') }));
   assert.equal((await open().read()).latest, null);
-  for (const text of ['', '{', 'null', '[]', '{"askedAt":"soon"}']) {
+  for (const text of ['', '{', 'null', '[]', '{"triedAt":"soon"}']) {
     fs.writeFileSync(file, text);
     assert.deepEqual(await open().read(), { askedAt: null, problem: null, latest: null }, text);
   }

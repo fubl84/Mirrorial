@@ -146,6 +146,13 @@ test('the question for the newest version takes no other address, no long answer
   assert.equal(await codeOf(askLatest(server.url)), 'unreadable');
   delete server.files['latest.json'];
   assert.equal(await codeOf(askLatest(server.url)), 'network');
+  // One that sends a letter now and then would keep somebody waiting for ever.
+  server.answer = (request, response) => {
+    const drip = setInterval(() => response.write('x'), 20);
+    response.on('close', () => clearInterval(drip));
+    return true;
+  };
+  assert.equal(await codeOf(askLatest(server.url, { mostMs: 200 })), 'network');
   assert.equal(await codeOf(askLatest('http://127.0.0.1:1/')), 'network');
   assert.equal(await codeOf(askLatest('http://updates.example/')), 'failed');
   assert.equal(await codeOf(askLatest('http://127.0.0.1.updates.example/')), 'failed');

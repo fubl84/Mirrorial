@@ -37,19 +37,22 @@ const createUpdates = ({
   };
 
   // A job that nobody works on any more was cut off before anything had changed. What it left behind goes, above all its copy of the
-  // settings. The download stays for the next try. One at a time, or it would end the job that somebody has just asked for.
-  const clean = async () => {
+  // settings. The download stays for the next try.
+  let tidying = Promise.resolve();
+  const endLost = async () => {
     if (!await job.isLost() || await readState(paths.updateUnfinished)) return;
-    await job.end('cut_off');
     await fs.rm(paths.updateWanted, { force: true });
     await fs.rm(paths.updateTrial, { recursive: true, force: true });
     await removeHalfWritten(paths.updateJob);
-    await folders.tidy();
+    await job.end('cut_off');
+    // To delete a version takes seconds on a slow card. The page does not wait for that, only the next update does.
+    tidying = folders.tidy().catch((error) => console.error(`[updates] ${error.message}`));
   };
-  let cleaning = null;
+  // One at a time, or it would end the job that somebody has just asked for.
+  let settling = null;
   const settle = () => {
-    cleaning ??= clean().finally(() => { cleaning = null; });
-    return cleaning;
+    settling ??= endLost().finally(() => { settling = null; });
+    return settling;
   };
 
   const readOffer = (latest) => (latest && isHigher(latest.version, running) ? {
@@ -91,6 +94,7 @@ const createUpdates = ({
     isStarting = true;
     try {
       const { offer, hindrance, before } = await read();
+      await tidying;
       if (await isBusy()) throw new PublicError('An update is under way.', 409, 'busy');
       if (kind === 'update') {
         if (!offer || offer.version !== wanted) throw new PublicError(NO_OFFER, 409, 'no_offer');

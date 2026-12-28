@@ -81,15 +81,15 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 ```
 
 - `news` is about the version that runs. `offer.news` has every version between that one and the offer, the newest first. `askedAt`, `offer`, `job` and `before` can be `null`.
-- `problem` is why the last question brought nothing: `network`, `not_signed` or `unreadable`. An offer from before stays.
+- `askedAt` is when the last answer came that counts. `problem` is why the question after it brought nothing: `network`, `not_signed` or `unreadable`. It changes neither `askedAt` nor the offer.
 - `hindrance` is why this mirror cannot take the offer, and `null` without one: `not_set_up`, `no_package`, `needs_node`, `needs_version` or `no_room`. `offer.size` is `null` with `no_package`.
-- `job` is the update that is under way or the last one, also after a restart. `kind` is `update` or `back`. `phase` goes through `waiting`, `loading`, `checking`, `trying`, `changing`, `watching` and ends with `done` or `failed`. `back` has no `loading` and no `checking`. `share` is a number only while it is `loading`. `startedAt` does not change during a job. In `changing` the backend is away for a while.
+- `job` is the update that is under way or the last one, also after a restart. One that nobody works on any more has `failed` with `cut_off`. `kind` is `update` or `back`. `phase` goes through `waiting`, `loading`, `checking`, `trying`, `changing`, `watching` and ends with `done` or `failed`. `back` has no `loading` and no `checking`. `share` is a number only while it is `loading`. `startedAt` is another one for each job and does not change during it. In `changing` the backend is away for a while. At the end `endedAt` is set, and `version` is `to` after `done` and `from` after `failed`.
 - `code` of a job that has `failed`: `network`, `damaged`, `not_signed`, `no_room`, `no_offer`, `not_set_up`, `trial_failed`, `backend_failed`, `display_failed`, `cut_off` or `failed`. In every case the mirror runs with the version and the settings that it had.
 - `before` is the version to go back to. It is there only when it can read the settings of now.
 
 | Route | Answer |
 |---|---|
-| `POST /api/updates/ask` | 200, also when the server is silent |
+| `POST /api/updates/ask` | 200 within a minute, also when the server is silent |
 | `POST /api/updates/install` with `{ version }` | 202, 409 `no_offer`, 409 `busy`, or 400 with the hindrance as `code` |
 | `POST /api/updates/back` | 202, 409 `no_offer`, 409 `busy` or 400 `not_set_up` |
 
