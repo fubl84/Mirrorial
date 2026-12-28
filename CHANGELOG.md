@@ -26,6 +26,6 @@
 
 **Festive days.** Christmas from 23 to 27 December, and the birthdays of your household. They stand still until you switch on *Animations* under **Mirror > Celebrations**. On a Raspberry Pi Zero 2 W the moving picture can crash the mirror.
 
-**Home Assistant tiles** have their own names, order and colours.
+**Home Assistant tiles.** They have their own names, order and colours.
 
-**Before you update:** the settings get a new form. Version 1 cannot read it, so make a backup first. `config.json` and the other files from before are kept.
+**Before you update.** The settings get a new form. Version 1 cannot read it, so make a backup first. `config.json` and the other files from before are kept.

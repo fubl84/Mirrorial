@@ -1,0 +1,31 @@
+# Was ist neu
+
+## 2.2.0 (26 December 2026)
+
+**Tageszeiten.** Am Morgen zeigt der Spiegel nur, was ihr braucht, am Tag alles, und in der Nacht ist er dunkel und ruhig. Ihr wählt, welche Tiles zu welcher Zeit zu sehen sind, wann sie beginnt und wie dunkel die Nacht ist. Jedes Tile behält seinen Platz. Ein Knopf zeigt eine der Zeiten für eine Stunde, zum Beispiel die Nacht während eines Films. An Weihnachten und an Geburtstagen beginnt die Nacht um Mitternacht. Das alles ist aus, bis ihr es unter **Spiegel > Tageszeiten** einschaltet.
+
+## 2.1.0 (26 December 2026)
+
+**Müllabfuhr.** Ein neues Tile zeigt, welche Tonne wann abgeholt wird. Die Termine kommen aus einem Kalender-Link der Müllabfuhr, oder ihr tragt sie unter **Menschen und Kalender** selbst ein: die Tonne, einen Tag und alle wie viele Wochen, oder nur einmal, zum Beispiel für den Weihnachtsbaum. Ein einzelner Termin kann verschoben werden oder ausfallen. Der Tagesüberblick erinnert am Abend davor, und wenn mehrere Tonnen hinaus müssen, nennt eine Zeile sie alle.
+
+**Nächste Stunden.** Ein neues Tile zeigt Wetter und Kalender auf einer Zeitlinie. Sie beginnt mit dieser Stunde. Jede Stunde hat ihr Wetter, ihre Temperatur und die Regenwahrscheinlichkeit, wenn Regen wahrscheinlich ist. Darunter reicht jeder Termin von seinem Anfang bis zu seinem Ende. Ein breiteres Tile zeigt mehr Stunden, bis zu zwölf.
+
+**Abfahrten.** Ein neues Tile zeigt, wann die nächsten Busse und Bahnen an eurer Haltestelle abfahren, mit Verspätungen und Ausfällen, soweit sie bekannt sind. Sagt, wie lang der Weg dorthin ist, und die erste Abfahrt, die ihr noch erreicht, ist hervorgehoben. Ihr könnt einzelne Linien und Richtungen wählen. Die Zeiten kommen von Transitous, ohne Schlüssel.
+
+**Haus-Check.** Ein neues Tile sagt, was noch offen, nicht abgeschlossen oder an ist, bevor ihr geht: Fenster, Türen, Schlösser, die Garage, Lichter und einzelne Geräte aus Home Assistant. Rauch, Gas und Wasser stehen zuerst. Wenn alles in Ordnung ist, steht dort eine leise Zeile, und ein Sensor, der nicht antwortet, zählt nie als in Ordnung. Ganze Gruppen wählt ihr mit einem Druck.
+
+**Wetter-Symbole.** In der Nacht steht ein Mond an der Stelle der Sonne, und Regen ist auch von weitem von Wolken zu unterscheiden.
+
+**Privatsphäre.** Im Protokoll des Backends steht nicht mehr, was in einer Adresse nach dem "?" kommt, zum Beispiel eine Anschrift, nach der jemand gesucht hat.
+
+## 2.0.0 (26 December 2026)
+
+**Die Einstellungen sind neu.** Es gibt sie auf Deutsch und Englisch, für Handy, Tablet und Computer, und sie zeigen den echten Spiegel, während ihr ihn ändert. Jedes Speichern lässt sich rückgängig machen, und eine Sicherungsdatei enthält alle Einstellungen, mit oder ohne die Schlüssel. Eine PIN eurer Familie ersetzt den langen Zugangscode.
+
+**Der Tagesüberblick ist neu.** Er sagt, was heute wichtig ist: wann ihr losmüsst, was mit muss, wer einspringt. Das meiste davon machen Regeln auf dem Spiegel. Eine KI wird nur nach den Notizen eines Termins gefragt, und nur, wenn ihr es erlaubt.
+
+**Festtage.** Weihnachten vom 23. bis 27. Dezember, und die Geburtstage eures Haushalts. Das Bild steht still, bis ihr unter **Spiegel > Feste** die *Animationen* einschaltet. Auf einem Raspberry Pi Zero 2 W kann das bewegte Bild den Spiegel zum Absturz bringen.
+
+**Tiles für Home Assistant.** Sie haben eigene Namen, eine eigene Reihenfolge und eigene Farben.
+
+**Vor dem Update.** Die Einstellungen bekommen eine neue Form. Version 1 kann sie nicht lesen, macht also vorher eine Sicherung. `config.json` und die anderen Dateien von davor bleiben erhalten.
