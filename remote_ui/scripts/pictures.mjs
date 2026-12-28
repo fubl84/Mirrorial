@@ -10,6 +10,7 @@ import { TEXTS } from '../src/texts/index.js';
 import { contract } from '../test/helpers/contract.js';
 import { refusal, startMirror } from '../test/helpers/mirror.js';
 import { buildSite, openBrowser, openPage } from '../test/helpers/site.js';
+import { NEWS, playUpdates } from '../test/helpers/updates.js';
 import { addGoogle, addHouse } from '../test/modules/house.js';
 
 // Takes a picture of every page of the settings, in both languages and at three sizes, with the live picture in it, the backend
@@ -186,6 +187,40 @@ const makeCopies = async (mirror) => {
 
 const withTimes = (mirror) => mirror.edit((tree) => setMany(tree, { '/scenes/enabled': true, '/system/power/autoShutdownEnabled': true }));
 const atNight = (page, { mirror: { times: t } }) => page.getByRole('button', { name: new RegExp(`^${t.names.night}`) }).click();
+
+// ---- An update ----
+
+const withUpdate = (change) => (mirror) => {
+  mirror.updates = playUpdates(mirror, { offer: '2.4.0' });
+  Object.assign(mirror.updates.answer.offer, { releasedAt: NOW });
+  change?.(mirror.updates);
+};
+const jobIn = (phase, more) => ({ kind: 'update', from: '2.3.0', to: '2.4.0', phase, share: null, startedAt: ago(5 * 60_000), endedAt: null, code: null, ...more });
+const isUnderWay = (phase, more) => withUpdate(({ answer }) => { answer.job = jobIn(phase, more); });
+const askToInstall = (page, { system: { updates: t } }) => button(page, t.installIt('2.4.0')).click();
+const startUpdate = (phase, more) => async (page, texts, mirror) => {
+  const { system: { updates: t } } = texts;
+  await askToInstall(page, texts);
+  await button(sheet(page), t.sheet.update.button).click();
+  await sheet(page).locator('[aria-current=step]').waitFor();
+  mirror.updates.goes(phase, more);
+  await sheet(page).locator('[aria-current=step]').filter({ hasText: more ? t.share(more.share * 100) : t.steps[phase] }).waitFor();
+};
+const paragraph = (title, text) => ({ title, text });
+const MUCH = {
+  de: [
+    paragraph('Tonnen.', 'Ein neues Tile zeigt, welche Tonne wann abgeholt wird. Die Termine kommen aus einem Kalender-Link der Müllabfuhr, oder du trägst sie unter **Menschen und Kalender** selbst ein: die Tonne, einen Tag und alle wie viele Wochen. Am Abend vorher erinnert der Tagesüberblick daran.'),
+    paragraph('Die nächsten Stunden.', 'Ein neues Tile zeigt Wetter und Kalender auf einer Zeitleiste. Sie beginnt mit dieser Stunde, und darunter geht jeder Termin von seinem Anfang bis zu seinem Ende.'),
+    paragraph('Abfahrten.', 'Ein neues Tile zeigt, wann Bus, Bahn und Zug an deiner Haltestelle abfahren, mit Verspätungen und Ausfällen, wo sie bekannt sind. Sag, wie weit der Weg ist, dann sticht die erste hervor, die du noch schaffst.'),
+    paragraph('Hauscheck.', 'Ein neues Tile sagt, was noch offen, nicht abgeschlossen oder an ist, bevor ihr geht.'),
+  ],
+  en: [
+    paragraph('Bins.', 'A new tile shows which bin is collected when. The dates come from a calendar link of the waste company, or you enter them by hand under **People and calendars**: the bin, one day and every how many weeks. The daily brief reminds you the evening before.'),
+    paragraph('Hours ahead.', 'A new tile puts the weather and the calendar on one time line. It begins with this hour, and below it each event goes from its start to its end.'),
+    paragraph('Departures.', 'A new tile shows when the next buses, trams and trains leave from your stop, with delays and cancellations where they are known. Say how long the walk is, and the first one that you can still reach stands out.'),
+    paragraph('House check.', 'A new tile says what is still open, unlocked or on before you leave.'),
+  ],
+};
 
 // Each view by its name:
 //   at      the address
@@ -415,6 +450,102 @@ const VIEWS = {
       await sheet(page).getByText(t.backup.open.changes).waitFor();
     },
   },
+  'system-update-none': { at: 'system/updates', mirror: withUpdate(({ answer }) => { answer.offer = null; }) },
+  'system-update': { at: 'system/updates', mirror: withUpdate(({ answer }) => { answer.before = { version: '2.2.0' }; }) },
+  'system-update-much': {
+    at: 'system/updates',
+    mirror: withUpdate(({ answer }) => { answer.offer.news = [{ ...NEWS['2.4.0'], ...MUCH }, { ...NEWS['2.3.0'], version: '2.3.1' }]; }),
+    does: (page, { system: { updates: t } }) => button(page, t.allNews).click(),
+  },
+  'system-update-not-saved': { at: 'system/updates', mirror: withUpdate(), does: (page) => field(page, '/system/updates/daily').getByRole('switch').click() },
+  'system-update-never-asked': { at: 'system/updates', isScreen: true, mirror: withUpdate(({ answer }) => { Object.assign(answer, { offer: null, askedAt: null }); }) },
+  'system-update-apart': {
+    at: 'system/updates',
+    isScreen: true,
+    mirror: (mirror) => {
+      withUpdate(({ answer }) => { answer.offer = null; })(mirror);
+      mirror.state.versions = { name: '2.3', backend: 'a1b2c3d', admin: 'a1b2c3d', display: '9f8e7d6' };
+    },
+  },
+  ...Object.fromEntries(['network', 'not_signed', 'unreadable'].map((problem) => [`system-update-problem-${problem}`, { at: 'system/updates', isScreen: true, mirror: withUpdate(({ answer }) => { Object.assign(answer, { offer: null, problem }); }) }])),
+  ...Object.fromEntries(['not_set_up', 'no_package', 'needs_node', 'needs_version', 'no_room'].map((code) => [`system-update-hindrance-${code}`, { at: 'system/updates', isScreen: true, mirror: withUpdate(({ answer }) => { answer.hindrance = code; }) }])),
+  'system-update-question': { at: 'system/updates', isScreen: true, mirror: withUpdate(), does: askToInstall },
+  ...Object.fromEntries([['loading', { share: 0.4 }], ['checking'], ['trying'], ['changing'], ['watching']].map(([phase, more]) => [`system-update-step-${phase}`, { at: 'system/updates', isScreen: true, mirror: withUpdate(), does: startUpdate(phase, more) }])),
+  'system-update-step-away': {
+    at: 'system/updates',
+    isScreen: true,
+    mirror: withUpdate(),
+    does: async (page, texts, mirror) => {
+      await startUpdate('trying')(page, texts, mirror);
+      mirror.updates.leaves();
+      await sheet(page).getByText(texts.shell.update.away).and(page.locator(':not(p.sr-only)')).waitFor();
+    },
+  },
+  'system-update-step-late': {
+    at: 'system/updates',
+    isScreen: true,
+    mirror: isUnderWay('changing'),
+    does: async (page, { shell: { update: t } }, mirror) => {
+      const say = (text) => page.locator('main').getByText(text).waitFor();
+      mirror.updates.leaves();
+      await say(t.away);
+      await page.evaluate(() => {
+        const now = Date.now.bind(Date);
+        Date.now = () => now() + 11 * 60_000;
+      });
+      await say(t.late);
+    },
+  },
+  'system-update-in-card': { at: 'system/updates', mirror: isUnderWay('loading', { share: 0.7 }) },
+  'system-update-done': {
+    at: 'system/updates',
+    mirror: withUpdate((player) => {
+      player.answer.job = jobIn('watching');
+      player.returns('2.4.0');
+      player.ends();
+    }),
+  },
+  'system-update-failed-sheet': {
+    at: 'system/updates',
+    isScreen: true,
+    mirror: withUpdate(),
+    does: async (page, texts, mirror) => {
+      await startUpdate('changing')(page, texts, mirror);
+      mirror.updates.ends('backend_failed');
+      await sheet(page).getByRole('heading', { name: texts.shell.update.failed('2.4.0') }).waitFor();
+    },
+  },
+  'system-update-failed': {
+    at: 'system/updates',
+    mirror: isUnderWay('failed', { endedAt: ago(60_000), code: 'network' }),
+  },
+  'system-update-back-question': {
+    at: 'system/updates',
+    isScreen: true,
+    mirror: withUpdate(({ answer }) => { Object.assign(answer, { offer: null, before: { version: '2.2.0' } }); }),
+    does: (page, { system: { updates: t } }) => button(page, t.back('2.2.0')).click(),
+  },
+  'system-update-back-step': { at: 'system/updates', isScreen: true, mirror: isUnderWay('changing', { kind: 'back', to: '2.2.0' }) },
+  'system-update-back-done': {
+    at: 'system/updates',
+    isScreen: true,
+    mirror: withUpdate(({ answer }) => { Object.assign(answer, { offer: null, job: jobIn('done', { kind: 'back', from: '2.4.0', to: '2.3.0', endedAt: ago(60_000) }) }); }),
+  },
+  'home-update': { at: 'home', mirror: withUpdate() },
+  'home-update-running': { at: 'home', isScreen: true, mirror: isUnderWay('trying') },
+  'home-update-old-page': {
+    at: 'people',
+    isScreen: true,
+    mirror: withUpdate(),
+    does: async (page, { shell }, mirror) => {
+      await openRow(page, 'Jonas');
+      await field(page, '/household/members/member_1/name').locator('input').fill('Jonas Peter');
+      mirror.updates.returns('2.4.0');
+      await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      await page.locator('main').getByText(shell.update.oldPageWaits).waitFor();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
   'system-phone': { at: 'system', isScreen: true, from: 'http://mirror.example:3000', does: async (page, { system: { phone: t } }) => { await button(page, t.button).click(); await sheet(page).waitFor(); } },
   'system-old-copies': { at: 'system/copies', mirror: makeCopies },
   'system-delete-copy': { at: 'system/copies', isScreen: true, mirror: makeCopies, does: async (page, { system: { copies: t } }) => page.getByRole('button', { name: `${t.delete}: ${t.kinds.before}` }).click() },
@@ -462,7 +593,7 @@ const take = async (browser, mirror, { at, does, from, isScreen, isLocked }, lan
     },
   };
   const opened = from ? Object.assign(Object.create(mirror), { url: `${from}/` }) : mirror;
-  const page = await openPage(clocked, opened, {
+  const page = await openPage(mirror.updates?.in(clocked) ?? clocked, opened, {
     size: { width, height }, language, address: at, token: isLocked ? '' : TOKEN, deviceScaleFactor: isPhone ? 2 : 1, isMobile: isPhone, hasTouch: width < 1000, reducedMotion: 'reduce',
   });
   page.setDefaultTimeout(60_000);
