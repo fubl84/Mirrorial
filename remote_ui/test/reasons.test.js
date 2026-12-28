@@ -74,6 +74,25 @@ test('every reason has a title, a sentence and one button that leads somewhere, 
   }
 });
 
+describe('a new version', () => {
+  const updates = { version: '2.3.0', offer: { version: '2.4.0' }, hindrance: null, job: null };
+  test('is a friendly reason that leads to its card, until somebody has read it', () => {
+    const { title, to, isFriendly, hides } = only({ updates });
+    assert.deepEqual([title, to, isFriendly, hides], ['Version 2.4.0 is there', 'system/updates', true, ['version 2.4.0']]);
+    assert.equal(only({ updates }, 'de').title, 'Version 2.4.0 ist da');
+    assert.deepEqual(reasons({ updates, hidden: ['version 2.4.0'] }), []);
+    assert.equal(reasons({ updates, hidden: ['version 2.3.9'] }).length, 1);
+  });
+  test('is none while the mirror gets it, and where nobody can do anything', () => {
+    const job = (phase) => ({ updates: { ...updates, job: { kind: 'update', to: '2.4.0', phase } } });
+    assert.deepEqual(reasons(job('loading')), []);
+    assert.equal(reasons(job('failed')).length, 1);
+    assert.deepEqual(reasons({ updates: { ...updates, hindrance: 'no_package' } }), []);
+    assert.equal(reasons({ updates: { ...updates, hindrance: 'no_room' } }).length, 1);
+    assert.deepEqual(reasons({ updates: null }), []);
+  });
+});
+
 describe('Google', () => {
   const out = { ...withSource('google', { code: 'signed_out', reconnectRequired: true, lastSuccessAt: '2026-03-17T05:50:00.000Z' }) };
   test('has signed the mirror out: how many calendars, since when, and where to sign in', () => {

@@ -1,8 +1,9 @@
 // What needs a look: only what a person can do something about, each with one button. What gets well by itself is no reason.
 // It works with the saved settings, with what the mirror says about itself, and with words in both languages.
 
-import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Languages, Link, LockKeyhole, MapPin, MessageCircleQuestion, MonitorX, Unplug, Users } from 'lucide-react';
+import { CalendarPlus, CalendarX2, CircleHelp, CloudSun, FileWarning, KeyRound, Languages, Link, LockKeyhole, MapPin, MessageCircleQuestion, MonitorX, PackageOpen, Unplug, Users } from 'lucide-react';
 import { needOf } from '../../app/needs.js';
+import { UPDATES, isRunning } from '../../app/updates.js';
 import { listCalendars } from '../people/calendarList.js';
 import { readRole } from '../people/calendarRoles.js';
 import { pathTo } from '../../settings/paths.js';
@@ -149,13 +150,23 @@ const ofDamaged = (facts, { home: { look: { damaged: words } }, format }) => {
   return [isKeyMissing(facts) && about('keys', news.filter(isKeys), 'system/backup'), about('settings', news.filter((copy) => !isKeys(copy)), 'system/copies')].filter(Boolean);
 };
 
-//   facts  { tree, secrets, names, side, now, isPictureStill, questions,
-//            answer: GET /api/state, calendars: GET /api/calendars, copies: GET /api/settings/old-copies, hidden: what `hides` had },
+// ---- a new version ----
+
+// Where the device has no package of it, nobody can do anything.
+const ofUpdates = ({ updates, hidden }, { home: { look } }) => {
+  const { offer, hindrance, job } = updates ?? {};
+  const name = `version ${offer?.version}`;
+  if (!offer || hindrance === 'no_package' || isRunning(job) || hidden.includes(name)) return [];
+  return [{ id: 'update', icon: PackageOpen, isFriendly: true, title: look.update.title(offer.version), text: look.update.text, button: look.update.button, to: UPDATES, hides: [name] }];
+};
+
+//   facts  { tree, secrets, names, side, now, isPictureStill, questions, answer: GET /api/state, calendars: GET /api/calendars,
+//            copies: GET /api/settings/old-copies, updates: GET /api/updates, hidden: what `hides` had },
 //          null for what is not there
 // -> { reasons: [{ id, icon, title, text, button, to | setting | what, hides? }], silent: names }
 //      setting  a path in the settings, its field takes the focus
 //      what     a command of pages/system/Power.jsx
-//      hides    names of copies, or 'pin', that somebody does not want to see again
+//      hides    names of copies or versions, or 'pin', that somebody does not want to see again
 export const reasonsOf = (facts, texts) => {
   const { home: { look }, shell } = texts;
   const { reasons, silent } = ofConnections(facts, texts);
@@ -175,6 +186,7 @@ export const reasonsOf = (facts, texts) => {
       ...ofAllCalendars,
       ...(isNew ? [] : ofHome),
       ...(facts.questions ? [{ id: 'questions', icon: MessageCircleQuestion, isFriendly: true, title: look.questions.title(facts.questions), text: look.questions.text, button: look.questions.button, to: 'brief' }] : []),
+      ...ofUpdates(facts, texts),
       // The one place of the page that reminds of it.
       ...(facts.answer?.hasPin === false && !facts.hidden.includes('pin') ? [{ id: 'pin', icon: LockKeyhole, isFriendly: true, ...look.pin, to: 'system/pin', hides: ['pin'] }] : []),
     ],

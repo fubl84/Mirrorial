@@ -70,6 +70,7 @@ export default {
       button: 'Zuordnen',
     },
     questions: { title: (count) => (count === 1 ? '1 Frage an dich' : `${count} Fragen an dich`), text: 'Deine Antworten machen den Tagesüberblick besser.', button: 'Antworten' },
+    update: { title: (version) => `Version ${version} ist da`, text: 'Lies, was neu ist, und installiere sie, wenn es dir passt.', button: 'Ansehen' },
     damaged: {
       settings: {
         title: 'Die Einstellungen waren beschädigt',

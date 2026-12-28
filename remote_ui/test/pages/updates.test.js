@@ -229,6 +229,7 @@ describe('an update', () => {
     const page = await open({ address: 'home' });
     const notice = page.locator('main').getByText(words.gets('2.4.0'), { exact: true });
     await seen(notice);
+    assert.equal(await page.getByRole('heading', { name: en.home.look.update.title('2.4.0') }).count(), 0, 'nobody is asked to install it now');
     await page.getByRole('link', { name: words.look, exact: true }).click();
     await seen(nowIs(card(page), t.steps.loading));
     await seen(card(page).getByText('70 %', { exact: true }));
@@ -486,6 +487,29 @@ describe('the page of the old version', () => {
     await seen(card(page).getByText(words.has('2.4.0'), { exact: true }));
     await page.waitForTimeout(3000);
     assert.equal(await isTheSame(page), true);
+  });
+});
+
+describe('Home', () => {
+  const { update } = en.home.look;
+  const reason = (page, title) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+  test('says that a version is there, and leads to it', async () => {
+    const page = await open({ address: 'home' });
+    await reason(page, update.title('2.4.0')).getByRole('link', { name: update.button }).click();
+    await page.waitForFunction((title) => window.location.hash === '#/system/updates' && document.activeElement.textContent === title, t.title);
+  });
+
+  test('says it no more to somebody who has read it, until there is another one', async () => {
+    const page = await open({ address: 'home' });
+    await button(reason(page, update.title('2.4.0')), en.home.look.damaged.hide).click();
+    await gone(reason(page, update.title('2.4.0')));
+    await page.reload();
+    await page.answered();
+    assert.equal(await reason(page, update.title('2.4.0')).count(), 0);
+    player.answer.offer.version = '2.4.1';
+    await page.reload();
+    await seen(reason(page, update.title('2.4.1')));
   });
 });
 

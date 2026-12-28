@@ -4,6 +4,7 @@ import { api } from '../../app/api.js';
 import { attention } from '../../app/attention.js';
 import { mirror } from '../../app/mirror.js';
 import { goToSetting, hrefOf } from '../../app/route.js';
+import { updates } from '../../app/updates.js';
 import { uprightSize } from '../../mirror/bridge.js';
 import LiveMirror from '../../mirror/LiveMirror.jsx';
 import { OpenLink } from '../../modules/Beside.jsx';
@@ -33,7 +34,7 @@ const HIDDEN = 'mirrorial.hiddenCopies';
 const readHidden = () => {
   try { return JSON.parse(window.localStorage.getItem(HIDDEN)) ?? []; } catch { return []; }
 };
-// Names of damaged files that somebody has seen, and 'pin' for somebody who wants none. Every device says it once.
+// Names of damaged files and new versions that somebody has seen, and 'pin' for somebody who wants none. Every device says it once.
 const useHidden = () => {
   const [hidden, setHidden] = useState(readHidden);
   const hide = (names) => {
@@ -148,6 +149,7 @@ export const HomePage = () => {
   const { saved, secrets, names, savedTimes } = useSettings();
   const { answer, isUnknown, isPictureStill, since } = useStore(mirror);
   const { brief: questions = 0 } = useStore(attention);
+  const { answer: ofUpdates } = useStore(updates);
   const [hidden, hide] = useHidden();
   const round = `${savedTimes} ${Math.floor(since / EVERY)}`;
   const calendars = useLoaded(askCalendars, round);
@@ -156,7 +158,7 @@ export const HomePage = () => {
 
   const { width, height } = uprightSize(answer?.mirror, saved.system.rotation);
   const side = width > height ? 'landscape' : 'portrait';
-  const facts = { tree: saved, secrets, names, side, now: since, isPictureStill, questions, answer, calendars: calendars.data, copies: copies.data, hidden };
+  const facts = { tree: saved, secrets, names, side, now: since, isPictureStill, questions, answer, calendars: calendars.data, copies: copies.data, updates: ofUpdates, hidden };
   const { reasons, silent } = reasonsOf(facts, texts);
   const isAsking = !answer || !calendars.data || !copies.data;
   const isUncertain = Boolean(isUnknown || calendars.problem || copies.problem);

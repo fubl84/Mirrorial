@@ -70,6 +70,7 @@ export default {
       button: 'Choose who',
     },
     questions: { title: (count) => (count === 1 ? '1 question for you' : `${count} questions for you`), text: 'Your answers make the daily brief better.', button: 'Answer' },
+    update: { title: (version) => `Version ${version} is there`, text: 'Read what is new, and install it when it suits you.', button: 'Look at it' },
     damaged: {
       settings: {
         title: 'The settings were damaged',
