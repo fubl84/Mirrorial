@@ -232,6 +232,7 @@ export default {
     no_such: 'This belongs to something that no longer exists.',
     no_such_state: 'The mirror no longer has these earlier settings.',
     card_full: 'The memory card of the mirror is full. A restart does not help. It can save again once there is room on the card.',
+    updating: 'The mirror is changing its version. Save again in a few minutes.',
     cannot_write: 'The mirror cannot write anything down, its disk may be full. The access code still works.',
     other: 'The mirror does not accept this.',
   },

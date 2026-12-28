@@ -167,9 +167,12 @@ esac
   await eventually('the first backend answers', () => ask('/api/updates')).catch((error) => { throw new Error(`${error.message}\n${log('mirror-backend')}`); });
   await systemctl('start', 'mirror-display');
 
-  const { sections: { mirror: before } } = await read('/api/settings');
-  before.value.theme.accentColor = '#123456';
-  assert.equal((await ask('/api/settings', { method: 'PUT', body: { mirror: before } })).status, 200);
+  const color = async () => (await read('/api/settings')).sections.mirror.value.theme.accentColor;
+  const save = async (accentColor) => {
+    const { sections: { mirror: { revision, value } } } = await read('/api/settings');
+    return ask('/api/settings', { method: 'PUT', body: { mirror: { revision, value: { ...value, theme: { ...value.theme, accentColor } } } } });
+  };
+  assert.equal((await save('#123456')).status, 200);
 
   const offered = await read('/api/updates/ask', { method: 'POST' });
   assert.deepEqual([offered.version, offered.offer?.version, offered.hindrance, offered.before], [OLD, NEW, null, null]);
@@ -180,18 +183,23 @@ esac
     const started = await ask(route, { method: 'POST', body });
     assert.equal(started.status, 202, started.text);
     const phases = new Set([JSON.parse(started.text).job.phase]);
+    let saved = null;
     const last = await eventually('the job is over', async () => {
       const { job } = await read('/api/updates') ?? {};
       if (job) phases.add(job.phase);
+      if (job?.phase === 'watching') saved ??= await save('#654321');
       return ['done', 'failed'].includes(job?.phase) && !fs.existsSync(inApps('unfinished')) && read('/api/updates');
     }, 200).catch((error) => { throw new Error(`${error.message}\n${log('mirror-update')}\n${log('mirror-backend')}`); });
-    return { last, phases };
+    return { last, phases, saved };
   };
-  const { last: now, phases } = await change('/api/updates/install', { version: NEW });
+  const { last: now, phases, saved } = await change('/api/updates/install', { version: NEW });
   assert.equal(now.job.phase, 'done', log('mirror-update'));
   assert.ok(phases.has('waiting') && phases.has('watching'), [...phases].join());
   assert.deepEqual([now.version, now.offer, now.before, now.news[0].de[0].title], [NEW, null, { version: OLD }, 'Schnee']);
-  assert.equal((await read('/api/settings')).sections.mirror.value.theme.accentColor, '#123456');
+  // The new version runs already, and the settings of before could still come back.
+  assert.deepEqual([saved.status, JSON.parse(saved.text).code], [503, 'updating']);
+  assert.equal(await color(), '#123456');
+  assert.equal((await save('#abcdef')).status, 200);
   // It is the page of the new version, also at an address inside of it.
   assert.match((await ask('/system/updates')).text, /<title>new</);
   const { versions } = await read('/api/state');
@@ -201,6 +209,6 @@ esac
 
   const { last: again } = await change('/api/updates/back');
   assert.deepEqual([again.job.kind, again.job.phase, again.version, again.before, again.offer?.version], ['back', 'done', OLD, null, NEW], log('mirror-update'));
-  assert.equal((await read('/api/settings')).sections.mirror.value.theme.accentColor, '#123456');
+  assert.equal(await color(), '#abcdef', 'the settings of now go along');
   assert.deepEqual(fs.readdirSync(inApps('versions')), []);
 });

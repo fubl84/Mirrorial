@@ -229,6 +229,7 @@ export default {
     no_such: 'Das gehört zu etwas, das nicht mehr da ist.',
     no_such_state: 'Diesen früheren Stand hat der Spiegel nicht mehr.',
     card_full: 'Die Speicherkarte des Spiegels ist voll. Neu starten hilft nicht. Erst wenn darauf wieder Platz ist, kann er speichern.',
+    updating: 'Der Spiegel wechselt gerade die Version. Speichere in ein paar Minuten nochmal.',
     cannot_write: 'Der Spiegel kann nichts aufschreiben, vielleicht ist sein Speicher voll. Der Zugangscode geht weiter.',
     other: 'Das nimmt der Spiegel nicht an.',
   },

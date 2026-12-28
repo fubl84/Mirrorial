@@ -2,7 +2,7 @@ import '../helpers/zone.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { after, before, beforeEach, test } from 'node:test';
 import { costOf } from '../../src/pages/connections/cost.js';
@@ -483,6 +483,17 @@ test('a sign-in that is stopped at Google says so, and can be tried again', asyn
   if (!popup.isClosed()) await popup.close();
   await seen(inGoogle(page, t.google.signIn));
   assert.equal(await inGoogle(page, t.google.signIn).isDisabled(), false);
+});
+
+test('while the mirror changes its version the window closes before anybody has gone through the pages of Google', async (context) => {
+  await google(context);
+  await mirror.edit((tree) => setAt(tree, '/services/google/selectedCalendarIds', []));
+  const page = await open('googleCalendar');
+  mkdirSync(join(mirror.dir, 'apps'), { recursive: true });
+  writeFileSync(join(mirror.dir, 'apps/unfinished'), JSON.stringify({ phase: 'changing' }));
+  const popup = await signIn(page);
+  await seen(row(page, 'googleCalendar').getByText(en.shell.codes.updating));
+  if (!popup.isClosed()) await popup.waitForEvent('close');
 });
 
 test('with a change that is not saved nobody can sign in, and the page says why in words about the sign-in', async (context) => {

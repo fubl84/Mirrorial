@@ -87,6 +87,8 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - `code` of a job that has `failed`: `network`, `damaged`, `not_signed`, `no_room`, `no_offer`, `not_set_up`, `trial_failed`, `backend_failed`, `display_failed`, `cut_off` or `failed`. In every case the mirror runs with the version and the settings that it had.
 - `before` is the version to go back to. It is there only when it can read the settings of now.
 
+**What is saved during an update.** From `changing` on until it is decided the settings of before can still come back. So everything that is stored is refused with 503 and the code `updating`, and can be sent again after some minutes: settings, keys, the PIN, calendars, answers to the brief, Google, the backup file, an earlier state, and "show it now". Reading, the login, tests, these three buttons and what the display sends go on.
+
 | Route | Answer |
 |---|---|
 | `POST /api/updates/ask` | 200 within a minute, also when the server is silent |

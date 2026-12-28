@@ -1,5 +1,7 @@
 import '../helpers/zone.js';
 import assert from 'node:assert/strict';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { getAt } from '../../src/settings/paths.js';
 import { TEXTS } from '../../src/texts/index.js';
@@ -357,6 +359,39 @@ describe('an update that did not work', () => {
       await page.context().close();
     }
   });
+});
+
+// The settings of before can still come back then, so the mirror itself refuses what is saved.
+describe('what somebody saves while the version changes', () => {
+  const place = () => join(mirror.dir, 'apps');
+  const isChanging = () => {
+    mkdirSync(place(), { recursive: true });
+    writeFileSync(join(place(), 'unfinished'), JSON.stringify({ kind: 'update', from: '/a', to: '/b', phase: 'changing' }));
+  };
+  const isOver = () => rmSync(join(place(), 'unfinished'));
+
+  for (const [language, size, sentence] of [
+    ['en', 'computer', 'The mirror is changing its version. Save again in a few minutes.'],
+    ['de', 'phone', 'Der Spiegel wechselt gerade die Version. Speichere in ein paar Minuten nochmal.'],
+  ]) {
+    test(`stays on the page until the mirror takes it: ${language}`, async () => {
+      const { shell } = TEXTS[language];
+      const page = await open({ language, size });
+      const itsBar = page.getByRole('region', { name: shell.bar.label });
+      const daily = field(page, DAILY).getByRole('switch');
+      await daily.uncheck();
+      isChanging();
+      await button(itsBar, shell.save).click();
+      await seen(itsBar.getByText(sentence, { exact: true }));
+      assert.deepEqual([await stored(DAILY), await daily.isChecked()], [true, false]);
+      await checkWidth(page, `it is refused, ${language}`);
+      isOver();
+      await button(itsBar, shell.tryAgain).click();
+      await seen(itsBar.getByText(shell.bar.saved));
+      assert.equal(await stored(DAILY), false);
+      assert.deepEqual(page.problems, []);
+    });
+  }
 });
 
 describe('the way back', () => {

@@ -5,6 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { version } = require('../../package.json');
 const { PublicError, answerWithError } = require('../security/errors');
+const { isUndecided } = require('./change');
 const { sudo } = require('./commands');
 const { about, createFolders, removeAll } = require('./folders');
 const { createJob, forPage, isOver } = require('./job');
@@ -93,6 +94,8 @@ const createUpdates = ({
     };
   };
 
+  // Between two versions. It reads one small file, which is there only then.
+  const isChanging = async () => isUndecided(await readState(paths.updateUnfinished));
   const isBusy = async () => !isOver(await job.read()) || await readState(paths.updateUnfinished) !== null;
   // Two phones can press at the same time.
   let isStarting = false;
@@ -132,7 +135,9 @@ const createUpdates = ({
     question.start();
   };
 
-  return { ask: question.ask, begin, look: question.look, read, start };
+  return {
+    ask: question.ask, begin, isChanging, look: question.look, read, start,
+  };
 };
 
 const registerUpdateRoutes = (app, { limitExpensive, updates }) => {

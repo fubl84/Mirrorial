@@ -47,6 +47,7 @@ const { createGeocodeCache } = require('./src/travel/geocode');
 const { registerTravelRoutes } = require('./src/travel/http');
 const { createTravelTimes } = require('./src/travel/items');
 const { createUpdates, registerUpdateRoutes } = require('./src/updates/http');
+const { refuseChanges } = require('./src/updates/noChanges');
 const { registerWeatherRoutes } = require('./src/weather/http');
 
 // Puts the parts together. What a part does stands in its own folder under src/.
@@ -124,6 +125,7 @@ const briefService = createBriefService({
 });
 
 const updates = createUpdates({ paths, isAllowed: async () => (await settings.read()).values.system.system.updates.daily });
+app.use('/api', refuseChanges(updates.isChanging)); // before every part, so none has to think of it
 
 // Every part of the API is offered the same things and takes what it needs. So a part that needs one more does not change this file.
 const pin = createPin({ paths, ...store });
