@@ -124,6 +124,7 @@ describe('the card', () => {
   }
 
   test('a mirror that knows nothing of updates still says which version it is', async () => {
+    mirror.answers['GET /updates'] = () => [404, { error: 'There is no such address.', code: 'no_such_address' }];
     const page = await openPage(withoutPicture(browser), mirror, { address: 'system' });
     await seen(card(page).getByText(t.version('2.0'), { exact: true }));
     assert.equal(await button(card(page), t.ask).count(), 0);

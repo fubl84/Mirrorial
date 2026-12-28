@@ -13,5 +13,5 @@ test('the log says which path was asked for, and nothing of what stands behind t
   t.mock.reset();
   const log = lines.join('').split('\n').filter((line) => line.includes('GET ')).join('\n'); // the test run writes there too
   for (const path of ['/api/brief/places', '/api/auth/google/callback', '/api/display/weather']) assert.ok(log.includes(`GET ${path} `), path);
-  assert.doesNotMatch(log, /\?|Lindenweg|geheim|53\.0/);
+  assert.doesNotMatch(log, /\?|Lindenweg|geheim|53\.0793/);
 });

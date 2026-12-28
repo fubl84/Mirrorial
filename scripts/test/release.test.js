@@ -71,8 +71,8 @@ beforeEach(() => {
   write(path.join(home, 'bin/rsync'), `#!/bin/bash
 target=\${*: -1}
 mkdir -p "\${target#web@example:}"
-for file in "$@"; do
-  if [[ -f $file ]]; then cp "$file" "\${target#web@example:}"; basename "$file" >> "$HOME/uploads"; fi
+for each in "$@"; do
+  if [[ -e $each ]]; then cp -r "$each" "\${target#web@example:}"; find "$each" -type f -printf '%f\\n' | sort >> "$HOME/uploads"; fi
 done
 `, 0o755);
   write(path.join(home, 'bin/curl'), `#!/bin/bash

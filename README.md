@@ -292,7 +292,7 @@ This is for the developer, on a computer with Flutter. A mirror takes an update 
 3. Commit, and set the tag: `git tag v2.4.0`
 4. `scripts/release/build_package.sh arm64` makes `dist/mirrorial-2.4.0-arm64.tar.gz`: a whole Mirrorial, ready to run. The mirror builds and fetches nothing.
 5. `MIRRORIAL_SIGNING_KEY=<private key> node scripts/release/sign.js` writes `dist/latest.json`. When a version needs a newer Node.js or cannot follow on every older version, change `NEEDS` in this file first.
-6. `MIRRORIAL_UPDATES_TARGET=user@host:/path scripts/release/publish.sh --dry-run`, and then without `--dry-run`. It checks everything as a mirror does, uploads the package first and `latest.json` last, and reads both back from the outside.
+6. `MIRRORIAL_UPDATES_TARGET=user@host:/path scripts/release/publish.sh --dry-run`, and then without `--dry-run`. An upload key that is locked to this folder with `rrsync` is enough, and then the path is `/`. It checks everything as a mirror does, uploads the package first and `latest.json` last, and reads both back from the outside.
 
 The server needs no program, only a folder that is readable over https. An older version cannot be sent as an update. To take a bad version back, publish the good one with a higher number.
 
