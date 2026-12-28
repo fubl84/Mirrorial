@@ -10,6 +10,11 @@ ARCH=${1:-arm64}
 COMMIT=$(git -C "$PROJECT_ROOT" rev-parse --short=12 HEAD)
 ARCHIVE="$PROJECT_ROOT/dist/mirrorial-$COMMIT-$ARCH.tar.gz"
 
+KEYS=$(git -C "$PROJECT_ROOT" show HEAD:backend/src/updates/trust.js | node -p 'const file = {}; new Function("module", fs.readFileSync(0, "utf8"))(file); file.exports.KEYS.length')
+if [[ $KEYS == 0 ]]; then
+  echo "❌ A mirror with this package would never take another update, because KEYS in backend/src/updates/trust.js is empty in $COMMIT: make a key with scripts/release/make_key.js, put the public one into KEYS and commit that." >&2
+  exit 1
+fi
 [[ -z $(git -C "$PROJECT_ROOT" status --porcelain) ]] || echo "⚠️ The package is made of $COMMIT. Your changes without a commit are not in it."
 [[ -f $ARCHIVE ]] || "$PROJECT_ROOT/scripts/build_archive.sh" "$ARCH"
 

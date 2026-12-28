@@ -106,6 +106,19 @@ test('a key is not made inside the project, from where it could get to GitHub', 
   assert.ok(!fs.existsSync(inProject('key.pem')));
 });
 
+test('no package is built without a key in the commit, because a mirror with it would never take another update', () => {
+  const buildsIt = () => run('build_package.sh', ['arm64']).said.includes('the build has begun');
+  write(inProject('scripts/build_archive.sh'), '#!/bin/bash\necho "the build has begun"\nexit 1\n', 0o755);
+  const { status, said } = run('build_package.sh', ['arm64']);
+  assert.equal(status, 1);
+  assert.match(said, /KEYS in backend\/src\/updates\/trust\.js is empty.*make_key\.js.*commit/);
+  assert.equal(buildsIt(), false);
+  trust(makeKey());
+  assert.equal(buildsIt(), false, 'the package is made of the commit');
+  git('commit', '--quiet', '--all', '-m', 'A key');
+  assert.equal(buildsIt(), true);
+});
+
 test('what is signed can be read with the public key, and says what a mirror has to know', () => {
   const key = makeRelease();
   const latest = readLatest(fs.readFileSync(inProject('dist/latest.json'), 'utf8'), [key]);
