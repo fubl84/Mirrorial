@@ -2,6 +2,7 @@
 // test/fixtures/contract/README.md says what the page can rely on.
 
 const fs = require('node:fs/promises');
+const path = require('node:path');
 const { version } = require('../../package.json');
 const { PublicError, answerWithError } = require('../security/errors');
 const { sudo } = require('./commands');
@@ -19,7 +20,7 @@ const NO_OFFER = 'There is no such version for this mirror.';
 //   isAllowed   () -> Promise, the setting for the daily question
 //   the others  only a test has its own
 const createUpdates = ({
-  paths, isAllowed, server = trust.SERVER, keys = trust.KEYS, running = version, folder = paths.projectRoot,
+  paths, isAllowed, server = trust.SERVER, keys = trust.KEYS, running = version, folder = paths.projectRoot, startedAs = process.argv[1],
 }) => {
   const folders = createFolders(paths);
   const job = createJob(paths.updateJob);
@@ -28,8 +29,9 @@ const createUpdates = ({
   const own = Promise.all([about(folder), readNews(folder), fs.realpath(folder)])
     .then(([found, news, place]) => ({ settings: found?.settings, place, news: news.filter((entry) => entry.version === running) }));
 
-  // Only a mirror whose services start what the links say can change its version.
+  // Only a mirror whose services start what the links say can change its version (scripts/register_services.sh).
   const isSetUp = async () => {
+    if (startedAs !== path.join(paths.apps, 'current', 'backend', 'index.js')) return false;
     const [current, updater] = await Promise.all(['current', 'updater'].map(folders.behind));
     return current === (await own).place && updater !== null;
   };

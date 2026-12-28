@@ -14,7 +14,10 @@ const ARCH = { arm64: 'arm64', x64: 'x64' }[process.arch];
 // Each writes its name and arguments into the file CALLS. What else it does is set by the environment.
 const COMMANDS = {
   sudo: '"$@"',
-  systemctl: 'if [[ $1 == cat && -n ${NO_SERVICES:-} ]]; then exit 1; fi',
+  systemctl: `case $1 in
+  cat) if [[ -n \${NO_SERVICES:-} ]]; then exit 1; fi; cat "$HOME/unit" ;;
+  show) echo "\${UPDATER_IS:-inactive}" ;;
+esac`,
   journalctl: 'echo "a line of the log"',
   sleep: '',
   sync: '',
@@ -29,13 +32,19 @@ let project;
 let commit;
 
 const inProject = (...parts) => path.join(project, ...parts);
+const inApps = (...parts) => path.join(home, '.local/share/mirrorial', ...parts);
+const linkOf = (name) => (fs.existsSync(inApps(name)) ? fs.realpathSync(inApps(name)) : null);
+const lead = (names, folder) => names.forEach((name) => {
+  if (linkOf(name)) fs.unlinkSync(inApps(name));
+  fs.symlinkSync(folder, inApps(name));
+});
 const write = (file, text) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
 };
 const read = (...parts) => fs.readFileSync(inProject(...parts), 'utf8').trim();
 const git = (...args) => execFileSync('git', ['-C', project, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], { encoding: 'utf8' }).trim();
-const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8').split('\n').filter((line) => line && !line.startsWith('sudo') && !/^systemctl cat|^sleep|^sync/.test(line));
+const calls = () => fs.readFileSync(path.join(home, 'calls'), 'utf8').split('\n').filter((line) => line && !line.startsWith('sudo') && !/^systemctl (cat|show)|^sleep|^sync/.test(line));
 
 const makeArchive = ({ of = commit, arch = ARCH, without = null } = {}) => {
   const tree = fs.mkdtempSync(path.join(home, 'tree-'));
@@ -71,17 +80,19 @@ const isNew = () => [read('remote_ui/dist/index.html'), read('display_app/bundle
 const isOld = () => [read('remote_ui/dist/index.html'), read('display_app/bundle/app.so')].join() === 'old index.html,old app.so';
 
 beforeEach(() => {
-  home = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-update-'));
+  home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-update-')));
   project = path.join(home, 'my mirror');
   for (const [name, does] of Object.entries(COMMANDS)) {
     write(path.join(home, 'bin', name), `#!/bin/bash\necho "${name} $*" >> "$CALLS"\n${does}\n`);
     fs.chmodSync(path.join(home, 'bin', name), 0o755);
   }
-  for (const name of ['update.sh', 'install_archive.sh']) {
+  for (const name of ['update.sh', 'install_archive.sh', 'lib/links.sh']) {
     write(inProject('scripts', name), fs.readFileSync(path.join(SCRIPTS, name)));
     fs.chmodSync(inProject('scripts', name), 0o755);
   }
   write(inProject('backend/src/settings/migrate.js'), 'console.log("asked", process.argv[2]); process.exitCode = process.env.BAD_SETTINGS ? 1 : 0;');
+  write(inProject('scripts/register_services.sh'), 'echo "register $*" >> "$CALLS"'); // services.test.js looks at the real one
+  write(inProject('backend/index.js'), '');
   write(inProject('backend/package.json'), '{}');
   write(inProject('backend/package-lock.json'), '{}');
   write(inProject('.gitignore'), 'dist/\nnode_modules/\nbundle/\n');
@@ -90,6 +101,9 @@ beforeEach(() => {
   git('commit', '--quiet', '-m', 'A version');
   commit = git('rev-parse', '--short=12', 'HEAD');
 
+  write(path.join(home, 'unit'), `ExecStart="node" "${inApps('current/backend/index.js')}"`);
+  fs.mkdirSync(inApps(), { recursive: true });
+  lead(['current', 'updater'], project);
   write(inProject('backend/node_modules/.package-lock.json'), 'old packages');
   fs.utimesSync(inProject('backend/package-lock.json'), 1, 1);
   write(inProject('remote_ui/dist/index.html'), 'old index.html');
@@ -247,3 +261,57 @@ test('on a computer without the services it says so', () => {
   assert.match(said, /mirror-backend.service is not registered here/);
   assert.deepEqual(calls(), []);
 });
+
+// ---- together with the updates from the settings page ----
+
+const takeVersion = (version) => {
+  const folder = inApps('versions', version);
+  write(path.join(folder, 'backend/index.js'), '');
+  lead(['current', 'updater'], folder);
+  lead(['before'], project);
+  return folder;
+};
+
+test('a mirror from before the links gets its services anew, before the restart', () => {
+  archiveInItsPlace();
+  write(path.join(home, 'unit'), `ExecStart=node ${project}/backend/index.js`);
+  ['current', 'updater'].forEach((name) => fs.unlinkSync(inApps(name)));
+  const { status, said } = update();
+  assert.equal(status, 0, said);
+  assert.deepEqual(calls(), ['register --no-restart', ...RESTARTS]);
+  assert.deepEqual([linkOf('current'), linkOf('updater')], [project, project]);
+});
+
+test('a mirror with a version from the settings page changes to this folder', () => {
+  archiveInItsPlace();
+  const version = takeVersion('2.4.0');
+  const { status, said } = update();
+  assert.equal(status, 0, said);
+  assert.deepEqual([linkOf('current'), linkOf('updater'), linkOf('before')], [project, project, null]);
+  assert.ok(fs.existsSync(version));
+});
+
+test('when this folder does not run there, the version from the settings page comes back', () => {
+  archiveInItsPlace();
+  const version = takeVersion('2.4.0');
+  const { status, said } = update([], { BACKEND_IS_SILENT: '1' });
+  assert.equal(status, 1);
+  assert.match(said, /Back to the version in/);
+  assert.deepEqual([linkOf('current'), linkOf('updater'), linkOf('before')], [version, version, project]);
+  assert.deepEqual(calls().filter((call) => call.includes('restart')), ['systemctl restart mirror-backend.service', 'systemctl restart mirror-backend.service']);
+});
+
+for (const [what, begin, env] of [
+  ['is wanted', () => write(inApps('wanted.json'), '{}')],
+  ['was cut off', () => write(inApps('unfinished'), '{}')],
+  ['is running', () => {}, { UPDATER_IS: 'activating' }],
+]) {
+  test(`it does not start while an update from the settings page ${what}`, () => {
+    archiveInItsPlace();
+    begin();
+    const { status, said } = update([], env);
+    assert.equal(status, 1);
+    assert.match(said, /from the settings page is not finished/);
+    assert.ok(isOld());
+  });
+}

@@ -34,7 +34,7 @@ after(async () => {
 });
 
 // A mirror on 2.3.0 that was set up for updates, with the version 2.2.0 before it.
-const start = async (t, { links = ['current', 'updater', 'before'], settingsBefore = 2 } = {}) => {
+const start = async (t, { links = ['current', 'updater', 'before'], settingsBefore = 2, startedAs = 'apps/current/backend/index.js' } = {}) => {
   fs.rmSync(CALLS, { force: true });
   invent();
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-updates-')));
@@ -54,7 +54,7 @@ const start = async (t, { links = ['current', 'updater', 'before'], settingsBefo
   const paths = {
     apps: at('apps'), versions: at('apps/versions'), updateJob: at('apps/job.json'), updateWanted: at('apps/wanted.json'), updateUnfinished: at('apps/unfinished'), updateTrial: at('apps/trial'), updateQuestion: at('question.json'),
   };
-  const updates = createUpdates({ paths, server: server.url, keys: [key.name], running: '2.3.0', folder, isAllowed: async () => true });
+  const updates = createUpdates({ paths, server: server.url, keys: [key.name], running: '2.3.0', folder, startedAs: at(startedAs), isAllowed: async () => true });
   const app = express().use(express.json());
   registerUpdateRoutes(app, { limitExpensive: (req, res, next) => next(), updates });
   const listening = http.createServer(app);
@@ -116,16 +116,17 @@ test('a version that is not higher is no offer', async (t) => {
   }
 });
 
-for (const [hindrance, parts, links] of [
+for (const [hindrance, parts, links, startedAs] of [
   ['not_set_up', {}, []],
   ['not_set_up', {}, ['current']],
+  ['not_set_up', {}, undefined, 'apps/versions/2.3.0/backend/index.js'],
   ['no_package', { packages: {} }],
   ['needs_node', { needs: { version: '2.0.0', node: 99 } }],
   ['needs_version', { needs: { version: '2.3.5', node: 20 } }],
   ['no_room', { packages: { [process.arch]: { size: 2 ** 50, sha256: 'a'.repeat(64) } } }],
 ]) {
-  test(`an offer that this mirror cannot take says why: ${hindrance}${links ? `, with ${links.length} links` : ''}`, async (t) => {
-    const { ask, offer, readWanted } = await start(t, { links });
+  test(`an offer that this mirror cannot take says why: ${hindrance}${links ? `, with ${links.length} links` : ''}${startedAs ? ', with services from before' : ''}`, async (t) => {
+    const { ask, offer, readWanted } = await start(t, { links, startedAs });
     offer(parts);
     const { json } = await ask('POST', '/ask');
     assert.deepEqual([json.offer.version, json.hindrance], ['2.4.0', hindrance]);

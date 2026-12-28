@@ -197,7 +197,7 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     const [current, updater, before] = ['current', 'updater', 'before'].map(behind);
     // As the backend that runs says it.
     const updates = createUpdates({
-      paths, server: server.url, keys: [key.name], running: versionIn(current), folder: current, isAllowed: async () => true,
+      paths, server: server.url, keys: [key.name], running: versionIn(current), folder: current, startedAs: path.join(paths.apps, 'current/backend/index.js'), isAllowed: async () => true,
     });
     const { job, before: offered } = await updates.read();
     return {
