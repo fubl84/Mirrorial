@@ -9,12 +9,13 @@ const AT_ONCE = Math.max(2, Math.min(5, os.availableParallelism() / 2));
 //   faults      of the new version, see mirror.js
 //   mustReturn  it has to go back
 //   ends        the version that runs in the end when nothing comes in between
+//   code        and why it is not the new one
 const SCENARIOS = {
   'an update that works': { ends: '2.4.0' },
-  'an update whose backend gives no card': { faults: ['answer'], mustReturn: true, seconds: { answer: 0.6 } },
-  'an update whose display draws nothing': { faults: ['picture'], mustReturn: true },
+  'an update whose backend gives no card': { faults: ['answer'], mustReturn: true, code: 'backend_failed', seconds: { answer: 0.6 } },
+  'an update whose display draws nothing': { faults: ['picture'], mustReturn: true, code: 'display_failed' },
   'the way back to the version before': { isBack: true, ends: '2.3.0' },
-  'settings that lie on a stick': { faults: ['picture'], mustReturn: true, areLinks: true },
+  'settings that lie on a stick': { faults: ['picture'], mustReturn: true, code: 'display_failed', areLinks: true },
 };
 
 // The mirror has a version that runs, all of it, with whole settings.
@@ -47,7 +48,7 @@ const assertIsWhole = async (mirror, before, { to, mustReturn = false }) => {
 //   last  only so many steps from the end, when another scenario has the ones before
 const atEveryStep = async (t, what, run, { last = Infinity } = {}) => {
   const {
-    faults, mustReturn, isBack, ends, seconds, areLinks,
+    faults, mustReturn, isBack, ends, code = null, seconds, areLinks,
   } = SCENARIOS[what];
   const prepare = async () => {
     const mirror = await startMirror(t, { areLinks });
@@ -61,7 +62,8 @@ const atEveryStep = async (t, what, run, { last = Infinity } = {}) => {
   const whole = await prepare();
   const { steps: { length: count } } = await whole.press();
   assert.ok(count > 50, `${count} steps`);
-  assert.equal((await whole.mirror.state()).links.current, ends ?? '2.3.0', 'without a trouble');
+  const { links, job } = await whole.mirror.state();
+  assert.deepEqual([links.current, job.code], [ends ?? '2.3.0', code], 'without a trouble');
 
   const came = [];
   const failed = [];
