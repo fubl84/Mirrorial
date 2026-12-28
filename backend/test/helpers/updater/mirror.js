@@ -109,7 +109,7 @@ const treeOf = (folder) => Object.fromEntries(fs.readdirSync(folder, { recursive
   .map((entry) => path.join(entry.parentPath ?? entry.path, entry.name)).sort()
   .map((file) => [path.relative(folder, file), `${(fs.statSync(file).mode & 0o777).toString(8)} ${fs.readFileSync(file, 'utf8')}`]));
 
-const SHORT = { trial: 20, answer: 5, picture: 0.4, quiet: 0.15, look: 0.02, tries: [0.01, 0.01] };
+const SHORT = { download: 60, trial: 20, answer: 5, picture: 0.4, quiet: 0.15, look: 0.02, tries: [0.01, 0.01] };
 
 //   isDisplayOn  whether the mirror has a display
 //   areLinks     its settings lie on a stick, and links lead to them

@@ -13,13 +13,13 @@ const { describePackage, startUpdateServer } = require('./helpers/updateServer')
 const PACKAGE = randomBytes(300000);
 const PATH = `2.4.0/mirrorial-2.4.0-${process.arch}.tar.gz`;
 
-const start = async (t, options) => {
+const start = async (t, { download = 60, ...options } = {}) => {
   const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-download-')), 'download');
   t.after(() => fs.rmSync(path.dirname(folder), { recursive: true, force: true }));
   const server = await startUpdateServer(t);
   server.files[PATH] = PACKAGE;
   const wanted = { version: '2.4.0', arch: process.arch, ...describePackage(PACKAGE) };
-  const load = createDownload({ server: server.url, folder, waits: [0, 0], ...options });
+  const load = createDownload({ server: server.url, folder, seconds: { tries: [0, 0], download }, ...options });
   const file = path.join(folder, wanted.sha256);
   const leave = (content) => { fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(file, content); };
   return { server, folder, wanted, load, file, leave, rangesOf: () => server.requests.map(({ headers }) => headers.range ?? 'all') };
@@ -108,6 +108,26 @@ test('a server that is silent, gone or refuses is given up after some tries, and
 
   server.answer = (request, response) => { response.writeHead(503).end(); return true; };
   assert.equal(await codeOf(load(wanted)), 'network');
+});
+
+test('a download that would take for ever ends as a fault of the network, and the next try goes on there', async (t) => {
+  const { server, wanted, load, file } = await start(t, { download: 0.4 });
+  // Something comes all the time, but never enough.
+  server.answer = (request, response) => {
+    if (server.requests.length > 1) return false;
+    let sent = 0;
+    const timer = setInterval(() => { response.write(PACKAGE.subarray(sent, sent + 100)); sent += 100; }, 10);
+    response.writeHead(200).on('close', () => clearInterval(timer));
+    return true;
+  };
+  const began = performance.now();
+  assert.equal(await codeOf(load(wanted)), 'network');
+  assert.ok(performance.now() - began < 5000);
+  const { size } = fs.statSync(file);
+  assert.ok(size > 500 && size < 50000, `${size} bytes`);
+  await load(wanted);
+  assert.ok(fs.readFileSync(file).equals(PACKAGE));
+  assert.equal(server.requests.at(-1).headers.range, `bytes=${size}-`);
 });
 
 test('another part than the one that was asked for is not taken', async (t) => {

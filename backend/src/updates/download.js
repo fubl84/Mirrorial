@@ -7,8 +7,6 @@ const { pipeline } = require('node:stream/promises');
 const { UpdateError } = require('./errors');
 const { SILENT_MS, openPackage } = require('./server');
 
-const WAITS = [2, 5, 10, 20, 30]; // seconds after a try that has brought nothing. After the last one it gives up
-
 const sizeOf = async (file) => (await fs.promises.stat(file).catch(() => ({ size: 0 }))).size;
 const hashOf = async (file) => {
   const hash = createHash('sha256');
@@ -18,10 +16,11 @@ const hashOf = async (file) => {
 const pause = (seconds) => new Promise((resolve) => { setTimeout(resolve, seconds * 1000); });
 
 // One try. It ends when the connection does, and what came until then is on the disk.
-const loadSome = async (server, wanted, file, { silentMs, onSize }) => {
+const loadSome = async (server, wanted, file, { silentMs, isOver, onSize }) => {
   const { from, stream } = await openPackage(server, wanted, await sizeOf(file));
   const handle = await fs.promises.open(file, from ? 'a' : 'w');
   const giveUp = () => stream.destroy(new Error('silent'));
+  isOver.addEventListener('abort', giveUp);
   let size = from;
   let timer = setTimeout(giveUp, silentMs);
   try {
@@ -37,6 +36,7 @@ const loadSome = async (server, wanted, file, { silentMs, onSize }) => {
     if (error.syscall === 'write') throw error; // the card, and not the network
   } finally {
     clearTimeout(timer);
+    isOver.removeEventListener('abort', giveUp);
     stream.destroy();
     await handle.sync().catch(() => {});
     await handle.close();
@@ -44,10 +44,12 @@ const loadSome = async (server, wanted, file, { silentMs, onSize }) => {
 };
 
 //   folder    for the download. Another one in it is deleted
+//   seconds   { tries, download }, see waits.js
 //   wanted    { version, arch, size, sha256 }
 //   onShare   gets how much of it is here, 0 to 1
 //   -> the whole file. Throws `network` or `damaged`
-const createDownload = ({ server, folder, waits = WAITS, silentMs = SILENT_MS }) => async (wanted, onShare = () => {}) => {
+const createDownload = ({ server, folder, seconds, silentMs = SILENT_MS }) => async (wanted, onShare = () => {}) => {
+  const isOver = AbortSignal.timeout(seconds.download * 1000);
   const file = path.join(folder, wanted.sha256);
   await fs.promises.mkdir(folder, { recursive: true });
   for (const name of await fs.promises.readdir(folder)) {
@@ -66,16 +68,18 @@ const createDownload = ({ server, folder, waits = WAITS, silentMs = SILENT_MS })
       isAllNew = true;
       continue;
     }
+    // Nobody waits that long, and all this time the page can start no other one.
+    if (isOver.aborted) throw new UpdateError('network', 'The download took too long.');
     let problem = 'the connection ended';
-    await loadSome(server, wanted, file, { silentMs, onSize }).catch((error) => {
+    await loadSome(server, wanted, file, { silentMs, isOver, onSize }).catch((error) => {
       if (!(error instanceof UpdateError)) throw error;
       problem = error.message;
     });
     if (await sizeOf(file) > before) {
       emptyTries = 0;
     } else {
-      if (emptyTries === waits.length) throw new UpdateError('network', problem);
-      await pause(waits[emptyTries]);
+      if (emptyTries === seconds.tries.length) throw new UpdateError('network', problem);
+      await pause(seconds.tries[emptyTries]);
       emptyTries += 1;
     }
   }

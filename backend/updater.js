@@ -50,7 +50,7 @@ const run = async ({
     if (hindrance) throw new UpdateError(hindrance === 'no_room' ? 'no_room' : 'no_offer', `The offer does not fit here: ${hindrance}`);
 
     const wanted = { version, arch: process.arch, settings: latest.settings, ...latest.packages[process.arch] };
-    const file = await createDownload({ server, folder: paths.download, waits: seconds.tries })(wanted, job.share);
+    const file = await createDownload({ server, folder: paths.download, seconds })(wanted, job.share);
     await job.phase('checking');
     return unpack(file, wanted, paths.versions);
   };
