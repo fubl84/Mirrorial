@@ -11,6 +11,7 @@ const AT_ONCE = Math.max(2, Math.min(12, os.availableParallelism() / 2));
 const assertIsWhole = async (mirror, before, { to, mustReturn = false }, where) => {
   const now = await mirror.state();
   const isNew = now.links.current === to;
+  assert.deepEqual([now.version, Boolean(now.job.endedAt)], [isNew ? now.job.to : now.job.from, true], `${where}: the page is told so`);
   assert.ok(isNew || now.links.current === before.links.current, `${where}: ${now.links.current} is current`);
   if (mustReturn) assert.ok(!isNew, `${where}: a version that does not run does not stay`);
   assert.ok(now.isLive, `${where}: both services run it`);

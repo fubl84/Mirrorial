@@ -28,6 +28,7 @@ const FAULTS = ['answer', 'stay', 'picture', 'stayPicture', 'start'];
 // In a trial it runs as a real program. It writes into its settings, so a trial with the real ones would be seen.
 const BACKEND = `const fs = require('fs');
 if (fs.existsSync(__dirname + '/../faults/start')) process.exit(1);
+setInterval(() => { if (!fs.existsSync(__filename)) process.exit(); }, 200); // the test is over
 fs.appendFileSync(process.env.MIRRORIAL_CONFIG_PATH, ' ');
 fs.writeFileSync(process.env.MIRRORIAL_DATA_DIR + '/from-the-trial', '');
 require('http').createServer((request, response) => {
@@ -39,7 +40,7 @@ require('http').createServer((request, response) => {
 const COMMANDS = {
   // The real one is slow on a computer with much to write.
   sync: '',
-  sudo: 'shift; exec "$@"',
+  sudo: 'shift; echo "$*" >> "$UNITS/../commands"; exec "$@"',
   'systemd-run': `settings=()
 while [[ $1 == --* ]]; do case $1 in --setenv=*) settings+=("\${1#--setenv=}") ;; esac; shift; done
 env "\${settings[@]}" setsid "$@" > "$UNITS/trial.log" 2>&1 < /dev/null &
@@ -105,7 +106,12 @@ const SHORT = { trial: 20, answer: 5, picture: 0.4, quiet: 0.15, look: 0.02, tri
 
 const startMirror = async (t, { isDisplayOn = true } = {}) => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mu-')));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
+  const running = new Set();
+  t.after(async () => {
+    // A test that has failed can leave one behind, which would make the folder again.
+    for (const child of running) { process.kill(-child.pid, 'SIGKILL'); await once(child, 'close'); }
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  });
   const at = (...names) => path.join(home, ...names);
   const paths = {
     config: at('project/config.json'), dataRoot: at('settings/mirrorial'), apps: at('apps'), versions: at('apps/versions'), download: at('apps/download'), updateJob: at('apps/job.json'), updateWanted: at('apps/wanted.json'), updateUnfinished: at('apps/unfinished'), updateTrial: at('apps/trial'), settingsBefore: at('apps/settings-before'), updateQuestion: at('question.json'),
@@ -163,6 +169,8 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
         ...env, CUT_AT: `${cutAt}`, COUNT_INTO: at('count'), TEST_UPDATER: JSON.stringify({ server: server.url, keys: [key.name], port: backend.address().port, seconds: { ...SHORT, ...seconds } }),
       },
     });
+    running.add(child);
+    child.on('close', () => running.delete(child));
     let log = '';
     [child.stdout, child.stderr].forEach((stream) => stream.on('data', (chunk) => { log += chunk; }));
     const [code, signal] = await once(child, 'close');
@@ -181,6 +189,7 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     return runUpdater(options);
   };
   const boot = async (options) => {
+    fs.rmSync(at('commands'), { force: true });
     const trial = Number(unit('trial'));
     try { if (trial) process.kill(trial, 'SIGKILL'); } catch (error) { /* it has ended */ }
     fs.rmSync(at('units'), { recursive: true });
@@ -199,11 +208,12 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     const updates = createUpdates({
       paths, server: server.url, keys: [key.name], running: versionIn(current), folder: current, startedAs: path.join(paths.apps, 'current/backend/index.js'), isAllowed: async () => true,
     });
-    const { job, before: offered } = await updates.read();
+    const { job, version, before: offered } = await updates.read();
     return {
       runs: { backend: versionIn(unit('mirror-backend')), display: versionIn(unit('mirror-display')) },
       links: { current: versionIn(current), updater: versionIn(updater), before: versionIn(before) },
       isLive: unit('mirror-backend') === current && (!isDisplayOn || unit('mirror-display') === current),
+      version,
       offered,
       job,
       settings: settingsOf(),
@@ -214,7 +224,7 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     };
   };
   return {
-    at, boot, env, key, offer, paths, press, runUpdater, server, settingsOf, state, systemctl, unit,
+    at, boot, commands: () => fs.readFileSync(at('commands'), 'utf8').trim().split('\n'), env, key, offer, paths, press, runUpdater, server, settingsOf, state, systemctl, unit,
   };
 };
 

@@ -74,16 +74,19 @@ const run = async ({
     await change.begin({ kind, from, to });
   };
 
+  const unfinished = await readState(paths.updateUnfinished);
+  const isGoingOn = change.knows(unfinished);
+  // First of all, because the new version is running already. When it hangs the mirror, there are only seconds for that.
+  if (isGoingOn) await change.pickUp(unfinished);
   await clear(paths);
   await removeHalfWritten(paths.updateUnfinished);
-  const unfinished = await readState(paths.updateUnfinished);
   const wanted = await takeWanted(paths.updateWanted);
   // A wish from before a power cut is over. Somebody who switches the mirror on the next morning does not expect it to go dark.
   const isAskedNow = (await job.read())?.phase === 'waiting' && !await job.isLost();
-  if (change.knows(unfinished)) {
+  if (isGoingOn) {
     const [from, to] = await Promise.all([unfinished.from, unfinished.to].map(async (folder) => (await about(folder))?.version ?? ''));
     await job.take({ kind: unfinished.kind, from, to }, { isGoingOn: true });
-    await change.goOn(unfinished);
+    await change.goThrough();
   } else {
     await fs.rm(paths.updateUnfinished, { force: true }); // it says nothing that can be read
     if (isAskedNow && ['update', 'back'].includes(wanted?.kind)) {

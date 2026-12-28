@@ -1,10 +1,9 @@
 // The change from one version to another. The power can go at any moment, so where it stands is in the file `unfinished`:
 //
-//   { kind, from, to, phase, hasDisplay, isDisplayNew, cuts, code }
+//   { kind, from, to, phase, hasDisplay, isDisplayNew, code }
 //     from, to       the folders of the two versions
 //     hasDisplay     whether the display ran before. A mirror without one does not wait for it
 //     isDisplayNew   the display may have been started with the new version
-//     cuts           how often it was cut off while the new version was there
 //     code           why it goes back
 //
 //   keeping     the backend stops, its settings are kept                          -> changing, or returned when that fails
@@ -25,8 +24,6 @@ const {
 } = require('./services');
 const settingsCopy = require('./settingsCopy');
 const { writeState } = require('./stateFile');
-
-const MOST_CUTS = 1; // a version that hangs the whole mirror would do it at every start
 
 //   mirror   { where, token() }, how the backend can be asked
 //   seconds  see waits.js
@@ -85,6 +82,8 @@ const createChange = ({ paths, folders, job, mirror, seconds, log = console.log 
       }
     },
     returning: async () => {
+      // The display too, and first: after a cut it runs already, and it may be what hangs the mirror.
+      if (state.hasDisplay && state.isDisplayNew) await stop(DISPLAY);
       await stop(BACKEND);
       await settingsCopy.putBack(paths);
       await folders.link('current', state.from);
@@ -123,22 +122,24 @@ const createChange = ({ paths, folders, job, mirror, seconds, log = console.log 
 
   const begin = async ({ kind, from, to }) => {
     await job.phase('changing');
-    await note({ kind, from, to, phase: 'keeping', hasDisplay: await isActive(DISPLAY), isDisplayNew: false, cuts: 0, code: null });
+    await note({ kind, from, to, phase: 'keeping', hasDisplay: await isActive(DISPLAY), isDisplayNew: false, code: null });
     await goThrough();
   };
 
-  // After a cut: a new version that is there already may still show that it runs. Everything else goes back.
-  const goOn = async (unfinished) => {
+  // After a cut: what is decided goes on. A new version that has not shown yet that it runs goes back at once and gets no second try,
+  // because it can be the reason for the cut. The page tells people to pull the plug when the mirror is silent for too long, and
+  // that it then starts with a version that works. This only writes down what is to be done, and goThrough() does it.
+  const pickUp = async (unfinished) => {
     state = unfinished;
-    const isThere = await folders.behind('current') === state.to;
-    if (state.phase === 'keeping' || (state.phase === 'changing' && !isThere)) await note({ phase: 'returned', code: 'cut_off' });
-    else if (state.phase === 'changing' && state.cuts >= MOST_CUTS) await note({ phase: 'returning', code: 'cut_off', isDisplayNew: true });
-    else await note({ cuts: state.cuts + 1, isDisplayNew: true });
-    await goThrough();
+    if (['confirmed', 'returned'].includes(state.phase)) return;
+    const isThere = state.phase !== 'keeping' && await folders.behind('current') === state.to;
+    // At the start of the mirror the display took the version that was there, whatever it had before.
+    if (state.phase === 'returning' || isThere) await note({ phase: 'returning', code: state.code ?? 'cut_off', isDisplayNew: true });
+    else await note({ phase: 'returned', code: 'cut_off' });
   };
 
   //   knows  whether this is a file that it has written
-  return { begin, goOn, knows: (unfinished) => Object.hasOwn(PHASES, unfinished?.phase ?? '') };
+  return { begin, goThrough, knows: (unfinished) => Object.hasOwn(PHASES, unfinished?.phase ?? ''), pickUp };
 };
 
 module.exports = { createChange };

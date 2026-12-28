@@ -197,7 +197,7 @@ Without `--archive` the device builds everything itself. That is for larger boar
 3. It keeps the settings, changes to the new version and restarts the backend and the display. That is the dark time of about two minutes.
 4. It watches both for a minute. When one of them does not answer, draws nothing or ends, the old version and the old settings come back.
 
-After a power cut it finishes that at the next start. A version that somebody does not like can be left again with *Go back*, as long as both versions keep their settings in the same form.
+A power cut in the middle does no harm: the mirror goes back to the old version at the next start, or stays with the new one when that was confirmed already. A version that somebody does not like can be left again with *Go back*, as long as both versions keep their settings in the same form.
 
 The versions lie in `~/.local/share/mirrorial`, each in a folder of its own. The services start the one behind the link `current`, and `register_services.sh` sets that up. A mirror from before version 2.3 needs one update by hand for it. `config.json` stays in the clone of the repository, so do not delete that folder.
 

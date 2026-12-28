@@ -153,30 +153,24 @@ test('there is no way back to a version that cannot read the settings of now', a
   await assertUnchanged(mirror, before, 'no_offer');
 });
 
-test('a new version that hangs the mirror gets one more chance and then goes', async (t) => {
-  const mirror = await startMirror(t);
-  const { job: _, ...before } = await mirror.state();
-  mirror.offer({ version: '2.4.0' });
-  // Somebody pulls the plug because the picture stands still.
-  const cutWhileItWatches = async (run) => {
-    const running = run({ seconds: { quiet: 30 } });
-    let job = null;
-    while (job?.phase !== 'watching' || job.by.boot === 'the one before') {
-      await new Promise((resolve) => { setTimeout(resolve, 10); });
-      job = await readState(mirror.paths.updateJob);
-    }
-    process.kill(-job.by.pid, 'SIGKILL');
+// The page tells people to pull the plug when the mirror is silent for ten minutes, and that it then starts with a version that works.
+for (const phase of ['changing', 'watching']) {
+  test(`somebody pulls the plug of a mirror that hangs with the new version, and one time is enough: ${phase}`, async (t) => {
+    const mirror = await startMirror(t);
+    const before = await mirror.state();
+    mirror.offer({ version: '2.4.0', faults: phase === 'changing' ? ['answer'] : [] });
+    const running = mirror.press('update', '2.4.0', { seconds: { answer: 30, quiet: 30 } });
+    const isHanging = async () => (await readState(mirror.paths.updateJob))?.phase === phase && fs.realpathSync(path.join(mirror.paths.apps, 'current')).endsWith('2.4.0');
+    while (!await isHanging()) await new Promise((resolve) => { setTimeout(resolve, 10); });
+    process.kill(-(await readState(mirror.paths.updateJob)).by.pid, 'SIGKILL');
     assert.ok((await running).isCut);
-  };
-  await cutWhileItWatches((options) => mirror.press('update', '2.4.0', options));
-  assert.equal((await mirror.state()).links.current, '2.4.0');
-  await cutWhileItWatches((options) => mirror.boot(options));
-  await mirror.boot();
-  const { job, apps, ...now } = await mirror.state();
-  assert.deepEqual([job.phase, job.code], ['failed', 'cut_off']);
-  const { apps: _apps, ...was } = before;
-  assert.deepEqual(now, was);
-});
+
+    await mirror.boot();
+    await assertUnchanged(mirror, before, 'cut_off');
+    // The display runs already at that time and can be what hangs the mirror, so it goes first.
+    assert.deepEqual(mirror.commands().filter((command) => !command.includes('reset-failed')).slice(0, 3), ['systemctl stop mirror-update-trial', 'systemctl stop mirror-display', 'systemctl stop mirror-backend']);
+  });
+}
 
 test('a wish from before a power cut is not carried out at the next start', async (t) => {
   const mirror = await startMirror(t);

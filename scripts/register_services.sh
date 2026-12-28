@@ -116,6 +116,8 @@ ExecStart="$NODE_PATH" "$APPS/updater/backend/updater.js"
 Restart=on-failure
 RestartSec=30
 Nice=10
+# When the memory is short, it goes last. Without it nobody brings the mirror back.
+OOMScoreAdjust=-500
 User=$ACTUAL_USER
 Environment="HOME=$USER_HOME"
 Environment=NODE_ENV=production
