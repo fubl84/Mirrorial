@@ -90,7 +90,8 @@ beforeEach(() => {
     write(inProject('scripts', name), fs.readFileSync(path.join(SCRIPTS, name)));
     fs.chmodSync(inProject('scripts', name), 0o755);
   }
-  write(inProject('backend/src/settings/migrate.js'), 'console.log("asked", process.argv[2]); process.exitCode = process.env.BAD_SETTINGS ? 1 : 0;');
+  write(inProject('backend/src/updates/folders.js'), fs.readFileSync(path.join(SCRIPTS, '../backend/src/updates/folders.js')));
+  write(inProject('backend/src/settings/migrate.js'), 'const VERSION = 2;\nconsole.log("asked", process.argv[2]); process.exitCode = process.env.BAD_SETTINGS ? 1 : 0;');
   write(inProject('scripts/register_services.sh'), 'echo "register $*" >> "$CALLS"'); // services.test.js looks at the real one
   write(inProject('backend/index.js'), '');
   write(inProject('backend/package.json'), '{}');
@@ -264,9 +265,11 @@ test('on a computer without the services it says so', () => {
 
 // ---- together with the updates from the settings page ----
 
-const takeVersion = (version) => {
+const takeVersion = (version, { settings = 2 } = {}) => {
   const folder = inApps('versions', version);
   write(path.join(folder, 'backend/index.js'), '');
+  write(path.join(folder, 'backend/package.json'), JSON.stringify({ version }));
+  write(path.join(folder, 'version.json'), JSON.stringify({ version, settings }));
   lead(['current', 'updater'], folder);
   lead(['before'], project);
   return folder;
@@ -278,8 +281,20 @@ test('a mirror from before the links gets its services anew, before the restart'
   ['current', 'updater'].forEach((name) => fs.unlinkSync(inApps(name)));
   const { status, said } = update();
   assert.equal(status, 0, said);
-  assert.deepEqual(calls(), ['register --no-restart', ...RESTARTS]);
+  assert.deepEqual(calls(), ['register --check', 'register --no-restart', ...RESTARTS]);
   assert.deepEqual([linkOf('current'), linkOf('updater')], [project, project]);
+});
+
+test('services that somebody has changed by hand stop it before anything changes', () => {
+  archiveInItsPlace();
+  askForNewPackages();
+  write(path.join(home, 'unit'), `ExecStart=node ${project}/backend/index.js`);
+  write(inProject('scripts/register_services.sh'), 'echo "register $*" >> "$CALLS"; [[ $1 != --check ]]');
+  const { status } = update();
+  assert.equal(status, 1);
+  assert.deepEqual(calls(), ['register --check']);
+  assert.ok(isOld());
+  assert.equal(read('backend/node_modules/.package-lock.json'), 'old packages');
 });
 
 test('a mirror with a version from the settings page changes to this folder', () => {
@@ -299,6 +314,28 @@ test('when this folder does not run there, the version from the settings page co
   assert.match(said, /Back to the version in/);
   assert.deepEqual([linkOf('current'), linkOf('updater'), linkOf('before')], [version, version, project]);
   assert.deepEqual(calls().filter((call) => call.includes('restart')), ['systemctl restart mirror-backend.service', 'systemctl restart mirror-backend.service']);
+});
+
+test('a version that keeps the settings in another form does not come back, and it says what to do', () => {
+  archiveInItsPlace();
+  takeVersion('2.4.0', { settings: 1 });
+  const { status, said } = update([], { BACKEND_IS_SILENT: '1' });
+  assert.equal(status, 1);
+  assert.match(said, /does not go back[^]*form 1, and here they\n.*form 2 by now\. Repair what the log says/);
+  assert.equal(linkOf('current'), project);
+  assert.deepEqual(calls().filter((call) => call.includes('restart')), ['systemctl restart mirror-backend.service']);
+});
+
+test('a button that is pressed on the page while this works comes first', () => {
+  archiveInItsPlace();
+  const version = takeVersion('2.4.0');
+  askForNewPackages();
+  fs.appendFileSync(path.join(home, 'bin/npm'), '\necho "{}" > "$HOME/.local/share/mirrorial/wanted.json"\n');
+  const { status, said } = update();
+  assert.equal(status, 1);
+  assert.match(said, /from the settings page is not finished.*Then run this again/);
+  assert.equal(linkOf('current'), version);
+  assert.ok(!calls().some((call) => call.includes('restart')));
 });
 
 for (const [what, begin, env] of [

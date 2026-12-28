@@ -209,7 +209,7 @@ git checkout <commit of the archive>
 ./scripts/update.sh /path/to/the/archive
 ```
 
-`update.sh` installs the packages of the backend, checks whether the stored settings can be carried over, puts the page and the display in their places, restarts the backend, waits for its answer and then restarts the display. An archive of another commit is refused. Until the restart the mirror goes on as before, whatever fails. From then on the mirror runs the clone, also when it had a version from the settings page. When its backend does not answer, that version comes back.
+`update.sh` installs the packages of the backend, checks whether the stored settings can be carried over, puts the page and the display in their places, restarts the backend, waits for its answer and then restarts the display. An archive of another commit is refused. Until the restart the mirror goes on as before, whatever fails. From then on the mirror runs the clone, also when it had a version from the settings page. When its backend does not answer, that version comes back, as long as both keep their settings in the same form. Otherwise the script says what to do.
 
 ### The scripts
 
