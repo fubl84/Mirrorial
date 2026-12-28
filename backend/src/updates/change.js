@@ -24,7 +24,7 @@ const { drawnAt, hasCard } = require('./ask');
 const { sync } = require('./commands');
 const { UpdateError, codeOf } = require('./errors');
 const {
-  BACKEND, DISPLAY, isActive, restart, start, stop, waitUntil, watch,
+  BACKEND, DISPLAY, isWanted, restart, start, stop, waitUntil, watch,
 } = require('./services');
 const settingsCopy = require('./settingsCopy');
 const { writeState } = require('./stateFile');
@@ -185,7 +185,7 @@ const createChange = ({ paths, folders, job, mirror, seconds, log = console.log 
   const begin = async ({ kind, from, to }) => {
     await job.phase('changing');
     await note({
-      kind, from, to, phase: 'keeping', hasDisplay: await isActive(DISPLAY), isDisplayNew: false, code: null, config: paths.config, dataRoot: paths.dataRoot,
+      kind, from, to, phase: 'keeping', hasDisplay: await isWanted(DISPLAY), isDisplayNew: false, code: null, config: paths.config, dataRoot: paths.dataRoot,
     });
   };
 

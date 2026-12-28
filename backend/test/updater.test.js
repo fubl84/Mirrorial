@@ -132,6 +132,29 @@ test('a mirror whose display is switched off does not wait for a picture, and it
   assert.deepEqual([runs, job.phase], [{ backend: '2.4.0', display: null }, 'done']);
 });
 
+for (const [what, says, isWanted] of [
+  ['has crashed too often', ['failed', 'loaded', 'enabled'], true],
+  ['is just between two crashes', ['activating', 'loaded', 'enabled'], true],
+  ['was stopped by hand', ['inactive', 'loaded', 'enabled'], false],
+  ['has crashed before somebody switched it off', ['failed', 'loaded', 'disabled'], false],
+  ['is not registered', ['inactive', 'not-found', ''], false],
+]) {
+  test(`a display that ${what} ${isWanted ? 'gets the new version, which has to draw' : 'stays as it is'}`, async (t) => {
+    const mirror = await startMirror(t, { isDisplayOn: false });
+    const [state, file, atStart] = says;
+    fs.writeFileSync(mirror.at('mirror-display-says'), `ActiveState=${state}\nLoadState=${file}\nUnitFileState=${atStart}\nNRestarts=7\n`);
+    mirror.offer({ version: '2.4.0', faults: ['picture'] });
+    await mirror.press('update', '2.4.0');
+    assert.deepEqual([(await mirror.state()).job.code, mirror.commands().includes('systemctl restart mirror-display')], isWanted ? ['display_failed', true] : [null, false]);
+
+    if (!isWanted) return;
+    fs.rmSync(mirror.at('units/mirror-display'));
+    mirror.offer({ version: '2.4.0' });
+    await mirror.press('update', '2.4.0');
+    assert.deepEqual((await mirror.state()).runs, { backend: '2.4.0', display: '2.4.0' });
+  });
+}
+
 for (const [what, prepare, code] of [
   ['a signature of somebody else', (mirror) => { const file = JSON.parse(mirror.server.files['latest.json']); mirror.server.files['latest.json'] = signLatest(JSON.parse(file.signed), makeKey().pem); }, 'not_signed'],
   ['another version than the one that somebody has agreed to', (mirror) => mirror.offer({ version: '2.5.0' }), 'no_offer'],

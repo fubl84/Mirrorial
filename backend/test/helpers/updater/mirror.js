@@ -75,7 +75,7 @@ start() {
 case $1 in
   show)
     if [[ $unit == mirror-backend ]]; then echo "Environment=$(cat "$UNITS/../variables")"; echo "EnvironmentFiles=$(cat "$UNITS/../variables-file" 2> /dev/null)"; fi
-    if [[ ! -f $file ]]; then echo ActiveState=inactive; echo NRestarts=0; exit; fi
+    if [[ ! -f $file ]]; then cat "$UNITS/../$unit-says" 2> /dev/null || printf 'ActiveState=inactive\nLoadState=loaded\nUnitFileState=enabled\nNRestarts=0\n'; exit; fi
     fault=stay; if [[ $unit == mirror-display ]]; then fault=stayPicture; fi
     if [[ -f $(cat "$file")/faults/$fault ]]; then echo x >> "$file.restarts"; fi
     echo ActiveState=active; echo "NRestarts=$(cat "$file.restarts" 2> /dev/null | wc -l)" ;;

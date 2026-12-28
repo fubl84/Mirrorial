@@ -9,13 +9,21 @@ const MOST_RESTARTS = 3;
 
 const pause = (seconds) => new Promise((resolve) => { setTimeout(resolve, seconds * 1000); });
 
+const ask = async (unit, ...names) => {
+  const { stdout } = await run('systemctl', ['show', unit, ...names.map((name) => `--property=${name}`)]);
+  return Object.fromEntries(stdout.trim().split('\n').map((line) => line.split('=')));
+};
 //   -> { state: 'active' | 'inactive' | 'failed' | ..., restarts }. `restarts` counts those that systemd made by itself
 const look = async (unit) => {
-  const { stdout } = await run('systemctl', ['show', unit, '--property=ActiveState', '--property=NRestarts']);
-  const values = Object.fromEntries(stdout.trim().split('\n').map((line) => line.split('=')));
-  return { state: values.ActiveState, restarts: Number(values.NRestarts) || 0 };
+  const { ActiveState: state, NRestarts } = await ask(unit, 'ActiveState', 'NRestarts');
+  return { state, restarts: Number(NRestarts) || 0 };
 };
-const isActive = async (unit) => (await look(unit)).state === 'active';
+// Whether it should run here. One that has crashed should, and the new version may be the one that helps it. One that is not registered,
+// that somebody has switched off, or that somebody has stopped by hand should not.
+const isWanted = async (unit) => {
+  const { ActiveState: state, LoadState: file, UnitFileState: atStart } = await ask(unit, 'ActiveState', 'LoadState', 'UnitFileState');
+  return state === 'active' || (file === 'loaded' && state !== 'inactive' && !['disabled', 'masked'].includes(atStart));
+};
 
 const stop = (unit) => sudo('systemctl', 'stop', unit);
 // systemd does not start a service again that ended several times within seconds, until it has forgotten that.
@@ -58,5 +66,5 @@ const watch = async (units, { seconds, every }) => {
 };
 
 module.exports = {
-  BACKEND, DISPLAY, isActive, restart, start, stop, waitUntil, watch,
+  BACKEND, DISPLAY, isWanted, restart, start, stop, waitUntil, watch,
 };
