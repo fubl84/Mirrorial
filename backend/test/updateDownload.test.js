@@ -165,7 +165,7 @@ test('the question for the newest version takes no other address, no long answer
   server.files['latest.json'] = 'x'.repeat(256 * 1024 + 1);
   assert.equal(await codeOf(askLatest(server.url)), 'unreadable');
   delete server.files['latest.json'];
-  assert.equal(await codeOf(askLatest(server.url)), 'network');
+  assert.equal(await codeOf(askLatest(server.url)), 'unreadable', 'a server that has none was reached');
   // One that sends a letter now and then would keep somebody waiting for ever.
   server.answer = (request, response) => {
     const drip = setInterval(() => response.write('x'), 20);

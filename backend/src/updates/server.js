@@ -21,7 +21,8 @@ const get = (address, options) => axios.get(address, {
   timeout: SILENT_MS, maxRedirects: 0, ...options, headers: { ...HEADERS, ...options.headers },
 }).catch((error) => {
   const isTooLong = error.code === 'ERR_BAD_RESPONSE' && /maxContentLength/.test(error.message);
-  throw new UpdateError(isTooLong ? 'unreadable' : 'network', `The update server: ${error.message}`);
+  const hasRefused = error.response?.status >= 400; // the network works. A hotel would send somebody to its own page
+  throw new UpdateError(isTooLong || hasRefused ? 'unreadable' : 'network', `The update server: ${error.message}`);
 });
 
 //   -> the text of latest.json. Throws `network` or `unreadable`

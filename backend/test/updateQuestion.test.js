@@ -52,7 +52,7 @@ test('without an internet it tries again after an hour, and keeps the offer that
   const { server, clock, open, asked } = await start(t);
   const question = open();
   await question.ask();
-  delete server.files['latest.json'];
+  server.answer = (request, response) => { response.destroy(); return true; };
   clock.now += 25 * HOUR;
   await question.look();
   const { askedAt, problem, latest } = await question.read();
@@ -68,9 +68,45 @@ test('without an internet it tries again after an hour, and keeps the offer that
 
 test('a mirror that never got an answer says why, and has no time for it', async (t) => {
   const { server, open } = await start(t);
-  delete server.files['latest.json'];
+  server.answer = (request, response) => { response.destroy(); return true; };
   await open().ask();
   assert.deepEqual(await open().read(), { askedAt: null, problem: 'network', latest: null });
+});
+
+test('a server that answers with a refusal is reached, so the network is not to blame, and it is asked again after an hour', async (t) => {
+  const { server, clock, open, asked } = await start(t);
+  const question = open();
+  await question.ask();
+  for (const status of [403, 404, 500, 503]) {
+    server.answer = (request, response) => { response.writeHead(status).end('no'); return true; };
+    clock.now += 1.1 * HOUR;
+    await question.ask();
+    const { problem, latest } = await question.read();
+    assert.deepEqual([problem, latest.version], ['unreadable', '2.4.0'], `${status}`);
+  }
+  server.answer = (request, response) => { response.writeHead(302, { Location: 'https://login.example.org/' }).end(); return true; };
+  await question.ask();
+  assert.equal((await question.read()).problem, 'network', 'that is a hotel');
+  server.answer = (request, response) => { response.writeHead(500).end(); return true; };
+  await question.ask();
+  const before = asked();
+  clock.now += 1.1 * HOUR;
+  await question.look();
+  assert.equal(asked(), before + 1);
+});
+
+test('an older answer than the one that is known takes no offer away', async (t) => {
+  const { server, clock, open } = await start(t);
+  const question = open();
+  await question.ask();
+  for (const [version, stays] of [['2.3.9', '2.4.0'], ['2.4.1', '2.4.1'], ['2.4.0', '2.4.1']]) {
+    server.files['latest.json'] = signLatest(offerOf({ version }), key.pem);
+    clock.now += HOUR;
+    await question.ask();
+    const known = await question.read();
+    assert.deepEqual([known.latest.version, known.problem, known.askedAt], [stays, null, new Date(clock.now).toISOString()]);
+    assert.deepEqual(await open().read(), known, 'also after a new start');
+  }
 });
 
 test('an answer that is not signed or cannot be read says so and changes no offer', async (t) => {
@@ -93,7 +129,8 @@ test('an answer that is not signed or cannot be read says so and changes no offe
 test('what lies in the cache is not believed: a changed file or a key that is gone is no offer', async (t) => {
   const { file, open } = await start(t);
   await open().ask();
-  assert.equal((await open([]).read()).latest, null);
+  const other = await open([makeKey().name]).read();
+  assert.deepEqual([other.latest, other.problem], [null, 'not_signed'], 'and it says why');
   const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
   fs.writeFileSync(file, JSON.stringify({ ...stored, text: stored.text.replace('2.4.0', '2.4.9') }));
   assert.equal((await open().read()).latest, null);
