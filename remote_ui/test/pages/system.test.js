@@ -1,7 +1,7 @@
 import '../helpers/zone.js';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { qrOf } from '../../src/pages/system/qr.js';
@@ -647,7 +647,8 @@ describe('old copies', () => {
 
   test('are not there when there are none', async () => {
     const page = await open();
-    await seen(page.getByText(t.updates.version('2.0'), { exact: true }));
+    const { version } = JSON.parse(readFileSync(new URL('../../../backend/package.json', import.meta.url), 'utf8'));
+    await seen(page.getByText(t.updates.version(version), { exact: true }));
     if (!(await mirror.ask('GET', '/api/settings/old-copies')).json.oldCopies.length) assert.equal(await page.getByRole('heading', { name: t.copies.title }).count(), 0);
   });
 
