@@ -64,6 +64,8 @@ const placesBeside = async ({ config, dataRoot }) => {
 //      starts in between carries them over once more
 // Nothing uses up the kept ones, so it can be done again after a cut.
 const prepareBack = async (paths) => {
+  // Somebody has deleted them, and nobody can bring them back. The ones of now are better than a change that never ends.
+  if (!await isThere(paths.settingsBefore)) return async () => {};
   const kept = placesIn(paths.settingsBefore);
   const {
     ownConfig, ownData, nextConfig, nextData, oldData,

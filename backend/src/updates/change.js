@@ -21,7 +21,6 @@
 
 const fs = require('node:fs/promises');
 const { drawnAt, hasCard } = require('./ask');
-const { sync } = require('./commands');
 const { UpdateError, codeOf } = require('./errors');
 const {
   BACKEND, DISPLAY, isWanted, restart, start, stop, waitUntil, watch,
@@ -124,7 +123,6 @@ const createChange = ({ paths, folders, job, mirror, seconds, log = console.log 
         await settingsCopy.keep(placesOfSettings());
         await settingsCopy.rehearse(placesOfSettings());
         await note({ phase: 'changing' });
-        await sync();
       } catch (error) {
         log(`Nothing was changed: ${error.message}`);
         await settingsCopy.drop(placesOfSettings());

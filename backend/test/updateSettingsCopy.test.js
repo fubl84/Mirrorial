@@ -88,6 +88,16 @@ test('a mirror without a config.json, or with an empty data folder, gets them ba
   assert.deepEqual(read(paths), { config: null, data: {} });
 });
 
+test('without the kept settings the ones of now stay, and the way back can end', async (t) => {
+  const { paths } = start(t);
+  await keep(paths);
+  carryOver(paths);
+  const now = read(paths);
+  fs.rmSync(paths.settingsBefore, { recursive: true });
+  await (await prepareBack(paths))();
+  assert.deepEqual(read(paths), now);
+});
+
 test('a copy that cannot be deleted is out of the way, and what is new gets its place', async (t) => {
   const { at, paths } = start(t);
   fs.chmodSync(path.join(paths.dataRoot, 'history'), 0o500); // nobody can delete a file in there, also not in a copy
