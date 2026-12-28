@@ -1,6 +1,6 @@
 # Mirrorial
 
-Current version: `2.2.0`
+Current version: `2.3.0`
 
 Mirrorial is an open source smart mirror. A native Flutter app draws the mirror, a small Node.js backend holds the settings and asks the services, and a page in the browser sets everything up. There is no Chromium on the mirror, so a Raspberry Pi Zero 2 W with 512 MB is enough for it.
 
@@ -14,6 +14,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - Up to three tiles that take turns at one place
 - Times of day: in the morning only the tiles you need, at night a dark and quiet mirror. Off until you switch it on
 - Undo for the last 20 saves, and a backup file
+- Updates at the press of a button, signed by the developer. The mirror tries each one first and goes back by itself when it does not run
 - A Christmas mode from 23 to 27 December, with lights at the clock, snow and a winter landscape along the bottom
 - Birthdays of the household. Guests bring presents to the clock in the three days before, and on the day the whole mirror celebrates
 
@@ -40,7 +41,7 @@ Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The p
 | **Daily brief** | Questions of the mirror, the card now, in the evening and in the morning, why each line is there, your rules, and what may leave the house |
 | **People and calendars** | Who lives here, whose calendar is whose, when which bin goes out, the places you go to and the stops near you |
 | **Connections** | Every service with its key, and whether it works: Google Routes, OpenRouteService, Aviationstack, Google Calendar, Home Assistant, the weather and the AI |
-| **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, backup file, earlier settings |
+| **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, version and updates, backup file, earlier settings |
 
 A tile is one thing on the mirror, for example the clock. What takes turns in one tile are **Slides**. The lamps and sensors of Home Assistant are **Smart Home Tiles** inside one tile of the mirror.
 
@@ -189,7 +190,18 @@ Without `--archive` the device builds everything itself. That is for larger boar
 
 ### 3. Update
 
-On the mirror:
+**On the settings page.** Once a day the mirror asks `updates.flamingbattenberg.de` for the newest version. **System > Version and updates** offers it with what is new, and *Install* does the rest:
+
+1. It downloads the package and takes it only when it is the one that the developer has signed.
+2. It starts the new backend beside the old one, with a copy of the settings and without a network. The mirror goes on meanwhile.
+3. It keeps the settings, changes to the new version and restarts the backend and the display. That is the dark time of about two minutes.
+4. It watches both for a minute. When one of them does not answer, draws nothing or ends, the old version and the old settings come back.
+
+After a power cut it finishes that at the next start. A version that somebody does not like can be left again with *Go back*, as long as both versions keep their settings in the same form.
+
+The versions lie in `~/.local/share/mirrorial`, each in a folder of its own. The services start the one behind the link `current`, and `register_services.sh` sets that up. A mirror from before version 2.3 needs one update by hand for it. `config.json` stays in the clone of the repository, so do not delete that folder.
+
+**By hand**, to any commit. On the mirror:
 
 ```bash
 git fetch
@@ -197,7 +209,7 @@ git checkout <commit of the archive>
 ./scripts/update.sh /path/to/the/archive
 ```
 
-`update.sh` installs the packages of the backend, checks whether the stored settings can be carried over, puts the page and the display in their places, restarts the backend, waits for its answer and then restarts the display. An archive of another commit is refused. Until the restart the mirror goes on as before, whatever fails.
+`update.sh` installs the packages of the backend, checks whether the stored settings can be carried over, puts the page and the display in their places, restarts the backend, waits for its answer and then restarts the display. An archive of another commit is refused. Until the restart the mirror goes on as before, whatever fails. From then on the mirror runs the clone, also when it had a version from the settings page. When its backend does not answer, that version comes back.
 
 ### The scripts
 
@@ -209,7 +221,9 @@ git checkout <commit of the archive>
 | `install_archive.sh` | Puts the page and the display of an archive in their places, without a restart |
 | `settings-from-before.sh` | Puts back the settings of version 1 |
 | `check_health.sh` | Says whether the services run |
-| `install_deps.sh`, `install_engine.sh`, `build_display.sh`, `register_services.sh`, `setup_swap.sh` | Single steps of the installer |
+| `register_services.sh` | Registers the backend, the display and the updater. It can be run again at any time and does not change the version |
+| `install_deps.sh`, `install_engine.sh`, `build_display.sh`, `setup_swap.sh` | Single steps of the installer |
+| `release/` | For the developer, see [Publishing a version](#publishing-a-version) |
 | `build_preview.sh` | Builds the live picture of the settings page |
 | `run_mac.sh`, `check_display.sh`, `flutterw.sh` | For development |
 
@@ -256,6 +270,31 @@ node --test scripts/test/
 `.github/workflows/ci.yml` runs all of this on every push to `main`, `master` and `improvement/**` branches and on pull requests, with the page in Chrome and in WebKit. `npm audit` is reported but does not fail the build.
 
 A new kind of tile is described in [MODULE_DEVELOPMENT.md](./MODULE_DEVELOPMENT.md).
+
+## Publishing a version
+
+This is for the developer, on a computer with Flutter. A mirror takes an update only with a signature of a key in `backend/src/updates/trust.js`. As long as there is none, it takes nothing.
+
+**The key, once.** `node scripts/release/make_key.js <path outside the project>` writes the private key and prints the public one. The public one goes into `KEYS` in `trust.js`. The private one never leaves the computer, except for a copy in a safe place. Whoever has it can send an update to every mirror, and without it no mirror takes one any more. For a new key, both stand in `KEYS` until every mirror has a version that knows the new one.
+
+**The number** has three parts. It stands in `backend/package.json`, and `set_version.sh` writes it into all the others.
+
+| Part | Goes up when | Example |
+|---|---|---|
+| First | the settings get a new form, or something that people use goes away | 2.1.3 becomes 3.0.0 |
+| Second | something new comes | 2.1.3 becomes 2.2.0 |
+| Third | something is repaired | 2.1.3 becomes 2.1.4 |
+
+**Each version:**
+
+1. `scripts/release/set_version.sh 2.4.0`
+2. Write what is new into `CHANGELOG.md` and `CHANGELOG.de.md`, in words for people at home. The mirror shows both. `node --test scripts/test/` says when something is missing.
+3. Commit, and set the tag: `git tag v2.4.0`
+4. `scripts/release/build_package.sh arm64` makes `dist/mirrorial-2.4.0-arm64.tar.gz`: a whole Mirrorial, ready to run. The mirror builds and fetches nothing.
+5. `MIRRORIAL_SIGNING_KEY=<private key> node scripts/release/sign.js` writes `dist/latest.json`. When a version needs a newer Node.js or cannot follow on every older version, change `NEEDS` in this file first.
+6. `MIRRORIAL_UPDATES_TARGET=user@host:/path scripts/release/publish.sh --dry-run`, and then without `--dry-run`. It checks everything as a mirror does, uploads the package first and `latest.json` last, and reads both back from the outside.
+
+The server needs no program, only a folder that is readable over https. An older version cannot be sent as an update. To take a bad version back, publish the good one with a higher number.
 
 ## Project structure
 
@@ -415,7 +454,7 @@ The card is built after every calendar sync and answered from memory, so a slow 
 | Trains and flights by their number, and their stations | Transitous, or Aviationstack with your key | *Titles only*, *Everything in an event* |
 | Addresses in calendar events, and the route there | the same as for your own places | *Everything in an event* |
 
-A [work calendar](#work-calendars) is left out of the last three until you allow it. Titles, notes and names are not sent to any of these services. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
+A [work calendar](#work-calendars) is left out of the last three until you allow it. Titles, notes and names are not sent to any of these services. The update server is asked once a day with the version of the mirror and the type of its processor, until you switch that off under **System**. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
 
 The data comes from [Open-Meteo](https://open-meteo.com/), the [Deutscher Wetterdienst](https://www.dwd.de/) by way of [Bright Sky](https://brightsky.dev/), the [OpenHolidays API](https://www.openholidaysapi.org/), [Transitous](https://transitous.org/sources/) and, with your key, Google Maps, [openrouteservice.org by HeiGIT](https://openrouteservice.org/), [aviationstack](https://aviationstack.com/) and OpenWeatherMap.
 
@@ -486,7 +525,8 @@ The backend API is protected by an access token. The settings page calls it the 
 | `MIRRORIAL_TRUST_LOCAL` | `false` = even requests from this machine need the token | `true` |
 | `MIRRORIAL_ALLOWED_ORIGINS` | Extra browser origins (comma separated) allowed to call the API, e.g. the host name the settings page is served from | none |
 | `MIRRORIAL_DATA_DIR` | Where everything but `config.json` is kept | `~/.config/mirrorial` |
-| `MIRRORIAL_CONFIG_PATH` | Location of `config.json` | `config.json` in the project root |
+| `MIRRORIAL_CONFIG_PATH` | Location of `config.json`. The service names it | `config.json` in the project root |
+| `MIRRORIAL_APPS_DIR` | Where the versions from updates lie | `~/.local/share/mirrorial` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional defaults for the direct Google connection | none |
 
 ### Time zone

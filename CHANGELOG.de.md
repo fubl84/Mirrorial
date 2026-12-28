@@ -1,5 +1,11 @@
 # Was ist neu
 
+## 2.3.0 (30 December 2026)
+
+**Updates auf Knopfdruck.** Der Spiegel sagt, wenn es eine neue Version gibt und was darin neu ist, und installiert sie, wenn ihr unter **System > Version und Updates** auf *Installieren* drückt. Das dauert einige Minuten, und etwa zwei davon ist der Spiegel dunkel. Alle Einstellungen bleiben. Von selbst wird nichts installiert, und das tägliche Nachsehen lässt sich ausschalten. Ein Spiegel, der schon eingerichtet ist, braucht dafür ein letztes Update von Hand.
+
+**Eine neue Version muss sich beweisen.** Der Spiegel nimmt nur, was der Entwickler unterschrieben hat, und probiert es mit einer Kopie eurer Einstellungen aus, bevor er etwas ändert. Wenn die neue Version nicht startet, nichts zeichnet oder in der ersten Minute stehen bleibt, geht der Spiegel von selbst zur vorigen zurück, mit euren Einstellungen. Ein Stromausfall mittendrin schadet nicht. Gefällt euch die neue Version nicht, könnt ihr auch selbst zurückgehen.
+
 ## 2.2.0 (26 December 2026)
 
 **Tageszeiten.** Am Morgen zeigt der Spiegel nur, was ihr braucht, am Tag alles, und in der Nacht ist er dunkel und ruhig. Ihr wählt, welche Tiles zu welcher Zeit zu sehen sind, wann sie beginnt und wie dunkel die Nacht ist. Jedes Tile behält seinen Platz. Ein Knopf zeigt eine der Zeiten für eine Stunde, zum Beispiel die Nacht während eines Films. An Weihnachten und an Geburtstagen beginnt die Nacht um Mitternacht. Das alles ist aus, bis ihr es unter **Spiegel > Tageszeiten** einschaltet.

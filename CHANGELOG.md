@@ -1,5 +1,11 @@
 # What is new
 
+## 2.3.0 (30 December 2026)
+
+**Updates at the press of a button.** The mirror says when there is a new version, with what is new in it, and installs it when you press *Install* under **System > Version and updates**. It takes a few minutes, and for about two of them the mirror is dark. All settings stay. Nothing is installed by itself, and the daily look for a new version can be switched off. A mirror that is installed already needs one last update by hand for this.
+
+**A new version has to prove itself.** The mirror takes only what the developer has signed, and tries it with a copy of your settings before it changes anything. When the new version does not start, draws nothing or stops in the first minute, the mirror goes back to the one before by itself, with your settings. A power cut in the middle does no harm. If you do not like the new version, you can go back yourself.
+
 ## 2.2.0 (26 December 2026)
 
 **Times of day.** In the morning the mirror shows only what you need, by day everything, and at night it is dark and quiet. You choose which tiles are seen at each time, when it begins and how dark the night is, and every tile keeps its place. A button shows one of them for an hour, for example the night during a film. At Christmas and on birthdays the night begins at midnight. It is off until you switch it on under **Mirror > Times of day**.
