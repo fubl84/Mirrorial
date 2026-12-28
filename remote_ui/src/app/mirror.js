@@ -1,5 +1,6 @@
 import { createStore } from '../settings/createStore.js';
 import { api, onAnswer } from './api.js';
+import { mayBeAway } from './updates.js';
 
 // Whether the mirror answers, and what it says about itself.
 
@@ -43,7 +44,7 @@ const answered = () => {
 const missed = () => {
   misses += 1;
   if (restart) mirror.set({ status: Date.now() < restart.until ? 'restarting' : 'silent' });
-  else if (misses > 1) mirror.set({ status: 'silent' });
+  else if (misses > 1) mirror.set({ status: mayBeAway() ? 'restarting' : 'silent' });
 };
 
 // Nobody knows when it had started, if it was restarted before its first answer. Then only its silence says it.

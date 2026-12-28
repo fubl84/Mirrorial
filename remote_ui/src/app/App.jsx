@@ -17,6 +17,7 @@ import { PAGES } from './pages.js';
 import { problemOf } from './problem.js';
 import { route } from './route.js';
 import { SaveBar } from './SaveBar.jsx';
+import { newsOf, renewPage, updates, watchUpdates, wordsOf } from './updates.js';
 
 // Until the settings are here.
 const Start = ({ problem }) => {
@@ -35,10 +36,11 @@ const useWatch = (isReady, hasChanges) => {
   const { shell } = useTexts();
   const { savedTimes, secrets } = useSettings();
   const { status } = useStore(mirror);
+  const news = newsOf(useStore(updates));
 
   useEffect(() => {
     if (!isReady) return undefined;
-    const ends = [watchMirror(settings.resume), watchAttention()];
+    const ends = [watchMirror(settings.resume), watchAttention(), watchUpdates()];
     // Another device may have changed something while this one was not looked at.
     const look = () => { if (document.visibilityState === 'visible') settings.load({ isByItself: true }); };
     document.addEventListener('visibilitychange', look);
@@ -63,6 +65,11 @@ const useWatch = (isReady, hasChanges) => {
     if (!isFirst.current) checkMirror();
     isFirst.current = false;
   }, [isReady, savedTimes, secrets]);
+  const isOld = news?.is === 'old';
+  useEffect(() => (isOld ? renewPage() : undefined), [isOld]);
+  // Every page has a notice about it, and here is the voice of it.
+  const newsWords = news && Object.values(wordsOf(news, shell.update, hasChanges)).join(' ');
+  useEffect(() => { if (newsWords) announce(newsWords); }, [newsWords]);
   // After a save the bar says it.
   useEffect(() => { if (status === 'silent' && settings.get().save.step !== 'unreached') announce(shell.problems.silent); }, [status, shell]);
 };
