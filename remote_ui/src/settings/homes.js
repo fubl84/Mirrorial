@@ -190,6 +190,7 @@ export const HOMES = [
   ['/system/rotation', 'system', 'rotation'],
   ['/system/power/autoShutdownEnabled', 'system', 'offInTheEvening'],
   ['/system/power/autoShutdownTime', 'system', 'offAt'],
+  ['/system/updates/daily', 'system', 'askDaily'],
   ['/system/backendUrl', null],
 ];
 

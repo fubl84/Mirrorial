@@ -1,6 +1,4 @@
 import { api } from '../../app/api.js';
-import { mirror } from '../../app/mirror.js';
-import { useStore } from '../../settings/createStore.js';
 import { useTexts } from '../../texts/index.js';
 import { Block } from '../../ui/Block.jsx';
 import { Card, Columns, Stack } from '../../ui/Card.jsx';
@@ -13,18 +11,9 @@ import { OldCopies } from './OldCopies.jsx';
 import { Phone } from './Phone.jsx';
 import { Pin } from './Pin.jsx';
 import { Power } from './Power.jsx';
+import { Updates } from './Updates.jsx';
 
 const askDevice = () => api.get('/system/capabilities', { isByItself: true });
-
-// A mirror that somebody runs from the code does not know all of them.
-const Version = () => {
-  const { system: { version: texts } } = useTexts();
-  const { name, backend, admin, display } = useStore(mirror).answer?.versions ?? {};
-  if (!name) return null;
-  const parts = [backend, admin, display];
-  const words = (!parts.every(Boolean) && texts.alone) || (new Set(parts).size > 1 ? texts.apart : texts.together);
-  return <p className={`border-t border-line pt-3 text-small ${words === texts.apart ? 'text-amber' : 'text-soft'}`}>{words(name)}</p>;
-};
 
 export const SystemPage = () => {
   const { system } = useTexts();
@@ -34,6 +23,8 @@ export const SystemPage = () => {
       <Columns>
         <Stack>
           <LanguageAndTime device={device} />
+          {/* Above what grows when the mirror answers, so that a link to it still leads there then. */}
+          <Block id="updates"><Updates /></Block>
           <Block id="power"><Power device={device} /></Block>
         </Stack>
         <Stack>
@@ -41,10 +32,7 @@ export const SystemPage = () => {
           <Block id="backup"><Backup /></Block>
           <OldCopies />
           <Block id="pin"><Pin /></Block>
-          <Card>
-            <Phone />
-            <Version />
-          </Card>
+          <Card><Phone /></Card>
         </Stack>
       </Columns>
     </Page>

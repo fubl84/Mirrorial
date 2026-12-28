@@ -647,7 +647,7 @@ describe('old copies', () => {
 
   test('are not there when there are none', async () => {
     const page = await open();
-    await seen(page.getByText(en.system.version.together('2.0')));
+    await seen(page.getByText(t.updates.version('2.0'), { exact: true }));
     if (!(await mirror.ask('GET', '/api/settings/old-copies')).json.oldCopies.length) assert.equal(await page.getByRole('heading', { name: t.copies.title }).count(), 0);
   });
 
@@ -696,7 +696,7 @@ test('files that a power cut has damaged together each say what was in them', as
 test('the page says when mirror, picture and page do not fit together', async () => {
   state.versions = { name: '2.0', backend: 'aaaaaaa', admin: 'aaaaaaa', display: 'bbbbbbb' };
   const page = await open();
-  await seen(page.getByText(t.version.apart('2.0')));
+  await seen(page.getByText(t.updates.apart));
 });
 
 test('without an answer about the device everything else still works', async () => {

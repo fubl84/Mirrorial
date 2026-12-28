@@ -1,6 +1,6 @@
 export default {
   title: 'System',
-  sub: 'Language, screen, backup and power.',
+  sub: 'Language, screen, updates, backup and power.',
   settings: {
     mirrorLanguage: 'Language of the mirror',
     timeFormat: 'Time',
@@ -8,6 +8,7 @@ export default {
     rotation: 'How the screen hangs',
     offInTheEvening: 'Switch off every evening',
     offAt: 'At',
+    askDaily: 'Look for a new version every day',
   },
   short: { offAt: 'time to switch off' },
   choices: {
@@ -176,9 +177,51 @@ export default {
     endIt: 'The key itself still works. If somebody else could have it, delete it at the service too.',
     toCopies: 'To the old copies',
   },
-  version: {
-    together: (name) => `Version ${name}. Mirror, picture and this page fit together.`,
-    apart: (name) => `Version ${name}. Mirror, picture and this page do not fit together. Update the mirror once more.`,
-    alone: (name) => `Version ${name}.`,
+  updates: {
+    title: 'Version and updates',
+    version: (version) => `Version ${version}`,
+    // On a mirror that somebody updates by hand.
+    apart: 'Mirror, picture and this page do not fit together. Update the mirror once more.',
+    isNewest: 'This is the newest one.',
+    runsNow: 'This is the one on the mirror now.',
+    askedAt: (when) => `Last looked: ${when}`,
+    neverAsked: 'The mirror has not looked for a newer one yet.',
+    ask: 'Look now',
+    askDailyHelp: 'Only what you install yourself is installed.',
+    // Why the last look for a new version gave no answer.
+    problems: {
+      network: 'The mirror could not look. It may have no internet right now.',
+      not_signed: 'The mirror has looked, but it is not certain that the answer came from Mirrorial. So it does not count.',
+      unreadable: 'The mirror has looked, but did not understand the answer. Try again later.',
+    },
+    news: (version) => `What is new in ${version}?`,
+    ofVersion: (version, day) => `${version} from ${day}`,
+    allNews: 'Show all of it',
+    fewerNews: 'Show less',
+    offer: (version) => `Version ${version} is there`,
+    size: (megabytes, day) => `From ${day}, ${megabytes} MB to download`,
+    install: 'Install',
+    installIt: (version) => `Install version ${version}`,
+    saveFirst: 'Save or discard your changes first. Then you can change the version.',
+    // Why the button cannot do it, and what helps.
+    hindrances: {
+      not_set_up: 'This mirror cannot update itself yet. Whoever set it up runs scripts/register_services.sh on it once. Then it works here.',
+      no_package: 'It cannot be installed on this device. The mirror carries on as before.',
+      needs_node: 'It needs a newer Node.js. Whoever set up the mirror updates that first.',
+      needs_version: 'This mirror cannot go to it directly from the version it has. Whoever set it up does that once by hand.',
+      no_room: 'There is too little room on the memory card of the mirror. Whoever set it up can delete something there.',
+    },
+    back: (version) => `Go back to ${version}`,
+    backHelp: 'If something on the mirror is not right with this version.',
+    backButton: 'Go back',
+    sheet: {
+      update: { ask: (version) => `Install version ${version}?`, button: 'Install' },
+      back: { ask: (version) => `Go back to version ${version}?`, button: 'Go back' },
+      points: ['It takes a few minutes. For about two of them the mirror is dark.', 'All your settings stay.', 'Do not pull the plug in that time.'],
+      mayClose: 'You can close this page. The mirror carries on by itself.',
+    },
+    steps: { loading: 'Download', checking: 'Check', trying: 'Try it out', changing: 'Change over', watching: 'See whether all is well' },
+    share: (percent) => `${percent} %`,
+    isDone: 'done',
   },
 };

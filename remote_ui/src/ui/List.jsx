@@ -91,10 +91,11 @@ export const RemovedRow = ({ name, onKeep }) => {
 };
 
 // What few people need, folded away.
-export const More = ({ label, children }) => {
+export const More = ({ label, startsOpen = false, children }) => {
   const { shell } = useTexts();
+  const [isOpen] = useState(startsOpen); // only how it starts. Then it is as somebody leaves it
   return (
-    <details className="group">
+    <details open={isOpen} className="group">
       <summary className="flex min-h-[44px] w-fit cursor-pointer items-center gap-2 rounded-lg font-semibold text-soft hover:text-ink">
         {label ?? shell.more}
         <ChevronDown size={18} aria-hidden className="transition group-open:rotate-180" />
