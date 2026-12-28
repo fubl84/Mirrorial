@@ -221,7 +221,7 @@ git checkout <commit of the archive>
 | `install_archive.sh` | Puts the page and the display of an archive in their places, without a restart |
 | `settings-from-before.sh` | Puts back the settings of version 1 |
 | `check_health.sh` | Says whether the services run |
-| `register_services.sh` | Registers the backend, the display and the updater. It can be run again at any time and does not change the version |
+| `register_services.sh` | Registers the backend, the display and the updater. It can be run again at any time and does not change the version. When somebody has changed the files of the services by hand, it changes nothing and says where these lines belong |
 | `install_deps.sh`, `install_engine.sh`, `build_display.sh`, `setup_swap.sh` | Single steps of the installer |
 | `release/` | For the developer, see [Publishing a version](#publishing-a-version) |
 | `build_preview.sh` | Builds the live picture of the settings page |
@@ -528,6 +528,19 @@ The backend API is protected by an access token. The settings page calls it the 
 | `MIRRORIAL_CONFIG_PATH` | Location of `config.json`. The service names it | `config.json` in the project root |
 | `MIRRORIAL_APPS_DIR` | Where the versions from updates lie | `~/.local/share/mirrorial` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Optional defaults for the direct Google connection | none |
+
+On an installed mirror they belong into a file of their own, which no update touches:
+
+```bash
+sudo systemctl edit mirror-backend
+```
+
+```ini
+[Service]
+Environment=PORT=8080
+```
+
+`sudo systemctl restart mirror-backend` makes them count. The updater takes them from there too. It cannot see variables from an `EnvironmentFile=`, so with one of those the page offers no updates.
 
 ### Time zone
 
