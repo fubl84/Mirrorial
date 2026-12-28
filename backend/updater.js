@@ -1,0 +1,98 @@
+// Brings the mirror to another version, or back to the one before. A systemd unit of its own runs it (scripts/register_services.sh),
+// with the code of the last version that was confirmed. The backend asks for it with `wanted.json`: { kind: 'update' | 'back', version }
+//
+// It believes nothing that the backend says. What is offered it reads from the update server itself.
+
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { readPaths } = require('./src/runtime/paths');
+const { createChange } = require('./src/updates/change');
+const { createDownload } = require('./src/updates/download');
+const { UpdateError, codeOf } = require('./src/updates/errors');
+const { about, createFolders } = require('./src/updates/folders');
+const { createJob } = require('./src/updates/job');
+const { isHigher, readLatest } = require('./src/updates/latest');
+const { hindranceOf } = require('./src/updates/offer');
+const { askLatest } = require('./src/updates/server');
+const { readState, removeHalfWritten } = require('./src/updates/stateFile');
+const { clear, tryOut } = require('./src/updates/trial');
+const trust = require('./src/updates/trust');
+const { unpack } = require('./src/updates/unpack');
+const waits = require('./src/updates/waits');
+
+const takeWanted = async (file) => {
+  const wanted = await readState(file);
+  await fs.rm(file, { force: true }); // first: what goes wrong must not begin again at every start
+  return wanted;
+};
+
+const run = async ({
+  paths = readPaths(), server = trust.SERVER, keys = trust.KEYS, seconds = waits, port = process.env.PORT || 3000, log = console.log,
+} = {}) => {
+  const folders = createFolders(paths);
+  const job = createJob(paths.updateJob);
+  const token = async () => process.env.MIRRORIAL_ACCESS_TOKEN || (await fs.readFile(path.join(paths.dataRoot, 'access-token'), 'utf8').catch(() => '')).trim();
+  const change = createChange({ paths, folders, job, mirror: { where: { port }, token }, seconds, log });
+
+  //   -> the folder of the new version, unpacked and checked
+  const fetchNew = async (version, running) => {
+    const latest = readLatest(await askLatest(server), keys);
+    const hindrance = await hindranceOf(latest, { running: running.version, paths });
+    if (latest.version !== version || !isHigher(version, running.version)) throw new UpdateError('no_offer', `The offer is ${latest.version}, and ${running.version} runs.`);
+    if (hindrance) throw new UpdateError(hindrance === 'no_room' ? 'no_room' : 'no_offer', `The offer does not fit here: ${hindrance}`);
+
+    const wanted = { version, arch: process.arch, settings: latest.settings, ...latest.packages[process.arch] };
+    const file = await createDownload({ server, folder: paths.download, waits: seconds.tries })(wanted, job.share);
+    await job.phase('checking');
+    return unpack(file, wanted, paths.versions);
+  };
+  const findBefore = async (version, running) => {
+    const folder = await folders.behind('before');
+    const before = folder && await about(folder);
+    if (!before?.isWhole || before.version !== version || before.settings !== running.settings) throw new UpdateError('no_offer', 'There is no such version to go back to.');
+    return folder;
+  };
+
+  const carryOut = async ({ kind, version }) => {
+    const from = await folders.behind('current');
+    const running = from && await about(from);
+    await job.take({ kind, from: running?.version ?? '', to: version });
+    let to;
+    try {
+      if (!running) throw new UpdateError('not_set_up', 'There is no version that runs.');
+      if (kind !== 'back') await job.phase('loading');
+      to = await (kind === 'back' ? findBefore : fetchNew)(version, running);
+      await job.phase('trying');
+      await tryOut(to, paths, seconds);
+    } catch (error) {
+      log(`The mirror stays as it is: ${error.message}`);
+      const code = codeOf(error);
+      await job.end(code === 'unreadable' ? 'network' : code); // somebody else than the update server has answered, for example a hotel
+      await folders.tidy();
+      return;
+    }
+    await change.begin({ kind, from, to });
+  };
+
+  await clear(paths);
+  await removeHalfWritten(paths.updateUnfinished);
+  const unfinished = await readState(paths.updateUnfinished);
+  const wanted = await takeWanted(paths.updateWanted);
+  if (change.knows(unfinished)) {
+    const [from, to] = await Promise.all([unfinished.from, unfinished.to].map(async (folder) => (await about(folder))?.version ?? ''));
+    await job.take({ kind: unfinished.kind, from, to }, { isGoingOn: true });
+    await change.goOn(unfinished);
+  } else {
+    await fs.rm(paths.updateUnfinished, { force: true }); // it says nothing that can be read
+    if (['update', 'back'].includes(wanted?.kind)) await carryOut(wanted);
+  }
+};
+
+if (require.main === module) {
+  run().catch((error) => {
+    console.error(`The updater stops: ${error.stack}`);
+    process.exitCode = 1; // systemd starts it again when a change is not finished
+  });
+}
+
+module.exports = { run };
