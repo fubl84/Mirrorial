@@ -76,22 +76,27 @@ runs() { [[ -f $pid ]] && kill -0 "$(cat "$pid")" 2> /dev/null; }
 stop() { if runs; then kill "$(cat "$pid")"; while runs; do sleep 0.02; done; fi; rm -f "$pid"; }
 start() {
   if runs; then return; fi
+  eval "export $(cat "$HOME/variables")"
   case $unit in
     mirror-backend) set -- "$NODE" "$MIRRORIAL_APPS_DIR/current/backend/index.js" ;;
     mirror-display) set -- "$NODE" "$HOME/bin/display.js" "$MIRRORIAL_APPS_DIR/current/display_app/bundle" ;;
-    mirror-update) set -- "$NODE" "$MIRRORIAL_APPS_DIR/updater/backend/updater.js" ;;
+    # It has only what its own unit says, and that is not about this mirror.
+    mirror-update) unset MIRRORIAL_CONFIG_PATH MIRRORIAL_DATA_DIR MIRRORIAL_ACCESS_TOKEN; export PORT=1; set -- "$NODE" "$MIRRORIAL_APPS_DIR/updater/backend/updater.js" ;;
   esac
   setsid "$@" >> "$HOME/units/$unit.log" 2>&1 < /dev/null &
   echo $! > "$pid"
 }
 case $command in
-  show) if runs; then echo ActiveState=active; else echo ActiveState=inactive; fi; echo NRestarts=0 ;;
+  show)
+    if [[ $unit == mirror-backend ]]; then echo "Environment=$(cat "$HOME/variables")"; fi
+    if runs; then echo ActiveState=active; else echo ActiveState=inactive; fi; echo NRestarts=0 ;;
   start) start ;;
   stop) stop ;;
   restart) stop; start ;;
 esac
 `, 0o755);
   fs.mkdirSync(at('units'));
+  write(at('variables'), `PORT=${port} MIRRORIAL_CONFIG_PATH=${at('mirror/config.json')} MIRRORIAL_DATA_DIR=${at('.config/mirrorial')} MIRRORIAL_ACCESS_TOKEN=${TOKEN}`); // as systemctl shows them
 
   // ---- the computer of the developer: this folder as it is now, as one commit ----
   const source = at('source');
@@ -104,7 +109,7 @@ esac
   const quiet = process.env.MIRRORIAL_TEST_QUIET ?? '1';
   fs.writeFileSync(waits, fs.readFileSync(waits, 'utf8').replace(/quiet: \d+/, `quiet: ${quiet}`));
   const env = {
-    PATH: `${at('bin')}:${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: home, NODE: process.execPath, PACKAGES: path.join(ROOT, 'backend/node_modules'), PORT: `${port}`, TZ: process.env.TZ ?? '', MIRRORIAL_APPS_DIR: inApps(), MIRRORIAL_CONFIG_PATH: at('mirror/config.json'), MIRRORIAL_DATA_DIR: at('.config/mirrorial'), MIRRORIAL_ACCESS_TOKEN: TOKEN, MIRRORIAL_SIGNING_KEY: at('key.pem'), HTTPS_PROXY: 'http://127.0.0.1:1', HTTP_PROXY: 'http://127.0.0.1:1', NO_PROXY: '127.0.0.1',
+    PATH: `${at('bin')}:${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: home, NODE: process.execPath, PACKAGES: path.join(ROOT, 'backend/node_modules'), TZ: process.env.TZ ?? '', MIRRORIAL_APPS_DIR: inApps(), MIRRORIAL_SIGNING_KEY: at('key.pem'), HTTPS_PROXY: 'http://127.0.0.1:1', HTTP_PROXY: 'http://127.0.0.1:1', NO_PROXY: '127.0.0.1',
   };
   const inSource = (command, ...args) => execFileSync(command, args, { cwd: source, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const git = (...args) => inSource('git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args);

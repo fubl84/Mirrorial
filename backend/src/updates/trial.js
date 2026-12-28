@@ -24,9 +24,10 @@ const clear = async (paths) => {
   await fs.rm(paths.updateTrial, { recursive: true, force: true });
 };
 
-//   seconds  see waits.js
+//   seconds     see waits.js
+//   trustLocal  MIRRORIAL_TRUST_LOCAL of the backend, or undefined
 // Throws `trial_failed` when there is no card or no page.
-const tryOut = async (folder, paths, seconds) => {
+const tryOut = async (folder, paths, seconds, trustLocal) => {
   await clear(paths);
   try {
     const { config, data } = await copyAll(paths, paths.updateTrial);
@@ -34,7 +35,7 @@ const tryOut = async (folder, paths, seconds) => {
     const socketPath = path.join(paths.updateTrial, 'socket');
     const token = randomBytes(16).toString('hex');
     const settings = {
-      HOME: os.homedir(), NODE_ENV: 'production', PORT: socketPath, MIRRORIAL_ACCESS_TOKEN: token, MIRRORIAL_CONFIG_PATH: config, MIRRORIAL_DATA_DIR: data, MIRRORIAL_APPS_DIR: path.join(paths.updateTrial, 'apps'),
+      HOME: os.homedir(), NODE_ENV: 'production', PORT: socketPath, MIRRORIAL_ACCESS_TOKEN: token, MIRRORIAL_CONFIG_PATH: config, MIRRORIAL_DATA_DIR: data, MIRRORIAL_APPS_DIR: path.join(paths.updateTrial, 'apps'), ...(trustLocal && { MIRRORIAL_TRUST_LOCAL: trustLocal }),
     };
     await sudo(
       'systemd-run', '--quiet', '--collect', `--unit=${UNIT}`, `--uid=${os.userInfo().username}`, ...LIMITS.map((limit) => `--property=${limit}`),

@@ -14,13 +14,14 @@ const { hindranceOf } = require('./offer');
 const { createQuestion } = require('./question');
 const { readState, removeHalfWritten, writeState } = require('./stateFile');
 const trust = require('./trust');
+const { readVariables } = require('./variables');
 
 const NO_OFFER = 'There is no such version for this mirror.';
 
 //   isAllowed   () -> Promise, the setting for the daily question
 //   the others  only a test has its own
 const createUpdates = ({
-  paths, isAllowed, server = trust.SERVER, keys = trust.KEYS, running = version, folder = paths.projectRoot, startedAs = process.argv[1],
+  paths, isAllowed, server = trust.SERVER, keys = trust.KEYS, running = version, folder = paths.projectRoot, startedAs = process.argv[1], seeVariables = readVariables,
 }) => {
   const folders = createFolders(paths);
   const job = createJob(paths.updateJob);
@@ -29,9 +30,16 @@ const createUpdates = ({
   const own = Promise.all([about(folder), readNews(folder), fs.realpath(folder)])
     .then(([found, news, place]) => ({ settings: found?.settings, place, news: news.filter((entry) => entry.version === running) }));
 
-  // Only a mirror whose services start what the links say can change its version (scripts/register_services.sh).
+  // Once. A backend that runs keeps the variables with which it was started.
+  let asking = null;
+  const areVariablesSeen = () => {
+    asking ??= seeVariables().then(Boolean, () => { asking = null; return false; });
+    return asking;
+  };
+  // Only a mirror whose services start what the links say can change its version (scripts/register_services.sh). The updater also has to
+  // know where the backend keeps the settings.
   const isSetUp = async () => {
-    if (startedAs !== path.join(paths.apps, 'current', 'backend', 'index.js')) return false;
+    if (startedAs !== path.join(paths.apps, 'current', 'backend', 'index.js') || !await areVariablesSeen()) return false;
     const [current, updater] = await Promise.all(['current', 'updater'].map(folders.behind));
     return current === (await own).place && updater !== null;
   };

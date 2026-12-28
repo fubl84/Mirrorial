@@ -18,6 +18,7 @@ const {
 //   await mirror.press('update', '2.4.0')                 -> the button and the updater, until it has ended
 //   await mirror.boot()                                   -> the power was gone and is back
 //   await mirror.state()                                  -> what runs, which links there are, the settings, the job
+//   mirror.setVariables('A=1 "B=2 3"')                    -> what systemd gives the backend beside its places, as systemctl shows it
 
 // What can be wrong with a version:
 //   answer    its backend has no card           stay          its backend ends again and again
@@ -46,6 +47,7 @@ while [[ $1 == --* ]]; do case $1 in --setenv=*) settings+=("\${1#--setenv=}") ;
 env "\${settings[@]}" setsid "$@" > "$UNITS/trial.log" 2>&1 < /dev/null &
 echo $! > "$UNITS/trial"`,
   systemctl: `unit=$2; file=$UNITS/$unit
+eval "export $(cat "$UNITS/../variables")"
 if [[ $unit == mirror-update-trial ]]; then
   pid=$(cat "$UNITS/trial" 2> /dev/null)
   case $1 in
@@ -68,6 +70,7 @@ start() {
 }
 case $1 in
   show)
+    if [[ $unit == mirror-backend ]]; then echo "Environment=$(cat "$UNITS/../variables")"; echo "EnvironmentFiles=$(cat "$UNITS/../variables-file" 2> /dev/null)"; fi
     if [[ ! -f $file ]]; then echo ActiveState=inactive; echo NRestarts=0; exit; fi
     fault=stay; if [[ $unit == mirror-display ]]; then fault=stayPicture; fi
     if [[ -f $(cat "$file")/faults/$fault ]]; then echo x >> "$file.restarts"; fi
@@ -130,19 +133,25 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
 
   // The backend that runs, whichever it is.
   const unit = (name) => { try { return fs.readFileSync(at('units', name), 'utf8').trim(); } catch (error) { return null; } };
+  const readToken = () => /MIRRORIAL_ACCESS_TOKEN=(\S+)/.exec(fs.readFileSync(at('variables'), 'utf8'))?.[1] ?? fs.readFileSync(path.join(paths.dataRoot, 'access-token'), 'utf8').trim();
   const backend = http.createServer((request, response) => {
     const folder = unit('mirror-backend');
     if (!folder) return request.socket.destroy();
+    if (request.headers.authorization !== `Bearer ${readToken()}`) return response.writeHead(401).end();
     if (fs.existsSync(path.join(folder, 'faults/answer'))) return response.writeHead(500).end('{}');
     return response.end(JSON.stringify(request.url === '/api/display/status' ? { updatedAt: unit('drawn') } : { card: { lines: [] } }));
   });
   await new Promise((resolve) => { backend.listen(0, '127.0.0.1', resolve); });
   t.after(() => { backend.closeAllConnections(); backend.close(); });
+  const places = `PORT=${backend.address().port} MIRRORIAL_CONFIG_PATH=${paths.config} MIRRORIAL_DATA_DIR=${paths.dataRoot}`;
+  const setVariables = (more = '') => write(at('variables'), `${places} ${more}`);
+  setVariables();
 
   const server = await startUpdateServer(t);
   const key = makeKey();
+  // The unit of the updater says something else than the one of the backend. That must not count.
   const env = {
-    ...process.env, PATH: `${at('bin')}:/usr/bin:/bin`, HOME: home, UNITS: at('units'), MIRRORIAL_APPS_DIR: paths.apps, MIRRORIAL_CONFIG_PATH: paths.config, MIRRORIAL_DATA_DIR: paths.dataRoot, MIRRORIAL_ACCESS_TOKEN: '',
+    ...process.env, PATH: `${at('bin')}:/usr/bin:/bin`, HOME: home, UNITS: at('units'), MIRRORIAL_APPS_DIR: paths.apps, MIRRORIAL_CONFIG_PATH: at('wrong/config.json'), MIRRORIAL_DATA_DIR: at('wrong/data'), MIRRORIAL_ACCESS_TOKEN: 'the-wrong-token', PORT: '1',
   };
   const systemctl = (...args) => execFileSync('systemctl', args, { env });
   const startServices = () => ['mirror-backend', ...(isDisplayOn ? ['mirror-display'] : [])].forEach((name) => systemctl('start', name));
@@ -166,7 +175,7 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
-        ...env, CUT_AT: `${cutAt}`, COUNT_INTO: at('count'), TEST_UPDATER: JSON.stringify({ server: server.url, keys: [key.name], port: backend.address().port, seconds: { ...SHORT, ...seconds } }),
+        ...env, CUT_AT: `${cutAt}`, COUNT_INTO: at('count'), TEST_UPDATER: JSON.stringify({ server: server.url, keys: [key.name], seconds: { ...SHORT, ...seconds } }),
       },
     });
     running.add(child);
@@ -206,7 +215,7 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     const [current, updater, before] = ['current', 'updater', 'before'].map(behind);
     // As the backend that runs says it.
     const updates = createUpdates({
-      paths, server: server.url, keys: [key.name], running: versionIn(current), folder: current, startedAs: path.join(paths.apps, 'current/backend/index.js'), isAllowed: async () => true,
+      paths, server: server.url, keys: [key.name], running: versionIn(current), folder: current, startedAs: path.join(paths.apps, 'current/backend/index.js'), isAllowed: async () => true, seeVariables: async () => ({}),
     });
     const { job, version, before: offered } = await updates.read();
     return {
@@ -224,7 +233,7 @@ const startMirror = async (t, { isDisplayOn = true } = {}) => {
     };
   };
   return {
-    at, boot, commands: () => fs.readFileSync(at('commands'), 'utf8').trim().split('\n'), env, key, offer, paths, press, runUpdater, server, settingsOf, state, systemctl, unit,
+    at, boot, commands: () => fs.readFileSync(at('commands'), 'utf8').trim().split('\n'), env, key, offer, paths, press, runUpdater, server, setVariables, settingsOf, state, systemctl, unit,
   };
 };
 

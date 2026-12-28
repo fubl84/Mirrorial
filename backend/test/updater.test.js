@@ -63,6 +63,29 @@ test('the trial has no network, no way to more rights and only a copy of the set
   assert.deepEqual(mirror.settingsOf(), before, 'the trial wrote only into its copy');
 });
 
+test('what somebody has set for the backend with `systemctl edit` counts for the updater too, and no log has it', async (t) => {
+  const mirror = await startMirror(t);
+  mirror.setVariables('MIRRORIAL_ACCESS_TOKEN=the-token-of-the-family MIRRORIAL_TRUST_LOCAL=false');
+  fs.writeFileSync(mirror.at('bin/systemd-run'), fs.readFileSync(mirror.at('bin/systemd-run'), 'utf8').replace('#!/bin/bash\n', '#!/bin/bash\nprintf "%s\\n" "$@" > "$UNITS/../trial-arguments"\n'));
+  mirror.offer({ version: '2.4.0' });
+  const { log } = await mirror.press('update', '2.4.0');
+  const { runs, job } = await mirror.state();
+  assert.deepEqual([runs, job.phase], [{ backend: '2.4.0', display: '2.4.0' }, 'done']);
+  const said = fs.readFileSync(mirror.at('trial-arguments'), 'utf8');
+  assert.match(said, /^--setenv=MIRRORIAL_TRUST_LOCAL=false$/m);
+  assert.ok(!`${said}${log}`.includes('the-token-of-the-family'));
+});
+
+test('a mirror whose variables stand in a file, where the updater cannot see them, stays as it is', async (t) => {
+  const mirror = await startMirror(t);
+  const before = await mirror.state();
+  fs.writeFileSync(mirror.at('variables-file'), '/etc/default/mirror (ignore_errors=no)');
+  mirror.offer({ version: '2.4.0' });
+  await mirror.press('update', '2.4.0');
+  await assertUnchanged(mirror, before, 'not_set_up');
+  assert.equal(mirror.server.requests.length, 0);
+});
+
 for (const [fault, code, seconds] of [
   ['start', 'trial_failed'],
   ['answer', 'backend_failed', { answer: 0.6 }],

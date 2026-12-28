@@ -14,6 +14,10 @@ const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-sudo-'));
 const CALLS = path.join(bin, 'calls');
 const invent = (does = '') => fs.writeFileSync(path.join(bin, 'sudo'), `#!/bin/bash\necho "$*" >> ${CALLS}\n${does}\n`, { mode: 0o755 });
 invent();
+// It says what systemd gives the backend, and nothing else is asked of it here.
+const VARIABLES = 'Environment="HOME=/home/pi" PORT=3000 "MIRRORIAL_CONFIG_PATH=/home/pi/my mirror/config.json"';
+const say = (text) => fs.writeFileSync(path.join(bin, 'systemctl'), `#!/bin/bash\n[[ $1 == show ]] || exit 1\necho x >> ${CALLS}.show\necho '${text}'\n`, { mode: 0o755 });
+say(VARIABLES);
 // From here on no real sudo can be found.
 process.env.PATH = [bin, path.dirname(process.execPath), '/bin'].filter((folder) => folder === bin || !fs.existsSync(path.join(folder, 'sudo'))).join(':');
 
@@ -36,8 +40,9 @@ after(async () => {
 
 // A mirror on 2.3.0 that was set up for updates, with the version 2.2.0 before it.
 const start = async (t, { links = ['current', 'updater', 'before'], settingsBefore = 2, startedAs = 'apps/current/backend/index.js' } = {}) => {
-  fs.rmSync(CALLS, { force: true });
+  [CALLS, `${CALLS}.show`].forEach((file) => fs.rmSync(file, { force: true }));
   invent();
+  say(VARIABLES);
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mirrorial-updates-')));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const at = (...names) => path.join(home, ...names);
@@ -135,6 +140,19 @@ for (const [hindrance, parts, links, startedAs] of [
     assert.deepEqual([readWanted(), calls()], [null, []]);
   });
 }
+
+test('systemd is asked once, and a mirror whose variables the updater cannot see is not set up for updates', async (t) => {
+  const { ask } = await start(t);
+  await ask('POST', '/ask');
+  for (let count = 0; count < 3; count += 1) assert.equal((await ask('GET')).json.hindrance, null);
+  assert.equal(fs.readFileSync(`${CALLS}.show`, 'utf8'), 'x\n');
+
+  const other = await start(t);
+  say(`${VARIABLES}\nEnvironmentFiles=/etc/default/mirror (ignore_errors=no)`);
+  const { json } = await other.ask('POST', '/ask');
+  assert.deepEqual([json.hindrance, json.before], ['not_set_up', null]);
+  assert.deepEqual([codeOf(await other.ask('POST', '/install', { version: '2.4.0' })), codeOf(await other.ask('POST', '/back')), other.readWanted()], [[400, 'not_set_up'], [400, 'not_set_up'], null]);
+});
 
 test('the button writes down what is wanted and starts the updater, once', async (t) => {
   const { ask, readWanted } = await start(t);

@@ -18,6 +18,7 @@ const { readState, removeHalfWritten } = require('./src/updates/stateFile');
 const { clear, tryOut } = require('./src/updates/trial');
 const trust = require('./src/updates/trust');
 const { unpack } = require('./src/updates/unpack');
+const { readVariables } = require('./src/updates/variables');
 const waits = require('./src/updates/waits');
 
 const takeWanted = async (file) => {
@@ -27,12 +28,15 @@ const takeWanted = async (file) => {
 };
 
 const run = async ({
-  paths = readPaths(), server = trust.SERVER, keys = trust.KEYS, seconds = waits, port = process.env.PORT || 3000, log = console.log,
+  server = trust.SERVER, keys = trust.KEYS, seconds = waits, log = console.log,
 } = {}) => {
+  const variables = await readVariables().catch(() => null);
+  const env = { ...process.env, ...variables };
+  const paths = readPaths(env);
   const folders = createFolders(paths);
   const job = createJob(paths.updateJob);
-  const token = async () => process.env.MIRRORIAL_ACCESS_TOKEN || (await fs.readFile(path.join(paths.dataRoot, 'access-token'), 'utf8').catch(() => '')).trim();
-  const change = createChange({ paths, folders, job, mirror: { where: { port }, token }, seconds, log });
+  const token = async () => env.MIRRORIAL_ACCESS_TOKEN || (await fs.readFile(path.join(paths.dataRoot, 'access-token'), 'utf8').catch(() => '')).trim();
+  const change = createChange({ paths, folders, job, mirror: { where: { port: env.PORT || 3000 }, token }, seconds, log });
 
   //   -> the folder of the new version, unpacked and checked
   const fetchNew = async (version, running) => {
@@ -59,11 +63,11 @@ const run = async ({
     await job.take({ kind, from: running?.version ?? '', to: version });
     let to;
     try {
-      if (!running) throw new UpdateError('not_set_up', 'There is no version that runs.');
+      if (!running || !variables) throw new UpdateError('not_set_up', running ? 'Nobody can see where the backend keeps its settings.' : 'There is no version that runs.');
       if (kind !== 'back') await job.phase('loading');
       to = await (kind === 'back' ? findBefore : fetchNew)(version, running);
       await job.phase('trying');
-      await tryOut(to, paths, seconds);
+      await tryOut(to, paths, seconds, env.MIRRORIAL_TRUST_LOCAL);
     } catch (error) {
       log(`The mirror stays as it is: ${error.message}`);
       const code = codeOf(error);
