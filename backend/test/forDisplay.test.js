@@ -15,8 +15,13 @@ test('the page and the backend get the layouts that the contract shows', () => {
   assert.deepEqual(forDisplay(tree), display);
   // Only the backend has the login of Home Assistant. The page still finds out whether the wall shows the same.
   const wall = forDisplay(tree, { homeAssistant: secrets.secrets.homeAssistant });
-  assert.deepEqual(wall, { system: tree.system, theme: tree.theme, festive: tree.festive, scenes: null, gridLayouts, gridLayout, shown });
+  assert.deepEqual(wall, { system: display.system, theme: tree.theme, festive: tree.festive, scenes: null, gridLayouts, gridLayout, shown });
   assert.deepEqual(forDisplay(config, { homeAssistant: secrets.secrets.homeAssistant }), wall);
+});
+
+test('the switch for the daily question about updates is nothing for the wall', () => {
+  const asks = (daily) => forDisplay({ ...tree, system: { ...tree.system, updates: { daily } } });
+  assert.deepEqual([asks(true), asks(false)], [display, display]);
 });
 
 test('a house check gets the login of Home Assistant on the wall too, and the page never sees it', () => {

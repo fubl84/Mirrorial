@@ -41,7 +41,8 @@ const gridsOf = ({ modules, layouts, scenes }, login) => {
 };
 
 //   homeAssistant  the stored secret { address, value }. Only the backend has it
-export const forDisplay = ({ system, theme, festive, scenes: times, modules, layouts }, { homeAssistant } = {}) => {
+// The updates are nothing for the wall. So this switch does not change `shown`.
+export const forDisplay = ({ system: { updates, ...system }, theme, festive, scenes: times, modules, layouts }, { homeAssistant } = {}) => {
   const { tryOut, ...days } = festive;
   const scenes = times?.enabled ? times : null; // switched off, the display gets nothing new
   const { now, ...starts } = scenes ?? {};

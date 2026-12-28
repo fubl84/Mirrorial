@@ -246,6 +246,7 @@ const SECTIONS = {
       timeFormat: choice('24h', ['12h', '24h']),
       backendUrl: address('http://127.0.0.1:3000'),
       power: group({ autoShutdownEnabled: flag(false), autoShutdownTime: time('23:00') }),
+      updates: group({ daily: flag(true) }),
     }),
   }),
 };

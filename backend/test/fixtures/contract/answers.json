@@ -6,7 +6,7 @@
       "path": "/api/settings",
       "body": {
         "system": {
-          "revision": "258e1c4647441f8c",
+          "revision": "6c9f353690a59df5",
           "value": {
             "system": {
               "rotation": 90,
@@ -17,6 +17,9 @@
               "power": {
                 "autoShutdownEnabled": false,
                 "autoShutdownTime": "23:00"
+              },
+              "updates": {
+                "daily": true
               }
             }
           }
@@ -27,7 +30,7 @@
     "answer": {
       "sections": {
         "system": {
-          "revision": "7ddb5a78cc2686f0",
+          "revision": "b12c251b269aefe3",
           "value": {
             "system": {
               "rotation": 90,
@@ -38,6 +41,9 @@
               "power": {
                 "autoShutdownEnabled": false,
                 "autoShutdownTime": "23:00"
+              },
+              "updates": {
+                "daily": true
               }
             }
           }
@@ -53,7 +59,7 @@
       "path": "/api/settings",
       "body": {
         "system": {
-          "revision": "258e1c4647441f8c",
+          "revision": "6c9f353690a59df5",
           "value": {
             "system": {
               "rotation": 90,
@@ -64,6 +70,9 @@
               "power": {
                 "autoShutdownEnabled": false,
                 "autoShutdownTime": "23:00"
+              },
+              "updates": {
+                "daily": true
               }
             }
           }
@@ -74,7 +83,7 @@
     "answer": {
       "sections": {
         "system": {
-          "revision": "41114ff9803fd728",
+          "revision": "64ac0d9f307a2c28",
           "value": {
             "system": {
               "rotation": 90,
@@ -85,6 +94,9 @@
               "power": {
                 "autoShutdownEnabled": false,
                 "autoShutdownTime": "23:00"
+              },
+              "updates": {
+                "daily": true
               }
             }
           }
@@ -100,7 +112,7 @@
       "path": "/api/settings",
       "body": {
         "system": {
-          "revision": "258e1c4647441f8c",
+          "revision": "6c9f353690a59df5",
           "value": {
             "system": {
               "rotation": 90,
@@ -111,6 +123,9 @@
               "power": {
                 "autoShutdownEnabled": true,
                 "autoShutdownTime": "25:00"
+              },
+              "updates": {
+                "daily": true
               }
             }
           }

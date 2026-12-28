@@ -703,7 +703,7 @@
       }
     },
     "system": {
-      "revision": "258e1c4647441f8c",
+      "revision": "6c9f353690a59df5",
       "value": {
         "system": {
           "rotation": 90,
@@ -714,6 +714,9 @@
           "power": {
             "autoShutdownEnabled": false,
             "autoShutdownTime": "23:00"
+          },
+          "updates": {
+            "daily": true
           }
         }
       }

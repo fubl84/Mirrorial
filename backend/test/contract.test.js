@@ -48,11 +48,12 @@ test('the sections are the new files, every setting is in one of them', () => {
   assert.equal(version, settings.version);
   assert.deepEqual([eventHintRules.length, rules.alwaysShow], [2, ['Zahnarzt']]); // the section `rules` has routes of its own
   // The times of day came with version 2.2. The files know nothing of them, and then they are switched off.
-  const { scenes, modules, ...others } = tree;
+  const { scenes, modules, system: { updates, ...system }, ...others } = tree;
   assert.equal(scenes.enabled, false);
+  assert.deepEqual(updates, { daily: true }); // the updates came with version 2.3
   Object.values(modules).forEach(({ type, seen }) => assert.deepEqual(seen, settings.moduleTypes[type].seen, type));
   const withoutTimes = Object.fromEntries(Object.entries(modules).map(([id, { type, config: own }]) => [id, { type, config: own }]));
-  assert.deepEqual({ ...others, modules: withoutTimes }, { ...config, services: { ...services, context }, household: after.household, sources: after.sources.sources });
+  assert.deepEqual({ ...others, system, modules: withoutTimes }, { ...config, services: { ...services, context }, household: after.household, sources: after.sources.sources });
 });
 
 test('a revision is the hash of its section', () => {
@@ -121,7 +122,8 @@ test('the display gets the same layouts, each part with its settings', () => {
   const { shown, scenes, ...rest } = display;
   assert.equal(scenes, null);
   assert.equal(shown, shownOf(rest), 'and it is as it was before there were times of day');
-  assert.deepEqual([display.system, display.theme, display.festive], [tree.system, tree.theme, tree.festive]);
+  const { updates, ...system } = tree.system;
+  assert.deepEqual([display.system, display.theme, display.festive], [system, tree.theme, tree.festive]);
   assert.deepEqual(display.gridLayout, display.gridLayouts.portrait);
 
   const configOf = ({ type, config: { pages, ...config } }) => {

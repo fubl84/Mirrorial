@@ -30,6 +30,7 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - Every key is always there. A save sends the whole `value` of each section that it changes. A key that is missing or unknown is an error, not a gap.
 - `revision` is `sha256(JSON.stringify(value with sorted keys))` in hex, the first 16 characters. Lists keep their order. The page only sends it back.
 - `system.timezone` is `''` for "as the mirror". The old `UTC` means the same (`time/zone.js`) and becomes `''`. Somebody who wants UTC has `Etc/UTC`.
+- `system.updates.daily` says whether the mirror asks for updates by itself. It is on until somebody switches it off. A file from before version 2.3 does not have it. The display gets nothing of it, so it does not change `shown`.
 - `gridLayouts`, `gridLayout`, `shown`, `festive.tryOut` and `scenes.now` are written for the display. They are in no section and are never read back.
 
 **Modules.**
