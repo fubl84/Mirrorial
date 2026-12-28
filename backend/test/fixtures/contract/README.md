@@ -68,6 +68,31 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - `PUT /api/secrets/:name` with a new `address` and no `value` is refused with `key_missing`. `value: ''` says that the new address needs no key.
 - PUT and DELETE answer `{ secrets: { [name]: false | { host, user } } }`, so the page can lay it over what it has.
 
+## Updates
+
+`GET /api/updates` answers all that the page shows of versions, and each of the three buttons below answers the same:
+
+```json
+{ "version": "2.3.0", "news": [{ "version": "2.3.0", "date": "2026-12-30", "de": [{ "title": "", "text": "" }], "en": [{ "title": "", "text": "" }] }],
+  "askedAt": "2027-01-10T11:00:00.000Z", "problem": null,
+  "offer": { "version": "2.4.0", "releasedAt": "2027-01-10T10:00:00Z", "size": 25600000, "news": [] }, "hindrance": null,
+  "job": { "kind": "update", "from": "2.3.0", "to": "2.4.0", "phase": "loading", "share": 0.4, "startedAt": "2027-01-10T11:01:00.000Z", "endedAt": null, "code": null },
+  "before": { "version": "2.2.0" } }
+```
+
+- `news` is about the version that runs. `offer.news` has every version between that one and the offer, the newest first. `askedAt`, `offer`, `job` and `before` can be `null`.
+- `problem` is why the last question brought nothing: `network`, `not_signed` or `unreadable`. An offer from before stays.
+- `hindrance` is why this mirror cannot take the offer, and `null` without one: `not_set_up`, `no_package`, `needs_node`, `needs_version` or `no_room`. `offer.size` is `null` with `no_package`.
+- `job` is the update that is under way or the last one, also after a restart. `kind` is `update` or `back`. `phase` goes through `waiting`, `loading`, `checking`, `trying`, `changing`, `watching` and ends with `done` or `failed`. `back` has no `loading` and no `checking`. `share` is a number only while it is `loading`. `startedAt` does not change during a job. In `changing` the backend is away for a while.
+- `code` of a job that has `failed`: `network`, `damaged`, `not_signed`, `no_room`, `no_offer`, `not_set_up`, `trial_failed`, `backend_failed`, `display_failed`, `cut_off` or `failed`. In every case the mirror runs with the version and the settings that it had.
+- `before` is the version to go back to. It is there only when it can read the settings of now.
+
+| Route | Answer |
+|---|---|
+| `POST /api/updates/ask` | 200, also when the server is silent |
+| `POST /api/updates/install` with `{ version }` | 202, 409 `no_offer`, 409 `busy`, or 400 with the hindrance as `code` |
+| `POST /api/updates/back` | 202, 409 `no_offer`, 409 `busy` or 400 `not_set_up` |
+
 ## The login
 
 A person types the PIN of the family or the access code of the mirror. A device keeps neither of them. It keeps a key that the mirror makes from the access code (`deviceKeyOf` in `security/access.js`), so somebody who finds a device that is logged in cannot read them there. The key is never made from the PIN, because six digits could be guessed from it. Scripts and a display on another device go on with the access code. It and the key are sent as `Authorization: Bearer ...`. The PIN is not taken there.

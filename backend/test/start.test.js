@@ -38,7 +38,7 @@ const run = async (t, dir) => {
   const child = spawn(process.execPath, ['index.js'], {
     cwd: path.join(__dirname, '..'),
     env: {
-      ...process.env, ...NO_NETWORK, NO_PROXY: '', no_proxy: '', PORT: port, MIRRORIAL_DATA_DIR: path.join(dir, 'data'), MIRRORIAL_CONFIG_PATH: path.join(dir, 'config.json'), MIRRORIAL_ACCESS_TOKEN: TOKEN,
+      ...process.env, ...NO_NETWORK, NO_PROXY: '', no_proxy: '', PORT: port, MIRRORIAL_DATA_DIR: path.join(dir, 'data'), MIRRORIAL_CONFIG_PATH: path.join(dir, 'config.json'), MIRRORIAL_APPS_DIR: path.join(dir, 'apps'), MIRRORIAL_ACCESS_TOKEN: TOKEN,
     },
   });
   let log = '';

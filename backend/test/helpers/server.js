@@ -55,6 +55,7 @@ const startServer = async ({ trustLocal = true, allowedOrigins = '' } = {}) => {
   folders.push(dir);
   process.env.MIRRORIAL_DATA_DIR = path.join(dir, 'data');
   process.env.MIRRORIAL_CONFIG_PATH = path.join(dir, 'config.json');
+  process.env.MIRRORIAL_APPS_DIR = path.join(dir, 'apps');
   process.env.MIRRORIAL_ACCESS_TOKEN = TOKEN;
   process.env.MIRRORIAL_TRUST_LOCAL = trustLocal ? 'true' : 'false';
   process.env.MIRRORIAL_ALLOWED_ORIGINS = allowedOrigins;

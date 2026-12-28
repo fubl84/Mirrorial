@@ -46,6 +46,7 @@ const { startPowerManager } = require('./src/system/power');
 const { createGeocodeCache } = require('./src/travel/geocode');
 const { registerTravelRoutes } = require('./src/travel/http');
 const { createTravelTimes } = require('./src/travel/items');
+const { createUpdates, registerUpdateRoutes } = require('./src/updates/http');
 const { registerWeatherRoutes } = require('./src/weather/http');
 
 // Puts the parts together. What a part does stands in its own folder under src/.
@@ -122,6 +123,8 @@ const briefService = createBriefService({
   readNewest: settings.readNewest,
 });
 
+const updates = createUpdates({ paths, isAllowed: async () => (await settings.read()).values.system.system.updates.daily });
+
 // Every part of the API is offered the same things and takes what it needs. So a part that needs one more does not change this file.
 const pin = createPin({ paths, ...store });
 const things = {
@@ -135,6 +138,7 @@ const things = {
   briefService,
   settings,
   oldCopies: createOldCopies(paths),
+  updates,
   ...files,
   ...geocodeCache,
   ...store,
@@ -161,6 +165,7 @@ const things = {
   registerWeatherRoutes,
   registerDepartureRoutes,
   registerStateRoutes,
+  registerUpdateRoutes,
 ].forEach((register) => register(app, things));
 
 // A page from before an update that is still open would take the HTML of the new one for an answer.
@@ -201,6 +206,7 @@ const start = async () => {
     startPowerManager(store);
     calendarSync.startCalendarSyncLoop();
     briefService.start();
+    updates.start();
     console.log(`Mirrorial backend running on port ${PORT}`);
     console.log(`Managing config at ${paths.config}`);
     console.log(`Persisting runtime data in ${paths.dataRoot}`);

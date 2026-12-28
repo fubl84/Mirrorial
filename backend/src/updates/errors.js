@@ -1,6 +1,6 @@
 // What can go wrong with an update. The page has the words for each code:
 //   network damaged not_signed no_room no_offer trial_failed backend_failed display_failed cut_off not_set_up busy failed
-// The question for the newest version also knows `unreadable`. The message is for the log.
+// Only the question for the newest version knows `unreadable`. The message is for the log.
 class UpdateError extends Error {
   constructor(code, message = code) {
     super(message);
