@@ -199,6 +199,8 @@ Without `--archive` the device builds everything itself. That is for larger boar
 
 A power cut in the middle does no harm: the mirror goes back to the old version at the next start, or stays with the new one when that was confirmed already. A version that somebody does not like can be left again with *Go back*, as long as both versions keep their settings in the same form.
 
+During step 3 and 4 the mirror takes no changes, because the settings of before could still come back. The page keeps what was changed and says so.
+
 The versions lie in `~/.local/share/mirrorial`, each in a folder of its own. The services start the one behind the link `current`, and `register_services.sh` sets that up. A mirror from before version 2.3 needs one update by hand for it. `config.json` stays in the clone of the repository, so do not delete that folder.
 
 **By hand**, to any commit. On the mirror:
@@ -284,6 +286,8 @@ This is for the developer, on a computer with Flutter. A mirror takes an update 
 | First | the settings get a new form, or something that people use goes away | 2.1.3 becomes 3.0.0 |
 | Second | something new comes | 2.1.3 becomes 2.2.0 |
 | Third | something is repaired | 2.1.3 becomes 2.1.4 |
+
+**A new setting inside a tile.** *Go back* starts the older version with the settings of now, as long as both have the same `VERSION` in `backend/src/settings/migrate.js`. Look at what the older version does with the new setting: when it would throw it away at the next save, raise `VERSION` too, also when nothing has to be carried over. Then the page offers no way back over this border. If `VERSION` has to stay, the way back must be closed otherwise.
 
 **Each version:**
 
