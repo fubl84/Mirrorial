@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -169,7 +171,16 @@ class _DisplayStatusReporter extends ConsumerStatefulWidget {
 }
 
 class _DisplayStatusReporterState extends ConsumerState<_DisplayStatusReporter> {
+  static const _longestWait = Duration(minutes: 1);
+
   String? _lastSignature;
+  Timer? _nextTry;
+
+  @override
+  void dispose() {
+    _nextTry?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -192,20 +203,25 @@ class _DisplayStatusReporterState extends ConsumerState<_DisplayStatusReporter> 
     if (_lastSignature != signature) {
       _lastSignature = signature;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _reportStatus(size, mediaQuery.devicePixelRatio);
+        _reportStatus(signature, {'width': size.width.round(), 'height': size.height.round(), 'devicePixelRatio': mediaQuery.devicePixelRatio});
       });
     }
 
     return const SizedBox.shrink();
   }
 
-  Future<void> _reportStatus(Size size, double devicePixelRatio) async {
-    // Best effort only: the display keeps working if the status endpoint is unavailable.
-    await ref.read(backendClientProvider).postQuietly(
-      resolveBackendBaseUrl(widget.config),
-      '/api/display/status',
-      {'width': size.width.round(), 'height': size.height.round(), 'devicePixelRatio': devicePixelRatio},
-    );
+  // At the start of the mirror the display is often faster than the backend, and an update waits for this message. So it is sent until it
+  // has arrived.
+  Future<void> _reportStatus(String signature, Map<String, Object> status, {Duration wait = const Duration(seconds: 2)}) async {
+    if (!mounted || signature != _lastSignature) return;
+    try {
+      await ref.read(backendClientProvider).postJson(resolveBackendBaseUrl(widget.config), '/api/display/status', status);
+    } catch (_) {
+      if (!mounted) return;
+      final next = wait * 2;
+      _nextTry?.cancel();
+      _nextTry = Timer(wait, () => _reportStatus(signature, status, wait: next < _longestWait ? next : _longestWait));
+    }
   }
 }
 

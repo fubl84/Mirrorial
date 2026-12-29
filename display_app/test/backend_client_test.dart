@@ -105,9 +105,4 @@ void main() {
     );
     expect((await client.getJson('http://b', '/api/x'))['t'], 'Zähne Größe');
   });
-
-  test('postQuietly never throws', () async {
-    final client = BackendClient(client: MockClient((_) async => throw http.ClientException('down')), token: '');
-    await client.postQuietly('http://b', '/api/display/status', {'width': 1});
-  });
 }

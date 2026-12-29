@@ -76,6 +76,9 @@ class FakeBackend {
   List<Map<String, dynamic>> routes; // of the travel time
   String? eventsName; // changes with the events
   final List<http.Request> asked = [];
+  int statusesToLose = 0; // so many times nobody hears that the display has drawn
+  final List<Map<String, dynamic>> statuses = []; // what it has said about that
+
 
   FakeBackend({this.card, this.birthdays = const [], this.bins = const [], this.events = const [], this.routes = const [], this.eventsName});
 
@@ -85,6 +88,11 @@ class FakeBackend {
         }
         if (request.url.path == '/api/display/travel-time' && routes.isNotEmpty) {
           return _json({'updatedAt': '2026-12-24T12:00:00Z', 'items': routes});
+        }
+        if (request.url.path == '/api/display/status') {
+          statuses.add(jsonDecode(request.body));
+          if (statuses.length <= statusesToLose) throw http.ClientException('Connection refused');
+          return _json({});
         }
         if (request.url.path != '/api/display/context') {
           return http.Response('', 404);

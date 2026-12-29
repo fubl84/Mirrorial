@@ -1,5 +1,9 @@
 # Was ist neu
 
+## 2.3.1 (29 December 2026)
+
+**Updates.** Nach einem Start meldet die Anzeige, dass ihr Bild da ist. War das Backend noch nicht wach, hat das niemand gehört, und ein Update hätte ohne Grund zurückgenommen werden können. Jetzt meldet sie es so lange, bis es angekommen ist.
+
 ## 2.3.0 (29 December 2026)
 
 **Updates auf Knopfdruck.** Der Spiegel sagt, wenn es eine neue Version gibt und was darin neu ist, und installiert sie, wenn ihr unter **System > Version und Updates** auf *Installieren* drückt. Das dauert einige Minuten, und etwa zwei davon ist der Spiegel dunkel. Alle Einstellungen bleiben. Von selbst wird nichts installiert, und das tägliche Nachsehen lässt sich ausschalten. Ein Spiegel, der schon eingerichtet ist, braucht dafür ein letztes Update von Hand.

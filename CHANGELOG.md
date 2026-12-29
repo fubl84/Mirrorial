@@ -1,5 +1,9 @@
 # What is new
 
+## 2.3.1 (29 December 2026)
+
+**Updates.** After a start the display says that its picture is there. When the backend was not awake yet, nobody heard it, and an update could have been taken back for no reason. Now the display says it again until it has been heard.
+
 ## 2.3.0 (29 December 2026)
 
 **Updates at the press of a button.** The mirror says when there is a new version, with what is new in it, and installs it when you press *Install* under **System > Version and updates**. It takes a few minutes, and for about two of them the mirror is dark. All settings stay. Nothing is installed by itself, and the daily look for a new version can be switched off. A mirror that is installed already needs one last update by hand for this.

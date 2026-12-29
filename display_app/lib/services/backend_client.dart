@@ -97,15 +97,6 @@ class BackendClient {
     );
   }
 
-  /// Like [postJson] for calls whose answer is not used (status report). Never throws.
-  Future<void> postQuietly(String baseUrl, String path, Object body) async {
-    try {
-      await postJson(baseUrl, path, body);
-    } catch (_) {
-      // Best effort only.
-    }
-  }
-
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
       return await request().timeout(timeout);
