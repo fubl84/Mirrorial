@@ -1,6 +1,6 @@
 # What is new
 
-## 2.3.0 (30 December 2026)
+## 2.3.0 (29 December 2026)
 
 **Updates at the press of a button.** The mirror says when there is a new version, with what is new in it, and installs it when you press *Install* under **System > Version and updates**. It takes a few minutes, and for about two of them the mirror is dark. All settings stay. Nothing is installed by itself, and the daily look for a new version can be switched off. A mirror that is installed already needs one last update by hand for this.
 
