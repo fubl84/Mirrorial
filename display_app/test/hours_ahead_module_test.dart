@@ -67,7 +67,7 @@ void main() {
 
   testMirror('when the day ends, the first hour of the next one has its name and a line', (tester) async {
     for (final (locale, name) in [('de', 'Do.'), ('en', 'Thu')]) {
-      await hang(tester, weather: rain, now: at(20, 5), config: hoursOnly(24, 8, locale: locale));
+      await hang(tester, weather: rain, now: at(20, 5), config: hoursOnly(24, 8, locale: locale, align: 'start'));
       expect(columnsOf(tester), ['20:00', '21:00', '22:00', '23:00', name, '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00']);
       expect(leftOf(tester, name) - tester.getRect(midnightLine).left, inInclusiveRange(1, 10));
     }
@@ -81,7 +81,7 @@ void main() {
   });
 
   testMirror('with large letters a column stands for more hours, with the worst of their weather', (tester) async {
-    await hang(tester, weather: rain, config: hoursOnly(24, 20, fontSize: 64), events: [timed('Kino', at(20), at(22))]);
+    await hang(tester, weather: rain, config: hoursOnly(24, 20, fontSize: 64, align: 'start'), events: [timed('Kino', at(20), at(22))]);
     expect(columnsOf(tester), ['14:00', '17:00', '20:00', '23:00']);
     expect(readHours(tester).take(9), ['14:00', '7°', '70 %', '17:00', '5°', '85 %', '20:00', '2°', '23:00']);
     expect([for (final symbol in tester.widgetList<StaticWeatherGlyph>(find.byType(StaticWeatherGlyph))) symbol.kind], ['rain', 'storm', 'cloudy', 'snow']);
@@ -93,7 +93,7 @@ void main() {
   // ---- entries ----
 
   testMirror('a line goes from the start of an entry to its end', (tester) async {
-    await hang(tester, weather: rain, events: [timed('Schwimmen Mia', at(16), at(18))]);
+    await hang(tester, weather: rain, config: hoursOnly(24, 8, align: 'start'), events: [timed('Schwimmen Mia', at(16), at(18))]);
     final bar = tester.getRect(barOf('#38bdf8'));
     expect([bar.left, tester.getRect(inHours('Schwimmen Mia')).left], everyElement(moreOrLessEquals(leftOf(tester, '16:00'), epsilon: 0.5)));
     expect(leftOf(tester, '18:00') - bar.right, inInclusiveRange(1, 8), reason: 'a little room before the next one');

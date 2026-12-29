@@ -1,5 +1,11 @@
 # Was ist neu
 
+## 2.3.2 (29 December 2026)
+
+**Saubere Ränder.** *Nächste Stunden* hat jetzt links so viel Platz wie rechts. Die Smart-Home-Tiles füllen die ganze Breite oder stehen links, in der Mitte oder rechts. Im Tagesüberblick sind die Texte links nicht mehr eingerückt, und *Mitte* ist wirklich die Mitte.
+
+**Slides.** Auch dort gilt jetzt die Ausrichtung einer Seite. Bisher hat sie bei den meisten Seiten nichts bewirkt.
+
 ## 2.3.1 (29 December 2026)
 
 **Updates.** Nach einem Start meldet die Anzeige, dass ihr Bild da ist. War das Backend noch nicht wach, hat das niemand gehört, und ein Update hätte ohne Grund zurückgenommen werden können. Jetzt meldet sie es so lange, bis es angekommen ist.

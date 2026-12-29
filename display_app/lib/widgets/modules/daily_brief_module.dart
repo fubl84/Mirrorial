@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../layout/layout_helpers.dart';
 import '../../models/brief_card.dart';
 import '../../services/context_service.dart';
 
@@ -12,7 +13,9 @@ const briefFade = Duration(milliseconds: 400);
 /// The daily brief: up to three lines, each with its time on the left, and a dim note. Every word comes from the
 /// backend. With nothing to say it takes no space.
 class DailyBriefModule extends ConsumerWidget {
-  const DailyBriefModule({super.key});
+  final ModuleLayoutData? layoutData;
+
+  const DailyBriefModule({super.key, this.layoutData});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +33,12 @@ class DailyBriefModule extends ConsumerWidget {
               // A line keeps its widgets as long as the card is about the same things. Then only a changed text fades.
               child: page.isEmpty
                   ? const SizedBox.shrink()
-                  : _PageView(key: ValueKey(page.lines.map((line) => line.key).join('\n')), page: page, look: look),
+                  : Align(
+                      key: ValueKey(page.lines.map((line) => line.key).join('\n')),
+                      alignment: Alignment(alignmentOf(layoutData?.align)?.x ?? -1, -1),
+                      heightFactor: 1,
+                      child: _PageView(page: page, look: look),
+                    ),
             );
           },
         ),
@@ -40,8 +48,8 @@ class DailyBriefModule extends ConsumerWidget {
 }
 
 (_Page, _Look) _pageFor(BriefCard card, ThemeData theme, Size room) {
-  final normal = _Look(theme, room.width, atMost: math.min(1, room.height / _Look._lowestHeight));
-  final look = _Look(theme, room.width, atMost: math.max(normal.scale, room.height / _Look._fullHeight));
+  final normal = _Look(theme, card, room.width, atMost: math.min(1, room.height / _Look._lowestHeight));
+  final look = _Look(theme, card, room.width, atMost: math.max(normal.scale, room.height / _Look._fullHeight));
   final page = _Page.fit(card, look, room.height);
   // A large font setting must not push anything off the card.
   return page.isComplete || look.scale == normal.scale ? (page, look) : (_Page.fit(card, normal, room.height), normal);
@@ -50,6 +58,8 @@ class DailyBriefModule extends ConsumerWidget {
 /// Sizes and colours. The sizes are made for a mirror of 24 inches with 1080 pixels, read from two metres.
 class _Look {
   static const _normalFontSetting = 16;
+
+  static const _mostTimeWidth = 176;
 
   /// The narrowest card on which the longest detail finds room in two rows at full size.
   static const _fullWidth = 774;
@@ -65,6 +75,9 @@ class _Look {
 
   final double scale;
   final double width;
+
+  /// Only as wide as the times of this card. A fixed width would push the texts away from the edge.
+  final double timeWidth;
   final Color accent;
   final TextStyle time;
   final TextStyle day;
@@ -72,20 +85,27 @@ class _Look {
   final TextStyle detail;
   final TextStyle note;
 
-  factory _Look(ThemeData theme, double width, {required double atMost}) {
+  factory _Look(ThemeData theme, BriefCard card, double width, {required double atMost}) {
     final fontSetting = theme.textTheme.bodyLarge!.fontSize! / _normalFontSetting;
     final scale = math.max(_smallest, [fontSetting, width / _fullWidth, atMost].reduce(math.min));
     final white = theme.textTheme.bodyLarge!.color!;
     TextStyle sized(TextStyle? style, double size, double height, Color color) =>
         style!.copyWith(fontSize: size * scale, height: height, letterSpacing: 0, color: color);
     Color grey(double strength) => Color.lerp(Colors.black, white, strength)!;
+    final time = sized(theme.textTheme.bodyLarge, 38, 1.2, grey(0.7)).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final day = sized(theme.textTheme.bodyLarge, 26, 1.2, grey(0.7));
+    final most = _mostTimeWidth * scale;
 
     return _Look._(
       scale: scale,
       width: width,
+      timeWidth: [
+        for (final line in card.lines)
+          if (_whenOf(line, time, most) case (final dayText, final timeText)) ...[_widthOf(dayText, day, most), _widthOf(timeText, time, most)],
+      ].fold(0, math.max),
       accent: theme.iconTheme.color!,
-      time: sized(theme.textTheme.bodyLarge, 38, 1.2, grey(0.7)).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-      day: sized(theme.textTheme.bodyLarge, 26, 1.2, grey(0.7)),
+      time: time,
+      day: day,
       main: sized(theme.textTheme.titleMedium, 38, 1.2, white),
       detail: sized(theme.textTheme.bodyLarge, 29, 1.25, grey(0.8)),
       note: sized(theme.textTheme.bodyLarge, 29, 1.25, grey(0.55)),
@@ -95,6 +115,7 @@ class _Look {
   const _Look._({
     required this.scale,
     required this.width,
+    required this.timeWidth,
     required this.accent,
     required this.time,
     required this.day,
@@ -103,8 +124,7 @@ class _Look {
     required this.note,
   });
 
-  double get timeWidth => 176 * scale;
-  double get columnGap => 16 * scale;
+  double get columnGap => timeWidth == 0 ? 0 : 16 * scale;
   double get lineGap => 24 * scale;
   double get textWidth => math.max(0, width - timeWidth - columnGap);
 }
@@ -134,6 +154,21 @@ double _heightOf(String text, TextStyle style, double width) {
   painter.dispose();
   return height;
 }
+
+/// The width of its longest row.
+double _widthOf(String text, TextStyle style, double width) {
+  if (text.isEmpty) {
+    return 0;
+  }
+  final painter = _lay(text, style, width);
+  final widest = painter.computeLineMetrics().map((row) => row.width).fold(0.0, math.max);
+  painter.dispose();
+  return math.min(width, widest.ceilToDouble() + 1);
+}
+
+/// The day and the time of [line]. A day without a time stands where the time would be, if it has room there.
+(String, String) _whenOf(BriefLine line, TextStyle time, double width) =>
+    line.time.isEmpty && _fits(line.day, time, width, rows: 1) ? ('', line.day) : (line.day, line.time);
 
 /// [text] in two rows at most. A few words in brackets at its end stay, because they can turn the meaning round:
 /// "Jonas: Valencia (not fixed yet)". A long remark is cut like any other text, else it would push the title away.
@@ -211,20 +246,21 @@ class _PageLine {
   });
 
   factory _PageLine.of(BriefLine line, _Look look) {
-    // A day without a time stands where the time would be.
-    final isDayAlone = line.time.isEmpty && _fits(line.day, look.time, look.timeWidth, rows: 1);
+    final (day, time) = _whenOf(line, look.time, look.timeWidth);
     final main = _shorten(line.main, look.main, look.textWidth);
     final detail = line.detail.isEmpty ? '' : _inTwoRows(line.detail, look.detail, look.textWidth);
     return _PageLine(
       key: line.key,
       act: line.act,
-      day: isDayAlone ? '' : line.day,
-      time: isDayAlone ? line.day : line.time,
+      day: day,
+      time: time,
       main: main,
       detail: detail ?? _shortDetail(line.detail, look.detail, look.textWidth),
       isWhole: main == line.main && detail != null,
     );
   }
+
+  double textWidthIn(_Look look) => math.max(_widthOf(main, look.main, look.textWidth), _widthOf(detail, look.detail, look.textWidth));
 
   double heightIn(_Look look) => math.max(
         _heightOf(day, look.day, look.timeWidth) + _heightOf(time, look.time, look.timeWidth),
@@ -268,16 +304,20 @@ class _Page {
   }
 
   bool get isEmpty => lines.isEmpty && note.isEmpty;
+
+  /// Only as wide as its texts, so that all of it together can stand in the middle or on the right.
+  double textWidthIn(_Look look) => [_widthOf(note, look.note, look.textWidth), for (final line in lines) line.textWidthIn(look)].reduce(math.max);
 }
 
 class _PageView extends StatelessWidget {
   final _Page page;
   final _Look look;
 
-  const _PageView({super.key, required this.page, required this.look});
+  const _PageView({required this.page, required this.look});
 
   @override
   Widget build(BuildContext context) {
+    final textWidth = page.textWidthIn(look);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,41 +325,41 @@ class _PageView extends StatelessWidget {
         for (final (index, line) in page.lines.indexed)
           Padding(
             padding: EdgeInsets.only(top: index == 0 ? 0 : look.lineGap),
-            child: _row(line),
+            child: _row(line, textWidth),
           ),
         Padding(
           padding: EdgeInsets.only(left: look.timeWidth + look.columnGap),
-          child: _text(page.note, look.note, look.textWidth, top: page.lines.isEmpty ? 0 : look.lineGap),
+          child: _text(page.note, look.note, textWidth, top: page.lines.isEmpty ? 0 : look.lineGap),
         ),
       ],
     );
   }
 
-  Widget _row(_PageLine line) {
+  Widget _row(_PageLine line, double textWidth) {
     TextStyle toned(TextStyle style) => line.act ? style.copyWith(color: look.accent) : style;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Column(
           children: [
-            _text(line.day, toned(look.day), look.timeWidth, align: TextAlign.right),
-            _text(line.time, toned(look.time), look.timeWidth, align: TextAlign.right),
+            _text(line.day, toned(look.day), look.timeWidth),
+            _text(line.time, toned(look.time), look.timeWidth),
           ],
         ),
         SizedBox(width: look.columnGap),
         Column(
           children: [
-            _text(line.main, look.main, look.textWidth),
-            _text(line.detail, toned(look.detail), look.textWidth),
+            _text(line.main, look.main, textWidth),
+            _text(line.detail, toned(look.detail), textWidth),
           ],
         ),
       ],
     );
   }
 
-  Widget _text(String text, TextStyle style, double width, {TextAlign align = TextAlign.left, double top = 0}) {
+  Widget _text(String text, TextStyle style, double width, {double top = 0}) {
     return _Fading(
-      width: width,
       child: text.isEmpty
           ? const SizedBox.shrink()
           : Container(
@@ -329,7 +369,6 @@ class _PageView extends StatelessWidget {
               child: Text(
                 text,
                 style: style,
-                textAlign: align,
                 maxLines: _maxRows,
                 overflow: TextOverflow.ellipsis,
                 textScaler: TextScaler.noScaling,
@@ -341,10 +380,10 @@ class _PageView extends StatelessWidget {
 
 /// Fades to [child] when it becomes another one. What goes away does not hold the space of what comes.
 class _Fading extends StatelessWidget {
-  final double width;
+  final double? width; // of what goes away, when it does not know that itself
   final Widget child;
 
-  const _Fading({required this.width, required this.child});
+  const _Fading({this.width, required this.child});
 
   @override
   Widget build(BuildContext context) {

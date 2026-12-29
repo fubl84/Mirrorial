@@ -133,13 +133,6 @@ class _ModuleShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final alignment = switch (align) {
-      'start' => Alignment.topLeft,
-      'center' => Alignment.center,
-      'end' => Alignment.bottomRight,
-      _ => Alignment.center,
-    };
-
     return Container(
       padding: const EdgeInsets.all(modulePadding) + EdgeInsets.only(top: inset),
       decoration: BoxDecoration(
@@ -147,12 +140,7 @@ class _ModuleShell extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Colors.white.withValues(alpha: hasFrame ? 0.06 : 0)),
       ),
-      child: align == 'stretch'
-          ? child
-          : Align(
-              alignment: alignment,
-              child: child,
-            ),
+      child: AlignedModule(align: align, child: child),
     );
   }
 }

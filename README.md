@@ -1,6 +1,6 @@
 # Mirrorial
 
-Current version: `2.3.1`
+Current version: `2.3.2`
 
 Mirrorial is an open source smart mirror. A native Flutter app draws the mirror, a small Node.js backend holds the settings and asks the services, and a page in the browser sets everything up. There is no Chromium on the mirror, so a Raspberry Pi Zero 2 W with 512 MB is enough for it.
 

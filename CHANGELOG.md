@@ -1,5 +1,11 @@
 # What is new
 
+## 2.3.2 (29 December 2026)
+
+**Tidy margins.** *Hours ahead* now has the same space on the left as on the right. The Smart Home tiles fill the whole width, or stand on the left, in the middle or on the right. In the daily brief the texts are no longer pushed in on the left, and *Middle* is really the middle.
+
+**Slides.** The alignment of a page now counts there too. Until now it did nothing for most pages.
+
 ## 2.3.1 (29 December 2026)
 
 **Updates.** After a start the display says that its picture is there. When the backend was not awake yet, nobody heard it, and an update could have been taken back for no reason. Now the display says it again until it has been heard.

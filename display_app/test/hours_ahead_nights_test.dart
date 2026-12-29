@@ -16,7 +16,7 @@ void main() {
   Future<void> hang(WidgetTester tester, DateTime now, {List<Map<String, dynamic>> events = const []}) => pumpMirror(
         tester,
         HoursBackend(weather: weatherFrom(now, [for (var hour = 0; hour < 24; hour += 1) ('cloudy', hour, 0)]), events: events),
-        config: hoursOnly(24, 8),
+        config: hoursOnly(24, 8, align: 'start'), // so that a name stands where its hour begins
         size: portrait,
         clock: clockFrom(tester, now),
       );

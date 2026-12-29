@@ -101,7 +101,7 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
     }
     final activePage = pages[_activeIndex % pages.length];
     final childLayoutData = widget.layoutData?.copyWith(
-      align: activePage['align']?.toString() ?? 'stretch',
+      align: activePage['align'] as String,
     );
     final activeChild = buildModuleFromRegistry(
       activePage['type']?.toString() ?? 'clock',
@@ -132,7 +132,7 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
               ),
               child: KeyedSubtree(
                 key: ValueKey('${activePage['id']}-$_activeIndex'),
-                child: activeChild,
+                child: AlignedModule(align: activePage['align'] as String, child: activeChild),
               ),
             ),
           ),

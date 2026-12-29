@@ -59,25 +59,32 @@ class HomeAssistantModule extends ConsumerWidget {
         final grid = saysMore ? gridWithin(contentHeight - moreHeight) : whole;
         final hiddenCount = configuredEntities.length - grid.placements.length;
 
+        final alignment = alignmentOf(layoutData?.align);
+        final side = Alignment(alignment?.x ?? -1, 0);
+        final places = grid.placesIn(Size(availableWidth, contentHeight - (saysMore ? moreHeight : 0)), spacing, alignment);
+
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (showHeader) ...[
-              Text(
-                'Smart Home',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w600),
+              Align(
+                alignment: side,
+                child: Text(
+                  'Smart Home',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
               ),
               const SizedBox(height: 12),
             ],
             Expanded(
               child: Stack(
                 children: [
-                  for (final placement in grid.placements)
+                  for (final (index, placement) in grid.placements.indexed)
                     Positioned.fromRect(
-                      rect: grid.rectOf(placement, spacing),
+                      rect: places[index],
                       child: HATileView(
                         tile: placement.tile,
                         entity: home.entities[placement.tile.entityId],
@@ -93,7 +100,7 @@ class HomeAssistantModule extends ConsumerWidget {
             if (saysMore)
               SizedBox(
                 height: moreHeight,
-                child: Align(alignment: Alignment.bottomLeft, child: MoreLabel(count: hiddenCount, locale: locale)),
+                child: Align(alignment: Alignment(side.x, 1), child: MoreLabel(count: hiddenCount, locale: locale)),
               ),
           ],
         );
@@ -243,9 +250,17 @@ class _TileGrid {
     return placements;
   }
 
-  Rect rectOf(_Placement placement, double spacing) {
-    final (columns, rows) = _Placement.spanOf(placement.size);
-    double lengthOf(int cells) => cells * cell + (cells - 1) * spacing;
-    return Rect.fromLTWH(placement.column * (cell + spacing), placement.row * (cell + spacing), lengthOf(columns), lengthOf(rows));
+  /// Where the tiles stand in [room]. They stay together at [alignment], or without one they get wider until they fill the width.
+  List<Rect> placesIn(Size room, double spacing, Alignment? alignment) {
+    double lengthOf(int cells, double cell) => cells * cell + (cells - 1) * spacing;
+    final spans = [for (final placement in placements) _Placement.spanOf(placement.size)];
+    final columns = [for (final (index, placement) in placements.indexed) placement.column + spans[index].$1].reduce(math.max);
+    final rows = [for (final (index, placement) in placements.indexed) placement.row + spans[index].$2].reduce(math.max);
+    final width = alignment == null ? math.max(cell, (room.width - (columns - 1) * spacing) / columns) : cell;
+    final corner = (alignment ?? Alignment.topLeft).inscribe(Size(lengthOf(columns, width), lengthOf(rows, cell)), Offset.zero & room).topLeft;
+    return [
+      for (final (index, placement) in placements.indexed)
+        corner + Offset(placement.column * (width + spacing), placement.row * (cell + spacing)) & Size(lengthOf(spans[index].$1, width), lengthOf(spans[index].$2, cell)),
+    ];
   }
 }

@@ -158,9 +158,9 @@ void main() {
     });
 
     testMirror('a title of two rows stays inside the lowest card', (tester) async {
-      final backend = FakeBackend(card: cardOf(['> Morgen 10:00 Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung / Gleis 8'], until: after(60)));
+      final backend = FakeBackend(card: cardOf(['> Morgen 10:00 Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung in Halle 7 / Gleis 8'], until: after(60)));
       await pumpMirror(tester, backend, config: briefOnly(), size: const Size(1080, 110), clock: clockFrom(tester, start));
-      expect(textsOn(tester), ['Morgen', '10:00', 'Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung']);
+      expect(textsOn(tester), ['Morgen', '10:00', 'Lena: Abstimmung zur Quartalsplanung mit der ganzen Abteilung in Halle 7']);
       expect(tester.takeException(), isNull);
     });
 

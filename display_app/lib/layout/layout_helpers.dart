@@ -194,6 +194,28 @@ List<Rect> gridPlaces(Map<String, dynamic> grid, Size size) {
   ];
 }
 
+/// Where the content of a module stands that does not fill it. Null when it is to have the full width.
+Alignment? alignmentOf(String? align) => switch (align) {
+      'start' => Alignment.topLeft,
+      'center' => Alignment.center,
+      'end' => Alignment.bottomRight,
+      _ => null,
+    };
+
+/// Puts [child] where the settings want it, on the grid and as a page that takes turns.
+class AlignedModule extends StatelessWidget {
+  final String align;
+  final Widget child;
+
+  const AlignedModule({super.key, required this.align, required this.child});
+
+  @override
+  Widget build(BuildContext context) => switch (alignmentOf(align)) {
+        null => child,
+        final alignment => Align(alignment: alignment, child: child),
+      };
+}
+
 enum ModuleVisualDensity { compact, medium, expanded }
 
 class ModuleLayoutData {

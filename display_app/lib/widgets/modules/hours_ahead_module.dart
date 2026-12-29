@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../../layout/layout_helpers.dart';
 import '../../models/hours_ahead.dart';
 import '../../services/backend_client.dart';
 import '../../services/calendar_service.dart';
@@ -16,9 +17,10 @@ import '../weather_glyph.dart';
 
 /// The next hours from left to right: the weather of each, and below it what is in the calendars at that time. Nothing moves.
 class HoursAheadModule extends ConsumerWidget {
+  final ModuleLayoutData? layoutData;
   final Map<String, dynamic>? rootConfig;
 
-  const HoursAheadModule({super.key, this.rootConfig});
+  const HoursAheadModule({super.key, this.layoutData, this.rootConfig});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,7 +58,7 @@ class HoursAheadModule extends ConsumerWidget {
               locale: locale,
               use24HourFormat: use24HourFormat,
             );
-            return page == null ? Sentence(translateDisplayLabel('hours_none', locale)) : _PageView(page);
+            return page == null ? Sentence(translateDisplayLabel('hours_none', locale)) : _PageView(page, side: alignmentOf(layoutData?.align)?.x ?? 0);
           },
         ),
       ),
@@ -306,12 +308,17 @@ class _Page {
 class _PageView extends StatelessWidget {
   final _Page page;
 
-  const _PageView(this.page);
+  /// Where the weather of an hour stands in its column: -1 is left, 0 the middle and 1 right. In the middle the space beside the
+  /// first hour is as wide as that beside the last one.
+  final double side;
+
+  const _PageView(this.page, {required this.side});
 
   @override
   Widget build(BuildContext context) {
     final look = page.look, columnsTop = page.town.isEmpty ? 0.0 : look.line;
     final fallback = Theme.of(context).iconTheme.color!;
+    Widget aside(Widget child) => Align(alignment: Alignment(side, -1), child: child);
     Widget line(String text, TextStyle style, {double? height}) => SizedBox(height: height ?? look.line, child: Text(text, style: style, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis));
 
     return SizedBox(
@@ -320,7 +327,7 @@ class _PageView extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (page.town.isNotEmpty) Positioned(left: 0, top: 0, width: page.width, child: line(page.town, look.quiet)),
+          if (page.town.isNotEmpty) Positioned(left: 0, top: 0, width: page.width, child: aside(line(page.town, look.quiet))),
           if (page.midnight case final midnight?)
             Positioned(left: midnight - look.columnGap / 2, top: columnsTop, bottom: 0, width: 1, child: const ColoredBox(color: Colors.white30)),
           for (final (index, column) in page.columns.indexed)
@@ -329,7 +336,7 @@ class _PageView extends StatelessWidget {
               top: columnsTop,
               width: page.columnWidth,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: switch (side) { < 0 => CrossAxisAlignment.start, > 0 => CrossAxisAlignment.end, _ => CrossAxisAlignment.center },
                 children: [
                   line(page.labels[index], index == 0 || column.isNewDay ? look.present : look.quiet),
                   if (column.worst case (:final kind, :final isNight, start: _, temp: _, rain: _)?) ...[
@@ -350,7 +357,7 @@ class _PageView extends StatelessWidget {
               child: DecoratedBox(decoration: _barOf(parseCalendarColor(entry.color, fallback), right - left, isOpenLeft: entry.start.isBefore(page.start), isOpenRight: entry.end.isAfter(page.end))),
             ),
           ],
-          if (page.more.isNotEmpty) Positioned(right: page.bars.isEmpty ? null : 0, left: page.bars.isEmpty ? 0 : null, top: page.height - (page.bars.isEmpty ? look.line : look.barRow), child: line(page.more, look.quiet)),
+          if (page.more.isNotEmpty) Positioned(left: 0, right: 0, top: page.height - (page.bars.isEmpty ? look.line : look.barRow), child: Align(alignment: Alignment(page.bars.isEmpty ? side : 1, -1), child: line(page.more, look.quiet))),
         ],
       ),
     );

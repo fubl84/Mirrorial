@@ -31,13 +31,13 @@ Widget buildModuleFromRegistry(
     case 'calendar':
       return CalendarModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'daily_brief':
-      return const DailyBriefModule();
+      return DailyBriefModule(layoutData: layoutData);
     case 'travel_time':
       return TravelTimeModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
     case 'bins':
       return BinsModule(layoutData: layoutData, rootConfig: rootConfig);
     case 'hours_ahead':
-      return HoursAheadModule(rootConfig: rootConfig);
+      return HoursAheadModule(layoutData: layoutData, rootConfig: rootConfig);
     case 'house_check':
       return HouseCheckModule(config: config, rootConfig: rootConfig);
     case 'departures':
