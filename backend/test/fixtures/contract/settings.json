@@ -1076,6 +1076,34 @@
         }
       }
     },
+    "notes": {
+      "config": {},
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": true
+      },
+      "size": {
+        "portrait": {
+          "w": 24,
+          "h": 10
+        },
+        "landscape": {
+          "w": 15,
+          "h": 7
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 8,
+          "h": 4
+        },
+        "landscape": {
+          "w": 6,
+          "h": 3
+        }
+      }
+    },
     "module_rotator": {
       "config": {
         "rotationSeconds": 10,

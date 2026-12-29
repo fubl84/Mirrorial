@@ -31,6 +31,7 @@ const { registerGoogleRoutes } = require('./src/google/http');
 const { registerHomeAssistantRoutes } = require('./src/homeAssistant/http');
 const { registerLlmRoutes } = require('./src/llm/http');
 const { registerPreviewRoutes } = require('./src/preview');
+const { registerNoteRoutes } = require('./src/notes/http');
 const { createFiles } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
@@ -166,6 +167,7 @@ const things = {
   registerHomeAssistantRoutes,
   registerWeatherRoutes,
   registerDepartureRoutes,
+  registerNoteRoutes,
   registerStateRoutes,
   registerUpdateRoutes,
 ].forEach((register) => register(app, things));

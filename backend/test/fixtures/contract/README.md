@@ -13,6 +13,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
 | `weather.json` | the same for `GET /api/display/weather`. Played by `backend/test/httpWeather.test.js`, and read by the tests of the display |
 | `departures.json` | the same for the departures and for what the page asks to choose a stop and its lines. Played by `backend/test/httpDepartures.test.js`, and read by the tests of the display |
+| `notes.json` | one note from sending to taking away, for the page and for the display. Played by `backend/test/httpNotes.test.js`, and read by the tests of the display |
 | `backup.json`, `calendars.json` | examples of the routes for the backup file and for adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
 
 Everything secret in the files begins with `geheim-`. A test for leaks searches an answer for this word. The clock of the family stands at 18 March 2026, 07:02 in Berlin.
@@ -221,6 +222,17 @@ A file with keys needs `code` in both steps. Stored keys that are not in the fil
 `GET /api/display/context` answers `{ schema, card, birthdays, bins, events, brief, activeTrip, generatedAt }`. The display counts the days itself with its own clock, so it can go on for days when the backend is away.
 - `bins` is `[{ day, name, color }]`, the next day first: today and the days after it, from calendars and by hand. `day` is `YYYY-MM-DD`, `color` always a colour that can be seen on black, unless the family chose another one. Dates by hand are there for the next eight weeks, those of a calendar as far as it is read, which is two weeks.
 - `birthdays` is `[{ name, day, turning }]`, `events` changes when the calendars do. `brief` and `activeTrip` are for a display of an earlier version.
+
+## Notes for the mirror
+
+A note is written on the page and stands on the mirror at once, until its time is over or somebody takes it away. It is no save: it stands in no section, in no earlier state and in no backup file. The notes lie in `notes.json` beside the settings (`backend/src/notes/store.js` says what is in one), so they survive a restart and an update.
+- `POST /api/notes` with `{ id, text, from, lasts, writesItself }`. The page makes the `id`, `note_` with 8 to 16 hexadecimal digits, and the same one twice is one note. `from` is the id of a person or `null`, `lasts` one of `half_hour`, `two_hours`, `today` and `tomorrow` (until 20:00). The time counts from sending, by the clock of the mirror.
+- This, `GET /api/notes` and `DELETE /api/notes/:id` answer the same: `{ notes, ends, most }`, the newest note first. `ends` says for each of the four when a note would end that is sent now. `name` and `color` in `from` are as they were when it was sent.
+- `backend/src/notes/text.mjs` makes the text such that the mirror can write it, for the backend and for the page: at most 140 letters and five signs. Letters that nobody sees or that turn the direction around are left out, other pictures become the sign that comes closest or are left out. The text is never read as anything but text.
+- 400 `missing` (nothing is left of the text), `too_long`, `not_a_choice`, `no_such_person`, `unreadable`. 409 `too_many_notes`: 20 are there, and `most` says so.
+- While the mirror does not know the time, `ends` is `null`, and so are `sent` and `until` of a note that comes then. No note is deleted in that time, and the display gets only the ones that came in it: any other may be over.
+- `GET /api/display/notes?after=<tag>&wait=<seconds>` is for the display. With the `tag` of the last answer it answers when there is something else to show, or after `wait` seconds, at most 50. The live picture asks without both. The display takes a note away by itself when `until` has come.
+- `POST /api/display/notes/:id/shown` says that a note is on the glass. `writes` is `true` once, for a note that is to write itself. So a display that starts again shows it and does not write it again.
 
 ## Weather
 

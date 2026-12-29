@@ -124,6 +124,13 @@ const TYPES = {
     smallest: { portrait: [8, 5], landscape: [6, 3] },
     seen: NOT_AT_NIGHT,
   },
+  notes: {
+    // The notes are no settings (notes/store.js). Without one, nothing of this part is to be seen.
+    config: group({}),
+    size: { portrait: [24, 10], landscape: [15, 7] },
+    smallest: { portrait: [8, 4], landscape: [6, 3] },
+    seen: ALWAYS,
+  },
   // Seen when one of its pages is.
   module_rotator: {
     config: group({

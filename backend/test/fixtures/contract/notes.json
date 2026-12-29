@@ -1,0 +1,71 @@
+[
+  {
+    "name": "a note of Leni, with a heart of her phone",
+    "request": {
+      "method": "POST",
+      "path": "/api/notes",
+      "body": { "id": "note_4f1c09ab", "text": " Bin in 20 Minuten zu Hause ❤️", "from": "member_2", "lasts": "half_hour", "writesItself": true }
+    },
+    "status": 200,
+    "answer": {
+      "notes": [
+        {
+          "id": "note_4f1c09ab",
+          "text": "Bin in 20 Minuten zu Hause ♥",
+          "from": { "id": "member_2", "name": "Leni", "color": "#f79cc6" },
+          "sent": "2026-03-18T06:02:00.000Z",
+          "until": "2026-03-18T06:32:00.000Z"
+        }
+      ],
+      "ends": { "half_hour": "2026-03-18T06:32:00.000Z", "two_hours": "2026-03-18T08:02:00.000Z", "today": "2026-03-18T23:00:00.000Z", "tomorrow": "2026-03-19T19:00:00.000Z" },
+      "most": 20
+    }
+  },
+  {
+    "name": "what the display gets",
+    "request": { "method": "GET", "path": "/api/display/notes" },
+    "status": 200,
+    "answer": {
+      "notes": [
+        {
+          "id": "note_4f1c09ab",
+          "text": "Bin in 20 Minuten zu Hause ♥",
+          "name": "Leni",
+          "color": "#f79cc6",
+          "sent": "2026-03-18T06:02:00.000Z",
+          "until": "2026-03-18T06:32:00.000Z",
+          "writesItself": true
+        }
+      ],
+      "tag": "[[\"note_4f1c09ab\",\"2026-03-18T06:32:00.000Z\"]]"
+    }
+  },
+  {
+    "name": "it is on the glass, and may write itself",
+    "request": { "method": "POST", "path": "/api/display/notes/note_4f1c09ab/shown", "body": {} },
+    "status": 200,
+    "answer": { "writes": true }
+  },
+  {
+    "name": "the display has started again",
+    "request": { "method": "POST", "path": "/api/display/notes/note_4f1c09ab/shown", "body": {} },
+    "status": 200,
+    "answer": { "writes": false }
+  },
+  {
+    "name": "nothing is left of the text",
+    "request": { "method": "POST", "path": "/api/notes", "body": { "text": " 🎉 ", "from": null, "lasts": "today", "writesItself": false } },
+    "status": 400,
+    "answer": { "error": "The note is not on the mirror", "details": "A note needs at least one letter.", "code": "missing" }
+  },
+  {
+    "name": "taken away",
+    "request": { "method": "DELETE", "path": "/api/notes/note_4f1c09ab" },
+    "status": 200,
+    "answer": {
+      "notes": [],
+      "ends": { "half_hour": "2026-03-18T06:32:00.000Z", "two_hours": "2026-03-18T08:02:00.000Z", "today": "2026-03-18T23:00:00.000Z", "tomorrow": "2026-03-19T19:00:00.000Z" },
+      "most": 20
+    }
+  }
+]

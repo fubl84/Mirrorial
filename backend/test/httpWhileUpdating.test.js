@@ -35,9 +35,11 @@ const STORES = {
   'POST /api/auth/google/disconnect': null,
   'POST /api/festive/try-out': null,
   'POST /api/scenes/now': null,
+  'POST /api/notes': null,
+  'DELETE /api/notes/:id': null,
 };
 const GOES_ON = [
-  'POST /api/security/login', 'POST /api/security/device-key', 'POST /api/system/:command', 'POST /api/updates/ask', 'POST /api/updates/install', 'POST /api/updates/back', 'POST /api/display/status', 'POST /api/display/departures', 'POST /api/display/travel-time', 'POST /api/departures/lines', 'POST /api/departures/stops', 'POST /api/brief/rules/parse', 'POST /api/calendars/read', 'POST /api/calendars/:source/test', 'POST /api/connections/:id/test', 'POST /api/backup/with-keys',
+  'POST /api/security/login', 'POST /api/security/device-key', 'POST /api/system/:command', 'POST /api/updates/ask', 'POST /api/updates/install', 'POST /api/updates/back', 'POST /api/display/status', 'POST /api/display/departures', 'POST /api/display/travel-time', 'POST /api/display/notes/:id/shown', 'POST /api/departures/lines', 'POST /api/departures/stops', 'POST /api/brief/rules/parse', 'POST /api/calendars/read', 'POST /api/calendars/:source/test', 'POST /api/connections/:id/test', 'POST /api/backup/with-keys',
 ];
 const split = (route) => { const [method, name] = route.split(' '); return [method, name.replace(/:\w+/g, 'x')]; };
 const filesOf = () => [process.env.MIRRORIAL_CONFIG_PATH, process.env.MIRRORIAL_DATA_DIR].flatMap((place) => (fs.statSync(place).isFile() ? [place] : fs.readdirSync(place, { recursive: true }).map((name) => path.join(place, name))))

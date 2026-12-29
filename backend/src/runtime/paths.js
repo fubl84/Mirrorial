@@ -22,6 +22,7 @@ const readPaths = (env = process.env) => {
     pin: inData('pin.json'),
     pinTries: inData('pin-tries'),
     household: inData('household.json'),
+    notes: inData('notes.json'),
     calendarSources: inData('calendar-sources.json'),
     history: inData('history'),
     googleAccount: inData('accounts', 'google-account.json'),
@@ -34,6 +35,8 @@ const readPaths = (env = process.env) => {
     geocodeCache: inData('cache', 'geocode.json'),
     displayStatus: inData('cache', 'display-status.json'),
     updateQuestion: inData('cache', 'update-question.json'),
+    // Where systemd says that the time has come from the internet, see clock.js.
+    timeSync: env.MIRRORIAL_TIMESYNC_DIR || '/run/systemd/timesync',
     // The versions of the mirror, see updates/folders.js and updates/change.js.
     apps,
     versions: inApps('versions'),
