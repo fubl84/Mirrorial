@@ -6,8 +6,8 @@ import '../festive/room.dart';
 import '../festive/words.dart';
 import '../layout/layout_helpers.dart';
 import '../services/config_service.dart';
-import '../services/context_service.dart';
 import '../services/day_scene.dart';
+import '../services/notes_service.dart';
 import '../module_registry.dart';
 import 'modules/daily_brief_module.dart';
 import 'modules/rotating_module_container.dart';
@@ -23,7 +23,7 @@ class FlexGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final configAsync = ref.watch(configStreamProvider);
-    final isBriefEmpty = ref.watch(visibleBriefProvider.select((card) => card.isEmpty));
+    final silent = ref.watch(silentPartsProvider);
     final needs = ref.watch(roomNeedsProvider);
     final scene = ref.watch(daySceneProvider);
 
@@ -44,7 +44,7 @@ class FlexGrid extends ConsumerWidget {
               key: ref.watch(wordPlacesProvider).grid,
               children: modules.indexed.map((entry) {
                 final (index, configured) = entry;
-                final shown = seenNow(configured, scene: scene, isBriefEmpty: isBriefEmpty);
+                final shown = seenNow(configured, scene: scene, silent: silent);
                 final module = shown ?? configured;
                 final place = festive?.modules[index] ?? everyday[index];
                 final w = math.max(1, (module['w'] as num?)?.toInt() ?? 1);
@@ -59,28 +59,25 @@ class FlexGrid extends ConsumerWidget {
                   bounds: place,
                 );
 
+                // A note is written on the glass itself.
+                Widget shell(String type, Widget child) => _ModuleShell(
+                      align: align,
+                      hasFrame: scene != DayScene.night && type != 'notes',
+                      inset: festive?.insets[index] ?? 0,
+                      child: child,
+                    );
+                final type = module['type']?.toString() ?? '';
+                final settings = (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+
                 return Positioned.fromRect(
                   rect: place,
                   child: _Seen(
                     isSeen: shown != null,
                     leaves: scene != null,
-                    child: _ModuleShell(
-                      align: align,
-                      hasFrame: scene != DayScene.night,
-                      inset: festive?.insets[index] ?? 0,
-                      child: module['type']?.toString() == 'module_rotator'
-                          ? RotatingModuleContainer(
-                              config: (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
-                              layoutData: layoutData,
-                              rootConfig: config,
-                            )
-                          : buildModuleFromRegistry(
-                              module['type']?.toString() ?? '',
-                              (module['config'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{},
-                              layoutData: layoutData,
-                              rootConfig: config,
-                            ),
-                    ),
+                    comesAtOnce: scene == DayScene.night && getAllModules({'gridLayout': {'modules': [module]}}).any((each) => each['type'] == 'notes'),
+                    child: type == 'module_rotator'
+                        ? RotatingModuleContainer(config: settings, layoutData: layoutData, rootConfig: config, shell: shell)
+                        : shell(type, buildModuleFromRegistry(type, settings, layoutData: layoutData, rootConfig: config)),
                   ),
                 );
               }).toList(),
@@ -98,9 +95,10 @@ class FlexGrid extends ConsumerWidget {
 class _Seen extends StatefulWidget {
   final bool isSeen;
   final bool leaves;
+  final bool comesAtOnce; // a note at night, when nothing moves
   final Widget child;
 
-  const _Seen({required this.isSeen, required this.leaves, required this.child});
+  const _Seen({required this.isSeen, required this.leaves, required this.comesAtOnce, required this.child});
 
   @override
   State<_Seen> createState() => _SeenState();
@@ -114,7 +112,7 @@ class _SeenState extends State<_Seen> {
     if (widget.isSeen || !widget.leaves) _last = widget.child;
     return AnimatedOpacity(
       opacity: widget.isSeen ? 1 : 0,
-      duration: briefFade,
+      duration: widget.isSeen && widget.comesAtOnce ? Duration.zero : briefFade,
       onEnd: () {
         if (!widget.isSeen && widget.leaves) setState(() => _last = null);
       },

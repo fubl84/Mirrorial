@@ -128,7 +128,7 @@ const TYPES = {
     // The notes are no settings (notes/store.js). Without one, nothing of this part is to be seen.
     config: group({}),
     size: { portrait: [24, 10], landscape: [15, 7] },
-    smallest: { portrait: [8, 4], landscape: [6, 3] },
+    smallest: { portrait: [10, 6], landscape: [8, 4] }, // for a note of 140 letters
     seen: ALWAYS,
   },
   // Seen when one of its pages is.

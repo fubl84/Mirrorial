@@ -9,6 +9,7 @@ import 'widgets/modules/daily_brief_module.dart';
 import 'widgets/modules/departures_module.dart';
 import 'widgets/modules/hours_ahead_module.dart';
 import 'widgets/modules/house_check_module.dart';
+import 'widgets/modules/notes_module.dart';
 import 'widgets/modules/travel_time_module.dart';
 
 /// The central registry for all Mirrorial Modules.
@@ -40,6 +41,8 @@ Widget buildModuleFromRegistry(
       return HoursAheadModule(layoutData: layoutData, rootConfig: rootConfig);
     case 'house_check':
       return HouseCheckModule(config: config, rootConfig: rootConfig);
+    case 'notes':
+      return NotesModule(layoutData: layoutData, rootConfig: rootConfig);
     case 'departures':
       return DeparturesModule(config: config, layoutData: layoutData, rootConfig: rootConfig);
       

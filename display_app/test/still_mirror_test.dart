@@ -8,6 +8,7 @@ import 'support/departures.dart';
 import 'support/display.dart';
 import 'support/home_assistant.dart';
 import 'support/house.dart';
+import 'support/notes.dart';
 
 /// Each picture is the whole screen, and on a small board it costs the same whether one pixel changed or all of them. The
 /// display once drew 60 a second all day: for the weather icon, for the dot of the pages and for every long title.
@@ -28,7 +29,7 @@ void main() {
       for (final module in grid['modules'] as List)
         if (only == null || module['type'] == only) module,
     ];
-    final isNew = const ['bins', 'hours_ahead', 'departures', 'house_check'].contains(only);
+    final isNew = const ['bins', 'hours_ahead', 'departures', 'house_check', 'notes'].contains(only);
     if (isNew) {
       grid['modules'] = [
         switch (only) {
@@ -40,6 +41,7 @@ void main() {
     }
     final board = boardOf(summer, [for (var minutes = 2; minutes < 90; minutes += 7) leaves(summer.add(Duration(minutes: minutes)), '6', 'Rablinghausen / Lankenauer Höft', late: 0)]);
     final backend = BoardBackend((_) => board, card: isNew ? {'lines': []} : null, bins: [{'day': '2026-07-15', 'name': 'Papier', 'color': '#60a5fa'}], events: [event(longTitle, DateTime(2026, 7, 14, 19)), event('Turnen', DateTime(2026, 7, 15, 17))]);
+    backend.notes = [noteOf('a', 'Bin in 20 Minuten zu Hause ♥', sent: summer, until: summer.add(const Duration(hours: 2)), writesItself: true)];
     await pumpMirror(tester, backend, config: config, size: mirror, clock: clockFrom(tester, start ?? summer), weather: weatherOf(weather), overrides: [haSocketProvider.overrideWithValue(FakeHome({...quietHouse(), 'light.lamp_0': thingOf('on', name: 'Licht Flur')}).open)]);
   }
 
@@ -48,7 +50,7 @@ void main() {
     return await countPictures(tester, const Duration(seconds: 60)) / 60;
   }
 
-  for (final (module, most) in [('clock', 0.1), ('daily_brief', 0.1), ('bins', 0.02), ('hours_ahead', 0.02), ('departures', 0.05), ('house_check', 0.02), ('weather', 5.1), ('module_rotator', 4.0), ('calendar', 10.0)]) {
+  for (final (module, most) in [('clock', 0.1), ('daily_brief', 0.1), ('bins', 0.02), ('hours_ahead', 0.02), ('departures', 0.05), ('house_check', 0.02), ('notes', 0.02), ('weather', 5.1), ('module_rotator', 4.0), ('calendar', 10.0)]) {
     testMirror('$module alone needs at most $most pictures a second', (tester) async {
       await hang(tester, only: module);
       expect(await picturesPerSecond(tester), lessThanOrEqualTo(most));

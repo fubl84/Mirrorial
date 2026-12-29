@@ -40,4 +40,17 @@ void main() {
     expect(slow, hasLength(10));
     clock.pace(5).removeListener(addSlow);
   });
+
+  testWidgets('the last listener that goes away while the clock ticks stops it', (tester) async {
+    final clock = SlowClock();
+    var ticks = 0;
+    void once() {
+      ticks += 1;
+      clock.pace(15).removeListener(once);
+    }
+
+    clock.pace(15).addListener(once);
+    await tester.pump(const Duration(seconds: 1));
+    expect((ticks, clock.isRunning), (1, false));
+  });
 }

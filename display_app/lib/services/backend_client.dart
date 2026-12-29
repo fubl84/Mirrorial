@@ -70,8 +70,9 @@ class BackendClient {
     return query == null || query.isEmpty ? uri : uri.replace(queryParameters: {...uri.queryParameters, ...query});
   }
 
-  Future<dynamic> getJson(String baseUrl, String path, {Map<String, String>? query}) async {
-    return _decode(await _send(() => _client.get(_uri(baseUrl, path, query), headers: _headers())));
+  /// [timeout] is for a question that the backend answers only when there is something new.
+  Future<dynamic> getJson(String baseUrl, String path, {Map<String, String>? query, Duration? timeout}) async {
+    return _decode(await _send(() => _client.get(_uri(baseUrl, path, query), headers: _headers()), timeout: timeout));
   }
 
   /// Like [getJson] for something that is asked again and again: with the [etag] of the last answer the backend sends
@@ -97,9 +98,9 @@ class BackendClient {
     );
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
+  Future<http.Response> _send(Future<http.Response> Function() request, {Duration? timeout}) async {
     try {
-      return await request().timeout(timeout);
+      return await request().timeout(timeout ?? this.timeout);
     } on TimeoutException {
       throw const BackendException('The backend did not answer in time.');
     } on SocketException catch (error) {

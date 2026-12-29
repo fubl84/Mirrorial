@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../layout/layout_helpers.dart';
+import '../../models/note.dart';
 import '../../module_registry.dart';
+import '../../services/day_scene.dart';
+import '../../services/notes_service.dart';
 import '../../services/slow_clock.dart';
 
 class RotatingModuleContainer extends ConsumerStatefulWidget {
@@ -11,9 +16,13 @@ class RotatingModuleContainer extends ConsumerStatefulWidget {
   final ModuleLayoutData? layoutData;
   final Map<String, dynamic>? rootConfig;
 
+  /// Puts the space and the frame around the page, by its type.
+  final Widget Function(String type, Widget page) shell;
+
   const RotatingModuleContainer({
     super.key,
     required this.config,
+    required this.shell,
     this.layoutData,
     this.rootConfig,
   });
@@ -37,9 +46,28 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
   @override
   void didUpdateWidget(covariant RotatingModuleContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_activeIndex >= _pages.length) {
-      _activeIndex = 0;
+    final before = _pagesOf(oldWidget), now = _pages;
+    if (before.isEmpty || !before.any(_isNotes) && !now.any(_isNotes)) {
+      if (_activeIndex >= now.length) _activeIndex = 0;
+      return;
     }
+    // A note comes and goes. The page that is seen stays, and a note that comes is seen at once.
+    final active = before[_activeIndex % before.length]['id'], notes = now.indexWhere(_isNotes);
+    final isNew = notes >= 0 && !before.any(_isNotes);
+    final index = isNew ? notes : now.indexWhere((page) => page['id'] == active);
+    if (index < 0 || isNew) _pageSince = _clock.value;
+    _activeIndex = math.max(0, index);
+  }
+
+  static bool _isNotes(Map<String, dynamic> page) => page['type'] == 'notes';
+
+  /// Another note has come while there was one already.
+  void _onNotes(List<Note>? before, List<Note> now) {
+    if (before == null || before.isEmpty || now.isEmpty || before.any((note) => note.id == now.first.id)) return;
+    setState(() {
+      _activeIndex = math.max(0, _pages.indexWhere(_isNotes));
+      _pageSince = _clock.value;
+    });
   }
 
   @override
@@ -62,7 +90,9 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
     }
   }
 
-  List<Map<String, dynamic>> get _pages {
+  List<Map<String, dynamic>> get _pages => _pagesOf(widget);
+
+  static List<Map<String, dynamic>> _pagesOf(RotatingModuleContainer widget) {
     final rawPages = (widget.config['modules'] as List? ?? [])
         .whereType<Map>()
         .map((entry) => entry.cast<String, dynamic>())
@@ -99,7 +129,9 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
     if (pages.isEmpty) {
       return const SizedBox.shrink();
     }
+    if (pages.any(_isNotes)) ref.listen(visibleNotesProvider, _onNotes);
     final activePage = pages[_activeIndex % pages.length];
+    final isStill = _animationType == 'none' || _isNotes(activePage) && ref.watch(daySceneProvider) == DayScene.night;
     final childLayoutData = widget.layoutData?.copyWith(
       align: activePage['align'] as String,
     );
@@ -110,13 +142,13 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
       rootConfig: widget.rootConfig,
     );
 
-    return Stack(
+    return widget.shell(activePage['type'] as String, Stack(
       children: [
         Positioned.fill(
           child: Padding(
             padding: EdgeInsets.only(bottom: pages.length > 1 ? 22 : 0),
             child: AnimatedSwitcher(
-              duration: _animationType == 'none'
+              duration: isStill
                   ? Duration.zero
                   : const Duration(milliseconds: 420),
               switchInCurve: Curves.easeOutCubic,
@@ -131,13 +163,13 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
                 ],
               ),
               child: KeyedSubtree(
-                key: ValueKey('${activePage['id']}-$_activeIndex'),
+                key: ValueKey(activePage['id']),
                 child: AlignedModule(align: activePage['align'] as String, child: activeChild),
               ),
             ),
           ),
         ),
-        if (pages.length > 1)
+        if (pages.length > 1 && !_isNotes(activePage)) // beside a note nothing moves
           Positioned(
             left: 0,
             right: 0,
@@ -154,7 +186,7 @@ class _RotatingModuleContainerState extends ConsumerState<RotatingModuleContaine
             ),
           ),
       ],
-    );
+    ));
   }
 
   Widget _buildTransition(Animation<double> animation, Widget child) {

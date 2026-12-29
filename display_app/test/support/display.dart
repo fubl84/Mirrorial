@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' show Abi;
 import 'dart:io';
@@ -28,7 +29,9 @@ Future<void> prepareDisplay() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   buildDisplayTheme({});
   await GoogleFonts.pendingFonts();
-  await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  for (final (family, file) in [('MaterialIcons', 'MaterialIcons-Regular.otf'), ('Handwriting', 'Handwriting.ttf'), ('NoteSigns', 'NoteSigns.ttf')]) {
+    await (FontLoader(family)..addFont(rootBundle.load('fonts/$file'))).load();
+  }
 }
 
 /// Another Flutter version or another system draws letters a little differently. So the pictures are only compared where
@@ -76,6 +79,12 @@ class FakeBackend {
   List<Map<String, dynamic>> routes; // of the travel time
   String? eventsName; // changes with the events
   final List<http.Request> asked = [];
+  List<Map<String, dynamic>> notes = [];
+  bool letsNotesWait = true; // answers a question for them only when there is something new, as the real one does
+  bool areNotesAway = false;
+  int noteQuestions = 0;
+  final Set<String> shownNotes = {};
+  final _waiting = <Completer<void>>[];
   int statusesToLose = 0; // so many times nobody hears that the display has drawn
   final List<Map<String, dynamic>> statuses = []; // what it has said about that
 
@@ -94,6 +103,12 @@ class FakeBackend {
           if (statuses.length <= statusesToLose) throw http.ClientException('Connection refused');
           return _json({});
         }
+        if (request.url.path == '/api/display/notes') return _notesFor(request.url.queryParameters['after']);
+        if (RegExp(r'^/api/display/notes/(.*)/shown$').firstMatch(request.url.path) case final match?) {
+          if (areNotesAway) throw http.ClientException('Connection refused');
+          final isFirst = shownNotes.add(match[1]!);
+          return _json({'writes': isFirst && notes.any((note) => note['id'] == match[1] && note['writesItself'] == true)});
+        }
         if (request.url.path != '/api/display/context') {
           return http.Response('', 404);
         }
@@ -107,6 +122,30 @@ class FakeBackend {
             ? http.Response('', 304, headers: {'etag': etag})
             : _json({...body, 'generatedAt': DateTime.now().toIso8601String()}, etag: etag);
       });
+
+  /// Somebody writes a note, or takes one away. The newest one is the first.
+  void putNotes(List<Map<String, dynamic>> now) {
+    notes = now;
+    for (final each in _waiting) {
+      each.complete();
+    }
+    _waiting.clear();
+  }
+
+  Future<http.Response> _notesFor(String? after) async {
+    noteQuestions += 1;
+    String tag() => jsonEncode([for (final note in notes) [note['id'], note['until']]]);
+    if (letsNotesWait && !areNotesAway && tag() == after) {
+      final change = Completer<void>();
+      _waiting.add(change);
+      await change.future;
+    }
+    if (areNotesAway) throw http.ClientException('Connection refused');
+    return _json({
+      'notes': [for (final note in notes) {...note, 'writesItself': note['writesItself'] == true && !shownNotes.contains(note['id'])}],
+      'tag': tag(),
+    });
+  }
 
   static http.Response _json(Object body, {String? etag}) => http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {if (etag != null) 'etag': etag});
 }

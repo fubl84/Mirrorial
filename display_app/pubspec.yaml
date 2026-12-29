@@ -42,3 +42,10 @@ flutter:
           weight: 500
         - asset: fonts/Roboto-Bold.ttf
           weight: 700
+    # For the notes, made by scripts/make_note_fonts.py.
+    - family: Handwriting
+      fonts:
+        - asset: fonts/Handwriting.ttf
+    - family: NoteSigns
+      fonts:
+        - asset: fonts/NoteSigns.ttf

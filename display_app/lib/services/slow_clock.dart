@@ -46,6 +46,8 @@ class SlowClock {
       for (final pace in awake) {
         if (_steps ~/ pace.every != before ~/ pace.every) pace.notifyListeners();
       }
+      // Who stops listening while it is told the time counts as a listener until all have been told.
+      if (timer.isActive && !awake.any((pace) => pace.isAwake)) _restart();
     });
   }
 }

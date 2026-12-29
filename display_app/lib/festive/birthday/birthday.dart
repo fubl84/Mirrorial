@@ -13,6 +13,7 @@ import '../../services/config_service.dart';
 import '../../services/context_service.dart';
 import '../../services/day_scene.dart';
 import '../../services/display_preferences.dart';
+import '../../services/notes_service.dart';
 import '../../services/slow_clock.dart';
 import '../entrance.dart';
 import '../festive.dart';
@@ -119,7 +120,7 @@ class BirthdayLayer extends ConsumerWidget {
                     ? null
                     : (
                         paints: ref.watch(partyDayProvider),
-                        room: _dayRoomIn(config, constraints.biggest, needs, scene: ref.watch(daySceneProvider), isBriefEmpty: ref.watch(visibleBriefProvider.select((card) => card.isEmpty)), christmas: christmas?.evening == null ? null : translateDisplayLabel('merry_christmas', locale)),
+                        room: _dayRoomIn(config, constraints.biggest, needs, scene: ref.watch(daySceneProvider), silent: ref.watch(silentPartsProvider), christmas: christmas?.evening == null ? null : translateDisplayLabel('merry_christmas', locale)),
                         party: party,
                         locale: locale,
                         christmasFrom: christmas?.evening?.lightsUp,
@@ -158,11 +159,11 @@ class BirthdayLayer extends ConsumerWidget {
 
 /// The mirror on the day, with the greeting of [christmas] when it is Christmas Eve, but without the places of the presents: they
 /// are measured when it is painted. A module that has nothing to say is not to be seen, and wears nothing.
-DayRoom _dayRoomIn(Map<String, dynamic> config, Size size, RoomNeeds needs, {required DayScene? scene, required bool isBriefEmpty, required String? christmas}) {
+DayRoom _dayRoomIn(Map<String, dynamic> config, Size size, RoomNeeds needs, {required DayScene? scene, required SilentParts silent, required String? christmas}) {
   final grid = gridFor(config, size), room = FestiveRoom.of(grid, size, needs);
   final modules = [
     for (final (i, module) in (grid['modules'] as List).cast<Map<String, dynamic>>().indexed)
-      if (seenNow(module, scene: scene, isBriefEmpty: isBriefEmpty) case {'type': final String type, 'config': final Map config}) (type: type, place: room.modules[i], config: config),
+      if (seenNow(module, scene: scene, silent: silent) case {'type': final String type, 'config': final Map config}) (type: type, place: room.modules[i], config: config),
   ];
   return DayRoom(
     mirror: size,

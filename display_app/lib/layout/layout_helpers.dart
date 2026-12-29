@@ -78,10 +78,15 @@ Map<String, dynamic> normalizeGridModuleData(Map<String, dynamic> module) {
   };
 }
 
-/// [module] as it is to be seen now, or null when nothing of it is: at another time of day, or while the daily brief has nothing to
-/// say. A rotator goes on without such a page, so that nobody looks at an empty one. Without any page it shows no frame either.
-Map<String, dynamic>? seenNow(Map<String, dynamic> module, {required DayScene? scene, required bool isBriefEmpty}) {
-  bool isSeen(Map each) => !(isBriefEmpty && each['type'] == 'daily_brief') && !(scene != null && (each['seen'] as Map?)?[scene.name] == false);
+/// Whether the daily brief is empty, and whether there is no note.
+typedef SilentParts = ({bool brief, bool notes});
+
+/// [module] as it is to be seen now, or null when nothing of it is: at another time of day, or while the daily brief or the notes
+/// have nothing to say. A rotator goes on without such a page, so that nobody looks at an empty one. Without any page it shows no
+/// frame either.
+Map<String, dynamic>? seenNow(Map<String, dynamic> module, {required DayScene? scene, required SilentParts silent}) {
+  bool isSilent(Object? type) => switch (type) { 'daily_brief' => silent.brief, 'notes' => silent.notes, _ => false };
+  bool isSeen(Map each) => !isSilent(each['type']) && !(scene != null && (each['seen'] as Map?)?[scene.name] == false);
   if (module['type'] != 'module_rotator') {
     return isSeen(module) ? module : null;
   }
