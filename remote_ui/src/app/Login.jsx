@@ -7,7 +7,7 @@ import { useLoaded } from '../ui/useLoaded.js';
 import { access, postponeLogin, signIn } from './access.js';
 import { api, logIn } from './api.js';
 import { CodeField, OtherProblem } from './CodeField.jsx';
-import logo from './logo.png';
+import logo from './logo.svg';
 import { isPin } from './pin.js';
 import { usePinForm } from './usePinForm.jsx';
 
@@ -61,7 +61,7 @@ const Frame = ({ title, children }) => {
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <div className="grid w-full max-w-[460px] gap-5 rounded-card border border-line bg-card p-5 md:p-7">
-        <div className="flex items-center gap-3"><img src={logo} alt="" className="h-9 w-9 rounded-[9px]" /><h1 ref={heading} tabIndex={-1} className="text-heading font-bold leading-tight">{title}</h1></div>
+        <div className="flex items-center gap-3"><img src={logo} alt="" className="h-9 w-9" /><h1 ref={heading} tabIndex={-1} className="text-heading font-bold leading-tight">{title}</h1></div>
         {children}
       </div>
     </main>

@@ -152,7 +152,6 @@ export default {
     },
   },
 
-  weather: { onlyNow: 'OpenWeatherMap only knows the weather right now, not the next hours and days.' },
   ai: {
     models: {
       'gpt-6-luna': 'cheap', 'gpt-6.1-sol': 'medium', 'gpt-6-astra': 'large',

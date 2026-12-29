@@ -1,6 +1,8 @@
+<img src="logo.svg" alt="" width="96">
+
 # Mirrorial
 
-Current version: `2.3.2`
+Current version: `2.3.3`
 
 Mirrorial is an open source smart mirror. A native Flutter app draws the mirror, a small Node.js backend holds the settings and asks the services, and a page in the browser sets everything up. There is no Chromium on the mirror, so a Raspberry Pi Zero 2 W with 512 MB is enough for it.
 
@@ -389,7 +391,7 @@ The tile **Hours ahead** shows the weather and the events of the next hours on o
 - **Rain.** The chance only stands there from 50 percent.
 - **Events.** They are those of the calendar tile, without the ones that last all day. A line that fades out goes on before or after these hours. What has no room is counted, for example "+2 more".
 - **The place** is that of the first weather tile, first upright and then sideways. When there are weather tiles for several places, its name stands above the hours. Without a weather tile there are only the events.
-- **OpenWeatherMap** only knows the weather right now, so with it there are only the events. Open-Meteo knows the hours.
+- **OpenWeatherMap** gives the weather in steps of three hours, so the hours in between are estimated. Open-Meteo knows each hour.
 
 ## Departures
 

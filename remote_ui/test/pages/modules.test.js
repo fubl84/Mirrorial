@@ -209,7 +209,7 @@ test('the name of a tile can be read beside it, and a screen reader hears its va
   const page = await openTiles({ size: 'phone' });
   await seen(rowOf(page, 'Bad'));
   await seen(page.getByRole('button', { name: '21,4°C Bad In Home Assistant: Sonde Bad Temperatur', exact: true }));
-  await seen(page.getByRole('button', { name: /^ON Flur / }));
+  await seen(page.getByRole('button', { name: /^AN Flur / }));
   await seen(page.getByText(TILE.isOrigin), 'the window has no name of its own');
 });
 
@@ -484,13 +484,10 @@ test('a way can be removed and kept, and one that is not shown is not asked for'
 
 // ---- the next hours ----
 
-test('the next hours lead to the calendars, and say when the weather service knows no hours', async () => {
+test('the next hours lead to the calendars', async () => {
   await mirror.edit((tree) => setAt(tree, '/modules/hours_1', partOf('hours_ahead', {})));
   const page = await open('mirror/hours_1');
   assert.equal(await page.getByRole('link', { name: en.modules.hours.open }).getAttribute('href'), '#/people');
-  assert.equal(await page.getByText(en.connections.weather.onlyNow).count(), 0);
-  await mirror.edit((tree) => setAt(tree, '/services/weather/provider', 'openweathermap'));
-  await seen((await open('mirror/hours_1')).getByText(en.connections.weather.onlyNow));
 });
 
 // ---- the departures ----

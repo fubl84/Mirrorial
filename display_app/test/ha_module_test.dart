@@ -19,7 +19,7 @@ Map<String, Map<String, dynamic>> flat() => {
       'light.attic': _thing('Attic lamp', 'off'),
       'switch.coffee': _thing('Coffee machine', 'on'),
       'lock.door': _thing('Front door', 'locked'),
-      'climate.living': _thing('Living room', 'heat'),
+      'climate.living': {'state': 'heat', 'attributes': {'friendly_name': 'Living room', 'current_temperature': 21.5, 'temperature': 22}},
       'sensor.balcony': {'state': 'unavailable', 'attributes': {'friendly_name': 'Balcony sensor', 'unit_of_measurement': '°C'}},
     };
 
@@ -198,7 +198,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(minutes: 5));
     expect(find.text('Stand 07:05'), findsOneWidget);
-    expect(find.text('ON'), findsOneWidget, reason: 'the last value stays');
+    expect(find.text('AN'), findsOneWidget, reason: 'the last value stays');
 
     home.isReachable = true;
     await tester.pump(const Duration(minutes: 1));

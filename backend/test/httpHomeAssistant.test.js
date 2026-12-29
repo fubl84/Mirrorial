@@ -63,8 +63,8 @@ test('the things come with the name, the value and the kind that a tile needs, i
   const { status, json } = await family.ask('GET', '/api/ha/entities');
   assert.equal(status, 200);
   assert.deepEqual(json.entities, [
-    { id: 'sensor.bedroom', name: 'Climate Bedroom Temperature', state: '20.5', domain: 'sensor', unit: '°C', deviceClass: 'temperature', icon: null },
-    { id: 'light.attic', name: 'light.attic', state: 'on', domain: 'light', unit: null, deviceClass: null, icon: null },
+    { id: 'sensor.bedroom', name: 'Climate Bedroom Temperature', state: '20.5', domain: 'sensor', unit: '°C', deviceClass: 'temperature', icon: null, temperature: null },
+    { id: 'light.attic', name: 'light.attic', state: 'on', domain: 'light', unit: null, deviceClass: null, icon: null, temperature: null },
   ]);
 });
 

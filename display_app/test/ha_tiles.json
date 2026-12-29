@@ -183,7 +183,7 @@
       }
     },
     {
-      "what": "a detector",
+      "what": "a window that is closed",
       "tile": {
         "entityId": "binary_sensor.window"
       },
@@ -196,7 +196,7 @@
       },
       "says": {
         "name": "Window",
-        "value": "OFF",
+        "value": "CLOSED",
         "icon": "toggle",
         "tone": "off",
         "standard": "off"
@@ -215,7 +215,7 @@
       },
       "says": {
         "name": "Mia",
-        "value": "not_home",
+        "value": "Away",
         "icon": "activity",
         "tone": "value",
         "standard": "value"
@@ -243,6 +243,470 @@
         "attributes": {}
       },
       "says": null
+    },
+    {
+      "what": "a thermostat shows how warm it is, and not its mode",
+      "tile": {
+        "entityId": "climate.bath"
+      },
+      "state": {
+        "state": "heat",
+        "attributes": {
+          "friendly_name": "Bad",
+          "current_temperature": 21.5,
+          "temperature": 23
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "21.5°",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "a thermostat on a German mirror",
+      "locale": "de",
+      "tile": {
+        "entityId": "climate.bath"
+      },
+      "state": {
+        "state": "off",
+        "attributes": {
+          "friendly_name": "Bad",
+          "current_temperature": 21.5
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "21,5°",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "a thermostat at a full degree",
+      "tile": {
+        "entityId": "climate.bath"
+      },
+      "state": {
+        "state": "heat",
+        "attributes": {
+          "friendly_name": "Bad",
+          "current_temperature": 21.0
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "21°",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "a thermostat that does not measure",
+      "locale": "de",
+      "tile": {
+        "entityId": "climate.bath"
+      },
+      "state": {
+        "state": "fan_only",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "Lüften",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "the same in English",
+      "tile": {
+        "entityId": "climate.bath"
+      },
+      "state": {
+        "state": "heat_cool",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "Heat/cool",
+        "icon": "thermometer",
+        "tone": "value",
+        "standard": "temperature"
+      }
+    },
+    {
+      "what": "a person in a place with a name",
+      "locale": "de",
+      "tile": {
+        "entityId": "person.mia"
+      },
+      "state": {
+        "state": "Schule am Park",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "Schule am Park",
+        "icon": "activity",
+        "tone": "value",
+        "standard": "value"
+      }
+    },
+    {
+      "what": "a person at home",
+      "locale": "de",
+      "tile": {
+        "entityId": "person.mia"
+      },
+      "state": {
+        "state": "home",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "Zu Hause",
+        "icon": "activity",
+        "tone": "value",
+        "standard": "value"
+      }
+    },
+    {
+      "what": "a sensor with a text of its own",
+      "locale": "de",
+      "tile": {
+        "entityId": "sensor.washer"
+      },
+      "state": {
+        "state": "on",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "on",
+        "icon": "activity",
+        "tone": "value",
+        "standard": "value"
+      }
+    },
+    {
+      "what": "a motion sensor",
+      "locale": "de",
+      "tile": {
+        "entityId": "binary_sensor.hall"
+      },
+      "state": {
+        "state": "on",
+        "attributes": {
+          "friendly_name": "Bad",
+          "device_class": "motion"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "AN",
+        "icon": "toggle",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "an open window in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "binary_sensor.window"
+      },
+      "state": {
+        "state": "on",
+        "attributes": {
+          "friendly_name": "Bad",
+          "device_class": "window"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "OFFEN",
+        "icon": "toggle",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "a contact in a lock",
+      "locale": "de",
+      "tile": {
+        "entityId": "binary_sensor.lock"
+      },
+      "state": {
+        "state": "off",
+        "attributes": {
+          "friendly_name": "Bad",
+          "device_class": "lock"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "ABGESCHLOSSEN",
+        "icon": "toggle",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "a state that nobody has a word for",
+      "locale": "de",
+      "tile": {
+        "entityId": "cover.blind"
+      },
+      "state": {
+        "state": "half_way",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "HALF WAY",
+        "icon": "toggle",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "light.hall on in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "light.hall"
+      },
+      "state": {
+        "state": "on",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "AN",
+        "icon": "lightbulb",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "light.hall off in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "light.hall"
+      },
+      "state": {
+        "state": "off",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "AUS",
+        "icon": "lightbulb",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "cover.blind open in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "cover.blind"
+      },
+      "state": {
+        "state": "open",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "OFFEN",
+        "icon": "toggle",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "cover.blind closed in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "cover.blind"
+      },
+      "state": {
+        "state": "closed",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "ZU",
+        "icon": "toggle",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "cover.blind opening in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "cover.blind"
+      },
+      "state": {
+        "state": "opening",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "GEHT AUF",
+        "icon": "toggle",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "cover.blind closing in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "cover.blind"
+      },
+      "state": {
+        "state": "closing",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "GEHT ZU",
+        "icon": "toggle",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "lock.door locked in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "lock.door"
+      },
+      "state": {
+        "state": "locked",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "ABGESCHLOSSEN",
+        "icon": "lock",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "lock.door unlocked in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "lock.door"
+      },
+      "state": {
+        "state": "unlocked",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "AUFGESCHLOSSEN",
+        "icon": "lock",
+        "tone": "on",
+        "standard": "on"
+      }
+    },
+    {
+      "what": "lock.door locking in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "lock.door"
+      },
+      "state": {
+        "state": "locking",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "WIRD ABGESCHLOSSEN",
+        "icon": "lock",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "lock.door unlocking in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "lock.door"
+      },
+      "state": {
+        "state": "unlocking",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "WIRD AUFGESCHLOSSEN",
+        "icon": "lock",
+        "tone": "off",
+        "standard": "off"
+      }
+    },
+    {
+      "what": "lock.door jammed in German",
+      "locale": "de",
+      "tile": {
+        "entityId": "lock.door"
+      },
+      "state": {
+        "state": "jammed",
+        "attributes": {
+          "friendly_name": "Bad"
+        }
+      },
+      "says": {
+        "name": "Bad",
+        "value": "KLEMMT",
+        "icon": "lock",
+        "tone": "off",
+        "standard": "off"
+      }
     }
   ],
   "standard": {

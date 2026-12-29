@@ -147,7 +147,6 @@ export default {
     },
   },
 
-  weather: { onlyNow: 'OpenWeatherMap kennt nur das Wetter von jetzt, ohne die nächsten Stunden und Tage.' },
   ai: {
     models: {
       'gpt-6-luna': 'günstig', 'gpt-6.1-sol': 'mittel', 'gpt-6-astra': 'groß',

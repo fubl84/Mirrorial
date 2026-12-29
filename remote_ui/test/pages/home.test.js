@@ -67,6 +67,15 @@ const loseKeys = async () => {
   writeFileSync(mirror.dataFile(DAMAGED), 'broken');
 };
 
+test('the logo is there, in the menu and in the tab of the browser', async () => {
+  const page = await open();
+  const logo = page.getByRole('link', { name: 'Mirrorial', exact: true }).locator('img');
+  await logo.waitFor();
+  assert.ok(await logo.evaluate((image) => image.decode().then(() => image.naturalWidth > 0)));
+  const icons = await page.evaluate(() => Promise.all([...document.querySelectorAll('link[rel$="icon"]')].map(async ({ href }) => (await fetch(href)).headers.get('content-type'))));
+  assert.deepEqual(icons, ['image/svg+xml', 'image/png']);
+});
+
 test('when everything works, Home says so, and only after the mirror has answered', async () => {
   const waits = {};
   const held = new Promise((resolve) => { waits.end = resolve; });

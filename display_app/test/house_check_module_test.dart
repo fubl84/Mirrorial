@@ -212,7 +212,7 @@ void main() {
       housePart(12, 6, lamps, y: 20),
     ]);
     expect(houseTile, findsNWidgets(2));
-    expect([find.text('Fenster Mia'), find.text('Licht Flur'), find.text('OFF')], everyElement(findsOneWidget));
+    expect([find.text('Fenster Mia'), find.text('Licht Flur'), find.text('AUS')], everyElement(findsOneWidget));
     expect(home.tries, hasLength(1));
   });
 

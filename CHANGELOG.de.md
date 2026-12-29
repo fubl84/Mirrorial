@@ -1,5 +1,13 @@
 # Was ist neu
 
+## 2.3.3 (30 December 2026)
+
+**Smart-Home-Tiles.** Ein Thermostat zeigt jetzt, wie warm es ist. Bisher stand dort seine Betriebsart, zum Beispiel *heat*. Auf einem deutschen Spiegel sind die Zustände jetzt deutsch, und ein Kontakt an Fenster oder Tür sagt *offen* und *zu* statt *an* und *aus*.
+
+**Wetter von OpenWeatherMap.** Es bringt jetzt auch die nächsten Stunden und Tage. Bisher blieb beides leer. Vom heutigen Tag kennt es nur die Stunden, die noch kommen.
+
+**Ein neues Logo.** Ein M, das in der Mitte gefaltet ist, mit seinem Spiegelbild rechts.
+
 ## 2.3.2 (29 December 2026)
 
 **Saubere Ränder.** *Nächste Stunden* hat jetzt links so viel Platz wie rechts. Die Smart-Home-Tiles füllen die ganze Breite oder stehen links, in der Mitte oder rechts. Im Tagesüberblick sind die Texte links nicht mehr eingerückt, und *Mitte* ist wirklich die Mitte.

@@ -24,7 +24,7 @@ export const keyOf = (token) => {
   return keys.get(token);
 };
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 // The buttons for a restart run real commands. In a test they reach a file that does nothing.
 const commands = mkdtempSync(join(tmpdir(), 'mirrorial-commands-'));

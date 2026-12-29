@@ -584,10 +584,9 @@ test('without a client ID the page says what is needed, and the fields stand ope
 // ---- Weather and AI ----
 
 test('another weather service needs its key, and the old one says that it is not used', async () => {
-  mirror.services['api.openweathermap.org'] = () => ({ main: { temp: 4 }, weather: [{ id: 800 }] });
+  mirror.services['api.openweathermap.org'] = () => ({ dt: 0, main: { temp: 4 }, weather: [{ id: 800 }], timezone: 0, list: [] }); // for the present and for the next days
   const page = await open('weather');
   await field(page, '/services/weather/provider').locator('select').selectOption('openweathermap');
-  await seen(row(page, 'weather', 'OpenWeatherMap').getByText(t.weather.onlyNow));
   await page.getByRole('button', { name: `${secret.enter}: OpenWeatherMap` }).click();
   await typeKey(page, 'geheim-wetter');
   await seen(field(page, '/secrets/weather.openweathermap').getByText(secret.saved));

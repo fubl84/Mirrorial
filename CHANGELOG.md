@@ -1,5 +1,13 @@
 # What is new
 
+## 2.3.3 (30 December 2026)
+
+**Smart Home tiles.** A thermostat now shows how warm it is. Until now it showed its mode, for example *heat*. On a German mirror the states are in German, and a contact at a window or a door says *open* and *closed*, not *on* and *off*.
+
+**Weather from OpenWeatherMap.** It now has the next hours and days too. Until now both stayed empty. Of today it only knows the hours that are left.
+
+**A new logo.** An M that is folded in the middle, with its mirror image on the right.
+
 ## 2.3.2 (29 December 2026)
 
 **Tidy margins.** *Hours ahead* now has the same space on the left as on the right. The Smart Home tiles fill the whole width, or stand on the left, in the middle or on the right. In the daily brief the texts are no longer pushed in on the left, and *Middle* is really the middle.

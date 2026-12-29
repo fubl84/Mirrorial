@@ -22,7 +22,36 @@ const haTileIcons = {
 const _onOffDomains = {'light', 'switch', 'binary_sensor', 'input_boolean', 'fan', 'lock', 'cover'};
 const _onStates = {'on', 'active', 'home', 'open', 'unlocked'};
 
+/// What Home Assistant calls a state, in the words of the mirror. STATES in tiles.js has the same.
+const _stateWords = {
+  'en': {
+    'not_home': 'away', 'home': 'at home', 'heat': 'heat', 'cool': 'cool', 'heat_cool': 'heat/cool', 'auto': 'automatic', 'dry': 'dry', 'fan_only': 'fan',
+  },
+  'de': {
+    'on': 'an', 'off': 'aus', 'open': 'offen', 'closed': 'zu', 'opening': 'geht auf', 'closing': 'geht zu',
+    'locked': 'abgeschlossen', 'unlocked': 'aufgeschlossen', 'locking': 'wird abgeschlossen', 'unlocking': 'wird aufgeschlossen', 'jammed': 'klemmt',
+    'not_home': 'unterwegs', 'home': 'zu Hause', 'heat': 'heizen', 'cool': 'kühlen', 'heat_cool': 'heizen/kühlen', 'auto': 'automatisch', 'dry': 'trocknen', 'fan_only': 'lüften',
+  },
+};
+const _openings = {'door', 'garage_door', 'window', 'opening'};
+
+/// The word for [state]. A contact at a door only says on and off, and means open and closed.
+String _wordFor(String state, {required String domain, required String deviceClass, required String locale}) {
+  final meant = domain != 'binary_sensor'
+      ? state
+      : switch ((state, deviceClass)) {
+          ('on', 'lock') => 'unlocked',
+          ('off', 'lock') => 'locked',
+          ('on', _) when _openings.contains(deviceClass) => 'open',
+          ('off', _) when _openings.contains(deviceClass) => 'closed',
+          _ => state,
+        };
+  return _stateWords[locale == 'de' ? 'de' : 'en']![meant] ?? meant.replaceAll('_', ' ');
+}
+
 final _decimal = RegExp(r'^-?\d+\.\d+$');
+String _capital(String text) => text.replaceRange(0, 1, text[0].toUpperCase());
+String _numberIn(String locale, String text) => locale == 'de' && _decimal.hasMatch(text) ? text.replaceFirst('.', ',') : text;
 
 /// What a tile says about [entity]. remote_ui/src/modules/homeassistant/tiles.js says the same in the admin, and
 /// test/ha_tiles.json holds both to it.
@@ -36,7 +65,6 @@ class HATileContent {
   const HATileContent({required this.name, required this.value, required this.icon, required this.tone, required this.colors});
 
   factory HATileContent.of(HAConfiguredEntity tile, HAEntity entity, {String locale = 'en'}) {
-    final state = locale == 'de' && _decimal.hasMatch(entity.state) ? entity.state.replaceFirst('.', ',') : entity.state;
     final domain = entity.entityId.split('.').first;
     final unit = '${entity.attributes['unit_of_measurement'] ?? ''}';
     final deviceClass = '${entity.attributes['device_class'] ?? ''}'.toLowerCase();
@@ -61,10 +89,22 @@ class HATileContent {
       _ when isHumidity => 'droplets',
       _ => 'activity',
     };
+    String word() => _wordFor(entity.state.toLowerCase(), domain: domain, deviceClass: deviceClass, locale: locale);
+    final value = switch (domain) {
+      _ when tone != HATileTone.value => word().toUpperCase(),
+      // The state of a thermostat is its mode. How warm it is stands beside it, without a unit.
+      'climate' => switch (entity.attributes['current_temperature']) {
+          final num warm => '${_numberIn(locale, '${warm == warm.roundToDouble() ? warm.round() : warm}')}°',
+          _ => _capital(word()),
+        },
+      // Somebody who is neither at home nor away is in a place that the family has named.
+      'person' || 'device_tracker' => const {'home', 'not_home'}.contains(entity.state) ? _capital(word()) : entity.state,
+      _ => '${_numberIn(locale, entity.state)}$unit',
+    };
     final color = tile.color;
     return HATileContent(
       name: tile.name ?? entity.friendlyName,
-      value: tone == HATileTone.value ? '$state$unit' : entity.state.replaceAll('_', ' ').toUpperCase(),
+      value: value,
       icon: haTileIcons.containsKey(tile.icon) ? tile.icon : icon,
       tone: tone,
       colors: color == null ? standard : HATileColors.of(color, tone),

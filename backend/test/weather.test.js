@@ -15,6 +15,7 @@ const LUEBECK = { lat: 53.8689, lon: 10.6873 };
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const TOWNS = 'https://geocoding-api.open-meteo.com/v1/search';
 const OPEN_WEATHER = 'https://api.openweathermap.org/data/2.5/weather';
+const OPEN_WEATHER_NEXT = 'https://api.openweathermap.org/data/2.5/forecast';
 const trouble = (kind, more) => new ProviderError(kind, `trouble: ${kind}`, more);
 
 // `world.answer` is what the network says next, `world.service` what is chosen in the settings.
@@ -84,8 +85,8 @@ test('the night begins with the sunset of the place', async () => {
   const mirror = start();
   const { now, hours } = await mirror.read(BREMEN);
   assert.deepEqual([now.isNight, hours.filter(({ isNight }) => isNight).map(({ at }) => at).at(0)], [false, '2026-03-18T18:00:00.000Z']);
-  const clear = { main: { temp: 1 }, weather: [{ id: 800, icon: '01n' }], timezone: 3600 };
-  assert.equal((await start({ answer: () => clear, service: CHOSEN }).read(BREMEN)).now.isNight, true);
+  const clear = { dt: START / 1000, main: { temp: 1 }, weather: [{ id: 800, icon: '01n' }], timezone: 3600 };
+  assert.equal((await start({ answer: openWeather(clear), service: CHOSEN }).read(BREMEN)).now.isNight, true);
 });
 
 test('an answer as old as it may be still knows twelve hours', async () => {
@@ -226,18 +227,68 @@ test('a file of places that is broken is an empty one', async () => {
 });
 
 const CHOSEN = { id: 'openweathermap', key: 'geheim-wetter' };
-const showers = { main: { temp: 4.2, feels_like: 1 }, weather: [{ id: 521, main: 'Rain', icon: '09d' }], timezone: 3600 };
+const showers = { dt: START / 1000, main: { temp: 4.2, feels_like: 1 }, weather: [{ id: 521, main: 'Rain', icon: '09d' }], timezone: 3600 };
+// The next five days in steps of three hours, as OpenWeather gives them. It is always 5 degrees, and what `at` says for the hour of a step.
+const steps = (at = () => ({}), first = Date.parse('2026-03-18T09:00:00.000Z')) => Array.from({ length: 40 }, (_, index) => {
+  const time = first + index * 3 * HOUR;
+  const { temp = 5, id = 800, pop = 0, night = false } = at(new Date(time).toISOString().slice(0, 13));
+  return { dt: time / 1000, main: { temp, temp_min: temp - 1, temp_max: temp + 1 }, weather: [{ id, icon: night ? '01n' : '01d' }], pop };
+});
+const openWeather = (present = showers, list = steps()) => (url) => (url === OPEN_WEATHER_NEXT ? { list } : present);
 
 test('OpenWeather is asked with the key, by the coordinates or by the name as today', async () => {
-  const mirror = start({ answer: () => showers, service: CHOSEN });
+  const mirror = start({ answer: openWeather(), service: CHOSEN });
   assert.deepEqual((await mirror.read(BREMEN)).now, { temp: 4.2, feelsLike: 1, kind: 'rain_showers', isNight: false });
   await mirror.read({ text: 'Lübeck, 23552, DE' });
-  assert.deepEqual(mirror.asked(OPEN_WEATHER).map(({ params }) => params), [
-    { lat: '53.08', lon: '8.81', appid: 'geheim-wetter', units: 'metric' },
-    { q: 'Lübeck, 23552, DE', appid: 'geheim-wetter', units: 'metric' },
-  ]);
+  for (const url of [OPEN_WEATHER, OPEN_WEATHER_NEXT]) {
+    assert.deepEqual(mirror.asked(url).map(({ params }) => params), [
+      { lat: '53.08', lon: '8.81', appid: 'geheim-wetter', units: 'metric' },
+      { q: 'Lübeck, 23552, DE', appid: 'geheim-wetter', units: 'metric' },
+    ]);
+  }
   mirror.answer = () => trouble('format', { status: 404 });
   await assert.rejects(mirror.read({ text: 'Nirgendheim' }), refuses('not_found', 404));
+});
+
+test('OpenWeather gives steps of three hours, and the hours lie on the line between them', async () => {
+  const list = steps((at) => ({ '2026-03-18T09': { temp: 8, id: 500, pop: 0.6 }, '2026-03-18T12': { temp: 11, id: 803, pop: 0.2 }, '2026-03-18T18': { night: true } })[at] ?? {});
+  const { hours } = await start({ answer: openWeather({ ...showers, dt: Date.parse('2026-03-18T06:00:00.000Z') / 1000 }, list), service: CHOSEN }).read(BREMEN);
+  assert.equal(hours.length, 24);
+  assert.deepEqual(hours.slice(0, 7).map(({ at, temp, kind, rain }) => [at.slice(11, 16), temp, kind, rain]), [
+    ['06:00', 4.2, 'rain_showers', 60], ['07:00', 5.5, 'rain_showers', 60], ['08:00', 6.7, 'rain', 60],
+    ['09:00', 8, 'rain', 20], ['10:00', 9, 'rain', 20], ['11:00', 10, 'cloudy', 20], ['12:00', 11, 'cloudy', 0],
+  ]);
+  assert.deepEqual(hours.filter(({ isNight }) => isNight).map(({ at }) => at.slice(11, 16)), ['17:00', '18:00', '19:00']);
+});
+
+test('the first hour is the one that has begun, also where the clocks stand at half', async () => {
+  const { hours } = await start({ answer: openWeather({ ...showers, timezone: 5.5 * 3600 }), service: CHOSEN }).read(BREMEN);
+  assert.equal(hours[0].at, '2026-03-18T05:30:00.000Z');
+});
+
+test('the days of OpenWeather are put together from their steps, by the clock of the place', async () => {
+  const list = steps((at) => ({
+    '2026-03-18T21': { temp: 1 }, '2026-03-19T00': { temp: -3 }, '2026-03-19T12': { temp: 12, id: 801 }, // 22:00 on the 18th, 01:00 and 13:00 on the 19th
+    '2026-03-20T00': { id: 601 }, '2026-03-20T15': { id: 211 }, '2026-03-20T12': { id: 500 },
+  })[at] ?? {});
+  const { days } = await start({ answer: openWeather(showers, list), service: CHOSEN }).read(BREMEN);
+  assert.deepEqual(days, [
+    { day: '2026-03-18', min: 0, max: 6, kind: 'rain_showers' }, // it is raining now
+    { day: '2026-03-19', min: -4, max: 13, kind: 'partly_cloudy' },
+    { day: '2026-03-20', min: 4, max: 6, kind: 'storm' }, // snow at one in the night is not what the day is like
+    { day: '2026-03-21', min: 4, max: 6, kind: 'clear' },
+    { day: '2026-03-22', min: 4, max: 6, kind: 'clear' },
+  ], 'the 23rd ends in the morning');
+});
+
+test('without its next days the last whole answer of OpenWeather stays', async () => {
+  const mirror = start({ answer: openWeather(), service: CHOSEN });
+  await mirror.read(BREMEN);
+  mirror.wait(31 * MIN);
+  mirror.answer = (url) => (url === OPEN_WEATHER ? { ...showers, main: { temp: 9 } } : trouble('network'));
+  const { now, days } = await mirror.read(BREMEN);
+  assert.deepEqual([now.temp, days.length], [4.2, 5]);
+  assert.equal((await mirror.state()).code, 'network');
 });
 
 test('without a key OpenWeather is not asked, and a new key counts at once', async () => {
@@ -252,7 +303,7 @@ test('without a key OpenWeather is not asked, and a new key counts at once', asy
   assert.equal(mirror.asked(OPEN_WEATHER).length, 1);
 
   mirror.service = CHOSEN;
-  mirror.answer = () => showers;
+  mirror.answer = openWeather();
   assert.equal((await mirror.state()).state, 'not_asked');
   assert.equal((await mirror.read(BREMEN)).now.temp, 4.2);
   assert.doesNotMatch(mirror.log.join('\n'), /geheim/);

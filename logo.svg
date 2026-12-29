@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Mirrorial</title>
+  <defs><linearGradient id="warm" gradientUnits="userSpaceOnUse" x1="12" y1="16" x2="48" y2="86"><stop offset="0" stop-color="#FFC27A"/><stop offset=".5" stop-color="#FF7A6B"/><stop offset="1" stop-color="#E0529C"/></linearGradient></defs>
+  <path fill="url(#warm)" d="M12 21.5q0-7.5 6-3.2L47 39.5V66.5L31 54.5V78q0 5-5 5H17q-5 0-5-5Z"/>
+  <path fill="#F9A8C0" d="M88 21.5q0-7.5-6-3.2L53 39.5V66.5L69 54.5V78q0 5 5 5H83q5 0 5-5Z"/>
+</svg>

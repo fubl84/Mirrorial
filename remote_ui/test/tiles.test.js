@@ -13,7 +13,7 @@ const tileOf = (tile) => ({ name: '', color: '', ...tile });
 const { contents } = JSON.parse(fs.readFileSync(new URL('../../display_app/test/ha_tiles.json', import.meta.url), 'utf8'));
 // As GET /api/states of Home Assistant arrives here through backend/index.js.
 const thingOf = (id, { state, attributes }) => ({
-  id, name: attributes.friendly_name || id, state, domain: id.split('.')[0], unit: attributes.unit_of_measurement ?? null, deviceClass: attributes.device_class ?? null,
+  id, name: attributes.friendly_name || id, state, domain: id.split('.')[0], unit: attributes.unit_of_measurement ?? null, deviceClass: attributes.device_class ?? null, temperature: attributes.current_temperature ?? null,
 });
 
 for (const { what, tile, state, says, locale = 'en' } of contents) {

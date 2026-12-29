@@ -58,7 +58,7 @@ const Weather = () => {
   const name = t.choices.provider[provider];
   return (
     <Service id="weather" icon={CloudSun} title={name} sub={t.about[provider]} isOther={isOther}>
-      <SelectField path={WEATHER} options={['open-meteo', 'openweathermap'].map((id) => [id, t.choices.provider[id]])} help={needsKey ? t.weather.onlyNow : undefined} />
+      <SelectField path={WEATHER} options={['open-meteo', 'openweathermap'].map((id) => [id, t.choices.provider[id]])} />
       {needsKey ? <Key name={WEATHER_KEY} service={name} connection={isOther ? null : connection} /> : <OtherKeys names={[WEATHER_KEY]} />}
       <TestNow id="weather" name={name} />
       <DataFrom id={provider} />

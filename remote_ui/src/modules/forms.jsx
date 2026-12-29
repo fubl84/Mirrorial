@@ -44,14 +44,8 @@ export const BinsForm = () => {
 };
 
 export const HoursForm = () => {
-  const { modules: { hours: texts }, connections } = useTexts();
-  const { draft } = useSettings();
-  return (
-    <div className="grid gap-3">
-      <Elsewhere text={texts.text} to="people" button={texts.open} />
-      {draft.services.weather.provider === 'openweathermap' && <p className="text-soft">{connections.weather.onlyNow}</p>}
-    </div>
-  );
+  const { modules: { hours: texts } } = useTexts();
+  return <Elsewhere text={texts.text} to="people" button={texts.open} />;
 };
 
 const Elsewhere = ({ text, to, button }) => (

@@ -44,10 +44,11 @@ test('the key of OpenWeather goes to OpenWeather and to nobody else', async (t) 
     return files;
   });
   t.after(mirror.close);
-  mirror.network.answer = () => ({ main: { temp: 4 }, weather: [{ id: 800 }], timezone: 3600 });
+  const present = { dt: Date.parse('2026-03-18T06:00:00Z') / 1000, main: { temp: 4 }, weather: [{ id: 800 }], timezone: 3600 };
+  mirror.network.answer = (url) => (url.endsWith('/forecast') ? { list: [] } : present);
   const { status, text } = await mirror.ask('GET', '/api/display/weather?q=Bremen');
   assert.deepEqual([status, text.includes('geheim')], [200, false]);
-  assert.deepEqual(mirror.network.requests.map(({ url, params }) => [url, params.appid]), [['https://api.openweathermap.org/data/2.5/weather', 'geheim-wetter']]);
+  assert.deepEqual(mirror.network.requests.map(({ url, params }) => [url, params.appid]), ['weather', 'forecast'].map((path) => [`https://api.openweathermap.org/data/2.5/${path}`, 'geheim-wetter']));
 });
 
 test('without a place nobody is asked', async (t) => {

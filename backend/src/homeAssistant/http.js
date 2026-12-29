@@ -20,9 +20,9 @@ const whyNoStates = (status) => {
 const isGone = ({ response }) => response?.status === 404 && /entity not found/i.test(response.data?.message);
 
 const readEntity = ({ entity_id: id, state, attributes }) => {
-  const { friendly_name: name, unit_of_measurement: unit, device_class: deviceClass, icon } = attributes ?? {};
+  const { friendly_name: name, unit_of_measurement: unit, device_class: deviceClass, icon, current_temperature: temperature } = attributes ?? {};
   return {
-    id, name: name || id, state, domain: id.includes('.') ? id.split('.')[0] : 'other', unit: unit || null, deviceClass: deviceClass || null, icon: icon || null,
+    id, name: name || id, state, domain: id.includes('.') ? id.split('.')[0] : 'other', unit: unit || null, deviceClass: deviceClass || null, icon: icon || null, temperature: Number.isFinite(temperature) ? temperature : null,
   };
 };
 
