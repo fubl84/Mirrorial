@@ -1,5 +1,11 @@
 # Was ist neu
 
+## 2.5.0 (30 December 2026)
+
+**Zettel von unterwegs.** Ein Handy, das du hereingelassen hast, kann von überall einen Zettel schreiben, zum Beispiel auf dem Heimweg. Es braucht keine App, nur eine Seite, die auf seinem Home-Bildschirm bleibt. Unter **System > Zettel von unterwegs** fügst du ein Handy mit einem Code für seine Kamera und deiner PIN hinzu, und jedes kannst du wieder entfernen. Die Worte werden auf dem Handy verschlüsselt und erst auf dem Spiegel geöffnet. Es ist aus, bis du es einschaltest, und es braucht die Adresse eines Relays, also eines kleinen Servers, der die Zettel weitergibt. Schick auf diesem Weg keine Passwörter.
+
+**Wetter.** Die Sonne eines klaren Tages hat ihre Strahlen wieder ringsherum, und wenn Schnee aufhört, steht auf dem deutschen Spiegel *Schneefall* und nicht nur *Niederschlag*.
+
 ## 2.4.0 (30 December 2026)
 
 **Zettel auf dem Spiegel.** Schreib unter *Start* einen Zettel, und er steht in Handschrift auf dem Spiegel, mit deinem Namen und in deiner Farbe. Er ist sofort da und braucht kein *Speichern*. Du wählst, ob er 30 Minuten, zwei Stunden, heute oder bis morgen um 20:00 Uhr bleibt, und kannst ihn früher wegnehmen. Das neue Tile *Zettel* braucht einen Platz auf dem Spiegel, und *Start* bietet einen an. Ohne Zettel ist davon nichts zu sehen.

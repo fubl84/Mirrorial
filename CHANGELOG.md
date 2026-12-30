@@ -1,5 +1,11 @@
 # What is new
 
+## 2.5.0 (30 December 2026)
+
+**Notes from outside.** A phone that you have let in can write a note from anywhere, for example on the way home. It needs no app, only a page that stays on its Home Screen. Under **System > Notes from outside** you add a phone with a code for its camera and your PIN, and you can remove each one again. The words are encrypted on the phone and opened on the mirror. It is off until you switch it on, and it needs the address of a relay, a small server that passes the notes on. Send no passwords this way.
+
+**Weather.** The sun of a clear day has its rays around it again, and when snow stops the mirror no longer calls it rain.
+
 ## 2.4.0 (30 December 2026)
 
 **Notes on the mirror.** Write a note on *Home*, and it stands on the mirror as handwriting, with your name and in your colour. It is there at once and needs no *Save*. You choose whether it stays for 30 minutes, two hours, today or until 20:00 tomorrow, and you can take it away earlier. The new tile *Notes* needs a place on the mirror, and *Home* offers one. Without a note nothing is seen of it.
