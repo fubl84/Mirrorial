@@ -106,11 +106,13 @@ class HandLayout {
 
   static List<({String text, double width})> _linesOf(TextPainter painter, double fontSize, double light, String? font) {
     final text = painter.plainText, lines = <({String text, double width})>[];
-    for (var from = 0; from < text.length;) {
-      final range = painter.getLineBoundary(TextPosition(offset: from));
-      final line = text.substring(from, math.max(range.end, from + 1)).replaceAll(_mayBreak, '').trim();
+    int endAt(int offset) => painter.getLineBoundary(TextPosition(offset: offset)).end;
+    for (var from = 0, to = 0; from < text.length; from = to) {
+      to = endAt(from);
+      // In a browser the first letter of a line belongs to the line before it.
+      if (to <= from) to = math.max(endAt(from + 1), from + 1);
+      final line = text.substring(from, to).replaceAll(_mayBreak, '').trim();
       if (line.isNotEmpty) lines.add((text: line, width: _widthOf(_wordsOf(line, fontSize, light, font, Note.plain))));
-      from = math.max(range.end, from + 1);
     }
     return lines;
   }
