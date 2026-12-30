@@ -1,0 +1,11 @@
+{
+  "name": "mirrorial-relay",
+  "private": true,
+  "description": "Passes closed notes from phones on to a mirror. It needs no other package",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node start.js",
+    "test": "node --test"
+  }
+}
