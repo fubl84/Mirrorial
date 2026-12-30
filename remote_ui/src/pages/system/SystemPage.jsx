@@ -8,6 +8,7 @@ import { Backup } from './Backup.jsx';
 import { EarlierStates } from './EarlierStates.jsx';
 import { LanguageAndTime } from './LanguageAndTime.jsx';
 import { OldCopies } from './OldCopies.jsx';
+import { Outside } from './Outside.jsx';
 import { Phone } from './Phone.jsx';
 import { Pin } from './Pin.jsx';
 import { Power } from './Power.jsx';
@@ -33,6 +34,7 @@ export const SystemPage = () => {
           <OldCopies />
           <Block id="pin"><Pin /></Block>
           <Card><Phone /></Card>
+          <Block id="outside"><Outside /></Block>
         </Stack>
       </Columns>
     </Page>

@@ -1,5 +1,5 @@
-// The code that a phone scans, "Add a phone or tablet". It is a QR code of the levels that an address with an access token
-// needs: bytes, versions 1 to 10, and error correction M, so it is read from a screen with reflections too.
+// The code that a phone scans, "Add a phone or tablet" and "Notes from outside". It is a QR code of the levels that these addresses
+// need: bytes, versions 1 to 13, and error correction M, so it is read from a screen with reflections too.
 // The rules are ISO/IEC 18004. test/qr.test.js holds the result to codes that other programs have read.
 
 //   blocks  how many blocks the text is split into, check: how many bytes of each are for the correction
@@ -15,6 +15,9 @@ const VERSIONS = [
   { bytes: 242, blocks: 4, check: 22, marks: [6, 24, 42] },
   { bytes: 292, blocks: 5, check: 22, marks: [6, 26, 46] },
   { bytes: 346, blocks: 5, check: 26, marks: [6, 28, 50] },
+  { bytes: 404, blocks: 5, check: 30, marks: [6, 30, 54] },
+  { bytes: 466, blocks: 8, check: 22, marks: [6, 32, 58] },
+  { bytes: 532, blocks: 9, check: 22, marks: [6, 34, 62] },
 ];
 const roomIn = ({ bytes, blocks, check }) => bytes - blocks * check;
 const lengthBits = (version) => (version < 10 ? 8 : 16);

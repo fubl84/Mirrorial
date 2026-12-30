@@ -19,10 +19,17 @@ const { readServer } = require('./server');
 const MOST_PHONES = 10;
 const MOST_NAME = 24; // letters
 const DEVICES = ['iphone', 'ipad', 'android', 'other'];
+const MOST_NAME_IN_LINK = 64; // bytes, so that the link fits into a code
 const RELAY_ANSWERS_IN = 12_000; // ms, while somebody looks at the page
 
 const loadLetters = () => import('./letters.mjs'); // only when it is needed: a mirror without phones does not load the encryption
 const pauseUntil = (ms, signal) => pauseFor(ms, undefined, { signal, ref: false }).catch(() => {});
+
+const shortened = (name) => {
+  const letters = [...name];
+  while (Buffer.byteLength(letters.join('')) > MOST_NAME_IN_LINK) letters.pop();
+  return letters.join('');
+};
 
 const createPhones = ({
   paths, notes, isClockSure, readHousehold, now = Date.now, post = postOverHttp, pause = pauseUntil,
@@ -162,7 +169,7 @@ const createPhones = ({
     const { INVITED, addressOf, linkOf, newSecret, slotOf } = await loadLetters();
     const secret = newSecret();
     const link = linkOf({
-      relay, to: await addressOf(keys.sign.public, keys.seal.public), secret, sealKey: keys.seal.public, name: sign || writer.name.split(/\s+/)[0], color: writer.color, isNamed: Boolean(sign),
+      relay, to: await addressOf(keys.sign.public, keys.seal.public), secret, sealKey: keys.seal.public, name: shortened(sign || writer.name.split(/\s+/)[0]), color: writer.color, isNamed: Boolean(sign),
     });
     pairing = { step: 'open', secret, slot: await slotOf(secret), ends: now() + INVITED, ...writer };
     return { invited: pairing, link };
