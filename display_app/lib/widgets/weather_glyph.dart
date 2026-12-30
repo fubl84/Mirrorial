@@ -26,6 +26,7 @@ class WeatherGlyph extends StatelessWidget {
   final double progress;
 
   static const _moon = Color(0xFFFDE68A);
+  static const _rays = 8;
 
   const WeatherGlyph({
     super.key,
@@ -77,44 +78,40 @@ class WeatherGlyph extends StatelessWidget {
   }
 
   List<Widget> _buildClear(Color accent) {
-    final rayScale = 0.96 + (0.04 * math.sin(progress * math.pi * 2));
-    final glowOpacity = 0.14 + (0.04 * math.sin(progress * math.pi * 2));
+    final breath = math.sin(progress * math.pi * 2);
 
     return [
       Transform.scale(
-        scale: rayScale,
+        scale: 0.96 + (0.04 * breath),
         child: Container(
-          width: size * 0.68,
-          height: size * 0.68,
+          width: size * 0.5,
+          height: size * 0.5,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFBBF24).withValues(alpha: glowOpacity),
+                color: const Color(0xFFFBBF24).withValues(alpha: 0.14 + (0.04 * breath)),
                 blurRadius: size * 0.14,
                 spreadRadius: size * 0.02,
               ),
             ],
-            gradient: const RadialGradient(
-              colors: [
-                Color(0xFFFDE68A),
-                Color(0xFFFBBF24),
-              ],
-            ),
+            gradient: const RadialGradient(colors: [Color(0xFFFDE68A), Color(0xFFFBBF24)]),
           ),
         ),
       ),
-      ...List.generate(6, (index) {
-        final angle = ((math.pi * 2) / 6) * index + (progress * 0.6);
-        return Positioned(
-          left: (size * 0.5) + math.cos(angle) * (size * 0.29) - (size * 0.024),
-          top: (size * 0.5) + math.sin(angle) * (size * 0.29) - (size * 0.024),
-          child: Container(
-            width: size * 0.048,
-            height: size * 0.11,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFCD34D).withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(999),
+      // One turn of the loop moves the rays on by one place, so that it starts again without a jump.
+      ...List.generate(_rays, (index) {
+        return Transform.rotate(
+          angle: (index + progress) * math.pi * 2 / _rays,
+          child: Transform.translate(
+            offset: Offset(0, -size * 0.38),
+            child: Container(
+              width: size * 0.065,
+              height: size * 0.13,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFCD34D),
+                borderRadius: BorderRadius.circular(999),
+              ),
             ),
           ),
         );

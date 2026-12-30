@@ -621,7 +621,8 @@ String _buildUpcomingChangeLabel(WeatherUpcomingChange change, String locale) {
       'clouds_increase' => 'Mehr Wolken $timeLabel',
       'clouds_thicken' => 'Wolken werden dichter $timeLabel',
       'clouds_break' => 'Wolken lockern auf $timeLabel',
-      'precipitation_eases' => 'Niederschlag lässt nach $timeLabel',
+      'rain_eases' => 'Regen lässt nach $timeLabel',
+      'snow_eases' => 'Schneefall lässt nach $timeLabel',
       'clearing' => 'Es klart auf $timeLabel',
       _ => 'Wetterumschwung $timeLabel',
     };
@@ -637,7 +638,8 @@ String _buildUpcomingChangeLabel(WeatherUpcomingChange change, String locale) {
     'clouds_increase' => 'More clouds $timeLabel',
     'clouds_thicken' => 'Clouds thicken $timeLabel',
     'clouds_break' => 'Clouds break up $timeLabel',
-    'precipitation_eases' => 'Rain easing $timeLabel',
+    'rain_eases' => 'Rain easing $timeLabel',
+    'snow_eases' => 'Snow easing $timeLabel',
     'clearing' => 'Clearing skies $timeLabel',
     _ => 'Conditions shift $timeLabel',
   };

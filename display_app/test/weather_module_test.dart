@@ -231,7 +231,8 @@ void main() {
 
     expect(next('cloudy', ['rain', 'cloudy', 'rain_showers']), 'rain_start 1', reason: 'the hour that has begun does not count');
     expect(next('rain', ['rain', 'rain_showers', 'rain']), null);
-    expect(next('snow_showers', ['snow', 'snow', 'cloudy']), 'precipitation_eases 1');
+    expect(next('snow_showers', ['snow', 'snow', 'cloudy']), 'snow_eases 1');
+    expect(next('rain', ['rain', 'cloudy']), 'rain_eases 1');
     expect(next('clear', ['clear', 'clear', 'clear', 'storm']), 'storm_start 2');
     expect(next('clear', ['clear', 'clear', 'clear', 'clear', 'clear', 'clear', 'clear', 'fog']), null, reason: 'more than six hours away');
     expect(next('fog', ['fog', 'clear']), 'fog_lifts 1');

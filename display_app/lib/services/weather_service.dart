@@ -104,7 +104,8 @@ String _changeCode(String from, String to) => switch ((from, to)) {
       ('cloudy', 'partly_cloudy') => 'clouds_break',
       ('partly_cloudy' || 'cloudy', 'clear') => 'clearing',
       ('fog', _) => 'fog_lifts',
-      ('rain' || 'snow' || 'storm', 'partly_cloudy' || 'cloudy') => 'precipitation_eases',
+      ('snow', 'partly_cloudy' || 'cloudy') => 'snow_eases',
+      ('rain' || 'storm', 'partly_cloudy' || 'cloudy') => 'rain_eases',
       _ => 'conditions_shift',
     };
 
