@@ -4,7 +4,8 @@ import { Handwriting } from './Handwriting.jsx';
 import { announce } from './announce.js';
 import { chipClass } from './styles.js';
 
-const HAND = 'whitespace-pre-wrap pt-7 text-center font-hand text-[1.75rem] leading-[1.25] [overflow-wrap:anywhere]';
+// The page for the phones has nothing but the note, so there it is larger.
+const HAND = 'whitespace-pre-wrap pt-7 text-center font-hand text-[length:var(--hand,1.75rem)] leading-[1.25] [overflow-wrap:anywhere]';
 
 // An iPhone and an iPad put 3 more pixels beside the text of such a field, and no style takes them away.
 const INSIDE = 'px-4 supports-[-webkit-touch-callout:none]:px-[calc(1rem-3px)]';

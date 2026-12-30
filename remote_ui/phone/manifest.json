@@ -1,0 +1,11 @@
+{
+  "id": "/",
+  "name": "Mirrorial",
+  "short_name": "Mirrorial",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#05070f",
+  "theme_color": "#05070f",
+  "icons": [{ "src": "/icon_mirrorial.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -9,7 +9,7 @@ const PATIENCE = 15_000; // ms
 
 // Nothing came back, or something that is not from the relay, like the login page of a hotel.
 export class NoAnswer extends Error {}
-// The relay or the mirror does not take it. `code` is 'too_many' or 'refused'.
+// The relay does not take it. `code` is 'too_many', 'time' or 'refused'.
 export class Refusal extends Error {
   constructor(code) {
     super(code);
@@ -29,7 +29,8 @@ const ask = async (base, path, body, signature = '') => {
   }
   setByRelay(answer.headers.get('Date'));
   if (answer.status === 429) throw new Refusal('too_many');
-  if (answer.status !== 200 && answer.status !== 202 && answer.status !== 403) throw new NoAnswer();
+  if (answer.status === 422) throw new Refusal('time');
+  if (![200, 202, 403].includes(answer.status)) throw new NoAnswer();
   return answer.status === 403 ? null : json;
 };
 

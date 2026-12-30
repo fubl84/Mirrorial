@@ -39,7 +39,7 @@ export const makeKey = async () => {
   return { pair, publicKey: await publicKeyOf(pair), sign: signerOf(pair) };
 };
 
-//   phone  what join() of relay.js gives, with `pair` of the key and `notes`, what was sent from here and is not over
+//   phone  what join() of relay.js gives, with `pair` of the key and with what phone.js wants to find again
 export const keepPhone = ({ sign: _, ...phone }) => run('readwrite', (store) => store.put(phone, ME));
 // -> null when there is none
 export const loadPhone = async () => {

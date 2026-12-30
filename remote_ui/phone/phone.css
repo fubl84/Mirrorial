@@ -1,0 +1,43 @@
+@import '../src/ui/fonts/fonts.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background: theme('colors.page');
+    scroll-padding: 24px 0;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-width: 300px;
+    min-height: 100dvh;
+    background: radial-gradient(560px 380px at 92% -8%, rgba(255, 139, 191, 0.24), transparent 70%) no-repeat;
+    color: theme('colors.ink');
+    font: 500 1rem/1.5 Manrope, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: break-word;
+  }
+
+  :focus-visible {
+    outline: 3px solid theme('colors.pink');
+    outline-offset: 2px;
+  }
+
+  [tabindex='-1']:focus-visible { outline: none; }
+
+  ::placeholder { color: theme('colors.soft'); opacity: 1; }
+
+  @media (prefers-color-scheme: dark) {
+    body { background: radial-gradient(560px 380px at 92% -8%, rgba(255, 139, 191, 0.1), transparent 70%) no-repeat; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
