@@ -4,7 +4,7 @@
 # It needs Traefik 3.2 or newer, because older ones cannot leave the access log out for one name.
 http:
   routers:
-    # Only these two. Whatever else is asked under this name gets Traefik's own 404.
+    # The longer rule counts first. All the rest under this name goes to the page, so that nothing of it is in an access log.
     notes-relay:
       rule: Host(`notes.example.org`) && PathPrefix(`/1/`) && Method(`POST`)
       service: notes-relay
@@ -13,7 +13,7 @@ http:
       tls: { certResolver: letsencrypt } # the name that your Traefik gives it
       observability: { accessLogs: false, tracing: false, metrics: false }
     notes-page:
-      rule: Host(`notes.example.org`) && (Method(`GET`) || Method(`HEAD`))
+      rule: Host(`notes.example.org`)
       service: notes-page
       entryPoints: [websecure]
       middlewares: [notes-headers]

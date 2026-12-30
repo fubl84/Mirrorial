@@ -15,6 +15,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
 - Notes for the family: write one on the settings page, and it stands on the mirror as handwriting until its time is over
+- Notes from outside: phones that you let in write from wherever they are, encrypted, over a small relay. Off until you switch it on
 - Times of day: in the morning only the tiles you need, at night a dark and quiet mirror. Off until you switch it on
 - Undo for the last 20 saves, and a backup file
 - Updates at the press of a button, signed by the developer. The mirror tries each one first and goes back by itself when it does not run
@@ -25,7 +26,8 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 1. `display_app/` is the Flutter app on the mirror. It reads what to show from the backend and draws it.
 2. `backend/` is an Express server. It stores the settings, reads the calendars, asks the weather and travel services, builds the daily brief, and serves the settings page.
-3. `remote_ui/` is the settings page, made with React and Vite. The live picture in it is the same Flutter app, built for the browser.
+3. `remote_ui/` is the settings page, made with React and Vite. The live picture in it is the same Flutter app, built for the browser. `remote_ui/phone/` is the small page on which a phone writes from outside.
+4. `relay/` passes the notes of such phones on. It runs on a server on the internet and not on the mirror, and only for those who want it.
 
 `config.json` in the project folder holds the settings of the mirror. Everything else is in `~/.config/mirrorial`, outside the repository.
 
@@ -44,11 +46,11 @@ Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The p
 | **Daily brief** | Questions of the mirror, the card now, in the evening and in the morning, why each line is there, your rules, and what may leave the house |
 | **People and calendars** | Who lives here, whose calendar is whose, when which bin goes out, the places you go to and the stops near you |
 | **Connections** | Every service with its key, and whether it works: Google Routes, OpenRouteService, Aviationstack, Google Calendar, Home Assistant, the weather and the AI |
-| **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, version and updates, backup file, earlier settings |
+| **System** | Language, time zone, how the screen hangs, switching off in the evening, restart, version and updates, backup file, earlier settings, notes from outside |
 
 A tile is one thing on the mirror, for example the clock. What takes turns in one tile are **Slides**. The lamps and sensors of Home Assistant are **Smart Home Tiles** inside one tile of the mirror.
 
-**Saving.** A change waits until you press *Save*. Until then the field, the menu and a bar at the bottom say that it is not saved. A change also survives a reload. Four things are stored at once: an answer to a question or a rule, a key, a new calendar with its link, and a note for the mirror.
+**Saving.** A change waits until you press *Save*. Until then the field, the menu and a bar at the bottom say that it is not saved. A change also survives a reload. Five things are stored at once: an answer to a question or a rule, a key, a new calendar with its link, a note for the mirror, and everything about the phones that may write from outside.
 
 **Going back.** *Last changes* at the top of every page shows the last three saves and has *Undo*. **System > Earlier settings** has the last 20.
 
@@ -147,6 +149,8 @@ The settings page writes all of these files. You do not have to touch them. When
 | `~/.config/mirrorial/calendar-sources.json` | The calendars, without their links |
 | `~/.config/mirrorial/secrets.json` | Keys, passwords and calendar links (mode 600) |
 | `~/.config/mirrorial/notes.json` | The notes that are on the mirror now. They are in no backup file |
+| `~/.config/mirrorial/phones.json` | The phones that may write from outside, the address of the relay and the private keys of the mirror (mode 600). In no backup file and in no earlier settings |
+| `~/.config/mirrorial/phone-notes.json` | Which notes from outside have come and which answers are still on their way, so that a note does not come twice (mode 600) |
 | `~/.config/mirrorial/access-token` | The access token of the settings page (mode 600) |
 | `~/.config/mirrorial/pin.json` | A hash of the PIN, not the PIN itself (mode 600) |
 | `~/.config/mirrorial/pin-tries` | How many wrong PINs there were, and how long the next try has to wait |
@@ -262,7 +266,18 @@ npm run build
 npm test
 ```
 
+`npm run build:phone` builds the page for phones outside into `relay/dist/`. A mirror does not need it.
+
 The tests open the page in Chrome or Chromium. They start the real backend with an invented family, so `npm ci` has to run in `backend/` first. The live picture is only tested after `npm run build` and `scripts/build_preview.sh`. `remote_ui/test/helpers/browser.js` says how the same tests run in WebKit, the engine of every browser on iPhone and iPad. `npm run pictures -- <folder>` takes a picture of every page, in both languages and for phone, tablet and computer.
+
+### Relay
+
+```bash
+cd relay
+npm test
+```
+
+This needs Node.js 24 or newer, and `npm ci` in `backend/` and `remote_ui/` before. The tests of the settings page that need a relay are left out on an older Node.js.
 
 ### Display and scripts
 
@@ -310,7 +325,8 @@ The server needs no program, only a folder that is readable over https. An older
 Mirrorial/
 ├── backend/         # Express API, settings, calendars, services, daily brief
 ├── display_app/     # Flutter mirror display
-├── remote_ui/       # Settings page (React, Vite)
+├── remote_ui/       # Settings page (React, Vite), and the page for phones outside
+├── relay/           # Passes notes from outside on. For a server on the internet, not for the mirror
 ├── scripts/         # Setup, run, verification, and deployment helpers
 ├── configs/         # Example configuration files
 ├── LICENSE          # MIT license
@@ -395,6 +411,21 @@ Somebody writes a note under **Write on the mirror** on **Home**, and it stands 
 - The tile **Notes** has to be on the mirror. **Home** offers a place while there is none. Without a note nothing is seen of it, and Slides leave it out.
 - With **Animations** under **Mirror > Celebrations** a note can write itself, letter by letter, once and in at most three seconds. Then nothing moves any more. Without them it stands there at once, and so it does at night.
 - A note survives a restart and an update. It is in no backup file and in no earlier settings.
+
+### Notes from outside
+
+A phone that is not at home can write a note too, and it is one of the same list. The phone needs no app, only a page that stays on its Home Screen. This is off until you switch it on under **System > Notes from outside**, and until then the mirror opens no connection for it.
+
+1. You need the address of a relay. Somebody can give you one, or you run your own ([relay/README.md](./relay/README.md)). It looks like `https://notes.example.org/#word`.
+2. **Add** asks whose phone it is and for the PIN, and shows a code. Scan it with the camera of the phone. On an iPhone or iPad the page first goes to the Home Screen, because only there it keeps its key.
+3. The phone shows a number with six digits. Compare it with the one on the settings page and press *Yes, let it in*.
+
+- The phone can write notes, take its own ones away and see since when they are on the mirror. It can do nothing else. It does not see the notes of others, and it cannot open the settings page.
+- One phone can write ten notes in an hour, and all together 30. A phone that is removed is out at once, also with what still waits at the relay.
+- Is the mirror off, the note waits at the relay until its time is over.
+- *New address* gives the mirror new keys. Then every phone has to be added again.
+
+The words are encrypted on the phone and opened on the mirror (HPKE, RFC 9180), and each phone signs with a key of its own. The relay sees when somebody writes, from which phone and until when, but not the words. Whoever runs the relay also gives out the page on which you write, and could change it. **So send no passwords this way.**
 
 The handwriting is [Caveat](https://github.com/googlefonts/caveat), and the signs are from [Noto Emoji](https://github.com/googlefonts/noto-emoji), both under the SIL Open Font License. `scripts/make_note_fonts.py` cuts them down to what the notes need.
 
@@ -531,6 +562,7 @@ The backend API is protected by an access token. The settings page calls it the 
 - **Reverse proxy.** A proxy on the same machine is never treated as local, because it adds `X-Forwarded-*` headers, so clients behind it always need the token. If the settings page is served from a hostname, list it in `MIRRORIAL_ALLOWED_ORIGINS` (comma separated) so the browser may call the API.
 - **Lost token.** No device shows it. Read the file on the Pi, or delete it and restart the backend to generate a new one.
 - **Stored keys.** The backend never sends a key, a password or a calendar link to the browser. The page only shows that one is stored and for which server. Each one goes only to the address it was entered for. With another address you enter it again. The one way out is a backup file *With keys and passwords*, which needs the PIN or the access token once more.
+- **Phones outside.** They reach only the relay, and never this API. The mirror asks the relay and checks everything again that comes from there: the signature, that it is new, its end and the clock. A phone is let in with a code that is good for ten minutes and one phone, and only after somebody at home has compared its number. Details are under [Notes from outside](#notes-from-outside).
 - **Removed keys.** Files that the mirror has put aside can still hold a removed key. The page says so when you remove one, and **System > Old copies** deletes them.
 - **Outbound URLs.** LLM, Home Assistant and calendar URLs must be `http(s)`, may not contain credentials, and may not point to link-local/cloud-metadata addresses.
 - **Wrong tokens.** After 10 wrong tokens from one address within 5 minutes the token is blocked for that address for a while, even the right one. A device that is logged in goes on, and the PIN works.

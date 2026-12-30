@@ -1,0 +1,58 @@
+# The relay and the files of its page in two containers, for a server on which Traefik runs in a container too.
+#
+#   the relay  runs as a user without rights. Its folder is only read, so it can change neither its own program nor the page
+#   the page   is a folder that is only read too. Whoever breaks into one of the two cannot put another page there
+#
+# None of them has a port on the server. Only Traefik reaches them, over the network `web`.
+#
+# Before the first start:
+#   printf 'MIRRORIAL_RELAY_WORD=%s\n' "$(openssl rand -hex 16)" > .env && chmod 600 .env
+#   docker network inspect web --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'    -> for MIRRORIAL_RELAY_PROXIES
+services:
+  notes-relay:
+    image: node:24-alpine
+    container_name: notes-relay
+    restart: unless-stopped
+    init: true
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    pids_limit: 64
+    working_dir: /relay
+    command: [node, start.js]
+    environment:
+      MIRRORIAL_RELAY_WORD: ${MIRRORIAL_RELAY_WORD:?see the top of this file}
+      MIRRORIAL_RELAY_FILE: /home/node/relay.sqlite
+      MIRRORIAL_RELAY_HOST: 0.0.0.0 # of the container. Nothing outside of the network reaches it
+      # Whose word counts about the address of a visitor. Without it every visitor is Traefik, and all share one limit.
+      # Write here the network that Traefik is in, and let no other container into it that you do not trust.
+      MIRRORIAL_RELAY_PROXIES: ${MIRRORIAL_RELAY_PROXIES:?see the top of this file}
+    volumes:
+      - ../:/relay:ro
+      - data:/home/node # a new volume there belongs to this user
+    networks: [web]
+    logging: { driver: json-file, options: { max-size: 1m, max-file: "2" } }
+
+  notes-page:
+    image: nginxinc/nginx-unprivileged:alpine
+    container_name: notes-page
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 32
+    volumes:
+      - ../dist:/page:ro
+      - ./page.conf:/etc/nginx/nginx.conf:ro
+    networks: [web]
+    logging: { driver: json-file, options: { max-size: 1m, max-file: "2" } }
+
+volumes:
+  data:
+
+networks:
+  web: { external: true } # the one that your Traefik is in

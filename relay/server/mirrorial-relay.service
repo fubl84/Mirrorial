@@ -1,0 +1,53 @@
+# The relay without a container. It needs Node 24 or newer on the computer.
+#
+#   sudo cp -r relay /opt/mirrorial-relay          # belongs to root, so the relay cannot change it, and the page neither
+#   sudo install -m 600 /dev/null /etc/mirrorial-relay.env
+#   echo "MIRRORIAL_RELAY_WORD=$(openssl rand -hex 16)" | sudo tee /etc/mirrorial-relay.env >/dev/null
+#   sudo cp /opt/mirrorial-relay/server/mirrorial-relay.service /etc/systemd/system/
+#   sudo systemctl enable --now mirrorial-relay
+[Unit]
+Description=Relay for notes to a Mirrorial mirror
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/mirrorial-relay/start.js
+EnvironmentFile=/etc/mirrorial-relay.env
+Environment=MIRRORIAL_RELAY_FILE=/var/lib/mirrorial-relay/relay.sqlite
+Restart=always
+RestartSec=5
+
+# A user that exists only while it runs, and one folder to write into.
+DynamicUser=yes
+StateDirectory=mirrorial-relay
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=192M
+TasksMax=64
+# It answers questions of the web server on this computer and asks nobody anything.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target
