@@ -101,6 +101,7 @@ export default {
     addSign: (name) => `Einfügen: ${name}`,
     from: 'Von',
     nobody: 'Ohne Namen',
+    noName: (name) => `Auf dem Zettel steht kein Name, denn der Name ${name} darf nicht auf dem Spiegel stehen.`,
     howLong: 'Wie lange',
     lasts: { half_hour: '30 Min.', two_hours: '2 Std.', today: 'Heute', tomorrow: 'Auch morgen' },
     until: (end) => `Auf dem Spiegel bis ${endOf(end)}.`,

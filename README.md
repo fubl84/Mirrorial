@@ -387,7 +387,7 @@ The settings are `scenes` in `config.json`, and `seen` at each tile.
 
 ## Notes on the mirror
 
-Somebody writes a note under **Write on the mirror** on **Home**, and it stands on the mirror as handwriting, with the name and in the colour of whoever wrote it. It is there at once and needs no *Save*.
+Somebody writes a note under **Write on the mirror** on **Home**, and it stands on the mirror as handwriting, with the name and in the colour of whoever wrote it. It is there at once and needs no *Save*. A person whose name may not be on the mirror can write too, and the note then has no name.
 
 - A note has up to 140 letters and five signs: a heart, a smile, a sun, a star and a cup of coffee. Pictures from a phone become the closest one of them, or are left out.
 - It stays for 30 minutes, two hours, until midnight or until 20:00 on the next day. The page says when that is, and *Take away* ends it earlier.

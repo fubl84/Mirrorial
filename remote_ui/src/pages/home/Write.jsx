@@ -149,7 +149,7 @@ const OnMirrorNow = ({ list, hasPlace }) => {
       <ul aria-label={title} className="divide-y divide-line">
         {list.map(({ id, text, from, sent, until }) => (
           <li key={id} className="flex flex-wrap items-center gap-x-3.5 py-2.5">
-            {from ? <Avatar name={from.name} color={from.color} /> : <IconTile icon={PenLine} />}
+            {from?.name ? <Avatar name={from.name} color={from.color} /> : <IconTile icon={PenLine} />}
             <div className="min-w-0 flex-1 basis-28">
               <p className="text-[1.35rem] leading-tight"><Handwriting text={text} color={from?.color} /></p>
               <p className="mt-0.5 text-small text-soft">{texts.line(from?.name ?? '', sent && sentAt(sent, format), until && endOf(until, format)) || texts.noTime}</p>
@@ -182,6 +182,7 @@ export const Write = ({ side }) => {
   const place = members.findIndex(({ id }) => id === from);
   const writer = members[place];
   const color = writer && colorOf(place);
+  const signature = writer ? signatureOf(writer) : '';
   const moves = saved.festive.animations;
   const hasPlace = isShown(saved, side, 'notes');
   const isEmpty = problem === texts.empty;
@@ -214,7 +215,7 @@ export const Write = ({ side }) => {
     <Card id={CARD} title={texts.title}>
       {/* Whatever takes the focus in it opens it, also the keyboard and a screen reader. */}
       <div onFocus={() => setIsOpen(true)}>
-        <NoteField {...{ text, color, field, notesId }} name={writer ? signatureOf(writer) : ''} isWrong={isEmpty} />
+        <NoteField {...{ text, color, field, notesId }} name={signature} isWrong={isEmpty} />
         <div className={only}>
           <Signs {...{ text, color, field, notesId }} />
           <div className="mt-3 grid grid-cols-1 gap-4">
@@ -224,6 +225,7 @@ export const Write = ({ side }) => {
                 label={texts.from}
                 value={writer ? from : ''}
                 onChange={chooseWriter}
+                help={writer && !signature ? texts.noName(writer.name) : undefined}
                 options={[...members.map(({ id, name }, index) => [id, <><Avatar isSmall name={name} place={index} />{name}</>]), ['', texts.nobody]]}
               />
             )}

@@ -50,7 +50,8 @@ const registerNoteRoutes = (app, { limitExpensive, paths, readConfig, readHouseh
     const place = members.findIndex((member) => member.id === id);
     if (place < 0) throw new PublicError('from has to be null or the id of somebody who lives here.', 400, 'no_such_person');
     const { colorOf } = await loadPeople();
-    return { id, name: shortNameOf(members[place]), color: colorOf(place) };
+    const { shareInBrief } = members[place]; // whether the name may be on the mirror
+    return { id, name: shareInBrief ? shortNameOf(members[place]) : '', color: colorOf(place) };
   };
   const readNote = async ({ id = `note_${randomBytes(4).toString('hex')}`, text, from = null, lasts, writesItself = false } = {}) => {
     if (!/^note_[0-9a-f]{8,16}$/.test(id)) throw new PublicError('id has to be note_ with 8 to 16 hexadecimal digits.', 400, 'unreadable');

@@ -103,6 +103,7 @@ export default {
     addSign: (name) => `Add: ${name}`,
     from: 'From',
     nobody: 'Without a name',
+    noName: (name) => `The note has no name on it, because the name ${name} may not be on the mirror.`,
     howLong: 'How long',
     lasts: { half_hour: '30 min', two_hours: '2 hours', today: 'Today', tomorrow: 'Tomorrow too' },
     until: (end) => `On the mirror until ${endOf(end)}.`,

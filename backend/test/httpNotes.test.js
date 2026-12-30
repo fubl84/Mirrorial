@@ -36,6 +36,19 @@ test('a note survives a restart, and is in no backup file, no section and no ear
   assert.doesNotMatch((await mirror.ask('GET', '/api/backup')).text, /Geheimer Gruß/);
 });
 
+test('a name that may not be on the mirror is not sent there', async (t) => {
+  const mirror = await start(t, {
+    change: (files) => {
+      files.household.members.find(({ id }) => id === 'member_4').shareInBrief = false;
+      return files;
+    },
+  });
+  const { json } = await mirror.ask('POST', '/api/notes', letter());
+  assert.deepEqual([json.notes[0].from.id, json.notes[0].from.name], ['member_4', '']);
+  const { json: shown } = await mirror.ask('GET', '/api/display/notes');
+  assert.deepEqual([shown.notes[0].text, shown.notes[0].name, shown.notes[0].color], ['Hallo', '', json.notes[0].from.color]);
+});
+
 test('what cannot be on the mirror is refused, and nothing is kept of it', async (t) => {
   const mirror = await start(t);
   for (const [more, code] of [

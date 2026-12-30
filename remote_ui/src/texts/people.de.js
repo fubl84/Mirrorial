@@ -61,7 +61,7 @@ export default {
     asEverybody: 'Wie alle hier',
     wordsHelp: 'Ein Termin mit einem dieser Wörter gehört auch zu diesem Menschen, zum Beispiel "3b". Trenne sie mit Komma.',
     emailsHelp: 'Eine Einladung an eine dieser Adressen gehört zu diesem Menschen. Trenne sie mit Komma.',
-    namedHelp: 'Wenn aus: Die Termine stehen ohne Namen da, und der Geburtstag wird nicht gefeiert.',
+    namedHelp: 'Wenn aus: Termine und Zettel stehen ohne Namen da, und der Geburtstag wird nicht gefeiert.',
     ageHelp: 'Wenn aus: Der Spiegel sagt nur, wer Geburtstag hat.',
   },
   calendar: {

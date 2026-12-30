@@ -222,6 +222,19 @@ test('this device remembers who writes, and forgets somebody who has moved out',
   assert.equal(stored()[0].from, null);
 });
 
+test('a name that may not be on the mirror is not on the note, and the card says why', async () => {
+  await hangTile();
+  await mirror.edit((tree) => ({ ...tree, household: { ...tree.household, members: tree.household.members.map((member) => (member.name === 'Mia' ? { ...member, shareInBrief: false } : member)) } }));
+  const page = await open();
+  await choose(page, 'Ben');
+  assert.equal(await card(page).getByText(words.noName('Ben')).count(), 0);
+  await choose(page, 'Mia');
+  await seen(card(page).getByText(words.noName('Mia')));
+  await send(page, 'Hallo');
+  await seen(list(page).getByText('Hallo'));
+  assert.deepEqual([stored()[0].from.id, stored()[0].from.name], ['member_3', '']);
+});
+
 test('a note writes itself only while the animations are on, and the card says so', async () => {
   await hangTile();
   const page = await open();

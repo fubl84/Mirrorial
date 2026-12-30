@@ -61,7 +61,7 @@ export default {
     asEverybody: 'Like everyone here',
     wordsHelp: 'An event with one of these words also belongs to this person, for example "3b". Use commas between them.',
     emailsHelp: 'An invitation to one of these addresses belongs to this person. Use commas between them.',
-    namedHelp: 'When off: the events are shown without a name, and the birthday is not celebrated.',
+    namedHelp: 'When off: events and notes are shown without a name, and the birthday is not celebrated.',
     ageHelp: 'When off: the mirror only says whose birthday it is.',
   },
   calendar: {
