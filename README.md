@@ -14,6 +14,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
+- Notes for the family: write one on the settings page, and it stands on the mirror as handwriting until its time is over
 - Times of day: in the morning only the tiles you need, at night a dark and quiet mirror. Off until you switch it on
 - Undo for the last 20 saves, and a backup file
 - Updates at the press of a button, signed by the developer. The mirror tries each one first and goes back by itself when it does not run
@@ -38,7 +39,7 @@ Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The p
 
 | Menu | What is there |
 |---|---|
-| **Home** | The mirror as it looks now, what needs your attention, and what each tile shows |
+| **Home** | The mirror as it looks now, what needs your attention, a note for the family, and what each tile shows |
 | **Mirror** | The live picture. Move, swap and resize the tiles with a finger, the mouse or the arrow keys, add or remove them, and set each one up. Colours, text size, ready-made layouts, **Celebrations** and **Times of day** are here too |
 | **Daily brief** | Questions of the mirror, the card now, in the evening and in the morning, why each line is there, your rules, and what may leave the house |
 | **People and calendars** | Who lives here, whose calendar is whose, when which bin goes out, the places you go to and the stops near you |
@@ -47,7 +48,7 @@ Open `http://<address of the mirror>:3000` in a browser in the same Wi-Fi. The p
 
 A tile is one thing on the mirror, for example the clock. What takes turns in one tile are **Slides**. The lamps and sensors of Home Assistant are **Smart Home Tiles** inside one tile of the mirror.
 
-**Saving.** A change waits until you press *Save*. Until then the field, the menu and a bar at the bottom say that it is not saved. A change also survives a reload. Three things are stored at once: an answer to a question or a rule, a key, and a new calendar with its link.
+**Saving.** A change waits until you press *Save*. Until then the field, the menu and a bar at the bottom say that it is not saved. A change also survives a reload. Four things are stored at once: an answer to a question or a rule, a key, a new calendar with its link, and a note for the mirror.
 
 **Going back.** *Last changes* at the top of every page shows the last three saves and has *Undo*. **System > Earlier settings** has the last 20.
 
@@ -145,6 +146,7 @@ The settings page writes all of these files. You do not have to touch them. When
 | `~/.config/mirrorial/household.json` | People, places, whose calendar is whose, the dates of the bins |
 | `~/.config/mirrorial/calendar-sources.json` | The calendars, without their links |
 | `~/.config/mirrorial/secrets.json` | Keys, passwords and calendar links (mode 600) |
+| `~/.config/mirrorial/notes.json` | The notes that are on the mirror now. They are in no backup file |
 | `~/.config/mirrorial/access-token` | The access token of the settings page (mode 600) |
 | `~/.config/mirrorial/pin.json` | A hash of the PIN, not the PIN itself (mode 600) |
 | `~/.config/mirrorial/pin-tries` | How many wrong PINs there were, and how long the next try has to wait |
@@ -353,7 +355,7 @@ Until you have said whose a calendar is, it counts as a work calendar when a wor
 
 It comes and goes by itself. **Mirror > Celebrations** on the settings page switches it off, chooses one of two looks (a winter village in the moonlight or paper lanterns), changes the days (a range may go over New Year), and shows it for two minutes on any day. It never covers a word: what reaches into the landscape gets shorter for these days. The settings are `festive.christmas` in `config.json`.
 
-The picture stands still. **Animations** on the same page (`festive.animations`, for Christmas and birthdays) makes snow fall and the lights twinkle. It is off at first: on a Raspberry Pi Zero 2 W the moving picture has hung the graphics chip after some hours, and the mirror restarted or stayed dark. What follows is told with animations. Without them the tree is dark or lit, and the greeting is there at once.
+The picture stands still. **Animations** on the same page (`festive.animations`, for Christmas and birthdays) makes snow fall and the lights twinkle. It is also what lets a note write itself. It is off at first: on a Raspberry Pi Zero 2 W the moving picture has hung the graphics chip after some hours, and the mirror restarted or stayed dark. What follows is told with animations. Without them the tree is dark or lit, and the greeting is there at once.
 
 On 24 December the tree stands dark all day. At 18:00 by the clock of the mirror its lamps come on from the bottom to the top, then the star, and "Frohe Weihnachten" (or "Merry Christmas") is written in the free room of the mirror, or above the landscape when there is none. It stays until midnight. A mirror that is switched on later shows it at once. *Show it on the mirror now* plays it on any day. When 24 December is not one of the chosen days, nothing of this happens.
 
@@ -382,6 +384,19 @@ In the morning the mirror shows only what you need, by day everything, and at ni
 - A Raspberry Pi has no clock of its own. Until it has the time from the internet, the mirror shows everything.
 
 The settings are `scenes` in `config.json`, and `seen` at each tile.
+
+## Notes on the mirror
+
+Somebody writes a note under **Write on the mirror** on **Home**, and it stands on the mirror as handwriting, with the name and in the colour of whoever wrote it. It is there at once and needs no *Save*.
+
+- A note has up to 140 letters and five signs: a heart, a smile, a sun, a star and a cup of coffee. Pictures from a phone become the closest one of them, or are left out.
+- It stays for 30 minutes, two hours, until midnight or until 20:00 on the next day. The page says when that is, and *Take away* ends it earlier.
+- The newest note is large, and the one before it small, where there is room for both. More of them take turns. There can be 20.
+- The tile **Notes** has to be on the mirror. **Home** offers a place while there is none. Without a note nothing is seen of it, and Slides leave it out.
+- With **Animations** under **Mirror > Celebrations** a note can write itself, letter by letter, once and in at most three seconds. Then nothing moves any more. Without them it stands there at once, and so it does at night.
+- A note survives a restart and an update. It is in no backup file and in no earlier settings.
+
+The handwriting is [Caveat](https://github.com/googlefonts/caveat), and the signs are from [Noto Emoji](https://github.com/googlefonts/noto-emoji), both under the SIL Open Font License. `scripts/make_note_fonts.py` cuts them down to what the notes need.
 
 ## The next hours
 

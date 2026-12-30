@@ -8,7 +8,7 @@ import { mock } from 'node:test';
 import { setAt } from '../src/settings/paths.js';
 import { TEXTS } from '../src/texts/index.js';
 import { contract } from '../test/helpers/contract.js';
-import { refusal, startMirror } from '../test/helpers/mirror.js';
+import { partOf, refusal, startMirror } from '../test/helpers/mirror.js';
 import { buildSite, openBrowser, openPage } from '../test/helpers/site.js';
 import { NEWS, playUpdates } from '../test/helpers/updates.js';
 import { addGoogle, addHouse } from '../test/modules/house.js';
@@ -86,6 +86,21 @@ const addDepartures = async (mirror) => {
     '/modules/bus_1': { type: 'departures', config: { stop: { name: 'Am Stern', town: 'Bremen', lat: 53.0897, lon: 8.8372 }, walkMinutes: 5, lines: [{ id: '6', to: [] }, { id: '24', to: ['Neue Vahr-Nord'] }] } },
     '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'bus_1' } : place)),
   }));
+};
+
+// Two notes for the family, in the place of the routes.
+const addNotes = async (mirror) => {
+  await mirror.edit((tree) => setMany(tree, {
+    '/festive/animations': true,
+    '/modules/notes_1': partOf('notes', {}),
+    '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'notes_1' } : place)),
+  }));
+  for (const [from, text, lasts] of [['member_4', 'Training is over at six, can someone pick me up?', 'today'], ['member_2', 'Home in 20 minutes ♥', 'two_hours']]) await mirror.ask('POST', '/api/notes', { text, from, lasts });
+};
+const writeNote = async (page, { home: { write: t } }) => {
+  const card = page.getByRole('region', { name: t.title, exact: true });
+  await card.getByRole('textbox').fill(t.example);
+  await card.getByRole('radio', { name: 'Mia', exact: true }).click();
 };
 
 // A house in which two windows and the terrace door are still open. The one in the attic is new, and nobody has ticked it yet.
@@ -230,6 +245,9 @@ const MUCH = {
 //   from    the address under which the page is opened, for a page that is not opened on the mirror itself
 const VIEWS = {
   home: { at: 'home' },
+  'home-notes': { at: 'home', mirror: addNotes },
+  'home-write': { at: 'home', mirror: addNotes, does: writeNote },
+  'home-write-no-place': { at: 'home', mirror: () => {}, does: writeNote },
   'home-first-steps': {
     at: 'home',
     mirror: async (mirror) => {
@@ -301,6 +319,7 @@ const VIEWS = {
   'mirror-departures-stop': { at: 'mirror/bus_1', mirror: addDepartures, does: async (page, { shell, modules }) => { await button(page, shell.place.change).click(); await page.getByText(modules.departures.near).waitFor(); } },
   'mirror-house': { at: 'mirror/house_1', mirror: addHouseCheck, does: (page) => field(page, '/modules/house_1/config/things').getByRole('checkbox').first().waitFor() },
   'mirror-house-windows': { at: 'mirror/house_1', mirror: addHouseCheck, does: (page, { modules: { house: t } }) => button(page, t.oneByOne(t.groups.windows)).click() },
+  'mirror-notes': { at: 'mirror/notes_1', mirror: addNotes },
   'mirror-taken-off': { at: 'mirror/weather_1', does: (page, { mirror: t, modules }) => button(page, t.takeOff(modules.types.weather)).click() },
   'mirror-menu': { at: 'mirror', isScreen: true, does: (page, { mirror: t }) => button(page, t.menu).click() },
   'mirror-ready-made': { at: 'mirror', does: (page, t) => inMenu(page, t, t.mirror.readyMade.title) },

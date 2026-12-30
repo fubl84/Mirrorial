@@ -27,6 +27,7 @@ class GreetingModule extends StatelessWidget {
 - `config` has the settings of this tile.
 - Take text styles and colours from the theme. They follow the colours and the text size that the family has chosen.
 - The user can make every tile smaller or larger, so the content has to fit into any size. `layoutData` in the registry has the size in pixels.
+- A tile that often has nothing to say, as the daily brief and the notes, takes no attention then: `seenNow` in `display_app/lib/layout/layout_helpers.dart` leaves it out, also as a slide.
 - Draw only when something has changed. A Raspberry Pi Zero 2 W gets warm from an animation that never ends. `display_app/test/still_mirror_test.dart` measures how often the mirror draws.
 
 ## 2. The registry of the display
