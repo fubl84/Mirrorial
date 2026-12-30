@@ -16,6 +16,7 @@ test('the picture may ask what the display asks, and nothing else', () => {
     ['GET', '/api/display/context?locale=de', '/api/display/context?locale=de'],
     ['GET', '/api/display/calendar/events', '/api/display/calendar/events'],
     ['GET', '/api/display/weather?lat=53.1&lon=8.8', '/api/display/weather?lat=53.1&lon=8.8'],
+    ['GET', '/api/display/notes', '/api/display/notes'],
     ['GET', '/api/ha/entities?ids=light.flur_eg%2Csensor.bad', '/api/ha/entities?ids=light.flur_eg%2Csensor.bad'],
     ['POST', '/api/display/travel-time', '/api/display/travel-time'],
   ];
@@ -23,7 +24,7 @@ test('the picture may ask what the display asks, and nothing else', () => {
     assert.equal(readQuestion({ method, path }), asked);
   }
   const refused = [
-    ['POST', '/api/display/status'], ['POST', '/api/display/context'], ['GET', '/api/display/travel-time'], ['GET', '/api/settings'],
+    ['POST', '/api/display/status'], ['POST', '/api/display/notes/note_1a2b3c4d/shown'], ['GET', '/api/notes'], ['DELETE', '/api/notes/note_1a2b3c4d'], ['POST', '/api/display/context'], ['GET', '/api/display/travel-time'], ['GET', '/api/settings'],
     ['POST', '/api/system/reboot'], ['DELETE', '/api/ha/entities'], ['GET', '/api/display/context/../../settings'],
     ['GET', '//example.org/api/display/context'], ['GET', 'https://example.org/api/display/context'], ['GET', 'http://'],
     ['GET', undefined], [undefined, undefined],
@@ -131,6 +132,15 @@ test('a party that begins later moves everything, and the page hears of it', () 
   fromFrame({ type: 'shown', seq: 1, rects: ['usual'] });
   fromFrame({ type: 'moved', rects: ['with the party'] });
   assert.deepEqual(drawn, [['usual'], ['with the party']]);
+});
+
+test('a frame hears of a new note as soon as it is ready', () => {
+  const picture = connect();
+  picture.showNotes();
+  assert.deepEqual(received, [], 'it asks for them by itself when it starts');
+  fromFrame({ type: 'ready' });
+  picture.showNotes();
+  assert.deepEqual(received, [{ to: 'mirror', type: 'notes', origin: 'http://mirror' }]);
 });
 
 test('the same picture goes out once, and again when the frame starts anew', () => {

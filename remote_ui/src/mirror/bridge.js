@@ -5,6 +5,7 @@
 //   frame -> page   { from: 'mirror', type: 'ready' }
 //   frame -> page   { from: 'mirror', type: 'shown', seq, rects: [{ id, x, y, w, h }] }
 //   frame -> page   { from: 'mirror', type: 'moved', rects }                            later, when a party begins or is over
+//   page  -> frame  { to: 'mirror', type: 'notes' }                                     a note has come or gone, so it asks for them
 //   frame -> page   { from: 'mirror', type: 'ask', id, method, path, body }
 //   page  -> frame  { to: 'mirror', type: 'answer', id, status, body }                  status 0: the mirror does not answer
 //
@@ -15,6 +16,7 @@ const QUESTIONS = new Set([
   'GET /api/display/context',
   'GET /api/display/calendar/events',
   'GET /api/display/weather',
+  'GET /api/display/notes',
   'GET /api/ha/entities',
   'POST /api/display/travel-time',
   'POST /api/display/departures',
@@ -107,6 +109,8 @@ export const connectPicture = ({ getFrame, ask, onShown, onLate }) => {
         send();
       }
     },
+    // A frame that is not ready yet asks for them by itself.
+    showNotes() { if (isReady) tell({ type: 'notes' }); },
     close() {
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);

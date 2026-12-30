@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { forDisplay } from '../../../backend/src/settings/forDisplay.mjs';
 import { API_BASE, request } from '../app/api';
+import { notes } from '../app/notes.js';
 import { iconOf } from '../modules/index.js';
+import { useStore } from '../settings/createStore.js';
 import { useTexts } from '../texts';
 import { connectPicture, findPart, inPercent, placesOf, uprightSize, withPageHeld } from './bridge';
 
@@ -90,6 +92,11 @@ const Picture = ({ display, size, only, onRects, children }) => {
     // The picture is not turned: it stands as somebody in front of the mirror sees it.
     picture.current.show({ ...size, cut: part ? seen : null, config: { ...display, system: { ...display.system, rotation: 0 } } });
   });
+
+  // A note is on the wall at once, so it is in the picture at once too.
+  const { notes: written } = useStore(notes);
+  const noteIds = written && namesOf(written);
+  useEffect(() => { picture.current.showNotes(); }, [noteIds]);
 
   const report = useRef(null);
   const placesText = JSON.stringify(places);

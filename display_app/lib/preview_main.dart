@@ -21,6 +21,7 @@ import 'services/backend_client.dart';
 import 'services/config_service.dart';
 import 'services/day_scene.dart';
 import 'services/ha_service.dart';
+import 'services/notes_service.dart';
 import 'services/travel_time_service.dart';
 import 'widgets/flex_grid.dart';
 
@@ -31,6 +32,8 @@ const _untilTheFirstOne = (config: <String, dynamic>{}, size: Size(1080, 1920), 
 
 final _picture = ValueNotifier<_Picture>(_untilTheFirstOne);
 final _configs = StreamController<Map<String, dynamic>>(sync: true);
+final _noteNews = StreamController<int>.broadcast();
+int _noteChanges = 0;
 final _mirror = GlobalKey();
 final _questions = _PageClient();
 
@@ -47,6 +50,7 @@ Future<void> main() async {
       overrides: [
         configStreamProvider.overrideWith((ref) => _configs.stream),
         clockIsSureProvider.overrideWithValue(() => true),
+        noteNewsProvider.overrideWith((ref) => _noteNews.stream),
         // The client below has its own limit. This one would also count the time in which nobody looks at the page.
         backendClientProvider.overrideWithValue(BackendClient(client: _questions, token: '', timeout: const Duration(days: 1))),
         haProvider.overrideWith((ref) {
@@ -108,6 +112,8 @@ void _onMessage(web.MessageEvent event) {
     case {'type': 'show', 'seq': final seq, 'width': final num width, 'height': final num height, 'config': final Map<String, dynamic> config}:
       final size = Size(width.toDouble(), height.toDouble());
       _show(seq, (config: config, size: size, cut: _readRect(message['cut']) ?? Offset.zero & size));
+    case {'type': 'notes'}:
+      _noteNews.add(_noteChanges += 1);
     case {'type': 'answer', 'id': final int id, 'status': final int status}:
       _questions.onAnswer(id, status, message['body']);
   }
