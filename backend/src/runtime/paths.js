@@ -23,6 +23,8 @@ const readPaths = (env = process.env) => {
     pinTries: inData('pin-tries'),
     household: inData('household.json'),
     notes: inData('notes.json'),
+    phones: inData('phones.json'),
+    phoneNotes: inData('phone-notes.json'),
     calendarSources: inData('calendar-sources.json'),
     history: inData('history'),
     googleAccount: inData('accounts', 'google-account.json'),

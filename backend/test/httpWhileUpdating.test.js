@@ -37,6 +37,12 @@ const STORES = {
   'POST /api/scenes/now': null,
   'POST /api/notes': null,
   'DELETE /api/notes/:id': null,
+  'PUT /api/phones': null,
+  'POST /api/phones/new-address': null,
+  'POST /api/phones/pairing': null,
+  'POST /api/phones/pairing/yes': null,
+  'DELETE /api/phones/pairing': null,
+  'DELETE /api/phones/:id': null,
 };
 const GOES_ON = [
   'POST /api/security/login', 'POST /api/security/device-key', 'POST /api/system/:command', 'POST /api/updates/ask', 'POST /api/updates/install', 'POST /api/updates/back', 'POST /api/display/status', 'POST /api/display/departures', 'POST /api/display/travel-time', 'POST /api/display/notes/:id/shown', 'POST /api/departures/lines', 'POST /api/departures/stops', 'POST /api/brief/rules/parse', 'POST /api/calendars/read', 'POST /api/calendars/:source/test', 'POST /api/connections/:id/test', 'POST /api/backup/with-keys',

@@ -32,6 +32,10 @@ const { registerHomeAssistantRoutes } = require('./src/homeAssistant/http');
 const { registerLlmRoutes } = require('./src/llm/http');
 const { registerPreviewRoutes } = require('./src/preview');
 const { registerNoteRoutes } = require('./src/notes/http');
+const { createNotes } = require('./src/notes/store');
+const { registerPhoneRoutes } = require('./src/phones/http');
+const { createPhones } = require('./src/phones/service');
+const { isClockSure } = require('./src/runtime/clock');
 const { createFiles } = require('./src/runtime/files');
 const { removeOldCacheFiles } = require('./src/runtime/oldCacheFiles');
 const { readPaths } = require('./src/runtime/paths');
@@ -44,6 +48,7 @@ const { createSettings } = require('./src/settings/store');
 const { registerStateRoutes } = require('./src/state/http');
 const { registerSystemRoutes } = require('./src/system/http');
 const { startPowerManager } = require('./src/system/power');
+const { resolveTimeZone } = require('./src/time/zone');
 const { createGeocodeCache } = require('./src/travel/geocode');
 const { registerTravelRoutes } = require('./src/travel/http');
 const { createTravelTimes } = require('./src/travel/items');
@@ -125,6 +130,11 @@ const briefService = createBriefService({
   readNewest: settings.readNewest,
 });
 
+const readTimeZone = async () => resolveTimeZone((await store.readConfig()).system?.timezone);
+const isTimeKnown = () => isClockSure(paths.timeSync);
+const notes = createNotes({ path: paths.notes, isClockSure: isTimeKnown, timeZone: readTimeZone });
+const phones = createPhones({ paths, notes, isClockSure: isTimeKnown, readHousehold: store.readHousehold }); // a second way into the same list
+
 const updates = createUpdates({ paths, isAllowed: async () => (await settings.read()).values.system.system.updates.daily });
 app.use('/api', refuseChanges(updates.isChanging)); // before every part, so none has to think of it
 
@@ -142,6 +152,9 @@ const things = {
   settings,
   oldCopies: createOldCopies(paths),
   updates,
+  notes,
+  phones,
+  readTimeZone,
   ...files,
   ...geocodeCache,
   ...store,
@@ -168,6 +181,7 @@ const things = {
   registerWeatherRoutes,
   registerDepartureRoutes,
   registerNoteRoutes,
+  registerPhoneRoutes,
   registerStateRoutes,
   registerUpdateRoutes,
 ].forEach((register) => register(app, things));
@@ -211,6 +225,7 @@ const start = async () => {
     calendarSync.startCalendarSyncLoop();
     briefService.start();
     updates.start();
+    phones.start();
     console.log(`Mirrorial backend running on port ${PORT}`);
     console.log(`Managing config at ${paths.config}`);
     console.log(`Persisting runtime data in ${paths.dataRoot}`);

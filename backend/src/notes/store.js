@@ -8,7 +8,8 @@
 //   lasts        what was chosen, a name from times.js
 //   writesItself it is written letter by letter when it comes
 //   isShown      it has been on the glass, so it is not written again
-//   source       where it came from. So far that is only 'home', the page
+//   source       where it came from: 'home' is the page, 'phone' a phone outside (phones/letterbox.js)
+//   phone        the id of that phone
 
 const { performance } = require('node:perf_hooks');
 const { createJsonStore, isObject } = require('../runtime/jsonStore');
@@ -36,6 +37,7 @@ const createNotes = ({ path, isClockSure, timeZone, now = Date.now, passed = () 
   const inTurn = createQueue();
   const cameAt = new Map(); // of notes that were sent before the mirror knew the time
   const waiting = new Set();
+  const listeners = new Set();
   let notes = null;
 
   // A note gets its times as soon as the mirror knows the time, and one that is over is gone. Before that nothing is judged: a clock
@@ -72,15 +74,19 @@ const createNotes = ({ path, isClockSure, timeZone, now = Date.now, passed = () 
     await file.write({ notes: next });
     notes = next;
     [...waiting].forEach((look) => look());
+    listeners.forEach((listener) => listener(notes));
     return notes;
   });
+  // Calls (notes) after every change that somebody or the display has made.
+  const onChange = (listener) => { listeners.add(listener); };
 
   // The same id again is the same question: the answer to the first one got lost.
-  const add = ({ id, text, from, lasts, writesItself }) => change((before) => {
+  //   sent, until  ISO texts. Without them the note is sent now and ends as `lasts` says
+  const add = ({ id, text, from, lasts, writesItself, sent = null, until = null, source = 'home', ...more }) => change((before) => {
     if (before.some((note) => note.id === id)) return before;
     if (before.length >= MOST_NOTES) throw new PublicError(`There are ${MOST_NOTES} notes already.`, 409, 'too_many_notes', { most: MOST_NOTES });
-    if (!isClockSure()) cameAt.set(id, passed());
-    return [...before, { id, text, from, sent: null, until: null, lasts, writesItself, isShown: false, source: 'home' }];
+    if (!sent && !isClockSure()) cameAt.set(id, passed());
+    return [...before, { id, text, from, sent, until, lasts, writesItself, isShown: false, source, ...more }];
   });
 
   const remove = (id) => change((before) => (before.some((note) => note.id === id) ? before.filter((note) => note.id !== id) : before));
@@ -124,7 +130,7 @@ const createNotes = ({ path, isClockSure, timeZone, now = Date.now, passed = () 
     }
   };
 
-  return { add, list, nextOnGlass, remove, show };
+  return { add, list, nextOnGlass, onChange, remove, show };
 };
 
 module.exports = { MOST_NOTES, createNotes, tagOf };
