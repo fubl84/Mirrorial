@@ -358,6 +358,7 @@ test('from writing to the live picture, and to its end', options, async (t) => {
   const page = await open({ withPicture: true });
   await page.clock.install();
   await page.reload();
+  page.problems.length = 0; // Safari calls it an error when a picture that is still loading is thrown away
   await page.waitForFunction(() => document.querySelector('iframe') && !document.querySelector('[role="img"] + .bg-black'), null, { timeout: 60_000 });
   await comes(page, isEmpty, 'without a note nothing is there');
   await choose(page, 'Lena');

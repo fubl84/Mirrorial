@@ -1,5 +1,11 @@
 # What is new
 
+## 2.4.0 (30 December 2026)
+
+**Notes on the mirror.** Write a note on *Home*, and it stands on the mirror as handwriting, with your name and in your colour. It is there at once and needs no *Save*. You choose whether it stays for 30 minutes, two hours, today or until 20:00 tomorrow, and you can take it away earlier. The new tile *Notes* needs a place on the mirror, and *Home* offers one. Without a note nothing is seen of it.
+
+**A note can write itself.** Letter by letter, once, in at most three seconds. This needs *Animations* under *Mirror > Celebrations*. Without them, and at night, the note is there at once.
+
 ## 2.3.3 (30 December 2026)
 
 **Smart Home tiles.** A thermostat now shows how warm it is. Until now it showed its mode, for example *heat*. On a German mirror the states are in German, and a contact at a window or a door says *open* and *closed*, not *on* and *off*.

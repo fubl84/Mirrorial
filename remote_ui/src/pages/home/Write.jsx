@@ -65,6 +65,8 @@ const NoteField = ({ text, name, color, isWrong, field, notesId }) => {
           event.preventDefault();
           if (window.matchMedia('(pointer: coarse)').matches) event.currentTarget.blur();
         }}
+        // Safari leaves a field where it is as soon as a part of it is seen, and the menu of a phone can lie over the rest.
+        onKeyUp={({ key, currentTarget }) => { if (key === 'Tab') currentTarget.scrollIntoView({ block: 'nearest' }); }}
         className={`absolute inset-0 h-full w-full resize-none overflow-hidden rounded-card bg-transparent text-ink [-webkit-text-fill-color:transparent] selection:bg-pink/40 placeholder:text-transparent ${INSIDE} ${HAND}`}
       />
     </div>

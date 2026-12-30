@@ -1,5 +1,11 @@
 # Was ist neu
 
+## 2.4.0 (30 December 2026)
+
+**Zettel auf dem Spiegel.** Schreib unter *Start* einen Zettel, und er steht in Handschrift auf dem Spiegel, mit deinem Namen und in deiner Farbe. Er ist sofort da und braucht kein *Speichern*. Du wählst, ob er 30 Minuten, zwei Stunden, heute oder bis morgen um 20:00 Uhr bleibt, und kannst ihn früher wegnehmen. Das neue Tile *Zettel* braucht einen Platz auf dem Spiegel, und *Start* bietet einen an. Ohne Zettel ist davon nichts zu sehen.
+
+**Ein Zettel kann sich selbst schreiben.** Buchstabe für Buchstabe, einmal, in höchstens drei Sekunden. Dafür braucht es die *Animationen* unter *Spiegel > Feste*. Ohne sie und in der Nacht ist der Zettel sofort da.
+
 ## 2.3.3 (30 December 2026)
 
 **Smart-Home-Tiles.** Ein Thermostat zeigt jetzt, wie warm es ist. Bisher stand dort seine Betriebsart, zum Beispiel *heat*. Auf einem deutschen Spiegel sind die Zustände jetzt deutsch, und ein Kontakt an Fenster oder Tür sagt *offen* und *zu* statt *an* und *aus*.
