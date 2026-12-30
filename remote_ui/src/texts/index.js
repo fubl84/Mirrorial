@@ -1,5 +1,6 @@
 import { createStore, useStore } from '../settings/createStore.js';
 import { makeFormat } from './format.js';
+import { LANGUAGES, languageOfBrowser } from './language.js';
 import briefDe from './brief.de.js';
 import briefEn from './brief.en.js';
 import connectionsDe from './connections.de.js';
@@ -30,19 +31,15 @@ export const TEXTS = {
   en: { shell: shellEn, home: homeEn, mirror: mirrorEn, modules: modulesEn, brief: briefEn, people: peopleEn, connections: connectionsEn, system: systemEn, picture: pictureEn, format: makeFormat('en') },
   de: { shell: shellDe, home: homeDe, mirror: mirrorDe, modules: modulesDe, brief: briefDe, people: peopleDe, connections: connectionsDe, system: systemDe, picture: pictureDe, format: makeFormat('de') },
 };
-export const LANGUAGES = { de: 'Deutsch', en: 'English' };
+export { LANGUAGES };
 
 const KEPT = 'mirrorial.language';
-const ofBrowser = () => {
-  const languages = globalThis.navigator?.languages ?? [];
-  return languages.map((each) => each.slice(0, 2).toLowerCase()).find((each) => each in LANGUAGES) ?? 'en';
-};
 const kept = () => {
   try { return globalThis.localStorage?.getItem(KEPT); } catch { return null; }
 };
 const show = (language) => { if (globalThis.document) document.documentElement.lang = language; };
 
-const store = createStore({ language: kept() in LANGUAGES ? kept() : ofBrowser() });
+const store = createStore({ language: kept() in LANGUAGES ? kept() : languageOfBrowser() });
 show(store.get().language);
 
 // The language of this page on this device. It is no setting of the mirror, so it counts at once.

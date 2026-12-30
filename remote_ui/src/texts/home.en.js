@@ -1,5 +1,5 @@
-// "until 18:12", "until midnight", "until tomorrow at 20:00"
-const endOf = ({ time, isMidnight, isTomorrow }) => (isMidnight && 'midnight') || (isTomorrow ? `tomorrow at ${time}` : time);
+import note, { endOf } from './note.en.js';
+
 const calendars = (count) => (count === 0 && 'no calendar yet') || (count === 1 ? '1 calendar' : `${count} calendars`);
 // "Yesterday, 19:20" in the middle of a sentence: "yesterday at 19:20", "on Monday at 17:11", "on 4 May at 09:05".
 const inside = (when) => {
@@ -95,30 +95,18 @@ export default {
   },
   // A note for the family. `end` is { time, isMidnight, isTomorrow }.
   write: {
+    ...note,
     title: 'Write on the mirror',
-    label: 'Your note',
-    example: 'Write something nice',
-    count: (letters, most) => `${letters} of ${most}`,
-    signs: { '♥': 'Heart', '☺': 'Smile', '☀': 'Sun', '★': 'Star', '☕': 'Coffee' },
-    addSign: (name) => `Add: ${name}`,
     from: 'From',
     nobody: 'Without a name',
     noName: (name) => `The note has no name on it, because the name ${name} may not be on the mirror.`,
-    howLong: 'How long',
-    lasts: { half_hour: '30 min', two_hours: '2 hours', today: 'Today', tomorrow: 'Tomorrow too' },
-    until: (end) => `On the mirror until ${endOf(end)}.`,
     noTime: 'The mirror does not know the time yet. The note is there at once, and its time begins as soon as it does.',
-    writesItself: 'Writes itself',
-    writesItselfHelp: 'Letter by letter, once, in at most 3 seconds.',
     still: 'The note stands there at once',
     stillHelp: 'It can also write itself, letter by letter. That needs the animations, and they are off.',
     animations: 'Animations',
     send: 'Put it on the mirror',
-    sending: 'One moment',
     sent: (end) => `Your note is on the mirror${end ? ` until ${endOf(end)}` : ''}.`,
     waits: 'Your note is kept. It is seen as soon as the notes have a place on the mirror.',
-    empty: 'Write something first.',
-    staysHere: 'Your words stay here.',
     now: 'On the mirror now',
     waiting: 'Waiting for a place',
     // "Ben, 06:48. Until midnight."
@@ -126,9 +114,6 @@ export default {
     line: (name, sent, end) => [
       [name, sent && `${(sent.isYesterday && (name ? 'yesterday at ' : 'Yesterday at ')) || ''}${sent.time}`].filter(Boolean).join(', '), end && `Until ${endOf(end)}`,
     ].filter(Boolean).map((part) => `${part}.`).join(' '),
-    takeAway: 'Take away',
-    takeAwayIt: (text) => `Take away: ${text}`,
-    isAway: 'The note is no longer on the mirror.',
     codes: { too_many_notes: 'There are too many notes already. Take one away first.', no_such_person: 'This person is no longer in the household. Choose another one.' },
     // The mirror has no tile for the notes.
     place: {
