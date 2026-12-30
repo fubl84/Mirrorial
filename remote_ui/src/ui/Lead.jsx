@@ -8,8 +8,10 @@ export const IconTile = ({ icon: Icon, tone = 'text-soft', color }) => (
 );
 
 // A person as a coloured letter.
-export const Avatar = ({ name = '', place = 0, isSmall = false }) => (
-  <span aria-hidden style={{ background: colorOf(place) }} className={`grid shrink-0 place-items-center rounded-full font-extrabold text-[#0b0e18] ${isSmall ? 'h-7 w-7 text-tiny' : 'h-[42px] w-[42px] text-title'}`}>
+//   place  in the household, for the colour
+//   color  of somebody who may have moved out
+export const Avatar = ({ name = '', place = 0, color = colorOf(place), isSmall = false }) => (
+  <span aria-hidden style={{ background: color }} className={`grid shrink-0 place-items-center rounded-full font-extrabold text-[#0b0e18] ${isSmall ? 'h-7 w-7 text-tiny' : 'h-[42px] w-[42px] text-title'}`}>
     {[...name.trim()][0]?.toUpperCase() ?? '?'}
   </span>
 );

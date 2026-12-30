@@ -8,6 +8,17 @@
   font-weight: 200 800;
   font-display: swap;
 }
+/* The handwriting of the notes, as on the mirror (scripts/make_note_fonts.py). It is loaded when there is something to write. */
+@font-face {
+  font-family: Handwriting;
+  src: url('./ui/fonts/handwriting.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: NoteSigns;
+  src: url('./ui/fonts/note-signs.woff2') format('woff2');
+  font-display: swap;
+}
 
 @layer base {
   html {

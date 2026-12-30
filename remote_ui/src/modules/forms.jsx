@@ -48,6 +48,11 @@ export const HoursForm = () => {
   return <Elsewhere text={texts.text} to="people" button={texts.open} />;
 };
 
+export const NotesForm = () => {
+  const { modules: { notes: texts } } = useTexts();
+  return <Elsewhere text={texts.text} to="home" button={texts.open} />;
+};
+
 const Elsewhere = ({ text, to, button }) => (
   <div className="grid justify-items-start gap-3">
     <p className="text-soft">{text}</p>

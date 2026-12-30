@@ -3,6 +3,7 @@ import { ChevronRight, CircleCheck, Pencil } from 'lucide-react';
 import { api } from '../../app/api.js';
 import { attention } from '../../app/attention.js';
 import { mirror } from '../../app/mirror.js';
+import { notes } from '../../app/notes.js';
 import { goToSetting, hrefOf } from '../../app/route.js';
 import { updates } from '../../app/updates.js';
 import { uprightSize } from '../../mirror/bridge.js';
@@ -23,6 +24,7 @@ import { CommandSheet } from '../system/Power.jsx';
 import { keepFocus } from '../../ui/focus.js';
 import { factOf } from './facts.js';
 import { reasonsOf } from './reasons.js';
+import { Write } from './Write.jsx';
 
 const CARD = 'needs-a-look';
 const EVERY = 5 * 60_000;
@@ -99,7 +101,7 @@ const Picture = ({ settings, reported, isWide }) => {
   const title = (isOld && texts.titleOld) || (isPictureStill ? texts.titleStill : texts.title);
   const about = (isOld && texts.old(time)) || (isPictureStill ? texts.still : texts.live(time));
   return (
-    <section aria-label={title} className={`flex min-w-0 flex-wrap items-center gap-x-6 gap-y-4 px-3 xl:row-span-2 xl:block xl:px-0 ${isWide ? 'flex-col [&>*]:w-full' : ''}`}>
+    <section aria-label={title} className={`flex min-w-0 flex-wrap items-center gap-x-6 gap-y-4 px-3 xl:block xl:px-0 ${isWide ? 'flex-col [&>*]:w-full' : ''}`}>
       <div data-may-cut className={`min-w-0 overflow-hidden rounded-[18px] border border-line bg-raised/60 p-1.5 xl:w-full xl:max-w-none xl:p-2 ${isWide ? '' : 'w-[42%] max-w-[300px]'}`}>
         <div className={`overflow-hidden rounded-xl ${isOld ? 'opacity-50 grayscale' : ''}`}>{picture}</div>
       </div>
@@ -150,6 +152,7 @@ export const HomePage = () => {
   const { answer, isUnknown, isPictureStill, since } = useStore(mirror);
   const { brief: questions = 0 } = useStore(attention);
   const { answer: ofUpdates } = useStore(updates);
+  const { notes: written } = useStore(notes);
   const [hidden, hide] = useHidden();
   const round = `${savedTimes} ${Math.floor(since / EVERY)}`;
   const calendars = useLoaded(askCalendars, round);
@@ -165,10 +168,11 @@ export const HomePage = () => {
   const onMirror = calendars.data && listCalendars({ saved, draft: saved, secrets, names, answer: calendars.data }).filter(({ isOn }) => isOn).reduce((sum, { kind, parts }) => sum + (kind === 'account' ? parts.length : 1), 0);
   return (
     <Page address="home" title={texts.home.title} sub={texts.home.sub}>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:gap-[22px] xl:grid-cols-[408px_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-x-9">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 md:gap-[22px] xl:grid-cols-[408px_minmax(0,1fr)] xl:grid-rows-[auto_auto_1fr] xl:gap-x-9">
         <div className="min-w-0 xl:col-start-2"><NeedsALook {...{ reasons, silent, isAsking, isUncertain }} onHide={hide} /></div>
-        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1"><Picture settings={saved} reported={answer?.mirror} isWide={side === 'landscape'} /></div>
-        <div className="min-w-0 xl:col-start-2"><Parts tree={saved} side={side} about={{ tree: saved, card: card.data?.card, cardAt: card.data?.generatedAt, calendars: onMirror ?? null }} /></div>
+        <div className="min-w-0 xl:col-start-2"><Write side={side} /></div>
+        <div className="min-w-0 xl:col-start-1 xl:row-span-3 xl:row-start-1"><Picture settings={saved} reported={answer?.mirror} isWide={side === 'landscape'} /></div>
+        <div className="min-w-0 xl:col-start-2"><Parts tree={saved} side={side} about={{ tree: saved, card: card.data?.card, cardAt: card.data?.generatedAt, calendars: onMirror ?? null, notes: written }} /></div>
       </div>
     </Page>
   );

@@ -1,3 +1,5 @@
+// "bis 18:12 Uhr", "bis Mitternacht", "bis morgen um 20:00 Uhr"
+const endOf = ({ time, isMidnight, isTomorrow }) => (isMidnight && 'Mitternacht') || `${isTomorrow ? 'morgen um ' : ''}${time} Uhr`;
 const calendars = (count) => (count === 0 && 'noch kein Kalender') || (count === 1 ? '1 Kalender' : `${count} Kalender`);
 // "Gestern, 19:20" mitten in einem Satz: "gestern um 19:20 Uhr", "am Montag um 17:11 Uhr", "am 4. Mai um 09:05 Uhr".
 const inside = (when) => {
@@ -90,12 +92,60 @@ export default {
     language: { title: (name) => `Der Spiegel spricht ${name}`, text: 'Was an der Wand steht, hat eine eigene Sprache.', button: 'Sprache wählen' },
     place: { title: 'Wo wohnt ihr?', text: 'Gerade zeigt der Spiegel das Wetter von Berlin.', button: 'Ort wählen' },
   },
+  write: {
+    title: 'Auf den Spiegel schreiben',
+    label: 'Dein Zettel',
+    example: 'Schreib etwas Nettes',
+    count: (letters, most) => `${letters} von ${most}`,
+    signs: { '♥': 'Herz', '☺': 'Lächeln', '☀': 'Sonne', '★': 'Stern', '☕': 'Kaffee' },
+    addSign: (name) => `Einfügen: ${name}`,
+    from: 'Von',
+    nobody: 'Ohne Namen',
+    howLong: 'Wie lange',
+    lasts: { half_hour: '30 Min.', two_hours: '2 Std.', today: 'Heute', tomorrow: 'Auch morgen' },
+    until: (end) => `Auf dem Spiegel bis ${endOf(end)}.`,
+    noTime: 'Der Spiegel weiß noch nicht, wie spät es ist. Der Zettel ist sofort da, und seine Zeit beginnt, sobald er es weiß.',
+    writesItself: 'Schreibt sich von selbst',
+    writesItselfHelp: 'Buchstabe für Buchstabe, einmal, in höchstens 3 Sekunden.',
+    still: 'Der Zettel steht sofort da',
+    stillHelp: 'Er kann sich auch Buchstabe für Buchstabe von selbst schreiben. Dafür braucht es die Animationen, und die sind aus.',
+    animations: 'Animationen',
+    send: 'Auf den Spiegel schreiben',
+    sending: 'Einen Moment',
+    sent: (end) => `Dein Zettel ist auf dem Spiegel${end ? `, bis ${endOf(end)}` : ''}.`,
+    waits: 'Dein Zettel ist aufgehoben. Er ist zu sehen, sobald die Zettel einen Platz auf dem Spiegel haben.',
+    empty: 'Schreib zuerst etwas.',
+    staysHere: 'Dein Text bleibt hier stehen.',
+    now: 'Jetzt auf dem Spiegel',
+    waiting: 'Wartet auf einen Platz',
+    // "Ben, 06:48 Uhr. Bis Mitternacht."
+    line: (name, sent, end) => [
+      [name, sent && `${(sent.isYesterday && (name ? 'gestern um ' : 'Gestern um ')) || ''}${sent.time} Uhr`].filter(Boolean).join(', '), end && `Bis ${endOf(end)}`,
+    ].filter(Boolean).map((part) => `${part}.`).join(' '),
+    takeAway: 'Wegnehmen',
+    takeAwayIt: (text) => `Wegnehmen: ${text}`,
+    isAway: 'Der Zettel ist nicht mehr auf dem Spiegel.',
+    codes: { too_many_notes: 'Es sind schon zu viele Zettel da. Nimm zuerst einen weg.', no_such_person: 'Diese Person gehört nicht mehr zum Haushalt. Wähle eine andere.' },
+    place: {
+      title: 'Die Zettel haben noch keinen Platz auf dem Spiegel',
+      free: 'Vorher kann niemand einen Zettel lesen. Platz ist da, und ohne Zettel ist dort nichts zu sehen.',
+      closer: 'Vorher kann niemand einen Zettel lesen. Der Spiegel ist ziemlich voll, darum würden die anderen Tiles enger zusammenrücken. Du siehst es, bevor du speicherst.',
+      turns: 'Vorher kann niemand einen Zettel lesen. Der Spiegel ist voll, aber ein Zettel kann sich mit deinen Slides abwechseln.',
+      full: 'Der Spiegel ist voll. Mach ein Tile kleiner oder nimm eines weg, dann ist Platz für die Zettel. Oder lass sie sich mit einem anderen Tile abwechseln, in den Slides.',
+      choose: 'Platz wählen',
+      addToSlides: 'Zu den Slides',
+      toMirror: 'Zum Spiegel',
+      isChosen: 'Der Platz für die Zettel ist noch nicht gespeichert',
+      isChosenText: 'Speichere ihn, dann sind die Zettel auf dem Spiegel.',
+    },
+  },
   parts: {
     title: 'Auf dem Spiegel',
     none: 'Auf dem Spiegel ist noch nichts.',
     choose: 'Tiles auswählen',
     clock: (hours, hasSeconds) => `${hours} Stunden${hasSeconds ? ' mit Sekunden' : ''}, Datum und Woche`,
     brief: (count, time) => (count ? `${count === 1 ? '1 Zeile' : `${count} Zeilen`}, Stand ${time}` : 'Gerade nichts'),
+    notes: (count) => (count === 0 && 'Gerade kein Zettel') || (count === 1 ? '1 Zettel' : `${count} Zettel`),
     calendars,
   },
 };

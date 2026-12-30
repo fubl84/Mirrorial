@@ -144,7 +144,7 @@ export default {
     birthdays: 'Birthdays',
     birthdaysHelp: (moves) => `In the three days before, ${moves ? 'guests bring presents to the clock' : 'presents appear at the clock'}, more every day. On the birthday the name is written in gold, and every tile is decorated.${moves ? ' On the hour a mouse blows out the candles.' : ''}`,
     movement: 'Movement',
-    movementHelp: 'Snow and twinkling lights at Christmas, guests and fireworks on birthdays. Without animations the picture stands still.',
+    movementHelp: 'Snow and twinkling lights at Christmas, guests and fireworks on birthdays, and notes that write themselves. Without animations the picture stands still.',
     canCrash: 'On a Raspberry Pi Zero 2 W this can crash the mirror',
     canCrashHelp: 'If it freezes or restarts by itself, switch the animations off again.',
     nextBirthdays: 'The next birthdays',

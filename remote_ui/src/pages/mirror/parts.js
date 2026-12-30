@@ -1,6 +1,7 @@
 import { bringBack, getAt, newId, pathTo } from '../../settings/paths.js';
 import { isSame } from '../../settings/merge.js';
 import { firstModule } from '../../modules/firstModule.js';
+import { MOST_PAGES, addNewPage } from '../../modules/turns/turns.js';
 import { GRID, add, byPosition, place } from './layout.js';
 
 // What hangs on the mirror and what is only set up, in the tree of all settings. Pure functions, except for new ids.
@@ -55,6 +56,23 @@ export const hangUpNew = (tree, moduleTypes, side, type) => {
   const id = newId(type);
   const next = hangUp({ ...tree, modules: { ...tree.modules, [id]: firstModule(tree, type, moduleTypes) } }, moduleTypes, side, id);
   return next && { tree: next, id };
+};
+
+// Whether a kind of part is on a side, alone or as one that takes turns.
+export const isShown = (tree, side, type) => Object.keys(tree.modules).some((id) => tree.modules[id].type === type && partFor(tree, side, id));
+
+// A place for a part that somebody needs right now.
+//   -> { tree, id, how }, or null when there is none. `id` is the part to look at. `how` is 'free', 'closer' when the others move
+//      closer together for it, or 'turns' when it takes turns with others
+export const placeFor = (tree, moduleTypes, side, type) => {
+  const known = setUpBefore(tree, side).find((each) => each.type === type);
+  const next = known ? { tree: hangUp(tree, moduleTypes, side, known.id), id: known.id } : hangUpNew(tree, moduleTypes, side, type);
+  if (next?.tree) {
+    const others = placesAt(next.tree, side).filter(({ id }) => id !== next.id);
+    return { ...next, how: isSame(others, placesAt(tree, side)) ? 'free' : 'closer' };
+  }
+  const turning = placesAt(tree, side).find(({ id }) => tree.modules[id]?.type === 'module_rotator' && pagesOf(tree, id).length < MOST_PAGES);
+  return turning ? { tree: addNewPage(tree, turning.id, type, moduleTypes), id: turning.id, how: 'turns' } : null;
 };
 
 // Takes a part off one side. Its settings stay for another time, when somebody has set something.

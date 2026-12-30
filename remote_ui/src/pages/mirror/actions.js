@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { mirror } from '../../app/mirror.js';
-import { hrefOf, route } from '../../app/route.js';
+import { goTo, hrefOf, route } from '../../app/route.js';
 import { uprightSize } from '../../mirror/bridge.js';
 import { MODULES } from '../../modules/index.js';
 import { listChanges } from '../../settings/changes.js';
@@ -100,6 +100,14 @@ const act = (update, isGoingOn = false) => {
   settings.change(update);
   if (!isGoingOn) steps.begin();
   designer.set({ note: '' });
+};
+
+// Another page gives something a place. It is seen on the picture, and nothing is saved yet.
+//   place  of placeFor()
+export const showPlace = ({ tree, id }) => {
+  act(() => tree);
+  designer.set({ side: null });
+  goTo(`mirror/${id}`);
 };
 
 // What can be done with the parts of the side that is in view.

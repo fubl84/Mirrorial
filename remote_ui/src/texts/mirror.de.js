@@ -144,7 +144,7 @@ export default {
     birthdays: 'Geburtstage',
     birthdaysHelp: (moves) => `In den drei Tagen davor ${moves ? 'bringen Gäste Geschenke zur Uhr' : 'kommen Geschenke zur Uhr'}, jeden Tag mehr. Am Geburtstag steht der Name in Gold da, und jedes Tile ist geschmückt.${moves ? ' Zur vollen Stunde bläst eine Maus die Kerzen aus.' : ''}`,
     movement: 'Bewegung',
-    movementHelp: 'Schnee und funkelnde Lichter an Weihnachten, Gäste und Feuerwerk an Geburtstagen. Ohne Animationen steht das Bild still.',
+    movementHelp: 'Schnee und funkelnde Lichter an Weihnachten, Gäste und Feuerwerk an Geburtstagen, und Zettel, die sich von selbst schreiben. Ohne Animationen steht das Bild still.',
     canCrash: 'Auf einem Raspberry Pi Zero 2 W kann der Spiegel dadurch abstürzen',
     canCrashHelp: 'Bleibt er stehen oder startet er von selbst neu, schalte die Animationen wieder aus.',
     nextBirthdays: 'Die nächsten Geburtstage',

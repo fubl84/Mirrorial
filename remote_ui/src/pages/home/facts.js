@@ -3,7 +3,7 @@
 import { MODULES } from '../../modules/index.js';
 import { nameOfWay, placesIn } from '../../modules/ways/ways.js';
 
-//   about  { tree, card: of GET /api/display/context, cardAt, calendars: how many are on the mirror }, null for what is not there
+//   about  { tree, card: of GET /api/display/context, cardAt, calendars: how many are on the mirror, notes }, null for what is not there
 const FACTS = {
   clock: ({ showSeconds }, { tree }, { home: { parts } }) => parts.clock(tree.system.timeFormat === '12h' ? 12 : 24, showSeconds),
   travel_time: ({ items }, { tree }, texts) => {
@@ -12,6 +12,7 @@ const FACTS = {
   },
   daily_brief: (config, { card, cardAt }, texts) => (card ? texts.home.parts.brief(card.lines.length, texts.format.clock(cardAt)) : MODULES.daily_brief.summary(config, texts)),
   calendar: (config, { calendars }, texts) => [MODULES.calendar.summary(config, texts), calendars !== null && texts.home.parts.calendars(calendars)].filter(Boolean).join(', '),
+  notes: (config, { notes }, texts) => (notes ? texts.home.parts.notes(notes.length) : null),
   module_rotator: ({ pages }, { tree }, texts) => pages.map(({ id }) => texts.modules.types[tree.modules[id]?.type]).filter(Boolean).join(', ') || texts.modules.turns.none,
 };
 
