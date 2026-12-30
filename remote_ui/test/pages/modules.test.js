@@ -763,7 +763,7 @@ test('at most three parts take turns, and none of them takes turns itself', asyn
   const page = await open('mirror/rotator_1');
   await button(page, ADD.slide).click();
   const sheet = page.getByRole('dialog');
-  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Departures', 'Smart Home', 'House check', 'Routes']);
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Departures', 'Smart Home', 'House check', 'Routes', 'Notes']);
   await sheet.getByRole('button', { name: /^Clock/ }).click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));

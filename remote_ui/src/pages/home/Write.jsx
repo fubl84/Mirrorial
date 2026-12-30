@@ -24,7 +24,10 @@ import { isShown, placeFor } from '../mirror/parts.js';
 import { endOf, sentAt, signatureOf } from './noteWords.js';
 
 const CARD = 'write';
-const HAND = 'whitespace-pre-wrap px-4 pt-7 text-center font-hand text-[1.75rem] leading-[1.25] [overflow-wrap:anywhere]';
+const HAND = 'whitespace-pre-wrap pt-7 text-center font-hand text-[1.75rem] leading-[1.25] [overflow-wrap:anywhere]';
+
+// An iPhone and an iPad put 3 more pixels beside the text of such a field, and no style takes them away.
+const INSIDE = 'px-4 supports-[-webkit-touch-callout:none]:px-[calc(1rem-3px)]';
 
 // What somebody writes stands there as it will on the mirror. A text field cannot colour a single letter, so the letters are drawn
 // below it and its own ones are not seen.
@@ -38,7 +41,7 @@ const NoteField = ({ text, name, color, isWrong, field, notesId }) => {
   }, [text, field]);
   return (
     <div className={`relative rounded-card border bg-black ${isWrong ? 'border-red' : 'border-control'}`}>
-      <p aria-hidden className={`${HAND} ${text ? 'text-[#fff7ed]' : 'text-soft'}`}><Handwriting text={text || texts.example} color={color} />{'\u200b'}</p>
+      <p aria-hidden className={`${HAND} px-4 ${text ? 'text-[#fff7ed]' : 'text-soft'}`}><Handwriting text={text || texts.example} color={color} />{'\u200b'}</p>
       <p aria-hidden style={{ color }} className="min-h-[2.3rem] px-5 pb-2.5 text-right font-hand text-[1.4rem] leading-tight">{name}</p>
       <textarea
         ref={field}
@@ -62,7 +65,7 @@ const NoteField = ({ text, name, color, isWrong, field, notesId }) => {
           event.preventDefault();
           if (window.matchMedia('(pointer: coarse)').matches) event.currentTarget.blur();
         }}
-        className={`absolute inset-0 h-full w-full resize-none overflow-hidden rounded-card bg-transparent text-ink [-webkit-text-fill-color:transparent] selection:bg-pink/40 placeholder:text-transparent ${HAND}`}
+        className={`absolute inset-0 h-full w-full resize-none overflow-hidden rounded-card bg-transparent text-ink [-webkit-text-fill-color:transparent] selection:bg-pink/40 placeholder:text-transparent ${INSIDE} ${HAND}`}
       />
     </div>
   );
