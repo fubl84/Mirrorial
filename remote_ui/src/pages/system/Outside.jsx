@@ -3,6 +3,7 @@ import { RefreshCw, Smartphone, Trash2 } from 'lucide-react';
 import { chooseServer, loadOutside, makeNewAddress, outside, removePhone, switchOutside } from '../../app/outside.js';
 import { problemOf } from '../../app/problem.js';
 import { useStore } from '../../settings/createStore.js';
+import { useSettings } from '../../settings/index.js';
 import { useTexts } from '../../texts/index.js';
 import { announce } from '../../ui/announce.js';
 import { AddButton, Button } from '../../ui/Button.jsx';
@@ -16,6 +17,9 @@ import { State } from '../../ui/State.jsx';
 import { SwitchField, TextField } from '../../ui/fields.jsx';
 import { keepFocus } from '../../ui/focus.js';
 import { useRun } from '../../ui/useRun.js';
+import { NotesPlace } from '../home/NotesPlace.jsx';
+import { isShown } from '../mirror/parts.js';
+import { useSide } from '../mirror/useSide.js';
 import { AddOutside, Compare } from './AddOutside.jsx';
 import { Line, Lines } from './Line.jsx';
 
@@ -117,6 +121,8 @@ const Connection = ({ connection: { state, answered } }) => {
 export const Outside = () => {
   const { system: { outside: texts }, format } = useTexts();
   const { answer } = useStore(outside);
+  const { saved } = useSettings();
+  const side = useSide();
   const [sheet, setSheet] = useState(null); // { is: 'server' | 'add' | 'remove' | 'address' | 'compare', phone }
   const { run, busy, problem } = useRun();
   const isOn = Boolean(answer?.isOn);
@@ -149,6 +155,7 @@ export const Outside = () => {
         {isOn && pairing?.step === 'asking' && !sheet && (
           <div className="py-3"><Notice tone="amber" icon={Smartphone} title={texts.wants(pairing.name)} action={<Button onClick={() => setSheet({ is: 'compare' })}>{texts.compareButton}</Button>}>{texts.wantsText}</Notice></div>
         )}
+        {isOn && !isShown(saved, side, 'notes') && <div className="py-3"><NotesPlace side={side} /></div>}
         {isOn && (
           <div className="py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">

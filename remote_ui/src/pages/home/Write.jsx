@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { PenLine, X } from 'lucide-react';
 import { colorOf } from '../../../../backend/src/settings/people.mjs';
 import { mirror } from '../../app/mirror.js';
@@ -13,13 +13,12 @@ import { Card } from '../../ui/Card.jsx';
 import { Handwriting } from '../../ui/Handwriting.jsx';
 import { Avatar, IconTile } from '../../ui/Lead.jsx';
 import { NoteField, Signs } from '../../ui/NoteField.jsx';
-import { Notice } from '../../ui/Notice.jsx';
 import { ActionProblem } from '../../ui/Panel.jsx';
 import { announce } from '../../ui/announce.js';
 import { ChoiceField, SwitchField } from '../../ui/fields.jsx';
 import { keepFocus } from '../../ui/focus.js';
-import { showPlace } from '../mirror/actions.js';
-import { isShown, placeFor } from '../mirror/parts.js';
+import { isShown } from '../mirror/parts.js';
+import { NotesPlace } from './NotesPlace.jsx';
 import { endOf, sentAt, signatureOf } from './noteWords.js';
 
 const CARD = 'write';
@@ -39,18 +38,6 @@ const Movement = ({ moves, writesItself }) => {
       <Button onClick={() => goToSetting('/festive/animations', saved)}>{texts.animations}</Button>
     </div>
   );
-};
-
-// A mirror that has no tile for the notes. It is offered, and nothing changes before somebody saves it.
-//   side  how the mirror hangs
-const Place = ({ side }) => {
-  const { home: { write: { place: texts } } } = useTexts();
-  const { draft, moduleTypes } = useSettings();
-  const isChosen = isShown(draft, side, 'notes');
-  const place = useMemo(() => (isChosen ? null : placeFor(draft, moduleTypes, side, 'notes')), [draft, moduleTypes, side, isChosen]);
-  if (isChosen) return <Notice tone="amber" title={texts.isChosen}>{texts.isChosenText}</Notice>;
-  const button = place ? <Button onClick={() => showPlace(place)}>{place.how === 'turns' ? texts.addToSlides : texts.choose}</Button> : <Button to="mirror">{texts.toMirror}</Button>;
-  return <Notice tone="amber" title={texts.title} action={button}>{texts[place?.how ?? 'full']}</Notice>;
 };
 
 const OnMirrorNow = ({ list, hasPlace }) => {
@@ -158,13 +145,13 @@ export const Write = ({ side }) => {
             )}
             <ChoiceField asButtons label={texts.howLong} value={lasts} onChange={(next) => write({ lasts: next })} options={texts.lasts} help={ends ? texts.until(endOf(ends[lasts], format)) : (list && texts.noTime)} />
             <Movement moves={moves} writesItself={writesItself} />
-            {!hasPlace && <Place side={side} />}
+            {!hasPlace && <NotesPlace side={side} />}
             {problem && <ActionProblem text={problem} />}
             <Button kind="main" icon={PenLine} isWaiting={isSending} onClick={send} className="w-full">{(isSending && texts.sending) || (problem && !isEmpty ? shell.tryAgain : texts.send)}</Button>
           </div>
         </div>
       </div>
-      {!isOpen && !hasPlace && list?.length > 0 && <div className="mt-3 md:hidden"><Place side={side} /></div>}
+      {!isOpen && !hasPlace && list?.length > 0 && <div className="mt-3 md:hidden"><NotesPlace side={side} /></div>}
       {list?.length > 0 && <OnMirrorNow list={list} hasPlace={hasPlace} />}
     </Card>
   );

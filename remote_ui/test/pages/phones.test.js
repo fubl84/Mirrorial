@@ -104,6 +104,20 @@ describe('the card for the phones', { skip }, () => {
     assert.deepEqual(page.problems, []);
   });
 
+  test('it says so when the notes have no place on the mirror', async () => {
+    await switchOn();
+    const page = await open();
+    const { place } = TEXTS.en.home.write;
+    await says(card(page), place.title);
+    await press(card(page), place.choose);
+    await page.waitForURL(/#\/mirror/);
+    await page.getByRole('button', { name: shell.save, exact: true }).click();
+    await says(page, shell.saved);
+    await page.evaluate(() => { window.location.hash = '#/system/outside'; });
+    await says(card(page), words.none);
+    assert.equal(await card(page).getByText(place.title).count(), 0);
+  });
+
   test('a phone is added with the code and the number, writes, and is removed', async () => {
     await switchOn();
     const page = await open();
