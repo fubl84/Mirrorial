@@ -2,8 +2,13 @@
 Description=Update of the server for notes from outside
 Wants=network-online.target
 After=network-online.target docker.service
+StartLimitIntervalSec=1d
+StartLimitBurst=6
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/mirrorial-notes update --by-timer
 TimeoutStartSec=30min
+# GitHub can be away for an hour, and the next time would be in a week.
+Restart=on-failure
+RestartSec=1h

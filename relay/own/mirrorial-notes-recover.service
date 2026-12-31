@@ -1,0 +1,17 @@
+[Unit]
+Description=Goes back when the server went off in the middle of an update of the notes
+Wants=docker.service
+After=docker.service
+ConditionPathExists=/opt/mirrorial-notes-server/changing
+StartLimitIntervalSec=1h
+StartLimitBurst=10
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mirrorial-notes recover
+# A Traefik in front of it may need longer to start.
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

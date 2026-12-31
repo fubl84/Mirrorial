@@ -13,6 +13,9 @@
 #   versions/<version>-<letters>/settings   the name, the word, and exactly which images run with it
 #   now                                     leads to the version that runs. It changes only when a new one has answered well
 #   data/, certificates/                    what the relay and Caddy keep. The only folders that they can write into
+#   changing                                is there while a new version is tried, and names it. When the server starts and it is still
+#                                           there, mirrorial-notes-recover.service goes back
+#   failed, checked, images                 the version that did not work here, when an update was last looked for, and what was fetched
 #
 # The archive is signed. It is checked before it is unpacked, and then the setup.sh inside it does the rest (`take-over`). So a later
 # version can bring steps that this one does not know. The words behind `take-over` have to stay as they are.
@@ -274,7 +277,7 @@ look_at_ports() {
 }
 
 look_at_place() {
-  [[ ! -e $PLACE || -e $PLACE/versions ]] || stop "There is a folder $PLACE already, and it is not from this setup."
+  [[ ! -e $PLACE || -e $PLACE/versions || -e $PLACE/certificates ]] || stop "There is a folder $PLACE already, and it is not from this setup."
   [[ ! -e $COMMAND && ! -L $COMMAND ]] || [[ $(readlink "$COMMAND") == "$PLACE/"* ]] || stop "There is a command $COMMAND already, and it is not from this setup."
 }
 
@@ -430,11 +433,13 @@ ask() {
 }
 
 # Looks at version $1 as a visitor does. It goes straight to this server, so an entry for the name that is new does not matter, and
-# the certificate has to be right all the same. -> WRONG, empty when all is well, and IS_CERTIFICATE when that is what is missing
+# the certificate has to be right all the same. -> WRONG, empty when all is well, IS_CERTIFICATE when that is what is missing, and IS_BUSY
+# when the relay is there and has too many visitors. This one may count as the same visitor as the others.
 visit() {
   local answer code=0
   WRONG=
   IS_CERTIFICATE=
+  IS_BUSY=
   answer=$(ask "$1" --output "$WORK/page" --write-out '%{http_code}' "https://$NAME/") || code=$?
   case $code in
     0) ;;
@@ -443,8 +448,10 @@ visit() {
   esac
   [[ $answer == 200 ]] && cmp -s "$WORK/page" "$1/relay/dist/index.html" || { WRONG="Under https://$NAME/ there is something else than the page for the phones (answer $answer)."; return 1; }
   answer=$(ask "$1" --data '{}' --header 'Content-Type: application/json' "https://$NAME/1/hello") || true
+  if [[ $answer == *'"too_many"'* ]]; then IS_BUSY=yes; WRONG="Very many visitors are asking at the moment. Look again in some minutes."; return 1; fi
   [[ $answer == *'"question"'* ]] || { WRONG="The relay does not answer.${answer:+ It says: ${answer:0:300}}"; return 1; }
   answer=$(ask "$1" --data '{}' --header 'Content-Type: application/json' "https://$NAME/1/phones") || true
+  if [[ $answer == *'"too_many"'* ]]; then IS_BUSY=yes; WRONG="Very many visitors are asking at the moment. Look again in some minutes."; return 1; fi
   [[ $answer == *'"refused"'* ]] || { WRONG="The relay does not turn a stranger away: ${answer:0:300}"; return 1; }
   answer=$(ask "$1" --output /dev/null --write-out '%{redirect_url}' "http://$NAME/") || true
   [[ $answer == "https://$NAME"[:/]* ]] || { WRONG="http://$NAME/ does not lead to https."; return 1; }
@@ -457,7 +464,10 @@ wait_until_good() {
     if [[ $IS_CERTIFICATE ]]; then
       since=$SECONDS
       if ((SECONDS - start >= $2)); then return 1; fi
-    elif ((SECONDS - since >= PATIENCE)); then return 1; fi
+    elif ((SECONDS - since >= PATIENCE)); then
+      [[ $IS_BUSY ]] # the relay answers, and that is what counts here
+      return
+    fi
     sleep 2
   done
 }
@@ -468,12 +478,14 @@ why_no_certificate() {
   cat << WHY
 
 There is no certificate for $NAME yet. It comes by itself as soon as the server can be reached from
-the internet. One of these two is nearly always the reason:
+the internet. The reason is nearly always one of the first two:
 
 1. The name leads somewhere else. Look at the entries of the types A and AAAA at the place where you
    have your domain. They have to be the addresses of this server.
 2. A firewall is in the way. Many providers have one of their own on their website, beside the server.
    It has to let the ports 80 and 443 (TCP) in. With a server at home your router has to pass both on.
+3. There were too many already. One name gets only a few certificates in a week, so when you have set up
+   and removed this several times, leave it as it is now and wait. The certificate then comes by itself.
 WHY
   if [[ $said ]]; then printf '\nThe office for the certificates says: %s\n' "$said"; fi
   if [[ $NOTES_WAY == traefik ]]; then printf '\nThe certificate comes from the Traefik on this server. Its log says more.\n'; fi
@@ -526,9 +538,10 @@ sum_of() { cat "$1/archive" "$1/settings" 2> /dev/null | sha256sum | cut -d ' ' 
 
 start() { compose "$1" up --detach --remove-orphans --quiet-pull > "$WORK/up" 2>&1; }
 
-go_back() { # to the version of before, with the data of before
+# To the version of before, with the data of before. The file `changing` stays until that one answers, so whoever comes next tries again.
+go_back() {
   UNDO=:
-  say "The new version does not work here. Going back to $(cat "$OLD/relay/version") ..."
+  say "${1:-The new version does not work here.} Going back to $(cat "$OLD/relay/version") ..."
   sum_of "$NEW" > "$PLACE/failed"
   compose "$NEW" stop > /dev/null 2>&1 || true
   if [[ -d $NEW/data-before ]]; then
@@ -537,31 +550,65 @@ go_back() { # to the version of before, with the data of before
   fi
   start "$OLD" || cat "$WORK/up" >&2
   NAME=$(value_of "$OLD" NOTES_NAME)
-  if wait_until_good "$OLD" "$PATIENCE"; then say "OK: the version of before runs again."; else say "PROBLEM: the version of before does not answer either. $WRONG"; fi
-  rm -rf "$NEW"
+  if wait_until_good "$OLD" "$PATIENCE"; then 
+    say "OK: the version of before runs again."
+    rm -rf "$NEW" "$PLACE/changing"
+  else say "PROBLEM: the version of before does not answer either. $WRONG"; fi
+  forget_images
+}
+
+# The server went off in the middle of an update. Docker then starts what it had last, and that may be a version that does not work.
+finish_cut_off_update() {
+  local name=${NAME:-}
+  [[ -e $PLACE/changing ]] || return 0
+  NEW=$(cat "$PLACE/changing")
+  OLD=$(now)
+  if [[ $NEW == "$PLACE"/versions/* && -d $NEW && $OLD && $NEW != "$OLD" ]]; then
+    look_at_ports "$(value_of "$OLD" NOTES_WAY)"
+    go_back "The last update was cut off."
+    rm -f "$PLACE/failed" # it was not the fault of the version
+  else rm -rf "$PLACE/changing" ${OLD:+"$OLD/data-before"}; fi
+  NAME=$name
 }
 take_new_away() { # when there was none before
   UNDO=:
   compose "$NEW" down > /dev/null 2>&1 || true
-  rm -rf "$PLACE"
+  rm -rf "$PLACE"/{versions,data,images,checked}
+  # There are only a few certificates in a week for one name, so the next try takes this one.
+  if [[ ! -d $PLACE/certificates/caddy/certificates ]]; then rm -rf "$PLACE"; fi
 }
 
 forget_old_ones() {
   local each
   for each in "$PLACE"/versions/*; do if [[ $each != "$(now)" ]]; then rm -rf "$each"; fi; done
-  for each in NOTES_NODE_IMAGE NOTES_CADDY_IMAGE; do
-    if [[ $1 && ${OLD_IMAGES[$each]} && ${OLD_IMAGES[$each]} != "$(value_of "$(now)" "$each")" ]]; then docker image rm "${OLD_IMAGES[$each]}" > /dev/null 2>&1 || true; fi
-  done
+  forget_images
+}
+
+# Takes away the images that an update has brought and nothing here needs any more. The newest ones stay, for the next try.
+forget_images() {
+  local each keep
+  keep=$(
+    value_of "$(now)" NOTES_NODE_IMAGE
+    value_of "$(now)" NOTES_CADDY_IMAGE
+    docker image inspect "$NODE" "$CADDY" --format '{{index .RepoDigests 0}}' 2> /dev/null
+  ) || true
+  touch "$PLACE/images"
+  while read -r each; do
+    if ! grep -qxF -- "$each" <<< "$keep"; then docker image rm "$each" > /dev/null 2>&1 || true; fi
+  done < "$PLACE/images"
+  sort -u <<< "$keep" > "$PLACE/images"
 }
 
 install_command() {
-  local is_first=
+  local is_first= is_recover_new=
   ln -sfn "$PLACE/now/relay/setup.sh" "$COMMAND"
   chmod 755 "$PLACE/now/relay/setup.sh"
   if ! command -v systemctl > /dev/null; then say "Note: there is no systemd on this server, so updates do not come by themselves."; return 0; fi
   [[ -e $UNITS/mirrorial-notes.timer ]] || is_first=yes
-  install -m 644 "$PLACE/now/relay/own/mirrorial-notes.service" "$PLACE/now/relay/own/mirrorial-notes.timer" "$UNITS/"
+  [[ -e $UNITS/mirrorial-notes-recover.service ]] || is_recover_new=yes
+  install -m 644 "$PLACE/now/relay/own/mirrorial-notes.service" "$PLACE/now/relay/own/mirrorial-notes.timer" "$PLACE/now/relay/own/mirrorial-notes-recover.service" "$UNITS/"
   systemctl daemon-reload
+  if [[ $is_recover_new ]]; then systemctl enable --quiet mirrorial-notes-recover.service; fi
   if [[ $is_first ]]; then systemctl enable --quiet --now mirrorial-notes.timer; fi # who has switched it off later wants it so
 }
 
@@ -578,7 +625,7 @@ take_over() {
   if [[ $OLD && $kind != setup && $(value_of "$OLD" NOTES_WAY) != "$NOTES_WAY" ]]; then stop "Something else has the ports 80 and 443 since the setup. Run the command of the setup again."; fi
   write_settings "$OLD"
 
-  if [[ $kind == timer && $(sum_of "$NEW") == "$(cat "$PLACE/failed" 2> /dev/null)" ]]; then say "This version did not work here before. Waiting for the next one."; return 0; fi
+  if [[ $kind == timer && $(find "$PLACE/failed" -mtime -28 2> /dev/null) && $(sum_of "$NEW") == "$(cat "$PLACE/failed" 2> /dev/null)" ]]; then say "This version did not work here before. Waiting for the next one."; return 0; fi
   if [[ $OLD && $(sum_of "$NEW") == "$(sum_of "$OLD")" ]]; then
     rm -rf "$NEW"
     UNDO=:
@@ -586,24 +633,26 @@ take_over() {
     say "Version $(version_of now) is the newest, and it is here already."
     start "$NEW" || { cat "$WORK/up" >&2; stop "It could not be started. The lines above say why."; }
     wait_until_good "$NEW" "$PATIENCE" || true
-    forget_old_ones '' # of an update that was cut off by a power failure
+    forget_old_ones # of an update that was cut off by a power failure
   else
     install -d -m 700 -o $RELAY_USER -g $RELAY_USER "$PLACE/data"
     install -d -m 700 -o $WEB_USER -g $WEB_USER "$PLACE/certificates"
     UNCHANGED=
+    { value_of "$NEW" NOTES_NODE_IMAGE; value_of "$NEW" NOTES_CADDY_IMAGE; } >> "$PLACE/images"
     if [[ $OLD ]]; then
-      declare -gA OLD_IMAGES=([NOTES_NODE_IMAGE]=$(value_of "$OLD" NOTES_NODE_IMAGE) [NOTES_CADDY_IMAGE]=$(value_of "$OLD" NOTES_CADDY_IMAGE))
       NAME=$(value_of "$OLD" NOTES_NAME)
-      if visit "$OLD"; then was_good=yes; fi
+      if visit "$OLD" || [[ $IS_BUSY ]]; then was_good=yes; fi
       read_name "$3"
       if [[ $(version_of now) == "$(cat "$NEW/relay/version")" ]]; then say "Starting version $(version_of now) anew ..."
       else say "Changing from version $(version_of now) to $(cat "$NEW/relay/version") ..."; fi
+      echo "$NEW" > "$PLACE/changing"
       UNDO=go_back
       # The relay stands still for a moment, so that the copy is whole.
       compose "$OLD" pause relay > /dev/null 2>&1 || true
       cp -a "$PLACE/data" "$NEW/data-copy"
       mv "$NEW/data-copy" "$NEW/data-before"
       compose "$OLD" unpause relay > /dev/null 2>&1 || true
+      sync # otherwise a power failure can leave these files behind empty
       [[ $NAME == "$(value_of "$OLD" NOTES_NAME)" ]] || seconds=$FIRST_CERTIFICATE
     else
       say "Starting it, and waiting for the certificate. That takes up to three minutes ..."
@@ -622,20 +671,23 @@ take_over() {
     fi
     ln -sfn "$NEW" "$PLACE/now.new"
     mv -T "$PLACE/now.new" "$PLACE/now"
+    sync
     UNDO=:
-    rm -rf "$NEW/data-before" "$PLACE/failed"
-    forget_old_ones "$OLD"
+    rm -rf "$NEW/data-before" "$PLACE/failed" "$PLACE/changing"
+    forget_old_ones
   fi
+  touch "$PLACE/checked"
   install_command
 
   if [[ $WRONG ]]; then
     if [[ $IS_CERTIFICATE ]]; then
       why_no_certificate "$NEW"
       printf '\nThe rest is ready, and it goes on trying. When you have changed something, wait some minutes and look with\n\n  sudo mirrorial-notes status\n\nAs soon as it works, this shows the address for your mirror:\n\n  sudo mirrorial-notes address\n\n'
-    else say "PROBLEM: $WRONG"; fi
-    exit 1
-  fi
-  say "OK: the page is there, the relay answers, and strangers are turned away."
+      exit 1
+    fi
+    [[ $IS_BUSY ]] || { say "PROBLEM: $WRONG"; exit 1; }
+    say "OK: the page is there, and the relay answers. $WRONG"
+  else say "OK: the page is there, the relay answers, and strangers are turned away."; fi
   if [[ $kind == setup ]]; then
     show_address
     say ""
@@ -663,6 +715,7 @@ setup() {
   say "OK: this server fits."
   if [[ $NOTES_WAY == traefik ]]; then say "OK: there is a Traefik already. The notes go through it, and it stays as it is."; fi
   install_docker
+  finish_cut_off_update
   fetch_version
   hand_over setup "$NAME"
 }
@@ -674,16 +727,21 @@ hand_over() { # to the setup.sh of the version that was just unpacked
 
 need_setup() {
   need_root
+  [[ -f $PLACE/now/settings || ! -e $PLACE/versions ]] || stop "The setup was cut off here before it was ready. Run the command of the setup again. After that everything else works too."
   [[ -f $PLACE/now/settings ]] || stop "The server for the notes is not set up here yet. How to do that: $README"
   NAME=$(value_of "$PLACE/now" NOTES_NAME)
 }
 
 update() {
-  local kind=update
+  local kind=update free
   if [[ ${1:-} == --by-timer ]]; then kind=timer; fi
   need_setup
   look_at_docker
+  free=$(df -Pm "$PLACE" /var/lib | awk 'NR > 1 { print $4 }' | sort -n | head -n 1)
+  [[ $free -ge 500 ]] || stop "Only $free MB are free on the disk of this server, and an update needs 500 MB."
+  finish_cut_off_update
   fetch_version
+  touch "$PLACE/checked"
   hand_over "$kind" "$NAME"
 }
 
@@ -700,6 +758,13 @@ need it, they get a code from the mirror. "sudo mirrorial-notes address" shows i
 ADDRESS
 }
 
+recover() { # mirrorial-notes-recover.service calls this when the server starts
+  need_setup
+  look_at_docker
+  finish_cut_off_update
+  [[ ! -e $PLACE/changing ]]
+}
+
 status() {
   local folder end
   need_setup
@@ -709,23 +774,30 @@ status() {
   say "Name:         $NAME"
   say "Version:      $(version_of now)"
   if visit "$folder"; then say "Works:        yes. The page is there, the relay answers, and strangers are turned away"
+  elif [[ $IS_BUSY ]]; then say "Works:        yes, but not for everybody. $WRONG"
   else say "Works:        NO. $WRONG"; fi
   end=$(openssl s_client -connect "$VISIT_AT:443" -servername "$NAME" < /dev/null 2> /dev/null | openssl x509 -noout -enddate 2> /dev/null | cut -d = -f 2 || true)
   if [[ $end && ! $IS_CERTIFICATE ]]; then say "Certificate:  good until $end. It is renewed by itself"; else say "Certificate:  none yet"; fi
-  if systemctl is-active --quiet mirrorial-notes.timer 2> /dev/null; then say "Updates:      by themselves, once a week"; else say "Updates:      only with \"sudo mirrorial-notes update\""; fi
+  if systemctl is-active --quiet mirrorial-notes.timer 2> /dev/null; then 
+    say "Updates:      by themselves, once a week"
+    if [[ ! $(find "$PLACE/checked" -mtime -15 2> /dev/null) ]]; then say "              PROBLEM: there was no good answer for two weeks. This says why: sudo mirrorial-notes update"; fi
+  else say "Updates:      only with \"sudo mirrorial-notes update\""; fi
   if [[ -f $PLACE/failed ]]; then say "              The last one did not work here, so the version of before runs on"; fi
   if [[ $IS_CERTIFICATE ]]; then why_no_certificate "$folder"
-  elif [[ $WRONG ]]; then printf '\nThis starts it again: sudo mirrorial-notes update\n'; fi
-  [[ ! $WRONG ]]
+  elif [[ $WRONG && ! $IS_BUSY ]]; then printf '\nThis starts it again: sudo mirrorial-notes update\n'; fi
+  [[ ! $WRONG || $IS_BUSY ]]
 }
 
 new_word() {
-  local folder
+  local folder word line
   need_setup
   look_at_docker
   folder=$(now)
   UNCHANGED=
-  sed -i "s/^NOTES_WORD=.*/NOTES_WORD=$(openssl rand -hex 16)/" "$folder/settings"
+  word=$(openssl rand -hex 16)
+  # Not with sed: everybody on this server can read what a program was started with.
+  (umask 077; while IFS= read -r line; do if [[ $line == NOTES_WORD=* ]]; then line=NOTES_WORD=$word; fi; printf '%s\n' "$line"; done < "$folder/settings" > "$folder/settings.new")
+  mv "$folder/settings.new" "$folder/settings"
   start "$folder" || { cat "$WORK/up" >&2; stop "The relay could not be started again. The lines above say why."; }
   say "There is a new word. A mirror with the old one gets no notes any more until you give it this address."
   say "The phones stay."
@@ -746,8 +818,8 @@ remove() {
   fi
   UNCHANGED=
   compose "$(now)" down --remove-orphans > "$WORK/up" 2>&1 || { cat "$WORK/up" >&2; stop "The containers could not be removed. The lines above say why."; }
-  if command -v systemctl > /dev/null; then systemctl disable --quiet --now mirrorial-notes.timer 2> /dev/null || true; fi
-  rm -f "$UNITS/mirrorial-notes.service" "$UNITS/mirrorial-notes.timer" "$COMMAND"
+  if command -v systemctl > /dev/null; then systemctl disable --quiet --now mirrorial-notes.timer mirrorial-notes-recover.service 2> /dev/null || true; fi
+  rm -f "$UNITS/mirrorial-notes.service" "$UNITS/mirrorial-notes.timer" "$UNITS/mirrorial-notes-recover.service" "$COMMAND"
   if command -v systemctl > /dev/null; then systemctl daemon-reload; fi
   rm -rf "$PLACE"
   say "Removed. At the mirror, switch off System > Notes from outside. If nothing else on this server uses Docker,"
@@ -788,6 +860,7 @@ main() {
     status) status ;;
     update) shift; update "$@" ;;
     new-word) new_word ;;
+    recover) recover ;;
     remove) shift; remove "$@" ;;
     *) setup "$@" ;;
   esac

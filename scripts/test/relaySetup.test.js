@@ -47,12 +47,16 @@ case "$1 $2" in
     folder=$(dirname "$2"); shift 6
     echo "compose $(cat "$folder/relay/version") $*" >> "$WORLD/calls"
     case $1 in
-      up) echo "$folder" > "$WORLD/runs"; if [[ -e $folder/relay/spoils ]]; then echo spoiled > "$folder/../../data/relay.sqlite"; fi;;
+      up) echo "$folder" > "$WORLD/runs"
+        if [[ -e $WORLD/gives-certificate ]]; then mkdir -p "$folder/../../certificates/caddy/certificates"; fi
+        if [[ -e $folder/relay/spoils ]]; then echo spoiled > "$folder/../../data/relay.sqlite"; fi
+        if [[ -e $WORLD/power-fails ]]; then rm "$WORLD/power-fails"; kill -9 $PPID; fi;;
       down) rm "$WORLD/runs";;
       logs) echo "something about the $4";;
     esac;;
   "ps "*) true;;
-  "image inspect") echo "$3@sha256:$(cat "$WORLD/images")";;
+  "image inspect") while [[ $3 != --format ]]; do echo "$3@sha256:$(cat "$WORLD/images")"; shift; done;;
+  "image rm") echo "image rm $3" >> "$WORLD/calls";;
   "cp "*) tar -cf - -C "$WORLD" "\${3##*/}" 2>/dev/null;;
   "inspect "*) [[ $4 == *Args* ]] && cat "$WORLD/args";;
 esac`,
@@ -64,7 +68,7 @@ folder=$(cat "$WORLD/runs")
 if [[ -e $WORLD/no-certificate && $url == https* ]]; then echo "curl: (35) alert"; exit 35; fi
 case $url in
   http:*) echo "https://${NAME}/";;
-  */1/hello) [[ -e $folder/relay/broken ]] || echo '{"question":"x"}';;
+  */1/hello) if [[ -e $WORLD/busy ]]; then echo '{"error":"too_many"}'; exit; fi; [[ -e $WORLD/silent || -e $WORLD/silent-$(cat "$folder/relay/version") || -e $folder/relay/broken ]] || echo '{"question":"x"}';;
   */1/phones) echo '{"error":"refused"}';;
   *) cp "$folder/relay/dist/index.html" "$to"; printf 200;;
 esac`,
@@ -361,4 +365,153 @@ test('the settings of a Traefik are read from its command line and from its file
   assert.deepEqual(read(), ['providers.docker=true', 'entryPoints.webSecure.address=:443']);
   set('traefik.yml', '# mine\nentryPoints:\n  Https:\n    address: ":8443" # inside\n    http:\n      tls: {}\n  web:\n    address: \':80\'\nproviders:\n  docker:\n    network: proxy\n');
   assert.deepEqual(read().filter((line) => !line.endsWith('=')), ['entryPoints.Https.address=:8443', 'entryPoints.Https.http.tls={}', 'entryPoints.web.address=:80', 'providers.docker.network=proxy']);
+});
+
+test('after a power failure in the middle of an update the version of before comes back, with its data', () => {
+  for (const again of [['recover'], ['update'], [NAME]]) {
+    good(NAME);
+    const first = settings();
+    fs.writeFileSync(place('data/relay.sqlite'), 'phones');
+    release('2.8.0', { files: { broken: '', spoils: '' } });
+    set('power-fails');
+    assert.notEqual(run(['update']).status, 0);
+    assert.match(fs.readFileSync(world('runs'), 'utf8'), /2\.8\.0/);
+    assert.equal(fs.readFileSync(place('data/relay.sqlite'), 'utf8').trim(), 'spoiled');
+
+    release('2.7.0');
+    assert.match(good(...again), /was cut off\. Going back to 2\.7\.0.*runs again/s);
+    assert.match(fs.readFileSync(world('runs'), 'utf8'), /2\.7\.0/);
+    assert.equal(fs.readFileSync(place('data/relay.sqlite'), 'utf8'), 'phones');
+    assert.deepEqual([settings(), fs.readdirSync(place('versions')).length, fs.existsSync(place('changing')), fs.existsSync(place('failed'))], [first, 1, false, false]);
+    assert.doesNotMatch(good('recover'), /Going back/);
+    good('remove', '--yes');
+  }
+});
+
+test('it goes on trying to go back until the version of before answers', () => {
+  good(NAME);
+  release('2.8.0');
+  set('power-fails');
+  run(['update']);
+  set('silent');
+  stops(['recover'], /does not answer either/);
+  fs.rmSync(world('silent'));
+  assert.match(good('recover'), /runs again/);
+  assert.match(good('update'), /2\.8\.0 runs/);
+});
+
+test('a first setup that was cut off says so, and the same command finishes it', () => {
+  set('power-fails');
+  run([NAME]);
+  stops(['status'], /was cut off here before it was ready\. Run the command of the setup again/);
+  assert.match(good(NAME), /#[0-9a-f]{32}/);
+  assert.equal(fs.readdirSync(place('versions')).length, 1);
+});
+
+test('a full disk stops an update before it touches anything', () => {
+  good(NAME);
+  release('2.8.0');
+  fs.rmSync(world('calls'));
+  set('free', '/dev/x 1 1 499 99% /');
+  stops(['update'], /Only 499 MB are free/);
+  assert.equal(calls(), '');
+  assert.match(good('status'), /Version: +2\.7\.0/);
+});
+
+const DAY = 24 * 3600;
+const age = (name, days) => fs.utimesSync(place(name), Date.now() / 1000 - days * DAY, Date.now() / 1000 - days * DAY);
+
+test('a version that failed gets another chance after four weeks', () => {
+  good(NAME);
+  release('2.8.0');
+  set('silent-2.8.0');
+  stops(['update', '--by-timer'], /Going back/);
+  fs.rmSync(world('silent-2.8.0'));
+  assert.match(good('update', '--by-timer'), /did not work here before/);
+  age('failed', 30);
+  assert.match(good('update', '--by-timer'), /Version 2\.8\.0 runs/);
+});
+
+test('status says when no update could be fetched for two weeks', () => {
+  good(NAME);
+  age('checked', 14);
+  assert.doesNotMatch(good('status'), /PROBLEM/);
+  age('checked', 17);
+  fs.rmSync(world('release/mirrorial-relay.tar.gz'));
+  stops(['update'], /could not be fetched/);
+  assert.match(good('status'), /PROBLEM: there was no good answer for two weeks/);
+  release('2.7.0');
+  good('update');
+  assert.doesNotMatch(good('status'), /PROBLEM/);
+});
+
+test('very many visitors are no reason to go back or to start it again', () => {
+  good(NAME);
+  set('busy');
+  assert.match(good('status'), /Works: +yes, but not for everybody\. Very many visitors/);
+  assert.doesNotMatch(good('status'), /starts it again/);
+  release('2.8.0');
+  assert.match(good('update'), /Very many visitors.*Version 2\.8\.0 runs/s);
+});
+
+test('the certificate of a first try that failed is kept for the next one', () => {
+  set('gives-certificate');
+  set('silent');
+  stops([NAME], /does not answer/);
+  assert.deepEqual(fs.readdirSync(place()), ['certificates']);
+  fs.rmSync(world('silent'));
+  fs.rmSync(world('gives-certificate'));
+  good(NAME);
+  assert.ok(fs.existsSync(place('certificates/caddy/certificates')));
+});
+
+test('images that nothing needs any more are removed, also those of updates that failed', () => {
+  good(NAME);
+  const removed = () => { const found = calls().match(/image rm .*/g); fs.rmSync(world('calls'), { force: true }); return found; };
+  removed();
+  set('silent');
+  set('images', 'two');
+  stops(['update'], /Going back/);
+  assert.equal(removed(), null, 'the newest ones stay for the next try');
+  set('images', 'three');
+  stops(['update'], /Going back/);
+  assert.deepEqual(removed(), ['image rm caddy:2@sha256:two', 'image rm node:24-alpine@sha256:two']);
+  fs.rmSync(world('silent'));
+  good('update');
+  assert.deepEqual(removed(), ['image rm caddy:2@sha256:one', 'image rm node:24-alpine@sha256:one']);
+});
+
+test('no program is started with the word, because everybody on the server could read that', () => {
+  for (const name of ['sed', 'mv', 'grep', 'awk', 'cat']) {
+    fs.writeFileSync(path.join(home, 'fakes', name), `#!/bin/bash\nprintf '%s\\n' "$*" >> "$WORLD/started"\nexec /usr/bin/${name} "$@"\n`, { mode: 0o755 });
+  }
+  good(NAME);
+  const words = [settings().NOTES_WORD];
+  good('new-word');
+  words.push(settings().NOTES_WORD);
+  const started = fs.readFileSync(world('started'), 'utf8');
+  for (const word of words) assert.ok(!started.includes(word));
+});
+
+test('the lines of the readme for the way by hand unpack nothing that is not signed', () => {
+  const text = fs.readFileSync(path.join(ROOT, 'relay/README.md'), 'utf8');
+  const lines = /### 1\. Get it[^`]*`[^`]*`[^`]*```bash\n(.*?)```/s.exec(text)[1];
+  assert.ok(lines.includes(KEYS[0]));
+  const folder = path.join(home, 'by-hand');
+  fs.mkdirSync(folder);
+  const paste = () => spawnSync('bash', ['-c', lines.replaceAll(/^curl.*\n/gm, '').replace(KEYS[0], KEY.public)], { cwd: folder, encoding: 'utf8' });
+  for (const name of ['mirrorial-relay.tar.gz', 'mirrorial-relay.tar.gz.sig']) fs.copyFileSync(world(`release/${name}`), path.join(folder, name));
+  fs.appendFileSync(path.join(folder, 'mirrorial-relay.tar.gz'), 'x');
+  paste();
+  assert.equal(fs.existsSync(path.join(folder, 'mirrorial-relay')), false);
+  fs.copyFileSync(world('release/mirrorial-relay.tar.gz'), path.join(folder, 'mirrorial-relay.tar.gz'));
+  paste();
+  assert.ok(fs.existsSync(path.join(folder, 'mirrorial-relay/setup.sh')));
+});
+
+test('what stands in the network of a Traefik has a name of its own, and the relay stays out of it', () => {
+  const services = fs.readFileSync(path.join(ROOT, 'relay/own/compose.traefik.yml'), 'utf8').split(/^networks:/m)[0].split(/^ {2}(?=[\w-]+:$)/m).slice(1);
+  const inTraefik = services.filter((service) => /networks: \[.*traefik/.test(service)).map((service) => service.split(':')[0]);
+  assert.deepEqual(inTraefik, ['mirrorial-notes-web']);
+  assert.match(fs.readFileSync(path.join(ROOT, 'relay/own/Caddyfile'), 'utf8'), /reverse_proxy mirrorial-notes-relay:8321/);
 });

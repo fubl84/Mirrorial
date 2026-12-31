@@ -50,7 +50,7 @@ Log in to the server again for these commands.
 | `sudo mirrorial-notes new-word` | Makes a new word, for example when somebody has seen the address. Every mirror then needs the new address. The phones stay |
 | `sudo mirrorial-notes remove` | Takes all of it away again, after asking. Docker stays |
 
-**Updates of this program come by themselves**, once a week in the night to Sunday. Each one is signed by the project, and the server checks that before it unpacks anything. It never takes an older version. If a new one does not work on your server, the one of before comes back. To switch this off: `sudo systemctl disable --now mirrorial-notes.timer`.
+**Updates of this program come by themselves**, once a week in the night to Sunday. Each one is signed by the project, and the server checks that before it unpacks anything. It never takes an older version. If a new one does not work on your server, the one of before comes back, also after a power failure in the middle. If there was no good answer from GitHub for two weeks, `sudo mirrorial-notes status` says so. To switch this off: `sudo systemctl disable --now mirrorial-notes.timer`.
 
 **The rest of the server is yours to look after.** Ubuntu usually installs its security updates by itself. On Debian this switches it on: `sudo apt-get install unattended-upgrades && sudo dpkg-reconfigure -plow unattended-upgrades`. Restart the server now and then, for example once a month. Everything comes back by itself.
 
@@ -60,7 +60,7 @@ Log in to the server again for these commands.
 
 ### When the certificate does not come
 
-The server gets a certificate for https by itself. The setup waits three minutes for it. If it is not there then, nearly always the name leads somewhere else, or a firewall keeps the ports 80 and 443 closed. The server goes on trying. When you have changed something, wait some minutes and run `sudo mirrorial-notes status`.
+The server gets a certificate for https by itself. The setup waits three minutes for it. If it is not there then, nearly always the name leads somewhere else, or a firewall keeps the ports 80 and 443 closed. The server goes on trying. One name gets only a few certificates in a week. So when you have set up and removed it several times, leave it as it is and wait, and do not start over again. When you have changed something, wait some minutes and run `sudo mirrorial-notes status`.
 
 ### If the server does other things already
 
@@ -102,7 +102,7 @@ curl -fLO https://github.com/fubl84/Mirrorial/releases/latest/download/mirrorial
 curl -fLO https://github.com/fubl84/Mirrorial/releases/latest/download/mirrorial-relay.tar.gz.sig
 printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA0DCKDxpp06IB+RsesgM+53668/iBxltkQyZz1X+hows=\n-----END PUBLIC KEY-----\n' > mirrorial.pem
 (echo mirrorial-relay-v1; cat mirrorial-relay.tar.gz) > signed
-openssl pkeyutl -verify -pubin -inkey mirrorial.pem -rawin -in signed -sigfile mirrorial-relay.tar.gz.sig
+openssl pkeyutl -verify -pubin -inkey mirrorial.pem -rawin -in signed -sigfile mirrorial-relay.tar.gz.sig &&
 tar -xzf mirrorial-relay.tar.gz
 ```
 
@@ -125,6 +125,7 @@ Then write three things into `server/traefik/notes.yml`: your name, the name of 
 
 - Traefik 3.2 or newer is needed, because older ones cannot leave the access log out for one name. The example was tried with 3.8.
 - `MIRRORIAL_RELAY_GATE` keeps the other containers of this network out. Traefik adds it to every question, and the relay answers 404 to a question without it. If it stands in `.env` and not in `notes.yml`, no mirror gets through, and the card at the mirror says that the server does not answer.
+- Whoever can read the API of your Traefik sees the gate there, so do not leave it open to other containers (`--api.insecure`).
 - `MIRRORIAL_RELAY_PROXIES` says whose `X-Forwarded-For` counts. Traefik replaces what a visitor writes there.
 - A mirror waits up to 290 seconds for an answer. Traefik lets that pass with its usual settings. If you have set `respondingTimeouts.writeTimeout` or a `forwardingTimeouts.responseHeaderTimeout` yourself, they have to be longer than five minutes. When something on the line cuts earlier, the mirror notices it and asks more often.
 - If Traefik does not see the address of a visitor itself, all visitors share one limit. This is so when Docker passes the connections on through its own proxy, for example with IPv6 on a network without it. The logs of Traefik for another name show it.
