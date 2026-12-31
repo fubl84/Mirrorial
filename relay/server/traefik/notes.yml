@@ -9,7 +9,7 @@ http:
       rule: Host(`notes.example.org`) && PathPrefix(`/1/`) && Method(`POST`)
       service: notes-relay
       entryPoints: [websecure]
-      middlewares: [notes-headers]
+      middlewares: [notes-gate, notes-headers]
       tls: { certResolver: letsencrypt } # the name that your Traefik gives it
       observability: { accessLogs: false, tracing: false, metrics: false }
     notes-page:
@@ -27,6 +27,8 @@ http:
     notes-page: { loadBalancer: { servers: [{ url: "http://notes-page:8080" }] } }
 
   middlewares:
+    # Shows the relay that a question came this way. Write the value of MIRRORIAL_RELAY_GATE here.
+    notes-gate: { headers: { customRequestHeaders: { X-Mirrorial-Gate: "the value from .env" } } }
     notes-headers:
       headers:
         # The page may load only what comes from its own name, and nobody may put it into another page.

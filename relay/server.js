@@ -55,10 +55,12 @@ const read = (text) => {
 //   file     of the database
 //   word     what a mirror has to know before it is taken
 //   proxies  whose X-Forwarded-For counts
+//   gate     what the proxy adds to every question in the header `X-Mirrorial-Gate`. With it, nobody who goes around the proxy is heard
 export const createRelay = ({
-  file, word, proxies = '127.0.0.1, ::1', now = Date.now, limits = {}, log = console.error,
+  file, word, proxies = '127.0.0.1, ::1', gate = '', now = Date.now, limits = {}, log = console.error,
 }) => {
   if (!is.text(word) || word.length < 16) throw new Error('The relay needs a word with at least 16 letters, so that only your mirrors use it.');
+  if (gate && gate.length < 16) throw new Error('What the proxy adds has to have at least 16 letters.');
   const most = { ...LIMITS, ...limits };
   const store = openStore(file, now);
   const questions = createQuestions(now);
@@ -174,10 +176,11 @@ export const createRelay = ({
     return routes[path]({ body, signature: is.signature(signature) ? signature : 'A'.repeat(86) });
   };
 
+  const cameThroughProxy = (request) => !gate || isSame(request.headers['x-mirrorial-gate'] ?? '', gate);
   const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000, keepAliveTimeout: 100_000, maxHeaderSize: 8192 }, async (request, response) => {
     const path = request.url;
     let answer = [404, { error: 'nothing_here' }];
-    if (request.method === 'POST' && (Object.hasOwn(routes, path) || Object.hasOwn(mirrorRoutes, path))) {
+    if (request.method === 'POST' && cameThroughProxy(request) && (Object.hasOwn(routes, path) || Object.hasOwn(mirrorRoutes, path))) {
       try {
         answer = await answerTo(path, request, response);
       } catch (error) {

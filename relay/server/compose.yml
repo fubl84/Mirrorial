@@ -8,6 +8,7 @@
 # Before the first start:
 #   printf 'MIRRORIAL_RELAY_WORD=%s\n' "$(openssl rand -hex 16)" > .env && chmod 600 .env
 #   docker network inspect web --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}'    -> for MIRRORIAL_RELAY_PROXIES
+#   printf 'MIRRORIAL_RELAY_GATE=%s\n' "$(openssl rand -hex 16)" >> .env    and the same value in traefik/notes.yml
 services:
   notes-relay:
     image: node:24-alpine
@@ -29,6 +30,8 @@ services:
       # Whose word counts about the address of a visitor. Without it every visitor is Traefik, and all share one limit.
       # Write here the network that Traefik is in, and let no other container into it that you do not trust.
       MIRRORIAL_RELAY_PROXIES: ${MIRRORIAL_RELAY_PROXIES:?see the top of this file}
+      # What Traefik adds to every question, so that no other container in this network can go around it. Without it the relay hears them all.
+      MIRRORIAL_RELAY_GATE: ${MIRRORIAL_RELAY_GATE:-}
     volumes:
       - ../:/relay:ro
       - data:/home/node # a new volume there belongs to this user

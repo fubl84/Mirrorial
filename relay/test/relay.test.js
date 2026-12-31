@@ -250,6 +250,16 @@ test('too many questions from one visitor, whatever that visitor writes into the
   assert.deepEqual([await ask('198.51.100.1'), await ask('198.51.100.2'), await ask('203.0.113.5, 198.51.100.2')], [200, 200, 429]);
 });
 
+test('with a gate only what came through the proxy is heard, and without one everything is', async (t) => {
+  const gate = 'what-only-the-proxy-adds';
+  const ask = async (relay, headers) => (await relay.ask('/1/hello', {}, { headers })).status;
+  const relay = await startRelay(t, { gate });
+  assert.deepEqual([await ask(relay, {}), await ask(relay, { 'X-Mirrorial-Gate': 'something-else-that-is-long' }), await ask(relay, { 'X-Forwarded-For': '198.51.100.1' })], [404, 404, 404]);
+  assert.equal(await ask(relay, { 'X-Mirrorial-Gate': gate }), 200);
+  for (const none of [undefined, '']) assert.equal(await ask(await startRelay(t, { gate: none }), { 'X-Mirrorial-Gate': gate }), 200, 'a proxy that adds it already does no harm');
+  assert.throws(() => createRelay({ file: ':memory:', word: WORD, gate: 'short' }), /16/);
+});
+
 test('a visitor who stops in the middle of a question does no harm', async (t) => {
   const { relay, mirror, phone } = await setUp(t);
   await new Promise((resolve) => {
