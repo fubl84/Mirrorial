@@ -132,7 +132,7 @@ esac
   inSource('bash', 'scripts/release/set_version.sh', NEW);
   for (const [name, text] of [['CHANGELOG.md', '**Snow.** It snows.'], ['CHANGELOG.de.md', '**Schnee.** Es schneit.']]) {
     const file = path.join(source, name);
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^(# .*)$/m, `$1\n\n## ${NEW} (1 January 2030)\n\n${text}`));
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^(?=## )/m, `## ${NEW} (1 January 2030)\n\n${text}\n\n`));
   }
   git('init', '--quiet');
   git('add', '.');
