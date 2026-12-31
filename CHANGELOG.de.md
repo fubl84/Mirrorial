@@ -1,6 +1,6 @@
 # Was ist neu
 
-*In der nächsten Version:*
+## 2.7.0 (31 December 2026)
 
 **Ein eigener Server für Zettel von unterwegs.** Unter **System > Zettel von unterwegs** führen euch jetzt drei Schritte dorthin. Ihr mietet einen kleinen Server und lasst einen Namen auf ihn zeigen. Den einen Befehl, der ihn einrichtet, gibt euch die Seite, und an seinem Ende steht die Adresse, die ihr auf der Seite eintragt. Der Server aktualisiert sich danach einmal in der Woche selbst. Er nimmt nur Versionen, die vom Projekt signiert sind, und kehrt zur vorigen zurück, wenn eine neue nicht läuft. Habt ihr schon eine Adresse bekommen, geht ihr gleich zum letzten Schritt. Wenn ihr die Zettel von unterwegs ausschaltet oder einen anderen Server nehmt, löscht der bisherige alles, was er über euren Spiegel hat. Bestätigt er das nicht, sagt es euch die Seite.
 
