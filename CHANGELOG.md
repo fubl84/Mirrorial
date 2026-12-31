@@ -1,6 +1,6 @@
 # What is new
 
-*In the next version:*
+## 2.6.0 (31 December 2026)
 
 **Pollen, UV and air quality.** The new tile *Pollen, UV and air* says what is raised today, for example *Birch pollen high* or *UV 7 around 13:00*. When nothing is, one quiet line says so. You choose which kinds of pollen matter to you, and whether you want UV and the air. The place is the one of your weather tile. The pollen are only known in Europe. High values also stand in the daily brief while the tile is on the mirror.
 

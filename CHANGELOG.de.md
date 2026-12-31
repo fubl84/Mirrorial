@@ -1,6 +1,6 @@
 # Was ist neu
 
-*In der nächsten Version:*
+## 2.6.0 (31 December 2026)
 
 **Pollen, UV und Luftqualität.** Das neue Tile *Pollen, UV und Luft* zeigt, was heute erhöht ist, zum Beispiel *Birkenpollen hoch* oder *UV 7 gegen 13:00*. Ist nichts erhöht, steht dort nur eine unauffällige Zeile. Ihr wählt aus, welche Pollen für euch wichtig sind und ob ihr UV und die Luft sehen wollt. Der Ort ist der aus eurem Wetter-Tile. Pollenwerte gibt es nur für Europa. Hohe Werte stehen auch im Tagesüberblick, solange das Tile auf dem Spiegel ist.
 
