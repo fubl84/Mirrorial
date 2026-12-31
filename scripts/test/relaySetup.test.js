@@ -125,7 +125,7 @@ beforeEach(() => {
   for (const [name, text] of Object.entries(FAKES)) fs.writeFileSync(path.join(home, 'fakes', name), `#!/bin/bash\n${text}\n`, { mode: 0o755 });
   script = SETUP;
   for (const [from, to] of [
-    ['PLACE=/opt/', `PLACE=${home}/opt/`], ['COMMAND=/usr/local/bin/', `COMMAND=${home}/bin/`], ['UNITS=/etc/systemd/system', `UNITS=${home}/units`], ['/run/mirrorial-notes.lock', `${home}/lock`],
+    ['PLACE=/opt/', `PLACE=${home}/opt/`], ['COMMAND=/usr/local/bin/', `COMMAND=${home}/bin/`], ['UNITS=/etc/systemd/system', `UNITS=${home}/units`], ['LOCK=/run/', `LOCK=${home}/`],
     [/^KEYS=.*$/m, `KEYS=(${KEY.public})`], [/^PATIENCE=\d+/m, 'PATIENCE=1'], [/^FIRST_CERTIFICATE=\d+/m, 'FIRST_CERTIFICATE=1'], [/\/etc\/os-release/g, `${home}/world/os-release`],
   ]) {
     assert.notEqual(script.replace(from, to), script, `${from}`);
@@ -355,6 +355,7 @@ test('remove takes only its own things, and only after a yes', () => {
   good('remove', '--yes');
   assert.deepEqual(['opt', 'bin', 'units'].map((folder) => fs.readdirSync(path.join(home, folder))), [['other'], [], ['other.service']]);
   assert.match(calls(), /compose 2\.7\.0 down/);
+  assert.equal(fs.existsSync(path.join(home, 'mirrorial-notes.lock')), false);
   stops(['status'], /not set up here yet/);
 });
 

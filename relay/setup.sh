@@ -30,6 +30,7 @@ set -euo pipefail
 PLACE=/opt/mirrorial-notes-server
 COMMAND=/usr/local/bin/mirrorial-notes
 UNITS=/etc/systemd/system
+LOCK=/run/mirrorial-notes.lock
 PROJECT=mirrorial-notes-server
 RELEASE=https://github.com/fubl84/Mirrorial/releases/latest/download/mirrorial-relay.tar.gz
 README=https://github.com/fubl84/Mirrorial/blob/main/relay/README.md
@@ -600,7 +601,7 @@ forget_images() {
 }
 
 install_command() {
-  local is_first= is_recover_new=
+  local is_first='' is_recover_new=''
   ln -sfn "$PLACE/now/relay/setup.sh" "$COMMAND"
   chmod 755 "$PLACE/now/relay/setup.sh"
   if ! command -v systemctl > /dev/null; then say "Note: there is no systemd on this server, so updates do not come by themselves."; return 0; fi
@@ -821,7 +822,7 @@ remove() {
   if command -v systemctl > /dev/null; then systemctl disable --quiet --now mirrorial-notes.timer mirrorial-notes-recover.service 2> /dev/null || true; fi
   rm -f "$UNITS/mirrorial-notes.service" "$UNITS/mirrorial-notes.timer" "$UNITS/mirrorial-notes-recover.service" "$COMMAND"
   if command -v systemctl > /dev/null; then systemctl daemon-reload; fi
-  rm -rf "$PLACE"
+  rm -rf "$PLACE" "$LOCK"
   say "Removed. At the mirror, switch off System > Notes from outside. If nothing else on this server uses Docker,"
   say "\"docker image prune --all\" frees the space of the images."
 }
@@ -852,7 +853,7 @@ main() {
     take-over) shift; take_over "$@"; return ;; # the one who hands over has the lock
   esac
   if [[ $(id -u) == 0 ]]; then
-    exec 9> /run/mirrorial-notes.lock
+    exec 9> "$LOCK"
     flock --nonblock 9 || stop "mirrorial-notes runs already, perhaps its weekly update. Try again in some minutes."
   fi
   case $what in
