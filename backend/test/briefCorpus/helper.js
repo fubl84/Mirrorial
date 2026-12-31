@@ -51,10 +51,10 @@ const liveValues = (entries, { now, weather, warnings, routes = {}, seen = {} })
 
 //   answers      EntryRules as the admin stores them
 //   lists        the old word lists
-const look = ({ events, household, answers = [], lists = {}, now, timeZone = TIME_ZONE, locale = 'de', readings, moved, lastWeek, journeys, calendarReadAt, maxLines, isOff, routineIsSingle, ...sources }) => {
+const look = ({ events, household, answers = [], lists = {}, now, timeZone = TIME_ZONE, locale = 'de', readings, moved, lastWeek, journeys, calendarReadAt, maxLines, isOff, routineIsSingle, air, ...sources }) => {
   const rules = collectRules({ eventHintRules: answers, rules: lists, members: household.members });
   const entries = readEntries({ events, household, rules, readings, moved, routineIsSingle, timeZone, now });
-  const card = composeCard({ entries, household, live: liveValues(entries, { now, ...sources }), lastWeek, journeys, calendarReadAt, maxLines, isOff, now, timeZone, locale });
+  const card = composeCard({ entries, household, live: liveValues(entries, { now, ...sources }), lastWeek, journeys, calendarReadAt, air, maxLines, isOff, now, timeZone, locale });
   return { ...card, entries, rules, text: textOf(card.card) };
 };
 

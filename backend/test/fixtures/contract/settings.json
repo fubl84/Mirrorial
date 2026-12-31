@@ -949,6 +949,45 @@
         }
       }
     },
+    "air": {
+      "config": {
+        "pollen": {
+          "alder": true,
+          "birch": true,
+          "grass": true,
+          "mugwort": true,
+          "ragweed": true,
+          "olive": true
+        },
+        "uv": true,
+        "air": true
+      },
+      "seen": {
+        "morning": true,
+        "day": true,
+        "night": false
+      },
+      "size": {
+        "portrait": {
+          "w": 12,
+          "h": 6
+        },
+        "landscape": {
+          "w": 10,
+          "h": 5
+        }
+      },
+      "smallest": {
+        "portrait": {
+          "w": 8,
+          "h": 4
+        },
+        "landscape": {
+          "w": 6,
+          "h": 3
+        }
+      }
+    },
     "departures": {
       "config": {
         "stop": {

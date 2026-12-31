@@ -1,6 +1,7 @@
 // The parts of the mirror: which settings each has, how large a new one is, how small it can be to be read, and at which times of
 // day it is seen. Sizes are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. A new kind of part is one more entry here.
 
+const { POLLEN } = require('../air/levels');
 const {
   choice, flag, group, list, maybe, number, text,
 } = require('./schema');
@@ -92,6 +93,13 @@ const TYPES = {
     config: group({}),
     size: { portrait: [12, 8], landscape: [10, 6] },
     smallest: { portrait: [6, 4], landscape: [5, 3] },
+    seen: NOT_AT_NIGHT,
+  },
+  air: {
+    // The place is that of the weather part.
+    config: group({ pollen: group(Object.fromEntries(POLLEN.map((kind) => [kind, flag(true)]))), uv: flag(true), air: flag(true) }),
+    size: { portrait: [12, 6], landscape: [10, 5] },
+    smallest: { portrait: [8, 4], landscape: [6, 3] },
     seen: NOT_AT_NIGHT,
   },
   departures: {

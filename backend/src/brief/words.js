@@ -62,6 +62,9 @@ const WORDS = {
     away: ({ name, place, back, localTime }) => `${name} ist in ${place}, zurück ${back}${localTime ? `, dort ist es ${localTime}` : ''}`,
     birthday: (name, day) => `${name} hat ${day} Geburtstag`,
     calendarRead: (when) => `Kalender zuletzt gelesen ${when}`,
+    air: { alder: 'Erlenpollen', birch: 'Birkenpollen', grass: 'Gräserpollen', mugwort: 'Beifußpollen', ragweed: 'Ambrosiapollen', olive: 'Olivenpollen', air: 'Luft' },
+    airLevels: { high: 'hoch', very_high: 'sehr hoch', poor: 'schlecht', very_poor: 'sehr schlecht', extremely_poor: 'extrem schlecht' },
+    uv: (value, time) => `UV ${value} gegen ${time}`,
     calendarNeverRead: 'Ein Kalender konnte noch nie gelesen werden',
   },
   en: {
@@ -114,6 +117,9 @@ const WORDS = {
     away: ({ name, place, back, localTime }) => `${name} is in ${place}, back ${back}${localTime ? `, it is ${localTime} there` : ''}`,
     birthday: (name, day) => `It is ${name}'s birthday ${day}`,
     calendarRead: (when) => `Calendar last read ${when}`,
+    air: { alder: 'Alder pollen', birch: 'Birch pollen', grass: 'Grass pollen', mugwort: 'Mugwort pollen', ragweed: 'Ragweed pollen', olive: 'Olive pollen', air: 'Air' },
+    airLevels: { high: 'high', very_high: 'very high', poor: 'poor', very_poor: 'very poor', extremely_poor: 'extremely poor' },
+    uv: (value, time) => `UV ${value} around ${time}`,
     calendarNeverRead: 'A calendar has never been read',
   },
 };

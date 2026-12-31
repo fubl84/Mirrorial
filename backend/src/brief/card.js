@@ -21,7 +21,7 @@ const brokenTextIn = (entries) => {
   return ({ text }) => BROKEN.test(text) && BROKEN.test(theirs.reduce((rest, words) => rest.replaceAll(words, ''), text));
 };
 
-const contextOf = ({ entries, household, live: answers = {}, journeys = {}, lastWeek = {}, calendarReadAt = null, now, timeZone, locale }) => {
+const contextOf = ({ entries, household, live: answers = {}, journeys = {}, lastWeek = {}, calendarReadAt = null, air = [], now, timeZone, locale }) => {
   const clockIn = (ms, zone) => formatLocalTime(ms, zone);
   const clock = (ms) => clockIn(ms, timeZone);
   const dayOf = (ms) => getLocalDateKey(ms, timeZone);
@@ -37,6 +37,7 @@ const contextOf = ({ entries, household, live: answers = {}, journeys = {}, last
     household,
     lastWeek,
     calendarReadAt,
+    air,
     now,
     timeZone,
     locale,
@@ -90,6 +91,7 @@ const leftOut = ({ entryId, title, actAt }, why) => ({ entryId, title, why, actA
 //   journeys        from updateJourneys()
 //   lastWeek        { 'memberId|YYYY-MM-DD': end of the working day }
 //   calendarReadAt  when the calendars were read for the last time, 0 = one of them never, null = not known
+//   air             what is raised in the air today, from air/service.js
 //   isOff           whether the user has switched something off: (name in services.context.signals) -> boolean
 // -> { card: { lines, note }, left: [{ entryId, title, why, actAt }], basis: [{ key, ids, named, live }] }
 //   left   what is not drawn. actAt is there for what would have been a line: a working day and a warning have no entry
@@ -102,7 +104,8 @@ const composeCard = ({ maxLines = MAX_LINES, isOff = () => false, ...input }) =>
   const chosen = ranked.slice(0, maxLines).sort((a, b) => a.actAt - b.actAt);
   const cut = ranked.slice(maxLines);
   const note = chooseNote(context, { lines: chosen, cut, isOff });
-  const next = chosen.length || note || isOff('nextEvent') ? null : nextLine(context);
+  // Pollen are high for weeks. They must not hide the next event for as long.
+  const next = chosen.length || (note && note.kind !== 'air') || isOff('nextEvent') ? null : nextLine(context);
   const shown = next ? [next] : chosen;
 
   const isBroken = brokenTextIn(context.entries);

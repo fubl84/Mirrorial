@@ -14,6 +14,7 @@ const {
   rateLimitMiddleware,
   securityHeaders,
 } = require('./src/security');
+const { registerAirRoutes } = require('./src/air/http');
 const { registerBriefRoutes } = require('./src/brief/routesHttp');
 const { createBriefService } = require('./src/brief/service');
 const { registerCalendarRoutes } = require('./src/calendar/http');
@@ -128,6 +129,7 @@ const briefService = createBriefService({
   changeConfig: store.changeRules,
   changeHousehold: store.changeHousehold,
   readNewest: settings.readNewest,
+  readAir: () => things.readAirOfFamily(),
 });
 
 const readTimeZone = async () => resolveTimeZone((await store.readConfig()).system?.timezone);
@@ -179,6 +181,7 @@ const things = {
   registerLlmRoutes,
   registerHomeAssistantRoutes,
   registerWeatherRoutes,
+  registerAirRoutes, // after the weather, which knows where a place is
   registerDepartureRoutes,
   registerNoteRoutes,
   registerPhoneRoutes,

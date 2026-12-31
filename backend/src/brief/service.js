@@ -55,13 +55,15 @@ const readAtOf = ({ sources = [] }) => {
 //   load...          read calendar cache, config.json, household.json and secrets.json, each -> Promise
 //   changeConfig, changeHousehold   (change: old -> new) -> Promise, writes the file
 //   readNewest       () -> Promise of the number of the present state of the settings, for the undo of the page
+//   readAir          () -> Promise of what is raised in the air, see air/http.js
 //   http             of the live sources, generateJson: of the language model
 //   log              (text) -> void
 const createBriefService = ({
-  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, readNewest = async () => null, http = createHttp(), generateJson = llm.generateJson, log = console.log,
+  paths, now = () => Date.now(), loadCalendar, loadConfig, loadHousehold, loadSecrets, changeConfig, changeHousehold, readNewest = async () => null, readAir = async () => [], http = createHttp(), generateJson = llm.generateJson, log = console.log,
 }) => {
   let state = null; // what the last build read
   let builtAt = 0;
+  let air = []; // it is asked for behind the back of a build, like the live values
   let keys = { secrets: {}, services: {} };
   const cards = new Map(); // locale -> { at, answer }
 
@@ -123,6 +125,8 @@ const createBriefService = ({
     await askForSpots(places, spotInput, complain('could not keep a place'));
     plan();
     await poll();
+    air = await readAir().catch(() => []); // who asks has written down why
+    cards.clear();
   }, { onError: complain('could not look around') });
 
   const forReader = ({ config, settings: { household, locale, timeZone }, apiKey }) => ({
@@ -186,6 +190,7 @@ const createBriefService = ({
       journeys: seen.journeys,
       lastWeek: seen.workDayEnds,
       calendarReadAt: isNow ? from.calendarReadAt : null,
+      air: isNow ? air : [],
       maxLines: settings.maxLines,
       isOff: settings.isOff,
       now: at,

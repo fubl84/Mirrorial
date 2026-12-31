@@ -39,4 +39,4 @@ const registerWeatherRoutes = (app, things) => {
   });
 };
 
-module.exports = { registerWeatherRoutes };
+module.exports = { readPlace, registerWeatherRoutes };

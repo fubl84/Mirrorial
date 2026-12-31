@@ -6,6 +6,7 @@
 //
 //   Place = { lat, lon } or { text }
 //   read(place)   -> what GET /api/display/weather answers, see test/fixtures/contract/README.md. A PublicError when there is nothing
+//   locate(place) -> { lat, lon }, also of a place that is only a text
 //   test()        asks for a public place now -> state()
 //   state()       -> { state, code, lastAnswerAt } of the chosen service, as in GET /api/state
 
@@ -67,9 +68,11 @@ const createWeather = ({ http, store, now, readService, log = console.error }) =
     return spots.get(text);
   };
 
+  const locate = async (place) => (place.text ? findSpot(place.text) : place);
+
   const askService = async ({ id, key }, place) => {
     const service = SERVICES[id];
-    const spot = place.text && !service.knowsNames ? await findSpot(place.text) : place;
+    const spot = service.knowsNames ? place : await locate(place);
     return service.fetch(spot, { http, key, signal: AbortSignal.timeout(TIMEOUT_MS) });
   };
 
@@ -144,7 +147,7 @@ const createWeather = ({ http, store, now, readService, log = console.error }) =
     return state();
   };
 
-  return { read, state, test };
+  return { locate, read, state, test };
 };
 
 module.exports = { createWeather };

@@ -12,6 +12,7 @@ What backend, page and display agreed on, shown with one invented family. Tests 
 | `scenes.json` | which time of day the display shows, and when. Read by the tests of the display. `starts` as in the settings, `now` with the minutes that are left |
 | `answers.json` | short examples of the other routes that page and backend are built against at the same time |
 | `weather.json` | the same for `GET /api/display/weather`. Played by `backend/test/httpWeather.test.js`, and read by the tests of the display |
+| `air.json` | the same for pollen, UV and air. Played by `backend/test/httpAir.test.js`, and read by the tests of the display. Its clock stands at 18 April 2026, 07:02 in Berlin, when the birches flower |
 | `departures.json` | the same for the departures and for what the page asks to choose a stop and its lines. Played by `backend/test/httpDepartures.test.js`, and read by the tests of the display |
 | `notes.json` | one note from sending to taking away, for the page and for the display. Played by `backend/test/httpNotes.test.js`, and read by the tests of the display |
 | `backup.json`, `calendars.json` | examples of the routes for the backup file and for adding a calendar. A text in `<>` stands for something long. `backend/test/contractAnswers.test.js` plays them |
@@ -41,6 +42,7 @@ Everything secret in the files begins with `geheim-`. A test for leaks searches 
 - The pages of a part that takes turns are modules too. There are at most three, and none of them takes turns itself.
 - Weather: `location` is the name of the place, `displayName` the name on the mirror. `''` means the town of `location`, which is the text before the first comma. `lat` and `lon` are both numbers or both `null`. With `null` the place is only a text and is looked up.
 - Departures: `stop` is `{ name, town, lat, lon }`. A `name` of `''` stands for no stop, and then `lat` and `lon` are `null`. There is no id, because the ids of stops change with every timetable. In `lines` is `{ id, to }` for each chosen line: `id` is its name, `to` the ends in the chosen directions. `[]` in `to` is every direction, and `[]` in `lines` is every line.
+- Air: `pollen` has a switch for each kind, `uv` and `air` one each. All are on at first. There is no place in it, because it is the one of the weather part.
 - House check: `things` is `[{ entityId, name }]`, at most 200. `name` is `''` for the one from Home Assistant. What a thing is does not stand there, because Home Assistant says it. The form offers all windows with one press, but it stores each of them by itself: one that is gone from Home Assistant is then still missed.
 - `size` is what a new part gets, `smallest` where the handle stops. Both are in cells of the grid, 24 x 48 upright and 30 x 20 sideways. They are help for the page and no rule: an older part may be smaller, and the backend does not refuse it. The smallest ones were drawn with the real display.
 
@@ -241,6 +243,16 @@ A note is written on the page and stands on the mirror at once, until its time i
 - `kind` is one of `clear`, `partly_cloudy`, `cloudy`, `fog`, `rain`, `rain_showers`, `snow`, `snow_showers`, `storm`. The one table for the numbers of the services is `weather/kinds.js`. With `isNight` there is a moon in the place of the sun.
 - `hours` are the next 24 and begin with the present one. `rain` is how likely rain or snow is in that hour, in percent, and `null` when nobody knows. `days` begins with today at the place, as `YYYY-MM-DD`. OpenWeather gives steps of three hours for five days: the hours in between are estimated, and of today there is only the rest. `feelsLike` can be `null`.
 - 404 `not_found`: nobody knows the place. 400 `unreadable`: there is no place in the question. 503 with `key_missing`, `auth`, `limit`, `network` or `format`: there is no weather, and why.
+
+## Pollen, UV and air
+
+`GET /api/display/air?lat&lon`, or `?q`, as for the weather. The backend asks Open-Meteo at most every two hours for a place, however many parts, displays and pages show it.
+- `raised` is `[{ what, level, isHigh }]`: only what has to be told today, the high ones first. The display leaves out what its settings do not want. The numbers behind the levels and where they are from stand in `air/levels.js`.
+- `what` is `alder`, `birch`, `grass`, `mugwort`, `ragweed`, `olive`, `uv` or `air`. `level` is `moderate`, `high` or `very_high` for pollen, `extreme` too for UV, and `poor`, `very_poor` or `extremely_poor` for the air.
+- UV also has its `value` and `at`, the hour in which it is the highest from now on, and `isNow` when that is the present hour. The sun and the air that are over are not told any more. The pollen of a day count for the whole of it.
+- `hasPollen` is false where nobody knows them, which is everywhere outside Europe.
+- `at` is when Open-Meteo gave the answer. `isOld` is true after 6 hours without a new one, and after 24 hours there is none. `until` is midnight at the place: a display that has lost the backend must not tell the values of yesterday.
+- 400, 404 and 503 as for the weather.
 
 ## Departures
 

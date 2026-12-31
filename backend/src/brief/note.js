@@ -6,6 +6,7 @@ const { capital, dayWord } = require('./words');
 
 const HOUR = 3600000;
 const CALENDAR_IS_STALE = 6 * HOUR;
+const MOST_IN_THE_AIR = 3;
 
 const staleCalendar = ({ calendarReadAt, now, say, clock, dayOf, today, locale }) => {
   if (calendarReadAt === null || now - calendarReadAt <= CALENDAR_IS_STALE) return [];
@@ -57,8 +58,15 @@ const holidays = (ctx) => {
   return nearDays(ctx).flatMap(({ day, word }) => known.filter(({ from }) => from === day).map(({ name }) => `${capital(word)}: ${name}`));
 };
 
+// What is high today, for a family that has the tile for it. In the evening nobody needs it any more.
+const inTheAir = ({ air, evening, say, clock }) => {
+  const high = evening ? [] : air.filter(({ isHigh }) => isHigh).slice(0, MOST_IN_THE_AIR);
+  const texts = high.map(({ what, level, value, at }) => (what === 'uv' ? say.uv(value, clock(Date.parse(at))) : `${say.air[what]} ${say.airLevels[level]}`));
+  return texts.length ? [texts.join(', ')] : [];
+};
+
 // The third one is the switch in services.context.signals.
-const KINDS = [['stale', staleCalendar], ['warning', cutWarning], ['birthday', birthdays, 'birthdays'], ['away', away, 'travel'], ['holiday', holidays]];
+const KINDS = [['stale', staleCalendar], ['warning', cutWarning], ['birthday', birthdays, 'birthdays'], ['away', away, 'travel'], ['holiday', holidays], ['air', inTheAir]];
 
 //   lines  what is shown, cut: the lines that found no room, isOff: see composeCard()
 const chooseNote = (context, { lines, cut, isOff }) => {

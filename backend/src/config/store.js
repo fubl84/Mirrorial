@@ -1,6 +1,7 @@
 // The settings in the shape of version 1, for everything in the backend that still reads it (live/, brief/, travel/). It is only
 // made in memory: settings/store.js is what reads and writes the files. The last reader of the old shape takes this file with it.
 
+const { partsOnMirror } = require('../settings/onMirror');
 const { calendarOf } = require('../settings/secrets');
 const { pasteAll } = require('../settings/sections');
 const { normalizeConfig } = require('../settings/version1');
@@ -8,8 +9,7 @@ const { normalizeHousehold } = require('./household');
 
 // Version 1 has one set of settings for each kind of part: the ones of the first part on the mirror.
 const settingsByType = ({ modules, layouts }) => {
-  const onMirror = Object.values(layouts).flatMap(({ places }) => places).flatMap(({ id }) => [id, ...(modules[id].config.pages ?? []).map((page) => page.id)]);
-  const all = [...onMirror, ...Object.keys(modules)].map((id) => modules[id]);
+  const all = [...partsOnMirror({ modules, layouts }), ...Object.values(modules)];
   return Object.fromEntries(all.reverse().map(({ type, config }) => [type, config]));
 };
 
