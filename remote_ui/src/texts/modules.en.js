@@ -1,9 +1,9 @@
 export default {
   // What a tile on the mirror is called, by its type.
-  types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Routes', home_assistant: 'Smart Home', daily_brief: 'Daily brief', bins: 'Bins', hours_ahead: 'Hours ahead', departures: 'Departures', house_check: 'House check', notes: 'Notes', module_rotator: 'Slides' },
+  types: { clock: 'Clock', weather: 'Weather', calendar: 'Calendar', travel_time: 'Routes', home_assistant: 'Smart Home', daily_brief: 'Daily brief', bins: 'Bins', hours_ahead: 'Hours ahead', air: 'Pollen, UV and air', departures: 'Departures', house_check: 'House check', notes: 'Notes', module_rotator: 'Slides' },
   // What it shows, for somebody who looks for a new one.
   about: {
-    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long it takes to get there', home_assistant: 'Lights, doors and temperatures', daily_brief: 'What matters today', bins: 'Which bin goes out when', hours_ahead: 'Weather and events on one time line', departures: 'When buses and trains leave nearby', house_check: 'What is still open, unlocked or on', notes: 'What somebody writes to the family', module_rotator: 'Several slides take turns in one tile',
+    clock: 'Time and date', weather: 'The weather of a place', calendar: 'What is coming up', travel_time: 'How long it takes to get there', home_assistant: 'Lights, doors and temperatures', daily_brief: 'What matters today', bins: 'Which bin goes out when', hours_ahead: 'Weather and events on one time line', air: 'What is in the air today', departures: 'When buses and trains leave nearby', house_check: 'What is still open, unlocked or on', notes: 'What somebody writes to the family', module_rotator: 'Several slides take turns in one tile',
   },
   // The sentence under the title, for a tile with a page of its own.
   sub: {
@@ -30,6 +30,12 @@ export default {
   bins: { text: 'The dates come from a calendar, or you enter them by hand.', open: 'To the bins', summary: 'The next dates' },
   hours: { text: 'It shows the weather for the place in the weather tile, and the events of the calendar with it. Without a weather tile it only shows the events.', open: 'To the calendars', summary: 'Weather and events' },
   notes: { text: 'You write a note on Home, and it stands here as handwriting until its time is over. Without a note nothing is seen here.', open: 'Write a note', summary: 'What you write on Home' },
+  air: {
+    text: 'It shows what is raised today at the place in the weather tile. Without a weather tile it has no place.',
+    pollenHelp: 'Choose the ones that matter to you. The mirror only knows them in Europe.',
+    kinds: { alder: 'Alder', birch: 'Birch', grass: 'Grass', mugwort: 'Mugwort', ragweed: 'Ragweed', olive: 'Olive' },
+    summary: 'What is raised today',
+  },
   departures: {
     none: 'No stop yet',
     how: 'Write the name of the stop and the town.',

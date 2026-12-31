@@ -16,6 +16,7 @@ test('the picture may ask what the display asks, and nothing else', () => {
     ['GET', '/api/display/context?locale=de', '/api/display/context?locale=de'],
     ['GET', '/api/display/calendar/events', '/api/display/calendar/events'],
     ['GET', '/api/display/weather?lat=53.1&lon=8.8', '/api/display/weather?lat=53.1&lon=8.8'],
+    ['GET', '/api/display/air?lat=53.1&lon=8.8', '/api/display/air?lat=53.1&lon=8.8'],
     ['GET', '/api/display/notes', '/api/display/notes'],
     ['GET', '/api/ha/entities?ids=light.flur_eg%2Csensor.bad', '/api/ha/entities?ids=light.flur_eg%2Csensor.bad'],
     ['POST', '/api/display/travel-time', '/api/display/travel-time'],

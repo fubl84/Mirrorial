@@ -16,6 +16,7 @@ const QUESTIONS = new Set([
   'GET /api/display/context',
   'GET /api/display/calendar/events',
   'GET /api/display/weather',
+  'GET /api/display/air',
   'GET /api/display/notes',
   'GET /api/ha/entities',
   'POST /api/display/travel-time',

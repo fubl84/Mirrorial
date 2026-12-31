@@ -56,6 +56,17 @@ const atTransitous = ({ text = '', type, min, center }) => {
     type: 'ADDRESS', name: text.split(',')[0], zip: '28195', country: 'DE', lat: 53.0758, lon: 8.8072, tz: 'Europe/Berlin', areas: [{ name: 'Bremen', adminLevel: 6, matched: true, unique: true, default: true }],
   }];
 };
+// The birches flower and the sun is strong, today and tomorrow.
+const airToday = () => {
+  const midnight = new Date().setHours(0, 0, 0, 0) / 1000;
+  const time = Array.from({ length: 48 }, (_, hour) => midnight + hour * 3600);
+  const all = (value) => time.map(() => value);
+  return {
+    timezone: 'Europe/Berlin',
+    hourly: { time, uv_index: all(6.8), european_aqi: all(31), alder_pollen: all(0), birch_pollen: all(120), grass_pollen: all(24), mugwort_pollen: all(0), ragweed_pollen: all(0), olive_pollen: all(0) },
+  };
+};
+
 const SERVICES = {
   'api.open-meteo.com': () => ({
     utc_offset_seconds: 3600,
@@ -63,6 +74,7 @@ const SERVICES = {
     hourly: { time: [] },
     daily: { time: [] },
   }),
+  'air-quality-api.open-meteo.com': airToday,
   'api.brightsky.dev': () => ({ alerts: [] }),
   'openholidaysapi.org': () => [],
   'geocoding-api.open-meteo.com': ({ name }) => ({ results: TOWNS.filter((town) => town.name.startsWith(name)) }),

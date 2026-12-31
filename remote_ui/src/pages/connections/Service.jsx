@@ -108,6 +108,7 @@ const SOURCES = {
   transitous: ['Transitous', 'https://transitous.org/sources/'],
   aviationStack: ['aviationstack', 'https://aviationstack.com/'],
   'open-meteo': ['Open-Meteo.com', 'https://open-meteo.com/'],
+  cams: ['CAMS ENSEMBLE, Copernicus', 'https://atmosphere.copernicus.eu/'],
   openweathermap: ['OpenWeather', 'https://openweathermap.org/'],
   brightSky: ['Deutscher Wetterdienst, Bright Sky', 'https://brightsky.dev/'],
   openHolidays: ['OpenHolidays API', 'https://www.openholidaysapi.org/'],

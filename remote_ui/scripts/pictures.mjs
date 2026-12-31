@@ -315,6 +315,14 @@ const VIEWS = {
       '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'hours_1' } : place)),
     })),
   },
+  'mirror-air': {
+    at: 'mirror/air_1',
+    // In the place of the routes.
+    mirror: (mirror) => mirror.edit((tree) => setMany(tree, {
+      '/modules/air_1': partOf('air', { pollen: { alder: true, birch: true, grass: true, mugwort: true, ragweed: true, olive: false }, uv: true, air: true }),
+      '/layouts/portrait/places': tree.layouts.portrait.places.map((place) => (place.id === 'travel_1' ? { ...place, id: 'air_1' } : place)),
+    })),
+  },
   'mirror-departures': { at: 'mirror/bus_1', mirror: addDepartures, does: (page) => field(page, '/modules/bus_1/config/lines').getByText('24').first().waitFor() },
   'mirror-departures-stop': { at: 'mirror/bus_1', mirror: addDepartures, does: async (page, { shell, modules }) => { await button(page, shell.place.change).click(); await page.getByText(modules.departures.near).waitFor(); } },
   'mirror-house': { at: 'mirror/house_1', mirror: addHouseCheck, does: (page) => field(page, '/modules/house_1/config/things').getByRole('checkbox').first().waitFor() },

@@ -490,6 +490,36 @@ test('the next hours lead to the calendars', async () => {
   assert.equal(await page.getByRole('link', { name: en.modules.hours.open }).getAttribute('href'), '#/people');
 });
 
+// ---- pollen, UV and air ----
+
+const AIR = '/modules/air_1/config';
+const everything = { pollen: { alder: true, birch: true, grass: true, mugwort: true, ragweed: true, olive: true }, uv: true, air: true };
+
+test('the kinds of pollen are chosen one by one, and UV and the air each have a switch', async () => {
+  await mirror.edit((tree) => setAt(tree, '/modules/air_1', partOf('air', everything)));
+  const page = await open('mirror/air_1');
+  const kinds = field(page, `${AIR}/pollen`).getByRole('button');
+  assert.deepEqual(await kinds.allTextContents(), Object.values(en.modules.air.kinds));
+  await button(page, 'Olive').click();
+  await button(page, 'Birch').click();
+  await button(page, 'Birch').click();
+  await input(page, `${AIR}/uv`).click();
+  assert.deepEqual(await kinds.evaluateAll((all) => all.map((kind) => kind.getAttribute('aria-pressed'))), ['true', 'true', 'true', 'true', 'true', 'false']);
+  await save(page);
+  assert.deepEqual(await stored(AIR), { ...everything, pollen: { ...everything.pollen, olive: false }, uv: false });
+  assert.deepEqual(await page.locator('main a[target=_blank]').allTextContents(), ['Open-Meteo.com', 'CAMS ENSEMBLE, Copernicus']);
+});
+
+test('the form for pollen, UV and air follows the rules of every page, also at 320 px', async () => {
+  await mirror.edit((tree) => setAt(tree, '/modules/air_1', partOf('air', everything)));
+  for (const [size, language] of [['computer', 'en'], ['phone', 'de'], [{ width: 320, height: 640 }, 'de']]) {
+    const page = await open('mirror/air_1', { size, language });
+    await seen(button(page, TEXTS[language].modules.air.kinds.ragweed));
+    await (size.width ? checkWidth(page, `air 320 ${language}`) : checkRules(page, `air ${size} ${language}`));
+    await page.context().close();
+  }
+});
+
 // ---- the departures ----
 
 const BUS = '/modules/bus_1/config';
@@ -763,7 +793,7 @@ test('at most three parts take turns, and none of them takes turns itself', asyn
   const page = await open('mirror/rotator_1');
   await button(page, ADD.slide).click();
   const sheet = page.getByRole('dialog');
-  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Departures', 'Smart Home', 'House check', 'Routes', 'Notes']);
+  assert.deepEqual(await sheet.locator('button .font-semibold').allTextContents(), ['Clock', 'Weather', 'Calendar', 'Daily brief', 'Bins', 'Hours ahead', 'Pollen, UV and air', 'Departures', 'Smart Home', 'House check', 'Routes', 'Notes']);
   await sheet.getByRole('button', { name: /^Clock/ }).click();
   await gone(sheet);
   await seen(page.getByText(TURN.most(3)));

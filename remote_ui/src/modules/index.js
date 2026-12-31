@@ -1,6 +1,7 @@
-import { Blocks, BusFront, CalendarClock, CalendarDays, Clock, CloudSun, DoorOpen, Lightbulb, PenLine, RefreshCw, Route, Sunrise } from 'lucide-react';
+import { Blocks, BusFront, CalendarClock, CalendarDays, Clock, CloudSun, DoorOpen, Flower2, Lightbulb, PenLine, RefreshCw, Route, Sunrise } from 'lucide-react';
 import { BinIcon } from '../ui/BinIcon.js';
 import { BinsForm, BriefForm, CalendarForm, ClockForm, HoursForm, NotesForm, WeatherForm } from './forms.jsx';
+import { AirForm } from './air/Air.jsx';
 import { DeparturesForm } from './departures/Departures.jsx';
 import { TilesForm, TilesPage } from './homeassistant/Tiles.jsx';
 import { HouseForm } from './house/House.jsx';
@@ -29,6 +30,7 @@ export const MODULES = {
   travel_time: { icon: Route, Form: WaysForm, Details: WaysPage, summary: ({ items }, { modules: { ways } }) => ways.count(items.length) },
   bins: { icon: BinIcon, Form: BinsForm, summary: (config, { modules: { bins } }) => bins.summary },
   hours_ahead: { icon: CalendarClock, Form: HoursForm, summary: (config, { modules: { hours } }) => hours.summary },
+  air: { icon: Flower2, Form: AirForm, summary: (config, { modules: { air } }) => air.summary },
   departures: { icon: BusFront, Form: DeparturesForm, summary: ({ stop }, { modules: { departures } }) => stop.name || departures.none },
   notes: { icon: PenLine, Form: NotesForm, summary: (config, { modules: { notes } }) => notes.summary },
   module_rotator: { icon: RefreshCw, Form: TurnsForm, Details: TurnsPage, summary: ({ pages }, { modules: { turns } }) => turns.count(pages.length) },
