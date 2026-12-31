@@ -10,7 +10,7 @@ const Step = ({ number, title, children }) => (
   <li className="flex gap-3">
     <span aria-hidden className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-raised text-small font-bold">{number}</span>
     <div className="grid min-w-0 flex-1 grid-cols-1 gap-3">
-      <h3 className="font-semibold leading-snug"><span className="sr-only">{`${number}. `}</span>{title}</h3>
+      <h3 className="font-bold leading-snug"><span className="sr-only">{`${number}. `}</span>{title}</h3>
       {children}
     </div>
   </li>

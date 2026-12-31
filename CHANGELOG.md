@@ -1,5 +1,9 @@
 # What is new
 
+*In the next version:*
+
+**A server of your own for notes from outside.** Under **System > Notes from outside** three steps now lead you to it. You rent a small server and let a name point at it. The page gives you the one command that sets it up, and at its end stands the address that you enter on the page. If somebody has given you an address already, you go straight to the last step. When you switch notes from outside off or take another server, the server of before deletes everything that it has about your mirror. The page tells you if it does not confirm that.
+
 ## 2.6.0 (31 December 2026)
 
 **Pollen, UV and air quality.** The new tile *Pollen, UV and air* says what is raised today, for example *Birch pollen high* or *UV 7 around 13:00*. When nothing is, one quiet line says so. You choose which kinds of pollen matter to you, and whether you want UV and the air. The place is the one of your weather tile. The pollen are only known in Europe. High values also stand in the daily brief while the tile is on the mirror.

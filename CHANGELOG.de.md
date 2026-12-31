@@ -1,5 +1,9 @@
 # Was ist neu
 
+*In der nächsten Version:*
+
+**Ein eigener Server für Zettel von unterwegs.** Unter **System > Zettel von unterwegs** führen euch jetzt drei Schritte dorthin. Ihr mietet einen kleinen Server und lasst einen Namen auf ihn zeigen. Den einen Befehl, der ihn einrichtet, gibt euch die Seite, und an seinem Ende steht die Adresse, die ihr auf der Seite eintragt. Habt ihr schon eine Adresse bekommen, geht ihr gleich zum letzten Schritt. Wenn ihr die Zettel von unterwegs ausschaltet oder einen anderen Server nehmt, löscht der bisherige alles, was er über euren Spiegel hat. Bestätigt er das nicht, sagt es euch die Seite.
+
 ## 2.6.0 (31 December 2026)
 
 **Pollen, UV und Luftqualität.** Das neue Tile *Pollen, UV und Luft* zeigt, was heute erhöht ist, zum Beispiel *Birkenpollen hoch* oder *UV 7 gegen 13:00*. Ist nichts erhöht, steht dort nur eine unauffällige Zeile. Ihr wählt aus, welche Pollen für euch wichtig sind und ob ihr UV und die Luft sehen wollt. Der Ort ist der aus eurem Wetter-Tile. Pollenwerte gibt es nur für Europa. Hohe Werte stehen auch im Tagesüberblick, solange das Tile auf dem Spiegel ist.

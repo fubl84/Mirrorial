@@ -15,7 +15,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
 - Notes for the family: write one on the settings page, and it stands on the mirror as handwriting until its time is over
-- Notes from outside: phones that you let in write from wherever they are, encrypted, over a small relay. Off until you switch it on
+- Notes from outside: phones that you let in write from wherever they are, encrypted, over a small server of your own. Off until you switch it on
 - Times of day: in the morning only the tiles you need, at night a dark and quiet mirror. Off until you switch it on
 - Undo for the last 20 saves, and a backup file
 - Updates at the press of a button, signed by the developer. The mirror tries each one first and goes back by itself when it does not run
@@ -416,7 +416,7 @@ Somebody writes a note under **Write on the mirror** on **Home**, and it stands 
 
 A phone that is not at home can write a note too, and it is one of the same list. The phone needs no app, only a page that stays on its Home Screen. This is off until you switch it on under **System > Notes from outside**, and until then the mirror opens no connection for it.
 
-1. You need the address of a relay. Somebody can give you one, or you run your own ([relay/README.md](./relay/README.md)). It looks like `https://notes.example.org/#word`.
+1. The notes pass through a relay, a small server of your own on the internet, or one of somebody you trust. The page leads you through it: you rent a small server with Ubuntu or Debian, let an internet name point at it, and run one command there that the page has ready for you. At its end the command shows an address like `https://notes.example.org/#word`, and you enter that on the page. If somebody has given you such an address, you can start with it. [relay/README.md](./relay/README.md) has the details, also for a server that already does other things.
 2. **Add** asks whose phone it is and for the PIN, and shows a code. Scan it with the camera of the phone. On an iPhone or iPad the page first goes to the Home Screen, because only there it keeps its key.
 3. The phone shows a number with six digits. Compare it with the one on the settings page and press *Yes, let it in*.
 
@@ -424,8 +424,9 @@ A phone that is not at home can write a note too, and it is one of the same list
 - One phone can write ten notes in an hour, and all together 30. A phone that is removed is out at once, also with what still waits at the relay.
 - Is the mirror off, the note waits at the relay until its time is over.
 - *New address* gives the mirror new keys. Then every phone has to be added again.
+- When you switch it off or take another relay, the relay of before deletes everything that it has about this mirror, also notes that still wait there. If it does not confirm that, the page says so, and the relay deletes it by itself after 90 days. After switching off, the list of phones stays on the mirror, and they can write again when you switch it on.
 
-The words are encrypted on the phone and opened on the mirror (HPKE, RFC 9180), and each phone signs with a key of its own. The relay sees when somebody writes, from which phone and until when, but not the words. Whoever runs the relay also gives out the page on which you write, and could change it. **So send no passwords this way.**
+The words are encrypted on the phone and opened on the mirror (HPKE, RFC 9180), and each phone signs with a key of its own. The relay sees the internet addresses of the mirror and the phones, when somebody writes, from which phone and until when, but not the words. Whoever runs the relay also gives out the page on which you write, and could change it. **So send no passwords this way.**
 
 The handwriting is [Caveat](https://github.com/googlefonts/caveat), and the signs are from [Noto Emoji](https://github.com/googlefonts/noto-emoji), both under the SIL Open Font License. `scripts/make_note_fonts.py` cuts them down to what the notes need.
 
