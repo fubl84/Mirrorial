@@ -81,6 +81,7 @@ export const createRelay = ({
     '/1/pair': ({ body }) => {
       const { to, slot, enc, ct } = read(body);
       if (![is.address(to), is.slot(slot), is.text(enc), is.text(ct)].every(Boolean) || !store.takeSlot(to, slot)) return REFUSED;
+      if (store.letterCount(to) >= most.waiting) return TOO_MANY;
       store.keepLetter(to, { id: randomBytes(8).toString('hex'), kind: 'pair', until: now() + most.slot, body, signature: '' });
       wake(to);
       return [202, {}];
@@ -130,7 +131,7 @@ export const createRelay = ({
 
     '/1/letters': async (address, { got, receipts, wait }, { response }) => {
       const isReceipt = (one) => [is.letter(one?.id), is.phone(one?.phone), is.time(one?.until), is.text(one?.body), is.signature(one?.signature)].every(Boolean)
-        && one.body.length <= 400 && one.until <= now() + most.longest;
+        && Buffer.byteLength(one.body) <= 400 && one.until <= now() + most.longest;
       if (![got, receipts].every((list) => Array.isArray(list) && list.length <= 60) || !got.every(is.letter) || !receipts.every(isReceipt)) return UNREADABLE;
       store.see(address);
       store.settle(address, got, receipts);

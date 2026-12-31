@@ -160,6 +160,25 @@ test('a mirror cannot store what it likes', async (t) => {
   assert.equal((await statusOf(relay, mirror, phone)).status, 200, 'the list of before still counts');
 });
 
+test('a mirror that fills all that it can leaves room for the others', async (t) => {
+  const file = join(folder(t), 'relay.sqlite');
+  const free = { most: 10_000, time: HOUR };
+  const { relay, mirror, phone } = await setUp(t, { file, limits: { visitor: free, session: free, phone: free, mirror: free } });
+  const codes = [];
+  for (let count = 0; count < 25; count += 1) {
+    const slot = noise(32);
+    await mirror.letIn([phone], slot, relay.time + 10 * MINUTE);
+    codes.push((await relay.ask('/1/pair', { to: mirror.address, slot, enc: noise(65), ct: noise(2850) })).status);
+  }
+  assert.deepEqual([codes.filter((code) => code === 202).length, codes.at(-1)], [20, 429], 'phones that ask to be let in count like notes');
+  for (let count = 0; count < 12; count += 1) {
+    const receipts = Array.from({ length: 60 }, () => ({ id: letterId(), phone: phone.id, until: relay.time + 48 * HOUR, body: 'x'.repeat(400), signature: noise(64) }));
+    assert.equal((await mirror.fetch({ receipts })).status, 200);
+  }
+  relay.sweep();
+  assert.ok(statSync(file).size < 160 * 4096, `${statSync(file).size}`);
+});
+
 test('there is room for a number of mirrors, and one that gives up its address makes room', async (t) => {
   const { relay, mirror, phone } = await setUp(t, { limits: { mirrors: 2 } });
   assert.deepEqual([(await joinMirror(relay)).login.status, (await joinMirror(relay)).login.status], [200, 403]);

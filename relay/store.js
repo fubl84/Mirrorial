@@ -8,7 +8,10 @@ import { DatabaseSync } from 'node:sqlite';
 //   receipts  what the mirror has answered to each, signed by it, until the time of the note is over
 
 const FORGET_MIRROR_AFTER = 90 * 24 * 3600_000; // ms without a word from it
-const MOST_PAGES = 16_384; // of 4 KB, so a flood fills 64 MB and not the disk
+const MOST_RECEIPTS = 400; // of one mirror. Its ten phones read 40 each
+// Of 4 KB. 20 letters and 400 receipts of the greatest length take about 130 pages. So there is room for 200 mirrors that all have as
+// much as they can, and a flood fills 130 MB and not the disk.
+const MOST_PAGES = 200 * 160;
 
 const TABLES = `
   CREATE TABLE IF NOT EXISTS mirrors (address TEXT PRIMARY KEY, sign_key TEXT NOT NULL, seen INTEGER NOT NULL, slot TEXT, slot_ends INTEGER) STRICT;
@@ -57,6 +60,7 @@ export const openStore = (file, now = Date.now) => {
   const deleteLetter = run('DELETE FROM letters WHERE address = ? AND id = ?');
 
   const putReceipt = run('INSERT OR REPLACE INTO receipts VALUES (?, ?, ?, ?, ?, ?)');
+  const forgetOldReceipts = run('DELETE FROM receipts WHERE address = ?1 AND id NOT IN (SELECT id FROM receipts WHERE address = ?1 ORDER BY until DESC LIMIT ?2)');
   const receipts = all('SELECT body, signature FROM receipts WHERE address = ? AND phone = ? AND until > ? ORDER BY until DESC LIMIT 40');
 
   const leave = (address) => together(() => OF_ADDRESS.forEach((table) => db.prepare(`DELETE FROM ${table} WHERE address = ?`).run(address)));
@@ -91,6 +95,7 @@ export const openStore = (file, now = Date.now) => {
       answers.forEach(({
         id, phone, until, body, signature,
       }) => putReceipt(address, id, phone, until, body, signature));
+      if (answers.length) forgetOldReceipts(address, MOST_RECEIPTS);
     }),
     receipts: (address, phone) => receipts(address, phone, now()),
 
