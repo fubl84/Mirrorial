@@ -22,6 +22,9 @@ Iterable<double> readableScales(ThemeData theme) sync* {
   return measured;
 }
 
+TextStyle _quietStyle(ThemeData theme, double scale) =>
+    theme.textTheme.titleMedium!.copyWith(fontSize: 22 * scale, height: 1.2, letterSpacing: 0, color: theme.textTheme.bodyMedium!.color);
+
 /// A sentence in the place of everything else, as large as it fits.
 class Sentence extends StatelessWidget {
   static const _mostRows = 2;
@@ -34,8 +37,7 @@ class Sentence extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
           final theme = Theme.of(context);
-          TextStyle styleOf(double scale) =>
-              theme.textTheme.titleMedium!.copyWith(fontSize: 22 * scale, height: 1.2, letterSpacing: 0, color: theme.textTheme.bodyMedium!.color);
+          TextStyle styleOf(double scale) => _quietStyle(theme, scale);
           final scales = readableScales(theme).toList();
           final scale = scales.firstWhere((scale) {
             final (:size, :isWhole) = measureText(text, styleOf(scale), constraints.maxWidth, _mostRows);
@@ -44,4 +46,39 @@ class Sentence extends StatelessWidget {
           return Text(text, style: styleOf(scale), maxLines: _mostRows, overflow: TextOverflow.ellipsis);
         },
       );
+}
+
+/// One line that says that there is nothing to do, as large as the settings want it.
+class CalmLine extends StatelessWidget {
+  static const _mostRows = 3;
+
+  /// The first one that fits is shown.
+  final List<String> texts;
+  final Size room;
+
+  const CalmLine(this.texts, {super.key, required this.room});
+
+  static double _iconOf(double scale) => 22 * scale * 1.15;
+  static double _gapOf(double scale) => 10 * scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final choices = [for (final text in texts) for (final scale in readableScales(theme)) (text, scale)];
+    final (text, scale) = choices.firstWhere((choice) {
+      final (text, scale) = choice;
+      final (:size, :isWhole) = measureText(text, _quietStyle(theme, scale), room.width - _iconOf(scale) - _gapOf(scale), _mostRows);
+      return isWhole && size.height <= room.height;
+    }, orElse: () => choices.last);
+    final style = _quietStyle(theme, scale);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.check_circle_outline_rounded, size: _iconOf(scale), color: style.color),
+        SizedBox(width: _gapOf(scale)),
+        Flexible(child: Text(text, style: style, maxLines: _mostRows, overflow: TextOverflow.ellipsis)),
+      ],
+    );
+  }
 }

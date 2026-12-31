@@ -112,14 +112,15 @@ String _changeCode(String from, String to) => switch ((from, to)) {
 /// The weather of a part, or the label that says why there is none.
 typedef WeatherAnswer = ({WeatherData? weather, String? whyNot});
 
-/// What a weather part asks the backend. It is the same for all parts with the same place, and null without a place.
-String? weatherQuestionOf(Map config) {
+/// What a weather part asks the backend. It is the same for all parts with the same place, and null without a place. Under another
+/// [path] there is something else about that place.
+String? weatherQuestionOf(Map config, {String path = '/api/display/weather'}) {
   final place = switch (config) {
     {'lat': final num lat, 'lon': final num lon} => {'lat': '$lat', 'lon': '$lon'},
     {'location': final String name} when name.trim().isNotEmpty => {'q': name.trim()},
     _ => null,
   };
-  return place == null ? null : '${Uri(path: '/api/display/weather', queryParameters: place)}';
+  return place == null ? null : '${Uri(path: path, queryParameters: place)}';
 }
 
 /// The name of the place. Without one of its own it is the town alone, as the page says it: "Bremen" of "Bremen, Deutschland".

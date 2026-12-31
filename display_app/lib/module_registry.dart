@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'layout/layout_helpers.dart';
+import 'widgets/modules/air_module.dart';
 import 'widgets/modules/bins_module.dart';
 import 'widgets/modules/clock_module.dart';
 import 'widgets/modules/weather_module.dart';
@@ -39,6 +40,8 @@ Widget buildModuleFromRegistry(
       return BinsModule(layoutData: layoutData, rootConfig: rootConfig);
     case 'hours_ahead':
       return HoursAheadModule(layoutData: layoutData, rootConfig: rootConfig);
+    case 'air':
+      return AirModule(config: config, rootConfig: rootConfig);
     case 'house_check':
       return HouseCheckModule(config: config, rootConfig: rootConfig);
     case 'notes':

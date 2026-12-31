@@ -4,6 +4,7 @@ import 'package:mirrorial_display/services/ha_service.dart';
 import 'package:mirrorial_display/widgets/modules/ha_module.dart';
 import 'package:mirrorial_display/widgets/modules/travel_time_module.dart';
 
+import 'support/air.dart';
 import 'support/departures.dart';
 import 'support/display.dart';
 import 'support/home_assistant.dart';
@@ -57,6 +58,21 @@ void main() {
       closeHouse(tester);
     });
   }
+
+  testMirror('pollen, UV and air: new values that say the same draw nothing anew', (tester) async {
+    final backend = AirBackend(airOf(everythingRaised));
+    await hangAir(tester, backend);
+    Widget line() => tester.widget(find.descendant(of: airTile, matching: find.byType(Column)).first);
+    final before = line();
+    backend.air = {...airOf(everythingRaised), 'at': april.add(const Duration(minutes: 10)).toUtc().toIso8601String()};
+    await countPictures(tester, const Duration(minutes: 11), refresh: const Duration(seconds: 1));
+    expect(backend.questions, hasLength(2));
+    expect(line(), same(before));
+    backend.air = airOf([raised('birch')]);
+    await countPictures(tester, const Duration(minutes: 10), refresh: const Duration(seconds: 1));
+    expect(line(), isNot(same(before)));
+    expect(readAir(tester), ['Birkenpollen hoch']);
+  });
 
   for (final weather in ['clear', 'partly_cloudy', 'cloudy', 'fog', 'rain', 'snow', 'storm']) {
     testMirror('the whole mirror needs a quarter of the pictures it once did, $weather', (tester) async {

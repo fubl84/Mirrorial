@@ -32,7 +32,7 @@ class HouseCheckModule extends ConsumerWidget {
         builder: (context, constraints) {
           final theme = Theme.of(context), room = constraints.biggest;
           if (check.isInOrder) {
-            return _AllInOrder([words.allInOrder(check.things), words.countInOrder(check.things.length)], theme: theme, room: room);
+            return CalmLine([words.allInOrder(check.things), words.countInOrder(check.things.length)], room: room);
           }
           final page = _Page.fit(check, theme: theme, room: room, words: words);
           return page == null ? const SizedBox.shrink() : _PageView(page);
@@ -228,38 +228,6 @@ class _PageView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final (index, line) in lines.indexed) Padding(padding: EdgeInsets.only(top: index == 0 ? 0 : look.rowGap), child: SizedBox(height: look.line, child: line)),
-      ],
-    );
-  }
-}
-
-/// One line and nothing else, as large as the settings want it.
-class _AllInOrder extends StatelessWidget {
-  static const _mostRows = 3;
-
-  /// The first one that fits is shown.
-  final List<String> texts;
-  final ThemeData theme;
-  final Size room;
-
-  const _AllInOrder(this.texts, {required this.theme, required this.room});
-
-  @override
-  Widget build(BuildContext context) {
-    final looks = [for (final scale in readableScales(theme)) _Look(theme, scale)];
-    final choices = [for (final text in texts) for (final look in looks) (text, look)];
-    final (text, look) = choices.firstWhere((choice) {
-      final (text, look) = choice;
-      final (:size, :isWhole) = measureText(text, look.quiet, room.width - look.icon - look.columnGap, _mostRows);
-      return isWhole && size.height <= room.height;
-    }, orElse: () => choices.last);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.check_circle_outline_rounded, size: look.icon, color: look.quiet.color),
-        SizedBox(width: look.columnGap),
-        Flexible(child: Text(text, style: look.quiet, maxLines: _mostRows, overflow: TextOverflow.ellipsis)),
       ],
     );
   }

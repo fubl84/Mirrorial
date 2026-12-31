@@ -8,6 +8,7 @@ import 'package:mirrorial_display/widgets/modules/ha_tile.dart';
 import 'package:mirrorial_display/widgets/modules/hours_ahead_module.dart';
 import 'package:mirrorial_display/widgets/modules/house_check_module.dart';
 
+import 'support/air.dart';
 import 'support/display.dart';
 import 'support/home_assistant.dart';
 import 'support/hours.dart';
@@ -27,6 +28,7 @@ void main() {
     final backend = HoursBackend(weather: weatherFrom(now, [for (var hour = 0; hour < 12; hour += 1) ('cloudy', 10, 0)]))..card = cardOf(['15:00 Lena: Zahnarzt', '~ Sturmböen'], until: now.add(const Duration(hours: 1)));
     final (content, config) = switch (type) {
       'home_assistant' => (find.byType(HATileView), {...login, 'entities': [for (final id in ['lock.front', 'cover.garage']) {'entityId': id, 'displayType': 'small'}]}),
+      'air' => (find.descendant(of: airTile, matching: find.byWidgetPredicate((widget) => widget is Icon || widget is Text)), airPart(w, h)['config'] as Map<String, dynamic>),
       'house_check' => (find.descendant(of: find.byType(HouseCheckModule), matching: find.byWidgetPredicate((widget) => widget is Icon || widget is Text)), {...login, 'things': [{'entityId': 'binary_sensor.window_bath', 'name': ''}]}),
       'hours_ahead' => (find.descendant(of: find.byType(HoursAheadModule), matching: find.textContaining(':00')), <String, dynamic>{}),
       _ => (find.descendant(of: find.byType(DailyBriefModule), matching: find.byType(Text)), <String, dynamic>{}),
@@ -63,7 +65,7 @@ void main() {
   }
 
   for (final takesTurns in [false, true]) {
-    for (final type in ['home_assistant', 'house_check', 'hours_ahead', 'daily_brief']) {
+    for (final type in ['air', 'home_assistant', 'house_check', 'hours_ahead', 'daily_brief']) {
       testWidgets('$type ${takesTurns ? 'as a page' : 'on its own'}', (tester) async {
         Future<(double, double)> spaces(String align) => spacesOf(tester, type, align, takesTurns: takesTurns);
 
