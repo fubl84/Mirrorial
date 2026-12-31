@@ -62,7 +62,8 @@ export const joinMirror = async (relay, { word = WORD } = {}) => {
     logIn: async () => {
       const { question } = (await relay.ask('/1/hello', {})).json;
       const body = JSON.stringify({ signKey, sealKey, question, word });
-      const answer = await relay.ask('/1/login', body, { headers: { 'x-signature': write('login', body) } });
+      mirror.said = [body, { headers: { 'x-signature': write('login', body) } }];
+      const answer = await relay.ask('/1/login', ...mirror.said);
       mirror.session = answer.json.session;
       return answer;
     },

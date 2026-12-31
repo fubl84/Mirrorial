@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import process from 'node:process';
 import { test } from 'node:test';
-import { createVisitors } from '../limits.js';
+import { createCounter, createVisitors } from '../limits.js';
 import { createRelay } from '../server.js';
 import {
   HOUR, WORD, joinMirror, letterId, makePhone, noise, noteOf, startRelay, statusOf,
@@ -89,6 +89,12 @@ test('a login works once more only with a new question', async (t) => {
   const before = mirror.session;
   await mirror.logIn();
   assert.equal((await relay.ask('/1/letters', { got: [], receipts: [], wait: 0 }, { headers: { authorization: `Bearer ${before}` } })).status, 403, 'only the last session counts');
+});
+
+test('the same login a second time is worth nothing, and does not throw the mirror out', async (t) => {
+  const { relay, mirror } = await setUp(t);
+  assert.equal((await relay.ask('/1/login', ...mirror.said)).status, 403);
+  assert.equal((await mirror.fetch()).status, 200);
 });
 
 test('a code is good for one phone, and for ten minutes', async (t) => {
@@ -277,6 +283,26 @@ test('with a gate only what came through the proxy is heard, and without one eve
   assert.equal(await ask(relay, { 'X-Mirrorial-Gate': gate }), 200);
   for (const none of [undefined, '']) assert.equal(await ask(await startRelay(t, { gate: none }), { 'X-Mirrorial-Gate': gate }), 200, 'a proxy that adds it already does no harm');
   assert.throws(() => createRelay({ file: ':memory:', word: WORD, gate: 'short' }), /16/);
+});
+
+test('a visitor who asks without end does not stop the mirror at the same address', async (t) => {
+  const { relay, mirror } = await setUp(t);
+  let last;
+  for (let count = 0; count < 301; count += 1) last = await relay.ask('/1/hello', {});
+  assert.equal(last.status, 429);
+  const codes = [];
+  for (let count = 0; count < 121; count += 1) codes.push((await mirror.fetch()).status);
+  assert.deepEqual([codes[0], codes.at(-1)], [200, 429], 'and a mirror has a limit too');
+});
+
+test('too many visitors at once: the oldest is forgotten, and no new one is refused', () => {
+  let time = 0;
+  const counter = createCounter({ most: 1, time: 100 }, () => time, 3);
+  assert.deepEqual(['a', 'a', 'b', 'c', 'd', 'd', 'c'].map(counter.take), [true, false, true, true, true, false, false]);
+  assert.equal(counter.take('a'), true, 'it is the price of it');
+  time = 101;
+  counter.sweep();
+  assert.deepEqual(['b', 'c', 'd'].map(counter.take), [true, true, true]);
 });
 
 test('a visitor who stops in the middle of a question does no harm', async (t) => {

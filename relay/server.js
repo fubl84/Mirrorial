@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import {
-  addressOf, createQuestions, is, isSame, isSigned,
+  QUESTION_LASTS, addressOf, createQuestions, is, isSame, isSigned,
 } from './checks.js';
 import { createCounter, createVisitors } from './limits.js';
 import { openStore } from './store.js';
@@ -27,6 +27,8 @@ export const LIMITS = {
   body: 4096, // bytes from a phone
   mirrorBody: 65_536,
   visitor: { most: 300, time: MINUTE },
+  // A mirror that is in counts for itself and not as a visitor: whoever floods the relay from the same address does not stop it.
+  session: { most: 120, time: MINUTE },
   // Twice as many as the mirror shows in an hour, because each note can be taken away too, and here both look the same.
   phone: { most: 20, time: HOUR },
   mirror: { most: 60, time: HOUR },
@@ -65,7 +67,8 @@ export const createRelay = ({
   const store = openStore(file, now);
   const questions = createQuestions(now);
   const visitorOf = createVisitors(proxies);
-  const [visitorMay, phoneMay, mirrorMay] = [most.visitor, most.phone, most.mirror].map((limit) => createCounter(limit, now));
+  const counters = [most.visitor, most.session, most.phone, most.mirror, { most: 1, time: QUESTION_LASTS }].map((limit) => createCounter(limit, now));
+  const [visitorMay, sessionMay, phoneMay, mirrorMay, questionMay] = counters;
   const sessions = new Map(); // -> address
   const waiting = new Map(); // address -> what ends the waiting question of this mirror
   const wake = (address) => waiting.get(address)?.();
@@ -93,7 +96,7 @@ export const createRelay = ({
       const { to, from, id, until } = note;
       if (!is.letter(id) || !is.time(until) || until <= now() || until > now() + most.longest) return [422, { error: 'time' }];
       if (store.hasLetter(to, id)) return [202, {}]; // the answer to the first try got lost
-      if (!phoneMay(`${to} ${from}`) || !mirrorMay(to) || store.letterCount(to) >= most.waiting) return TOO_MANY;
+      if (!phoneMay.take(`${to} ${from}`) || !mirrorMay.take(to) || store.letterCount(to) >= most.waiting) return TOO_MANY;
       store.keepLetter(to, { id, kind: 'note', until, body: question.body, signature: question.signature });
       wake(to);
       return [202, {}];
@@ -109,7 +112,7 @@ export const createRelay = ({
     '/1/login': ({ body, signature }) => {
       const { signKey, sealKey, question, word: given } = read(body);
       if (![is.key(signKey), is.key(sealKey), is.text(question), is.text(given)].every(Boolean)) return REFUSED;
-      if (!isSame(given, word) || !questions.isOurs(question) || !isSigned(signKey, 'login', body, signature)) return REFUSED;
+      if (!isSame(given, word) || !questions.isOurs(question) || !isSigned(signKey, 'login', body, signature) || !questionMay.take(question)) return REFUSED;
       const address = addressOf(signKey, sealKey);
       if (!store.signKeyOf(address) && store.mirrorCount() >= most.mirrors) return REFUSED;
       store.meet(address, signKey);
@@ -156,14 +159,15 @@ export const createRelay = ({
     '/1/leave': (address, asked, { session }) => {
       store.leave(address);
       sessions.delete(session);
+      wake(address);
       return [200, {}];
     },
   };
 
   const answerTo = async (path, request, response) => {
-    if (!visitorMay(visitorOf(request))) return TOO_MANY;
     const session = `${request.headers.authorization ?? ''}`.replace(/^Bearer /, '');
     const address = sessions.get(session);
+    if (!(address ? sessionMay.take(address) : visitorMay.take(visitorOf(request)))) return TOO_MANY;
     let size = 0;
     const chunks = [];
     for await (const chunk of request) {
@@ -172,7 +176,7 @@ export const createRelay = ({
       chunks.push(chunk);
     }
     const body = Buffer.concat(chunks).toString('utf8');
-    if (Object.hasOwn(mirrorRoutes, path)) return address ? mirrorRoutes[path](address, read(body), { response, session }) : REFUSED;
+    if (Object.hasOwn(mirrorRoutes, path)) return address && store.signKeyOf(address) ? mirrorRoutes[path](address, read(body), { response, session }) : REFUSED;
     const { 'x-signature': signature = '' } = request.headers;
     return routes[path]({ body, signature: is.signature(signature) ? signature : 'A'.repeat(86) });
   };
@@ -198,7 +202,12 @@ export const createRelay = ({
     response.end(text);
   });
   server.maxConnections = 4000;
-  const sweeper = setInterval(store.sweep, MINUTE);
+  const sweep = () => {
+    store.sweep();
+    counters.forEach((counter) => counter.sweep());
+    for (const [session, address] of sessions) if (!store.signKeyOf(address)) sessions.delete(session);
+  };
+  const sweeper = setInterval(sweep, MINUTE);
   sweeper.unref();
 
   return {
@@ -207,7 +216,7 @@ export const createRelay = ({
       server.once('error', reject);
       server.listen(port, host, () => resolve(server.address().port));
     }),
-    sweep: store.sweep,
+    sweep,
     close: () => new Promise((resolve) => {
       clearInterval(sweeper);
       [...waiting.values()].forEach((end) => end());

@@ -25,15 +25,15 @@ export const addressOf = (signKey, sealKey) => sha256(['address', signKey, sealK
 export const isSame = (one, other) => timingSafeEqual(sha256(one), sha256(other));
 
 // A question that only a mirror with its key can answer. It carries its own time, so nothing is kept for it.
+export const QUESTION_LASTS = 60_000; // ms
 export const createQuestions = (now) => {
   const secret = randomBytes(32);
-  const LASTS = 60_000;
-  const make = (time) => `${time}.${createHmac('sha256', secret).update(`${time}`).digest('base64url')}`;
+  const make = (time, noise) => `${time}.${noise}.${createHmac('sha256', secret).update(`${time}.${noise}`).digest('base64url')}`;
   return {
-    ask: () => make(now()),
+    ask: () => make(now(), randomBytes(12).toString('base64url')),
     isOurs: (question) => {
-      const time = Number(question.split('.')[0]);
-      return time <= now() && now() - time < LASTS && isSame(question, make(time));
+      const [time, noise] = question.split('.');
+      return time <= now() && now() - time < QUESTION_LASTS && isSame(question, make(time, noise));
     },
   };
 };

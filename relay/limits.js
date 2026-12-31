@@ -4,22 +4,33 @@ import { BlockList, isIP } from 'node:net';
 
 const MOST_KEYS = 50_000;
 
-//   -> (key) -> whether it is still allowed, at most `most` in `time` ms
-export const createCounter = ({ most, time }, now) => {
-  const counts = new Map();
-  const sweep = () => { for (const [key, { ends }] of counts) if (ends <= now()) counts.delete(key); };
-  return (key) => {
-    if (counts.size >= MOST_KEYS) {
-      sweep();
-      if (counts.size >= MOST_KEYS) return false;
+// At most `most` in `time` ms for each key.
+//   take   (key) -> whether it is still allowed, and counts it
+//   sweep  forgets what is over
+// When too many different ones come at once, the oldest is forgotten. A flood can then ask a little more, and shuts nobody else out.
+export const createCounter = ({ most, time }, now, mostKeys = MOST_KEYS) => {
+  const counts = new Map(); // in the order in which they end
+  const sweep = () => {
+    for (const [key, { ends }] of counts) {
+      if (ends > now()) return;
+      counts.delete(key);
     }
-    let count = counts.get(key);
-    if (!count || count.ends <= now()) {
-      count = { sum: 0, ends: now() + time };
-      counts.set(key, count);
-    }
-    count.sum += 1;
-    return count.sum <= most;
+  };
+  const begin = (key) => {
+    counts.delete(key); // else it would keep its old place in the order
+    if (counts.size >= mostKeys) counts.delete(counts.keys().next().value);
+    const count = { sum: 0, ends: now() + time };
+    counts.set(key, count);
+    return count;
+  };
+  return {
+    sweep,
+    take: (key) => {
+      const known = counts.get(key);
+      const count = known && known.ends > now() ? known : begin(key);
+      count.sum += 1;
+      return count.sum <= most;
+    },
   };
 };
 
