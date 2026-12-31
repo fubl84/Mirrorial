@@ -233,11 +233,18 @@ test('without Docker it takes the packages of the system, and stops with the lin
     return run([NAME]);
   })();
   assert.equal(status, 0, said);
-  assert.match(said, /from the packages of Ubuntu: docker\.io docker-compose-v2/);
-  assert.match(calls(), /apt-get .*--no-remove .*install .*docker\.io docker-compose-v2/);
+  assert.match(said, /from the packages of Ubuntu: docker\.io apparmor docker-compose-v2/);
+  assert.match(calls(), /apt-get .*--no-remove .*install .*docker\.io apparmor docker-compose-v2/);
 
   good('remove', '--yes');
   for (const name of ['docker', 'compose', 'calls', 'offered-docker-compose-v2']) fs.rmSync(world(name));
+  set('os-release', 'ID=debian\nVERSION_ID="13"\n');
+  set('offered-docker-compose', '2.26.1-4');
+  set('offered-docker-cli', '26.1.5');
+  assert.match(good(NAME), /from the packages of Debian: docker\.io apparmor docker-cli docker-compose\./);
+
+  good('remove', '--yes');
+  for (const name of ['docker', 'compose', 'calls']) fs.rmSync(world(name));
   set('os-release', 'ID=debian\nVERSION_ID="12"\n');
   set('offered-docker-compose', '1.29.2-3');
   assert.match(stops([NAME], /download\.docker\.com\/linux\/debian\/gpg.*docker-compose-plugin/s), /Nothing was changed/);

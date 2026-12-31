@@ -321,7 +321,10 @@ install_docker() {
     [[ $tries != 6 || $(offered docker.io) ]] || { tail -n 5 "$WORK/apt.log" >&2; stop "The list of packages could not be fetched. The lines above say why."; }
     sleep 10
   done
-  if ! has_docker; then packages+=(docker.io); fi
+  if ! has_docker; then
+    packages+=(docker.io apparmor)
+    if [[ $(offered docker-cli) ]]; then packages+=(docker-cli); fi # Debian 13 has the command itself in a package of its own
+  fi
   for each in docker-compose-plugin docker-compose-v2 docker-compose; do # the last one is version 1 on older systems, which is no good here
     if [[ ! $compose && $(offered "$each") =~ ^([0-9]+:)?([2-9]|[1-9][0-9])\. ]]; then compose=$each; fi
   done
@@ -583,6 +586,7 @@ take_over() {
     say "Version $(version_of now) is the newest, and it is here already."
     start "$NEW" || { cat "$WORK/up" >&2; stop "It could not be started. The lines above say why."; }
     wait_until_good "$NEW" "$PATIENCE" || true
+    forget_old_ones '' # of an update that was cut off by a power failure
   else
     install -d -m 700 -o $RELAY_USER -g $RELAY_USER "$PLACE/data"
     install -d -m 700 -o $WEB_USER -g $WEB_USER "$PLACE/certificates"

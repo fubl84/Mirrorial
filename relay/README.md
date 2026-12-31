@@ -189,6 +189,8 @@ They stand at the top of `server.js`:
 - 10 phones and at most 400 receipts for one mirror, and 200 mirrors.
 - 4 KB for a note, and 130 MB for the whole database.
 
+With a Docker older than version 27, as in Debian 13, all visitors who come over IPv6 share the limit of one visitor.
+
 The mirror has its own limits and does not rely on these. Whatever is unknown or wrong gets the same answer, so nobody can find out which mirrors there are.
 
 When notes from outside are switched off at a mirror, or it takes another server, everything about it is deleted here at once, also waiting notes. A mirror that has not come for 90 days is deleted too.
