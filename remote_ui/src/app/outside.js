@@ -3,8 +3,9 @@ import { api } from './api.js';
 
 // The phones that may write from outside, as the mirror has them. None of it is a setting: each change counts at once.
 //
-//   answer  { isOn, relay, most, connection: { state, answered }, phones: [{ id, name, color, hasMovedOut, device, added, last }],
+//   answer  { isOn, relay, isForgotten, most, connection: { state, answered }, phones: [{ id, name, color, hasMovedOut, device, added, last }],
 //           pairing: null or { step: 'open' | 'asking', name, ends, number, device } }. null: not known yet
+//             isForgotten  false when the server that was given up last did not say that it has deleted what it had
 export const outside = createStore({ answer: null });
 
 let changes = 0; // counts at the start and at the end of each

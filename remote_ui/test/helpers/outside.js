@@ -35,15 +35,25 @@ export const buildPhonePage = async () => {
 //   -> { url, server, trouble, asked, close }
 //        server   what somebody types on the settings page
 //        trouble  { isDown, losesAnswers: count }, only for the browser. The mirror goes on
+//                 { isGone }, only for the mirror
+//        cutMirror  () -> the mirror is gone in the middle of its waiting question, as without power
 export const startOutside = async (folder, limits) => {
   const relay = relayModule.createRelay({ file: ':memory:', word: WORD, limits });
   const port = await relay.listen(0);
   const outside = { trouble: {}, asked: [] };
+  const mirrorSockets = new Set();
+  outside.cutMirror = () => {
+    outside.trouble.isGone = true;
+    mirrorSockets.forEach((socket) => socket.destroy());
+    mirrorSockets.clear();
+  };
   const front = createServer((request, response) => {
     const isBrowser = request.headers['user-agent']?.includes('Mozilla');
     if (isBrowser && outside.trouble.isDown) return request.socket.destroy();
     if (request.url.startsWith('/1/')) {
       if (isBrowser) outside.asked.push(request.url);
+      else mirrorSockets.add(request.socket);
+      if (!isBrowser && outside.trouble.isGone) return request.socket.destroy();
       const asked = ask({ host: '127.0.0.1', port, method: request.method, path: request.url, headers: { ...request.headers, 'x-forwarded-for': isBrowser ? '192.0.2.1' : '192.0.2.2' } }, (answer) => {
         if (isBrowser && outside.trouble.losesAnswers) {
           outside.trouble.losesAnswers -= 1;

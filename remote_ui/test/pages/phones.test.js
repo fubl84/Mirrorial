@@ -10,7 +10,7 @@ import {
 } from '../helpers/outside.js';
 import { checkFocus, checkRules, checkWidth } from '../helpers/rules.js';
 import {
-  buildSite, openBrowser, openPage, withoutPicture,
+  SIZES, buildSite, openBrowser, openPage, withoutPicture,
 } from '../helpers/site.js';
 
 // The card "Notes from outside" under System, with a phone beside it and the real relay between the two.
@@ -79,20 +79,29 @@ describe('the card for the phones', { skip }, () => {
     return phone.getByText(/^\d{3} \d{3}$/).textContent();
   };
 
-  test('it is off until somebody names a server, and before that the mirror asks nobody', async () => {
+  const addressIn = (where, texts = words) => where.getByRole('textbox', { name: texts.address });
+
+  test('it is off until somebody enters the address of a server, and then the steps are gone', async () => {
     const page = await open();
-    await says(card(page), words.isOnHelp);
-    await card(page).getByRole('switch', { name: words.isOn }).click();
-    const field = sheet(page).getByRole('textbox', { name: words.address });
-    for (const [typed, problem] of [['', shell.codes.missing], ['http://notes.example.org', words.codes.not_https], ['https://notes.example.org/page', words.codes.no_address]]) {
+    await says(card(page), words.own.need);
+    assert.equal(await card(page).getByRole('switch').count(), 0);
+    await press(card(page), words.own.goOn);
+    const field = addressIn(card(page));
+    assert.ok(await field.evaluate((element) => element === document.activeElement), 'whoever has an address is at its field at once');
+    for (const [typed, problem] of [
+      ['', shell.codes.missing], ['http://notes.example.org', words.codes.not_https], ['https://notes.example.org/page#word', words.codes.no_address], ['https://notes.example.org/', words.own.noWord], ['notes.example.org', words.own.noWord],
+    ]) {
       await field.fill(typed);
-      await press(sheet(page), words.switchOn);
-      await says(sheet(page), problem);
+      await press(card(page), words.switchOn);
+      await says(card(page), problem);
     }
     assert.deepEqual([(await stored()).isOn, (await stored()).relay], [false, '']);
     await field.fill(outside.server);
-    await press(sheet(page), words.switchOn);
+    await field.press('Enter');
     await says(card(page), words.states.works);
+    await says(card(page), words.isOffHelp);
+    assert.equal(await card(page).getByText(words.own.need).count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), words.title, 'the focus is not lost with the field');
     await says(card(page), words.none);
     await card(page).getByText(words.server, { exact: true }).click();
     await says(card(page), words.serverNow(new URL(outside.url).host));
@@ -102,6 +111,53 @@ describe('the card for the phones', { skip }, () => {
     await says(card(page), words.isOnHelp);
     assert.equal((await stored()).connection.state, 'off');
     assert.deepEqual(page.problems, []);
+  });
+
+  test('the name of the server fills in the command, and nothing else gets into it', async () => {
+    const page = await open();
+    const name = card(page).getByRole('textbox', { name: words.own.name });
+    const command = card(page).locator('code');
+    assert.equal(await command.count(), 0);
+    for (const typed of ['notes', 'notes.example.org; reboot', '$(reboot).example.org', '192.0.2.1']) {
+      await name.fill(typed);
+      await name.blur();
+      await says(card(page), words.own.noName);
+      assert.equal(await command.count(), 0, typed);
+    }
+    await name.fill('https://Notes.Example.org/');
+    const text = 'curl -fsSL https://raw.githubusercontent.com/fubl84/Mirrorial/main/relay/setup.sh | sudo bash -s -- notes.example.org';
+    assert.equal(await command.textContent(), text);
+    // A mirror has a plain http:// address, and there a page has no navigator.clipboard.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined });
+      document.addEventListener('copy', () => { window.copied = window.getSelection().toString(); });
+    });
+    await press(card(page), TEXTS.en.system.phone.copyIt(words.own.command));
+    await says(card(page), TEXTS.en.system.phone.copied);
+    assert.equal(await page.evaluate(() => window.copied), text);
+    await name.fill('');
+    await name.press('Control+v');
+    assert.equal(await name.inputValue(), text, 'without a line end, which would start it at once');
+    assert.deepEqual(page.problems, []);
+  });
+
+  test('switched off while the server is not there, the card says that something can be left at it', async () => {
+    await switchOn();
+    const page = await open();
+    await says(card(page), words.states.works);
+    const turn = () => card(page).getByRole('switch', { name: words.isOn }).click();
+    await turn();
+    await says(card(page), words.isOnHelp);
+    assert.equal(await card(page).getByText(words.notForgotten).count(), 0);
+    await turn();
+    await says(card(page), words.states.works);
+    outside.trouble.isGone = true;
+    await turn();
+    await says(card(page), words.notForgotten);
+    delete outside.trouble.isGone;
+    await turn();
+    await says(card(page), words.states.works);
+    assert.equal(await card(page).getByText(words.notForgotten).count(), 0);
   });
 
   test('it says so when the notes have no place on the mirror', async () => {
@@ -229,6 +285,7 @@ describe('the card for the phones', { skip }, () => {
     await sheet(page).getByRole('textbox', { name: words.address }).fill(`${outside.url}/#another-word-than-that`);
     await press(sheet(page), words.take);
     await says(card(page), words.states.refused);
+    assert.equal(await card(page).getByRole('button', { name: `${shell.add}: ${words.add}` }).count(), 0);
     await press(card(page), words.useOther);
     await sheet(page).getByRole('textbox', { name: words.address }).fill(outside.server);
     await press(sheet(page), words.take);
@@ -256,12 +313,19 @@ describe('the card for the phones', { skip }, () => {
         const texts = TEXTS[language].system.outside;
         const check = (page, where) => checkRules(page, `${where}, ${language}, ${size}`);
         const page = await open({ language, size, reducedMotion: 'reduce' });
-        await card(page, texts).getByRole('switch', { name: texts.isOn }).waitFor();
+        await says(card(page, texts), texts.own.need);
         await check(page, 'off');
-        await card(page, texts).getByRole('switch', { name: texts.isOn }).click();
-        await check(page, 'server');
-        await sheet(page).getByRole('textbox', { name: texts.address }).fill(outside.server);
-        await press(sheet(page), texts.switchOn);
+        await card(page, texts).getByRole('textbox', { name: texts.own.name }).fill('zettel-der-familie-muster.example.org');
+        await card(page, texts).locator('code').waitFor();
+        await check(page, 'command');
+        if (size === 'computer') await checkFocus(page, `off, ${language}`);
+        else {
+          await page.setViewportSize({ width: 320, height: 640 });
+          await checkWidth(page, `off and small, ${language}`);
+          await page.setViewportSize(SIZES.phone);
+        }
+        await addressIn(card(page, texts), texts).fill(outside.server);
+        await press(card(page, texts), texts.switchOn);
         await says(card(page, texts), texts.states.works);
         await press(card(page, texts), `${TEXTS[language].shell.add}: ${texts.add}`);
         await sheet(page).getByRole('radio', { name: texts.other, exact: true }).click();
@@ -277,6 +341,11 @@ describe('the card for the phones', { skip }, () => {
         await card(page, texts).getByRole('listitem').waitFor();
         await card(page, texts).getByText(texts.server, { exact: true }).click();
         await check(page, 'list');
+        await press(card(page, texts), texts.useOther);
+        await sheet(page).getByText(texts.own.title, { exact: true }).click();
+        await sheet(page).getByRole('textbox', { name: texts.own.name }).waitFor();
+        await check(page, 'other server');
+        await press(sheet(page), TEXTS[language].shell.cancel);
         if (size === 'computer') await checkFocus(page, `list, ${language}`);
         await press(card(page, texts), texts.removeIt('Ben', texts.devices.android));
         await check(page, 'remove');

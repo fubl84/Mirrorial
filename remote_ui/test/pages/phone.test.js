@@ -40,6 +40,12 @@ describe('the page for the phones', { skip }, () => {
     });
   });
 
+  // Without power it says nothing to the server. With it again it asks at once.
+  const cutPower = () => outside.cutMirror();
+  const givePower = () => {
+    outside.trouble = {};
+    return mirror.ask('PUT', '/api/phones', { server: outside.server });
+  };
   const phones = async () => (await mirror.ask('GET', '/api/phones')).json;
   const notes = async () => (await mirror.ask('GET', '/api/notes')).json.notes;
   const until = async (isSo, what = String(isSo)) => {
@@ -136,15 +142,28 @@ describe('the page for the phones', { skip }, () => {
 
   test('the mirror is off: the note waits, and the page says so', async () => {
     const { page } = await pair();
-    await mirror.ask('PUT', '/api/phones', { isOn: false });
+    cutPower();
     await send(page, 'Good luck');
     await heading(page, en.states.sent.title());
     await heading(page, en.states.waiting.title());
     await page.getByText(/It is probably switched off/).waitFor();
     assert.deepEqual(await notes(), []);
-    await mirror.ask('PUT', '/api/phones', { isOn: true });
+    await givePower();
     await showIt(await onMirror('Good luck'));
     await page.getByRole('heading', { level: 1, name: /since/ }).waitFor({ timeout: 12_000 });
+  });
+
+  test('switched off at home: the page says that the phone is not known, and after switching on it writes again', async () => {
+    const { page } = await pair();
+    await mirror.ask('PUT', '/api/phones', { isOn: false });
+    await field(page).fill('Good luck');
+    await button(page, en.send).click();
+    await heading(page, en.unknown.gone.title);
+    await mirror.ask('PUT', '/api/phones', { isOn: true });
+    await page.reload();
+    await field(page).waitFor();
+    await send(page, 'Good luck again');
+    await onMirror('Good luck again');
   });
 
   test('without a connection the words stay, and the same words again are one note', async () => {
@@ -290,11 +309,11 @@ describe('the page for the phones', { skip }, () => {
         await page.getByRole('alert').getByText(texts.noAnswer).waitFor();
         await check(page, 'no connection');
         outside.trouble = {};
-        await mirror.ask('PUT', '/api/phones', { isOn: false });
+        cutPower();
         await button(page, texts.tryAgain).click();
         await heading(page, texts.states.waiting.title());
         await check(page, 'waiting');
-        await mirror.ask('PUT', '/api/phones', { isOn: true });
+        await givePower();
         const note = await until(async () => (await notes())[0]);
         await showIt(note);
         await page.getByRole('heading', { level: 1, name: texts.states.shown.title(texts.at(texts.format.clock(new Date()))).slice(0, 5) }).waitFor({ timeout: 12_000 });

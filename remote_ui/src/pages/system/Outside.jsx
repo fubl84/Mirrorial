@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { RefreshCw, Smartphone, Trash2 } from 'lucide-react';
-import { chooseServer, loadOutside, makeNewAddress, outside, removePhone, switchOutside } from '../../app/outside.js';
+import { loadOutside, makeNewAddress, outside, removePhone, switchOutside } from '../../app/outside.js';
 import { problemOf } from '../../app/problem.js';
 import { useStore } from '../../settings/createStore.js';
 import { useSettings } from '../../settings/index.js';
@@ -14,7 +14,7 @@ import { Notice } from '../../ui/Notice.jsx';
 import { ActionProblem } from '../../ui/Panel.jsx';
 import { Sheet } from '../../ui/Sheet.jsx';
 import { State } from '../../ui/State.jsx';
-import { SwitchField, TextField } from '../../ui/fields.jsx';
+import { SwitchField } from '../../ui/fields.jsx';
 import { keepFocus } from '../../ui/focus.js';
 import { useRun } from '../../ui/useRun.js';
 import { NotesPlace } from '../home/NotesPlace.jsx';
@@ -22,6 +22,8 @@ import { isShown } from '../mirror/parts.js';
 import { useSide } from '../mirror/useSide.js';
 import { AddOutside, Compare } from './AddOutside.jsx';
 import { Line, Lines } from './Line.jsx';
+import { FirstServer, OwnServerSteps } from './OwnServer.jsx';
+import { useServerAddress } from './useServerAddress.jsx';
 
 const CARD = 'outside';
 const LOOK_AGAIN = 4000; // ms
@@ -53,60 +55,25 @@ const AskFirst = ({ ask: { title, text, more, button }, icon, onYes, onClose }) 
   );
 };
 
-//   isFirst  there was none before, and somebody wants to switch it on
-const ServerSheet = ({ isFirst, hasPhones, onClose }) => {
+const ServerSheet = ({ hasPhones, onClose }) => {
   const { system: { outside: texts }, shell } = useTexts();
-  const [address, setAddress] = useState('');
-  const [isBusy, setIsBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const formId = useId();
-  const take = async (event) => {
-    event.preventDefault();
-    if (isBusy) return;
-    if (!address.trim()) {
-      setProblem(shell.codes.missing);
-      event.currentTarget.querySelector('input').focus();
-      return;
-    }
-    setIsBusy(true);
-    setProblem('');
-    try {
-      await chooseServer(address);
-      if (isFirst) await switchOutside(true);
-      announce(isFirst ? texts.isOnNow : texts.serverTaken);
+  const { isBusy, submit, field } = useServerAddress({
+    help: texts.addressHelp, onTaken: () => {
+      announce(texts.serverTaken);
       onClose();
-    } catch (error) {
-      setProblem(problemOf(error, texts.codes));
-      announce(problemOf(error, texts.codes));
-      setIsBusy(false);
-    }
-  };
+    },
+  });
+  const formId = useId();
   return (
     <Sheet
-      title={isFirst ? texts.firstServer : texts.otherServer}
+      title={texts.otherServer}
       isBusy={isBusy}
       onClose={onClose}
-      footer={<><Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button><Button kind="main" type="submit" form={formId} isWaiting={isBusy}>{isFirst ? texts.switchOn : texts.take}</Button></>}
+      footer={<><Button kind="quiet" isWaiting={isBusy} onClick={onClose}>{shell.cancel}</Button><Button kind="main" type="submit" form={formId} isWaiting={isBusy}>{texts.take}</Button></>}
     >
-      <form id={formId} onSubmit={take} className="grid grid-cols-1 gap-4">
-        <TextField
-          label={texts.address}
-          help={texts.addressHelp}
-          error={problem}
-          value={address}
-          onChange={(next) => {
-            setAddress(next);
-            setProblem('');
-          }}
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder={texts.addressExample}
-        />
-      </form>
-      <Notice title={texts.sees}>{texts.seesText}</Notice>
+      <form id={formId} onSubmit={submit} className="grid grid-cols-1 gap-4">{field}</form>
       {hasPhones && <Notice tone="amber">{texts.otherServerText}</Notice>}
+      <More label={texts.own.title}><OwnServerSteps /></More>
     </Sheet>
   );
 };
@@ -133,24 +100,25 @@ export const Outside = () => {
     return () => clearInterval(timer);
   }, [isOn]);
   if (!answer) return <Card id={CARD} title={texts.title} help={texts.help} />; // it is the last one, so what comes later moves nothing
-  const { relay, phones, most, connection, pairing } = answer;
+  const { relay, isForgotten, phones, most, connection, pairing } = answer;
   const host = relay.replace(/^https?:\/\//, '');
   const close = () => {
     setSheet(null);
     keepFocus(CARD);
   };
   const turn = (next) => {
-    if (next && !relay) setSheet({ is: 'server', isFirst: true });
-    else if (!busy) run('switch', () => switchOutside(next).then(() => announce(next ? texts.isOnNow : texts.isOffNow)));
+    if (!busy) run('switch', () => switchOutside(next).then(() => announce(next ? texts.isOnNow : texts.isOffNow)));
   };
   const subOf = ({ device, last, hasMovedOut }) => `${texts.devices[device]}, ${last ? texts.last(format.when(last)) : texts.noneYet}${hasMovedOut ? `. ${texts.movedOut}` : ''}`;
   return (
     <Card id={CARD} title={texts.title} help={texts.help}>
       <Lines>
         <div className="pb-2">
-          <SwitchField label={texts.isOn} help={isOn ? undefined : texts.isOnHelp} value={isOn} onChange={turn} />
+          {relay ? <SwitchField label={texts.isOn} help={isOn ? texts.isOffHelp : texts.isOnHelp} value={isOn} onChange={turn} />
+            : <FirstServer onTaken={() => { turn(true); keepFocus(CARD); }} />}
           {isOn && <Connection connection={connection} />}
           {problem && <div className="mt-2"><ActionProblem text={problem} /></div>}
+          {isForgotten === false && <div className="mt-3"><Notice tone="amber" title={texts.notForgotten}>{texts.notForgottenText}</Notice></div>}
         </div>
         {isOn && pairing?.step === 'asking' && !sheet && (
           <div className="py-3"><Notice tone="amber" icon={Smartphone} title={texts.wants(pairing.name)} action={<Button onClick={() => setSheet({ is: 'compare' })}>{texts.compareButton}</Button>}>{texts.wantsText}</Notice></div>
@@ -160,7 +128,7 @@ export const Outside = () => {
           <div className="py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-semibold">{texts.phones}</h3>
-              {phones.length < most && <AddButton what={texts.add} onClick={() => setSheet({ is: 'add' })} />}
+              {phones.length < most && connection.state !== 'refused' && <AddButton what={texts.add} onClick={() => setSheet({ is: 'add' })} />}
             </div>
             {phones.length > 0 ? (
               <List label={texts.phones}>
@@ -190,7 +158,7 @@ export const Outside = () => {
           </div>
         )}
       </Lines>
-      {sheet?.is === 'server' && <ServerSheet isFirst={sheet.isFirst} hasPhones={phones.length > 0} onClose={close} />}
+      {sheet?.is === 'server' && <ServerSheet hasPhones={phones.length > 0} onClose={close} />}
       {sheet?.is === 'add' && <AddOutside onClose={close} />}
       {sheet?.is === 'compare' && pairing?.step === 'asking' && <Compare pairing={pairing} onDone={close} onClose={close} />}
       {sheet?.is === 'remove' && (
