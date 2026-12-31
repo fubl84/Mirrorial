@@ -57,7 +57,7 @@ export const CopyText = ({ label, help, text }) => {
   return (
     <div className="grid grid-cols-1 gap-2">
       <p className="text-label font-semibold">{label}</p>
-      <code ref={box} className="block rounded-xl border border-control bg-input px-3.5 py-2.5 text-small [overflow-wrap:anywhere]">{text}</code>
+      <code ref={box} className="block rounded-xl border border-control bg-input px-3.5 py-2.5 text-small [font-variant-ligatures:none] [overflow-wrap:anywhere]">{text}</code>
       <CopyButton label={label} select={() => window.getSelection().selectAllChildren(box.current)} className="justify-self-start" />
       <p className="text-small text-soft">{help}</p>
     </div>
