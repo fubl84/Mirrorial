@@ -1,7 +1,11 @@
 # What setup.sh starts, together with compose.caddy.yml or compose.traefik.yml. The values come from the file `settings` that it writes.
 #
-#   relay  has no way to the internet and no port. It may write into data/ and nowhere else, so it cannot change the page
-#   web    gives out the page, and passes on what is for the relay. It may write only the certificates
+#   relay                has no way to the internet or to the server itself, and no port. It may write into data/ and nowhere else, so it
+#                        cannot change the page
+#   mirrorial-notes-web  gives out the page, and passes on what is for the relay. It may write only the certificates
+#
+# Docker makes the name of a service known in every network that it is in, also in the one of a Traefik with all its sites. So whatever
+# stands there needs a name that no other site has.
 name: mirrorial-notes-server
 
 services:
@@ -27,10 +31,10 @@ services:
     volumes:
       - ..:/relay:ro
       - ${NOTES_HOME:?}/data:/data
-    networks: [inside]
+    networks: { inside: { aliases: [mirrorial-notes-relay] } }
     logging: &small { driver: json-file, options: { max-size: 1m, max-file: "2" } }
 
-  web:
+  mirrorial-notes-web:
     image: ${NOTES_CADDY_IMAGE:?}
     restart: unless-stopped
     user: "8322:8322"
@@ -47,4 +51,6 @@ services:
     logging: *small
 
 networks:
-  inside: { internal: true }
+  inside:
+    internal: true
+    driver_opts: { com.docker.network.bridge.inhibit_ipv4: "true" } # no address for the server in it, so the relay does not reach that

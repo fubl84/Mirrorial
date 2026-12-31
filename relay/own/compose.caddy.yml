@@ -1,6 +1,6 @@
 # On a server where nothing else uses the ports 80 and 443. Caddy gets the certificate itself and renews it.
 services:
-  web:
+  mirrorial-notes-web:
     ports: ["80:80", "443:443"]
     environment:
       NOTES_SITE: ${NOTES_NAME:?}

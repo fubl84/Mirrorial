@@ -29,7 +29,7 @@
 		-Server
 	}
 	handle /1/* {
-		reverse_proxy relay:8321 {
+		reverse_proxy mirrorial-notes-relay:8321 {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Mirrorial-Gate {$NOTES_GATE}
 		}

@@ -464,7 +464,7 @@ wait_until_good() {
 
 why_no_certificate() {
   local said=
-  if [[ $NOTES_WAY == caddy ]]; then said=$(compose "$1" logs --no-log-prefix web 2> /dev/null | grep -o '"detail":"[^"]*"' | tail -n 1 | cut -d '"' -f 4 || true); fi
+  if [[ $NOTES_WAY == caddy ]]; then said=$(compose "$1" logs --no-log-prefix mirrorial-notes-web 2> /dev/null | grep -o '"detail":"[^"]*"' | tail -n 1 | cut -d '"' -f 4 || true); fi
   cat << WHY
 
 There is no certificate for $NAME yet. It comes by itself as soon as the server can be reached from
@@ -616,7 +616,7 @@ take_over() {
       if [[ $was_good || ! $IS_CERTIFICATE ]]; then
         if [[ $IS_CERTIFICATE ]]; then why_no_certificate "$NEW"
         elif [[ $WRONG == *relay* ]]; then compose "$NEW" logs --tail 10 relay >&2
-        else compose "$NEW" logs --tail 5 web >&2; fi
+        else compose "$NEW" logs --tail 5 mirrorial-notes-web >&2; fi
         stop "$WRONG"
       fi
     fi

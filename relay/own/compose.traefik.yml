@@ -3,7 +3,7 @@ services:
   relay:
     labels: { traefik.enable: "false" } # some take every container that does not say no
 
-  web:
+  mirrorial-notes-web:
     environment:
       NOTES_SITE: http://:80
       # Traefik shows the gate, see below. Another container in its network does not have it, and the relay does not hear it.
