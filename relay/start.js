@@ -11,8 +11,8 @@ process.umask(0o077); // the file is for this user alone
 try {
   const relay = createRelay({ file, word, proxies, gate });
   await relay.listen(Number(port), host);
-  console.log(`The relay listens on ${host}, port ${port}.`);
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => relay.close().then(() => process.exit(0)));
+  console.log(`The relay listens on ${host}, port ${port}.`);
 } catch (error) {
   console.error(`The relay does not start: ${error.message}`);
   process.exit(1);
