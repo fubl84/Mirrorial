@@ -136,7 +136,7 @@ export default {
       hasOne: 'Habt ihr schon eine Adresse bekommen?',
       goOn: 'Weiter bei Schritt 3',
       rent: 'Server und Namen besorgen',
-      rentText: 'Mietet einen kleinen Server, auf dem Ubuntu oder Debian läuft. Außerdem braucht ihr einen Namen im Internet, also eine Domain oder eine Subdomain, der auf diesen Server zeigt.',
+      rentText: 'Mietet einen kleinen Server, auf dem Ubuntu 24.04 oder Debian 13 läuft. Außerdem braucht ihr einen Namen im Internet, also eine Domain oder eine Subdomain, der auf diesen Server zeigt.',
       setUp: 'Den Server einrichten',
       name: 'Name des Servers',
       nameHelp: 'Sobald er hier steht, erscheint darunter der Befehl für die Einrichtung.',

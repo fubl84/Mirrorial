@@ -138,7 +138,7 @@ export default {
       hasOne: 'Has somebody given you an address already?',
       goOn: 'Go on at step 3',
       rent: 'Get a server and a name',
-      rentText: 'Rent a small server that runs Ubuntu or Debian. You also need a name on the internet, a domain or a subdomain, that points at this server.',
+      rentText: 'Rent a small server that runs Ubuntu 24.04 or Debian 13. You also need a name on the internet, a domain or a subdomain, that points at this server.',
       setUp: 'Set up the server',
       name: 'Name of the server',
       nameHelp: 'As soon as it is here, the command for the setup appears below.',
