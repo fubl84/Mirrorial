@@ -9,6 +9,8 @@ PROJECT_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 ARCH=${1:-arm64}
 COMMIT=$(git -C "$PROJECT_ROOT" rev-parse --short=12 HEAD)
 ARCHIVE="$PROJECT_ROOT/dist/mirrorial-$COMMIT-$ARCH.tar.gz"
+# Only sign.js needs it. The packages of others that are installed here do not hear where the key is.
+unset MIRRORIAL_SIGNING_KEY
 
 KEYS=$(git -C "$PROJECT_ROOT" show HEAD:backend/src/updates/trust.js | node -p 'const file = {}; new Function("module", fs.readFileSync(0, "utf8"))(file); file.exports.KEYS.length')
 if [[ $KEYS == 0 ]]; then
@@ -26,7 +28,7 @@ VERSION=$(node -p 'JSON.parse(fs.readFileSync(process.argv[1])).version' "$WORK/
 NAME="mirrorial-$VERSION"
 
 echo "📦 Packages of the backend"
-(cd "$WORK/backend" && npm ci --omit=dev --no-audit --no-fund)
+(cd "$WORK/backend" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
 # Such a file would be for this computer and not for the mirror.
 [[ -z $(find "$WORK/backend/node_modules" -name '*.node' -print -quit) ]] || { echo "❌ A package of the backend is made for one kind of computer only." >&2; exit 1; }
 

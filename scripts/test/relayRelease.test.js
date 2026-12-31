@@ -42,7 +42,7 @@ beforeEach(() => {
   write(inProject('remote_ui/package.json'), '{}');
   write(inProject('.gitignore'), 'dist/\n');
   write(inProject('CHANGELOG.md'), '# What is new\n\n## 2.7.0 (10 January 2027)\n\n**A server.** It is yours.\n\n## 2.6.0 (31 December 2026)\n\n**Pollen.** Everywhere.\n');
-  write(path.join(home, 'bin/npm'), '#!/bin/bash\nif [[ $* == "run build:phone" ]]; then mkdir -p ../relay/dist; echo "<title>page</title>" > ../relay/dist/index.html; fi\n', 0o755);
+  write(path.join(home, 'bin/npm'), '#!/bin/bash\necho "$*, key: $MIRRORIAL_SIGNING_KEY" >> "$HOME/npm"\nif [[ $* == "run build:phone" ]]; then mkdir -p ../relay/dist; echo "<title>page</title>" > ../relay/dist/index.html; fi\n', 0o755);
   write(path.join(home, 'bin/gh'), '#!/bin/bash\nprintf "%s\\n" "$@" > "$HOME/gh"\n', 0o755);
   env = { HOME: home, PATH: `${path.join(home, 'bin')}:${path.dirname(process.execPath)}:/usr/bin:/bin`, MIRRORIAL_SIGNING_KEY: path.join(home, 'key.pem') };
   const key = /'([^']+)'/.exec(good('make_key.js', [env.MIRRORIAL_SIGNING_KEY]))[1];
@@ -61,6 +61,22 @@ test('the same commit gives the same archive, with the page and without tests', 
   const names = execFileSync('tar', ['-tzf', archive()], { encoding: 'utf8' }).split('\n');
   for (const name of ['setup.sh', 'dist/index.html', 'own/compose.yml', 'version', 'LICENSE']) assert.ok(names.includes(`mirrorial-relay/${name}`), name);
   assert.deepEqual(names.filter((name) => /test|node_modules/.test(name)), []);
+});
+
+test('no package of others hears where the key is, or runs a script while it is installed', () => {
+  good('build_relay.sh');
+  write(inProject('backend/src/settings/migrate.js'), 'module.exports = { VERSION: 2 };');
+  for (const file of ['scripts/x', 'configs/x', 'CHANGELOG.de.md', 'backend/test/x', 'backend/scripts/x', 'scripts/test/x']) write(inProject(file), '');
+  write(path.join(home, 'bin/npm'), '#!/bin/bash\necho "$*, key: $MIRRORIAL_SIGNING_KEY" >> "$HOME/npm"\nmkdir node_modules\n', 0o755);
+  commit();
+  const head = git('rev-parse', '--short=12', 'HEAD');
+  const built = path.join(home, 'built');
+  write(path.join(built, 'remote_ui/dist/version.json'), JSON.stringify({ commit: head }));
+  execFileSync('tar', ['-C', built, '-czf', inProject(`dist/mirrorial-${head}-arm64.tar.gz`), 'remote_ui']);
+  good('build_package.sh');
+  assert.deepEqual(fs.readFileSync(path.join(home, 'npm'), 'utf8').split('\n').filter(Boolean), [
+    'ci --ignore-scripts --no-audit --no-fund, key: ', 'run build:phone, key: ', 'ci --omit=dev --ignore-scripts --no-audit --no-fund, key: ',
+  ]);
 });
 
 test('it is not made of what is in no commit, and not without the key', () => {
