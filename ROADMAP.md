@@ -4,7 +4,6 @@ What comes after version 2.5.0. What is built already stands in [CHANGELOG.md](C
 
 ## Next modules and features
 
-- **Pollen, UV and air quality.** From Open-Meteo, without a key, as a quiet tile and as a line in the daily brief when a value is high.
 - **Lists.** Shopping and things to do, from Home Assistant or written on the settings page.
 - **Headlines.** One to three from a feed that the family chooses, without moving text.
 - **The screen sleeps and wakes.** By the time of day or when somebody comes, without switching the mirror off.

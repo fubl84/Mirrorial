@@ -1,5 +1,9 @@
 # What is new
 
+*In the next version:*
+
+**Pollen, UV and air quality.** The new tile *Pollen, UV and air* says what is raised today, for example *Birch pollen high* or *UV 7 around 13:00*. When nothing is, one quiet line says so. You choose which kinds of pollen matter to you, and whether you want UV and the air. The place is the one of your weather tile. The pollen are only known in Europe. High values also stand in the daily brief while the tile is on the mirror.
+
 ## 2.5.0 (30 December 2026)
 
 **Notes from outside.** A phone that you have let in can write a note from anywhere, for example on the way home. It needs no app, only a page that stays on its Home Screen. Under **System > Notes from outside** you add a phone with a code for its camera and your PIN, and you can remove each one again. The words are encrypted on the phone and opened on the mirror. It is off until you switch it on, and it needs the address of a relay, a small server that passes the notes on. Send no passwords this way.

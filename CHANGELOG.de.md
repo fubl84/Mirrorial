@@ -1,5 +1,9 @@
 # Was ist neu
 
+*In der nächsten Version:*
+
+**Pollen, UV und Luftqualität.** Das neue Tile *Pollen, UV und Luft* zeigt, was heute erhöht ist, zum Beispiel *Birkenpollen hoch* oder *UV 7 gegen 13:00*. Ist nichts erhöht, steht dort nur eine unauffällige Zeile. Ihr wählt aus, welche Pollen für euch wichtig sind und ob ihr UV und die Luft sehen wollt. Der Ort ist der aus eurem Wetter-Tile. Pollenwerte gibt es nur für Europa. Hohe Werte stehen auch im Tagesüberblick, solange das Tile auf dem Spiegel ist.
+
 ## 2.5.0 (30 December 2026)
 
 **Zettel von unterwegs.** Ein Handy, das du hereingelassen hast, kann von überall einen Zettel schreiben, zum Beispiel auf dem Heimweg. Es braucht keine App, nur eine Seite, die auf seinem Home-Bildschirm bleibt. Unter **System > Zettel von unterwegs** fügst du ein Handy mit einem Code für seine Kamera und deiner PIN hinzu, und jedes kannst du wieder entfernen. Die Worte werden auf dem Handy verschlüsselt und erst auf dem Spiegel geöffnet. Es ist aus, bis du es einschaltest, und es braucht die Adresse eines Relays, also eines kleinen Servers, der die Zettel weitergibt. Schick auf diesem Weg keine Passwörter.

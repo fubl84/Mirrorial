@@ -10,7 +10,7 @@ Developed by **Christoph Seiler | Flaming Battenberg**.
 
 ## What is in it
 
-- Clock, weather, calendar, routes with travel times, the departures of a stop, the bins, the next hours, Home Assistant, a check of the house before you leave, and a daily brief for the family
+- Clock, weather, calendar, routes with travel times, the departures of a stop, the bins, the next hours, pollen, UV and air quality, Home Assistant, a check of the house before you leave, and a daily brief for the family
 - A settings page in German and English for phones, tablets and computers. It shows the real mirror while you change it
 - Calendars by subscription link (iCal, webcal) and CalDAV, or straight from a Google account
 - Up to three tiles that take turns at one place
@@ -439,6 +439,19 @@ The tile **Hours ahead** shows the weather and the events of the next hours on o
 - **The place** is that of the first weather tile, first upright and then sideways. When there are weather tiles for several places, its name stands above the hours. Without a weather tile there are only the events.
 - **OpenWeatherMap** gives the weather in steps of three hours, so the hours in between are estimated. Open-Meteo knows each hour.
 
+## Pollen, UV and air
+
+The tile **Pollen, UV and air** says in the morning what is raised today, for example "Birch pollen high", "UV 7 around 13:00" or "Air poor". When nothing is, one quiet line says so.
+
+- **What you choose.** Which kinds of pollen matter to you (alder, birch, grass, mugwort, ragweed and olive), and whether you want UV and the air quality.
+- **The place** is that of the first weather tile, first upright and then sideways. Without a weather tile there is no place, and the tile says so. The name of the place is not shown.
+- **What counts as raised.** Pollen from *moderate* on, as the mean of the whole day, with the thresholds of MeteoSwiss, and for olives those of the Spanish network REA. UV from 3 on, where the WHO begins to advise protection. The air from *poor* on in the European Air Quality Index. *Moderate* is grey, and everything above is amber. All the numbers and where they are from stand in [`backend/src/air/levels.js`](backend/src/air/levels.js).
+- **The time of day.** UV and air only count for the hours that are left today, so in the evening the sun is no longer mentioned.
+- **Outside Europe** nobody forecasts the pollen, so the tile only shows UV and air there.
+- **The answers** are a forecast and no measurement at your door. Each place is asked for every two hours. When the last answer is older than six hours, the tile says from when it is, and after a day it shows none.
+
+The **daily brief** says in its dim note what is *high* or worse, until 17:00 and only when this tile is on the mirror. Any other note goes first.
+
 ## Departures
 
 The tile **Departures** shows which buses, trams and trains leave next from one stop. For a second stop, put a second tile on the mirror.
@@ -496,6 +509,7 @@ The card is built after every calendar sync and answered from memory, so a slow 
 | Question | Asked at | Asked with |
 |---|---|---|
 | Weather, official warnings, holidays | Open-Meteo or OpenWeatherMap, Bright Sky (DWD), OpenHolidays. The position of the home is rounded to about a kilometre | every choice |
+| Pollen, UV and air quality, only while the tile **Pollen, UV and air** is on a mirror | Open-Meteo, with the position of the weather tile, rounded to about a kilometre | every choice, also *Nothing*. Take the tile off the mirror when you do not want that |
 | The town of a weather tile, when you look for it | Open-Meteo, with the name as you typed it | every choice |
 | A route that you put on the mirror yourself, in the tile **Routes** | Google Routes or openrouteservice, with your key | every choice, also *Nothing*. Take the route off the mirror when you do not want that |
 | What leaves at the stop of the tile **Departures** | Transitous, with the position of the stop | every choice, also *Nothing*. Take the tile off the mirror when you do not want that |
@@ -508,7 +522,7 @@ The card is built after every calendar sync and answered from memory, so a slow 
 
 A [work calendar](#work-calendars) is left out of the last three until you allow it. Titles, notes and names are not sent to any of these services. The update server is asked once a day with the version of the mirror and the type of its processor, until you switch that off under **System**. A request names Mirrorial, its version and the address of this project, because Transitous wants to know who asks.
 
-The data comes from [Open-Meteo](https://open-meteo.com/), the [Deutscher Wetterdienst](https://www.dwd.de/) by way of [Bright Sky](https://brightsky.dev/), the [OpenHolidays API](https://www.openholidaysapi.org/), [Transitous](https://transitous.org/sources/) and, with your key, Google Maps, [openrouteservice.org by HeiGIT](https://openrouteservice.org/), [aviationstack](https://aviationstack.com/) and OpenWeatherMap.
+The data comes from [Open-Meteo](https://open-meteo.com/), for pollen, UV and air with the forecasts of the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/) (CAMS ENSEMBLE), the [Deutscher Wetterdienst](https://www.dwd.de/) by way of [Bright Sky](https://brightsky.dev/), the [OpenHolidays API](https://www.openholidaysapi.org/), [Transitous](https://transitous.org/sources/) and, with your key, Google Maps, [openrouteservice.org by HeiGIT](https://openrouteservice.org/), [aviationstack](https://aviationstack.com/) and OpenWeatherMap.
 
 ### What a language model may read
 
