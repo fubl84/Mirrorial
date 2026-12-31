@@ -1,0 +1,50 @@
+# What setup.sh starts, together with compose.caddy.yml or compose.traefik.yml. The values come from the file `settings` that it writes.
+#
+#   relay  has no way to the internet and no port. It may write into data/ and nowhere else, so it cannot change the page
+#   web    gives out the page, and passes on what is for the relay. It may write only the certificates
+name: mirrorial-notes-server
+
+services:
+  relay:
+    image: ${NOTES_NODE_IMAGE:?}
+    restart: unless-stopped
+    init: true
+    user: "8321:8321"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    pids_limit: 64
+    working_dir: /relay
+    command: [node, start.js]
+    environment:
+      MIRRORIAL_RELAY_WORD: ${NOTES_WORD:?}
+      MIRRORIAL_RELAY_GATE: ${NOTES_GATE:?}
+      MIRRORIAL_RELAY_FILE: /data/relay.sqlite
+      MIRRORIAL_RELAY_HOST: 0.0.0.0 # of the container
+      # The web server is the only other one in this network, whatever address Docker gives it.
+      MIRRORIAL_RELAY_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    volumes:
+      - ..:/relay:ro
+      - ${NOTES_HOME:?}/data:/data
+    networks: [inside]
+    logging: &small { driver: json-file, options: { max-size: 1m, max-file: "2" } }
+
+  web:
+    image: ${NOTES_CADDY_IMAGE:?}
+    restart: unless-stopped
+    user: "8322:8322"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    volumes:
+      - ../dist:/page:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${NOTES_HOME:?}/certificates:/data
+    logging: *small
+
+networks:
+  inside: { internal: true }

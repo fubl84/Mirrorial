@@ -1,0 +1,36 @@
+# On a server where a Traefik in Docker has the ports 80 and 443. It has the certificate, and passes everything under this name on.
+services:
+  relay:
+    labels: { traefik.enable: "false" } # some take every container that does not say no
+
+  web:
+    environment:
+      NOTES_SITE: http://:80
+      # Traefik shows the gate, see below. Another container in its network does not have it, and the relay does not hear it.
+      NOTES_GATE: "{http.request.header.X-Mirrorial-Gate}"
+      NOTES_PROXY: ${NOTES_TRAEFIK_SUBNETS:?}
+      NOTES_CERTIFICATES: ""
+    networks: [inside, traefik]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${NOTES_TRAEFIK_NETWORK:?}
+      traefik.http.services.mirrorial-notes.loadbalancer.server.port: "80"
+      traefik.http.routers.mirrorial-notes.rule: Host(`${NOTES_NAME:?}`)
+      traefik.http.routers.mirrorial-notes.entrypoints: ${NOTES_TRAEFIK_HTTPS:?}
+      traefik.http.routers.mirrorial-notes.tls.certresolver: ${NOTES_TRAEFIK_RESOLVER:?}
+      traefik.http.routers.mirrorial-notes.service: mirrorial-notes
+      traefik.http.routers.mirrorial-notes.middlewares: mirrorial-notes-gate
+      traefik.http.routers.mirrorial-notes.observability.accesslogs: "false"
+      traefik.http.routers.mirrorial-notes.observability.tracing: "false"
+      traefik.http.routers.mirrorial-notes.observability.metrics: "false"
+      traefik.http.middlewares.mirrorial-notes-gate.headers.customrequestheaders.X-Mirrorial-Gate: ${NOTES_GATE:?}
+      traefik.http.routers.mirrorial-notes-http.rule: Host(`${NOTES_NAME:?}`)
+      traefik.http.routers.mirrorial-notes-http.entrypoints: ${NOTES_TRAEFIK_HTTP:?}
+      traefik.http.routers.mirrorial-notes-http.service: mirrorial-notes
+      traefik.http.routers.mirrorial-notes-http.middlewares: mirrorial-notes-https
+      traefik.http.routers.mirrorial-notes-http.observability.accesslogs: "false"
+      traefik.http.middlewares.mirrorial-notes-https.redirectscheme.scheme: https
+      traefik.http.middlewares.mirrorial-notes-https.redirectscheme.permanent: "true"
+
+networks:
+  traefik: { external: true, name: "${NOTES_TRAEFIK_NETWORK:?}" }

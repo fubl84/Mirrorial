@@ -1,0 +1,46 @@
+# The web server that setup.sh starts. It gives out the page and passes /1/ on to the relay. Its values come from the compose files.
+{
+	admin off
+	persist_config off
+	{$NOTES_CERTIFICATES}
+	# There is no access log. These two would write down the address of a visitor when something goes wrong.
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+	servers {
+		protocols h1 h2
+		# Whose word counts about the address of a visitor. Only a Traefik in front of this has to be believed.
+		trusted_proxies static {$NOTES_PROXY}
+		trusted_proxies_strict
+	}
+}
+
+{$NOTES_SITE} {
+	header {
+		# The page may load only what comes from its own name, and nobody may put it into another page.
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Strict-Transport-Security max-age=31536000
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		X-Robots-Tag noindex
+		-Server
+	}
+	handle /1/* {
+		reverse_proxy relay:8321 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Mirrorial-Gate {$NOTES_GATE}
+		}
+	}
+	handle {
+		root * /page
+		encode gzip
+		# The name of each file in assets/ changes with what is in it. The others are asked for each time, so a new version is there at once.
+		@fixed path /assets/*
+		header Cache-Control no-cache
+		header @fixed Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+}

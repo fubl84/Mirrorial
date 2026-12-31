@@ -1,0 +1,14 @@
+# On a server where nothing else uses the ports 80 and 443. Caddy gets the certificate itself and renews it.
+services:
+  web:
+    ports: ["80:80", "443:443"]
+    environment:
+      NOTES_SITE: ${NOTES_NAME:?}
+      NOTES_GATE: ${NOTES_GATE:?}
+      NOTES_PROXY: 127.0.0.1/32
+      NOTES_CERTIFICATES: ${NOTES_CERTIFICATES-}
+    networks: [inside, outside]
+
+networks:
+  outside:
+    enable_ipv6: ${NOTES_IPV6:-false} # without it, all visitors with IPv6 look like one
