@@ -255,6 +255,19 @@ test('a new address ends everything that was before', async (t) => {
   await letIn(home, relay, { name: 'Oma' });
 });
 
+test('switched off, nothing of the mirror is left at the relay, and switched on again the phones of before write', async (t) => {
+  const { relay, home } = await setUp(t);
+  const phone = await letIn(home, relay, { person: 'member_1' });
+  const { isForgotten, phones } = await home.phones.switchTo(false);
+  assert.deepEqual([isForgotten, phones.length], [true, 1]);
+  assert.equal(await hear(phone, relay.url()), null);
+  await assert.rejects(send(relay, phone, 'Kommt nie an'), Refusal);
+  await home.phones.switchTo(true);
+  await until(() => hear(phone, relay.url()), 'the phone of before is known again');
+  await send(relay, phone, 'Und wieder da');
+  await isThere(home, 'Und wieder da');
+});
+
 test('a mirror without the word of the relay is told so', async (t) => {
   const { relay, home } = await setUp(t);
   await home.phones.setServer(`${relay.url()}/#not-${WORD}`);

@@ -17,8 +17,8 @@ const waitFor = async (signal) => {
 
 //   answers  { [path]: (body, options, world) => json or throws }
 //   -> world: { time, isSure, pauses, asked, line, list, receipts, letters }. After `pauses` pauses the line rests
-const start = (t, answers = {}, { rests = 8, isSure = true } = {}) => {
-  const world = { time: Date.parse('2026-03-18T06:00:00Z'), isSure, pauses: [], asked: [], list: { phones: [], slot: null, slotEnds: null }, receipts: [], taken: [], states: [] };
+const start = (t, answers = {}, { rests = 8, isSure = true, phones = [] } = {}) => {
+  const world = { time: Date.parse('2026-03-18T06:00:00Z'), isSure, pauses: [], asked: [], list: { phones, slot: null, slotEnds: null }, receipts: [], taken: [], states: [] };
   const usual = {
     '/1/hello': () => ({ question: 'q' }),
     '/1/login': () => ({ session: 's' }),
@@ -97,6 +97,16 @@ test('a mirror that the relay does not take says so, and goes on asking', async 
   await rested(world, 3);
   assert.equal(world.line.status().state, 'refused');
   assert.equal(world.asked.filter(({ path }) => path === '/1/hello').length, 3);
+});
+
+test('what has to be deleted at a relay that does not answer: nothing, unless this mirror has been in', async (t) => {
+  const nobody = () => { throw new Error('nobody'); };
+  const never = start(t, { '/1/hello': nobody }, { rests: 1 });
+  await rested(never, 1);
+  assert.equal(await never.line.end({ isForGood: true }), true);
+  const before = start(t, { '/1/hello': nobody }, { rests: 1, phones: [['id', 'key']] });
+  await rested(before, 1);
+  assert.equal(await before.line.end({ isForGood: true }), false, 'its phones came over this relay, before the mirror started again');
 });
 
 test('a relay that starts again knows no session, and that is no refusal', async (t) => {

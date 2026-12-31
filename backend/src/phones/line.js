@@ -7,13 +7,14 @@
 //   clock       the mirror does not know the time, so it could not judge what is over
 //   works       the relay has answered and knows everything that it has to know
 //   silent      no answer, or none that can be understood
-//   refused     the relay does not take this mirror
+//   refused     the relay does not take this mirror, because its word is missing or wrong, or because it is full
 
 const WAIT = 285; // seconds that the relay may wait with its answer, less than its own limit and that of a proxy
 const LEAST_WAIT = 20;
 const FIRST_PAUSE = 5000; // ms. It doubles each time
 const LONGEST_PAUSE = 5 * 60_000;
 const LOOK_AT_CLOCK = 5000;
+const FAREWELL = 5000; // ms. Somebody looks at the page and waits
 const TOO_QUICK = 1000; // a relay that says "nothing new" sooner than this would keep the mirror busy
 
 const say = (change) => JSON.stringify(change);
@@ -32,6 +33,7 @@ const createLine = ({
   let state = 'connecting';
   let answered = null;
   let session = '';
+  let isKnownThere = getList().phones.length > 0; // a phone can only have come over this relay
   let toldList = '';
   let toldStates = new Map(); // id of a note -> what the relay has heard of it
   let got = []; // the letters that it can delete
@@ -55,10 +57,11 @@ const createLine = ({
     return json;
   };
 
-  const logIn = async () => {
-    const { question } = await ask('/1/hello', {}, { signal: end.signal });
+  const logIn = async (signal) => {
+    const { question } = await ask('/1/hello', {}, { signal });
     const login = { signKey: keys.signKey, sealKey: keys.sealKey, question: `${question}`, word };
-    session = `${(await ask('/1/login', login, { signature: await keys.sign('login', say(login)), signal: end.signal })).session}`;
+    session = `${(await ask('/1/login', login, { signature: await keys.sign('login', say(login)), signal })).session}`;
+    isKnownThere = true;
     toldList = ''; // it may have lost everything
     toldStates = new Map();
   };
@@ -140,7 +143,7 @@ const createLine = ({
         time = LOOK_AT_CLOCK;
       } else {
         try {
-          if (!session) await logIn();
+          if (!session) await logIn(end.signal);
           while (await tell());
           setState('works');
           if (news.signal.aborted || await listen()) failures = 0;
@@ -153,6 +156,25 @@ const createLine = ({
         }
       }
       if (time) await pause(time, AbortSignal.any([end.signal, news.signal]));
+    }
+  };
+
+  // Lets the relay delete all that it has about this mirror. It does so with a session only, and it can have forgotten that.
+  //   -> whether nothing is there any more
+  const leave = async () => {
+    const signal = AbortSignal.timeout(FAREWELL);
+    try {
+      for (let tries = 0; ; tries += 1) {
+        if (!session) await logIn(signal);
+        try {
+          await ask('/1/leave', {}, { session, signal });
+          return true;
+        } catch (error) {
+          if (!error.isRefusal || tries) throw error;
+        }
+      }
+    } catch {
+      return !isKnownThere;
     }
   };
 
@@ -178,11 +200,12 @@ const createLine = ({
       }
       return isKnown();
     },
-    //   isForGood  the address is given up, so the relay can forget it
+    //   isForGood  the relay has to forget this mirror
+    //   -> whether it has. It forgets a silent one by itself, only later
     end: async ({ isForGood = false } = {}) => {
       end.abort();
       await running;
-      if (isForGood && session) await ask('/1/leave', {}, { session }).catch(() => {}); // it forgets a silent mirror by itself, only later
+      return isForGood ? leave() : true;
     },
   };
 };

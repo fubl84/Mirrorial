@@ -26,7 +26,7 @@ const start = async (t) => {
 test('without being switched on it asks nobody, and there is no file', async (t) => {
   const { mirror, relay, put } = await start(t);
   const { json } = await mirror.ask('GET', '/api/phones');
-  assert.deepEqual(json, { isOn: false, relay: '', most: 10, connection: { state: 'off', answered: null }, phones: [], pairing: null });
+  assert.deepEqual(json, { isOn: false, relay: '', isForgotten: true, most: 10, connection: { state: 'off', answered: null }, phones: [], pairing: null });
   assert.equal(fs.existsSync(mirror.dataFile('phones.json')), false);
   assert.deepEqual([(await mirror.ask('PUT', '/api/phones', { isOn: true })).json.code, (await mirror.ask('POST', '/api/phones/new-address')).json.code], ['no_server', 'no_server']);
   assert.equal((await put({ server: relay.url })).relay, relay.url);
@@ -98,6 +98,46 @@ test('keys and phones are for the mirror alone: in no backup, no section and no 
   for (const secret of [keys.sign.private, keys.seal.private, word]) assert.ok(![backup, withKeys, before].some((text) => text.includes(secret)));
 });
 
+test('switching off and changing the relay delete everything there, and the page hears when that did not work', async (t) => {
+  const { mirror, relay, put, switchOn } = await start(t);
+  const waits = () => until(() => relay.paths().at(-1) === 'waits');
+  const kept = () => JSON.parse(fs.readFileSync(mirror.dataFile('phones.json'), 'utf8')).keys;
+  await switchOn();
+  await waits();
+  const keys = kept();
+  assert.equal((await put({ isOn: false })).isForgotten, true);
+  assert.equal(relay.paths().at(-1), 'leave');
+  await put({ isOn: true });
+  await waits();
+  assert.deepEqual(kept(), keys, 'it stays the same mirror');
+  assert.equal((await put({ server: 'https://notes.example.org' })).isForgotten, true);
+  assert.equal(relay.paths().at(-1), 'leave');
+  await put({ isOn: false });
+
+  await switchOn();
+  await waits();
+  let count = 0;
+  relay.answers['/1/leave'] = () => { count += 1; return count === 1 ? [403, { error: 'refused' }] : [200, {}]; };
+  assert.equal((await put({ isOn: false })).isForgotten, true, 'the relay has started again and knows no session');
+  assert.deepEqual(relay.paths().slice(-2), ['login', 'leave']);
+
+  await put({ isOn: true });
+  await waits();
+  relay.answers['/1/leave'] = () => null;
+  assert.equal((await put({ isOn: false })).isForgotten, false);
+  assert.equal((await put({ isOn: true })).isForgotten, true);
+});
+
+test('the relay does not take this mirror: nobody can make a code, and there is nothing to delete there', async (t) => {
+  const { mirror, relay, put, invite } = await start(t);
+  relay.answers['/1/login'] = () => [403, { error: 'refused' }];
+  await put({ server: `${relay.url}/#a-word-with-a-mistake` });
+  await put({ isOn: true });
+  await until(async () => (await mirror.ask('GET', '/api/phones')).json.connection.state === 'refused');
+  assert.equal((await invite()).json.code, 'relay_refuses');
+  assert.equal((await put({ isOn: false })).isForgotten, true);
+});
+
 test('switched off, it hangs up at once, and a new address tells the relay to forget the old one', async (t) => {
   const { mirror, relay, put, switchOn } = await start(t);
   await switchOn();
@@ -121,5 +161,5 @@ test('a relay that sends the mirror somewhere else, or endless text, gets nothin
   await put({ isOn: false });
   await put({ isOn: true });
   await until(async () => (await mirror.ask('GET', '/api/phones')).json.connection.state === 'silent');
-  assert.deepEqual(relay.paths(), ['hello', 'hello']);
+  assert.deepEqual(relay.paths(), ['hello', 'hello', 'hello'], 'once more to be forgotten there');
 });

@@ -39,6 +39,7 @@ const createPhones = ({
   const inTurn = createQueue();
   let pairing = null;
   let line = null;
+  let isForgotten = true; // the relay that was given up last has deleted what it had
 
   const pairingNow = () => {
     if (pairing && pairing.ends <= now()) pairing = null;
@@ -96,7 +97,7 @@ const createPhones = ({
   const hangUp = async (options) => {
     const old = line;
     line = null;
-    await old?.end(options);
+    if (old) isForgotten = await old.end(options);
   };
   const pickUp = async () => {
     const { isOn, relay, word, keys } = identity.get();
@@ -119,6 +120,7 @@ const createPhones = ({
     return {
       isOn,
       relay,
+      isForgotten,
       most: MOST_PHONES,
       connection: { state, answered: iso(answered) },
       phones: await Promise.all(phones.map(async ({ id, person, name, color, device, added }) => {
@@ -141,7 +143,7 @@ const createPhones = ({
     pairing = null;
     await identity.change({ ...more, keys, phones: [] });
     await letterbox.clear();
-    hangUp({ isForGood: true }).catch(() => {}); // the old address is over here, and the relay hears of it when it can
+    await hangUp({ isForGood: true });
     await pickUp();
   };
 
@@ -164,6 +166,7 @@ const createPhones = ({
   const openCode = async (who) => {
     const { isOn, relay, keys } = identity.get();
     if (!isOn || !line) throw new PublicError('Phones may not write from outside.', 409, 'is_off');
+    if (line.status().state === 'refused') throw new PublicError('The server does not take this mirror, so no phone can be added.', 409, 'relay_refuses');
     if (getPhones().length >= MOST_PHONES) throw new PublicError(`There are ${MOST_PHONES} phones already.`, 409, 'too_many_phones', { most: MOST_PHONES });
     const { sign, ...writer } = await writerFor(who);
     const { INVITED, addressOf, linkOf, newSecret, slotOf } = await loadLetters();
@@ -189,11 +192,13 @@ const createPhones = ({
       return pickUp();
     }),
 
+    // Off means that the relay has nothing of this mirror any more. The list of phones stays here, and it hears it again when it goes on.
     switchTo: (isOn) => andShow(async () => {
       if (isOn && !identity.get().keys) throw new PublicError('Enter the address of the server first.', 409, 'no_server');
       if (!isOn) pairing = null;
       await identity.change({ isOn });
-      if (!isOn) return hangUp();
+      if (!isOn) return hangUp({ isForGood: true });
+      isForgotten = true;
       return pickUp();
     }),
 
