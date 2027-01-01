@@ -32,7 +32,13 @@ check_service mirror-display.service "🎨 Display Service"
 
 # 3. Check Port 3000
 echo "📡 Checking port 3000..."
-if command -v ss >/dev/null 2>&1 && sudo ss -tulpn | grep -q ":3000"; then
+port_listens() { command -v ss >/dev/null 2>&1 && sudo ss -tulpn | grep -q ":3000"; }
+# A backend that has just been started needs a moment, on a small board up to half a minute.
+for _ in {1..30}; do
+    if port_listens || ! systemctl is-active --quiet mirror-backend.service; then break; fi
+    sleep 1
+done
+if port_listens; then
     echo "✅ Port 3000 is listening."
 else
     echo "❌ Port 3000 is NOT listening."
