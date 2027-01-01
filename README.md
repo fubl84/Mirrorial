@@ -34,7 +34,7 @@ VERSION=2.7.0
 sudo apt update && sudo apt install -y git
 git clone --branch v$VERSION https://github.com/fubl84/Mirrorial.git
 cd Mirrorial
-./scripts/install_linux.sh --archive https://updates.flamingbattenberg.de/$VERSION/mirrorial-$VERSION-arm64.tar.gz
+./scripts/install_linux.sh --archive https://updates.flamingbattenberg.de/mirrorial/$VERSION/mirrorial-$VERSION-arm64.tar.gz
 ```
 
 The installer fetches what it needs, sets up the services and restarts the Raspberry Pi at the end. After that the mirror is on the screen, and it comes back by itself after every start. Keep the folder `Mirrorial`, because your settings are in it.

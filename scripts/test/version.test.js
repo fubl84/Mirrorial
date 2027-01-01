@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const { readNews } = require('../../backend/src/updates/news');
+const { SERVER } = require('../../backend/src/updates/trust');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FILES = ['backend/package.json', 'backend/package-lock.json', 'remote_ui/package.json', 'remote_ui/package-lock.json', 'display_app/pubspec.yaml', 'README.md'];
@@ -24,6 +25,11 @@ test('all parts carry the same number', () => {
   const [first, ...others] = numbersIn(ROOT);
   assert.match(first, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(others, others.map(() => first));
+});
+
+test('the guide in the README takes the package from where the updates are', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`--archive ${SERVER}$VERSION/mirrorial-$VERSION-arm64.tar.gz\n`));
 });
 
 test('what is new in it stands in both languages, and so does every version before', async () => {
