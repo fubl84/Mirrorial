@@ -183,6 +183,19 @@ test('an archive from an address, and the .zip that GitHub puts around it', { sk
   assert.ok(isNew());
 });
 
+test('the package of an update, which has both parts in a folder of its own', () => {
+  const whole = path.join(home, 'whole/mirrorial-2.7.0');
+  fs.mkdirSync(whole, { recursive: true });
+  execFileSync('tar', ['-xzf', makeArchive(), '-C', whole]);
+  write(path.join(whole, 'backend/index.js'), 'not wanted here');
+  const file = path.join(home, 'package.tar.gz');
+  execFileSync('tar', ['-C', path.dirname(whole), '-czf', file, 'mirrorial-2.7.0']);
+  const { status, said } = update([`https://example.org${file}`]);
+  assert.equal(status, 0, said);
+  assert.ok(isNew());
+  assert.equal(read('backend/index.js'), '');
+});
+
 test('new packages of the backend are fetched beside the old ones, and the settings are checked with them', () => {
   archiveInItsPlace();
   askForNewPackages();

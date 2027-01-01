@@ -2,6 +2,7 @@
 
 # Puts the settings page and the display out of an archive of scripts/build_archive.sh into their places.
 #   scripts/install_archive.sh [PATH or URL]   of the .tar.gz, or of the .zip that GitHub puts around it
+# The package of an update (scripts/release/build_package.sh) works too: it has the same two parts in a folder of its own.
 # Without one it takes dist/mirrorial-<commit>-<arch>.tar.gz. An archive that is broken or of another version changes nothing.
 # It restarts nothing: that is for scripts/update.sh.
 set -euo pipefail
@@ -60,6 +61,10 @@ if unzip -tqq "$SOURCE" > /dev/null 2>&1; then
   SOURCE="$NEW/unzipped"
 fi
 tar -xzf "$SOURCE" -C "$NEW" || stop "The archive is broken or not whole, or the disk is full."
+
+for package in "$NEW"/mirrorial-*/; do
+  if [[ -d $package ]]; then mv "$package/remote_ui" "$package/display_app" "$NEW/" || stop "The archive is not whole."; fi
+done
 
 for part in remote_ui/dist display_app/bundle; do
   version=$(version_of "$NEW/$part")

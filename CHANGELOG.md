@@ -1,6 +1,6 @@
 # What is new
 
-## 2.7.0 (31 December 2026)
+## 2.7.0 (1 January 2027)
 
 **A server of your own for notes from outside.** Under **System > Notes from outside** three steps now lead you to it. You rent a small server and let a name point at it. The page gives you the one command that sets it up, and at its end stands the address that you enter on the page. After that the server updates itself once a week. It takes only versions signed by the project, and goes back to the one before when a new one does not run. If somebody has given you an address already, you go straight to the last step. When you switch notes from outside off or take another server, the server of before deletes everything that it has about your mirror. The page tells you if it does not confirm that.
 

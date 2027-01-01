@@ -21,9 +21,11 @@ for (const part of ['backend', 'remote_ui']) {
     fs.writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`);
   }
 }
+// The guide in the README names the version in the address of the package and in the name of the tag.
 for (const [file, line, next] of [
   ['display_app/pubspec.yaml', /^version: .*$/m, `version: ${version}+1`],
   ['README.md', /^Current version: .*$/m, `Current version: \`${version}\``],
+  ['README.md', /^VERSION=.*$/m, `VERSION=${version}`],
 ]) {
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(line, next));
 }

@@ -8,6 +8,47 @@ Mirrorial is an open source smart mirror. A native Flutter app draws the mirror,
 
 Developed by **Christoph Seiler | Flaming Battenberg**.
 
+## Install it on a Raspberry Pi Zero 2 W
+
+You need a Raspberry Pi Zero 2 W or a newer one, a memory card, a screen with HDMI, and a computer to write the card. You do not have to build anything.
+
+**1. Write the card.** Use the [Raspberry Pi Imager](https://www.raspberrypi.com/software/) and choose your Raspberry Pi and **Raspberry Pi OS Lite (64-bit)**, which is under *Raspberry Pi OS (other)*. It has no desktop, because Mirrorial draws on the screen itself. Enter these under *Customisation* in the Imager:
+
+- Hostname: `mirror`
+- Your time zone and keyboard
+- A user name and a password
+- Your Wi-Fi. The Zero 2 W only knows 2.4 GHz
+- Remote access: SSH switched on, with password authentication
+
+**2. Start the Raspberry Pi.** Put the card in, connect the screen and then the power. The first start takes a few minutes.
+
+**3. Connect to it.** There are two ways, and the rest is the same for both.
+
+- *Without a keyboard at the mirror (headless).* On your computer, in the same Wi-Fi, open a terminal and type `ssh <user name>@mirror.local`. When the name is not found, take the address that your router shows for it.
+- *With a keyboard at the mirror.* Log in on its screen.
+
+**4. Install Mirrorial.**
+
+```bash
+VERSION=2.7.0
+sudo apt update && sudo apt install -y git
+git clone --branch v$VERSION https://github.com/fubl84/Mirrorial.git
+cd Mirrorial
+./scripts/install_linux.sh --archive https://updates.flamingbattenberg.de/$VERSION/mirrorial-$VERSION-arm64.tar.gz
+```
+
+The installer fetches what it needs, sets up the services and restarts the Raspberry Pi at the end. After that the mirror is on the screen, and it comes back by itself after every start. Keep the folder `Mirrorial`, because your settings are in it.
+
+**5. Set it up.** Show the access code of your mirror:
+
+```bash
+cat ~/.config/mirrorial/access-token
+```
+
+Then open `http://mirror.local:3000` on a phone, tablet or computer in the same Wi-Fi and enter the code. The page lets you choose a PIN, and every other device needs only that one. Your place for the weather, the calendars and the tiles are all set there, and **System** turns the picture when your screen hangs upright.
+
+Later versions come with a button under **System > Version and updates**. Other boards, building it yourself and updating by hand are under [Raspberry Pi and self-hosted deployment](#raspberry-pi-and-self-hosted-deployment).
+
 ## What is in it
 
 - Clock, weather, calendar, routes with travel times, the departures of a stop, the bins, the next hours, pollen, UV and air quality, Home Assistant, a check of the house before you leave, and a daily brief for the family
@@ -172,6 +213,8 @@ Support tiers:
 ### 1. Build the archive somewhere else
 
 A small mirror cannot build itself. The settings page and the display need more memory for that than a Raspberry Pi Zero 2 W has. So another computer or GitHub builds one archive with the settings page, the live picture and the display, all from one commit.
+
+For a released version on a Raspberry Pi this is done already: its package is on the update server, and [the guide at the top](#install-it-on-a-raspberry-pi-zero-2-w) uses it. Build your own for another commit, for changes of your own, or for a board with `amd64`.
 
 - **On GitHub.** Open the *Actions* tab, run *Archive for the mirror* with `arm64`, and download the `.zip`. You need write access to the repository.
 - **On a PC with Flutter.** Run `./scripts/build_archive.sh arm64`. The archive is `dist/mirrorial-<commit>-arm64.tar.gz`.

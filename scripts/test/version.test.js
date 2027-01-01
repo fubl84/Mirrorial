@@ -16,6 +16,7 @@ const numbersIn = (root) => {
   return [
     backend.version, backendLock.version, backendLock.packages[''].version, page.version, pageLock.version, pageLock.packages[''].version,
     /^version: (.*)\+\d+$/m.exec(read('display_app/pubspec.yaml'))[1], /^Current version: `(.*)`$/m.exec(read('README.md'))[1],
+    /^VERSION=(.*)$/m.exec(read('README.md'))[1],
   ];
 };
 
